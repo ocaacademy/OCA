@@ -876,30 +876,6 @@
     const cleanSid = String(sid || '').trim();
     if (!cleanSid || !_sb || !_sb.storage) return '';
     try {
-      // 1. Direct public URL HEAD probes (works even when storage.list() returns [] under anon RLS)
-      const directPaths = [
-        `photos/st_${cleanSid}.jpg`,
-        `photos/st_${cleanSid}.png`,
-        `photos/st_${cleanSid}.webp`,
-        `photos/${cleanSid}.jpg`,
-        `st_${cleanSid}.jpg`
-      ];
-      const probeResults = await Promise.all(directPaths.map(async (relPath) => {
-        try {
-          const pub = _sb.storage.from('student-photos').getPublicUrl(relPath);
-          const url = pub && pub.data && pub.data.publicUrl;
-          if (!url) return '';
-          const resp = await fetch(url, { method: 'HEAD' });
-          const ct = (resp.headers.get('content-type') || '').toLowerCase();
-          return (resp.ok && ct.startsWith('image/')) ? url : '';
-        } catch (_) {
-          return '';
-        }
-      }));
-      const directHit = probeResults.find(Boolean);
-      if (directHit) return directHit;
-
-      // 2. Fallback to storage.list() across 'photos' and root '' (timestamped filenames)
       for (const prefix of ['photos', '']) {
         try {
           const { data, error } = await _sb.storage.from('student-photos').list(prefix, { search: cleanSid, limit: 15 });
