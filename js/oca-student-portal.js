@@ -1079,6 +1079,13 @@
       });
     });
     obs.observe(document.body, { childList: true, subtree: true });
+    if (_studentAuthSyncChannel) {
+      _studentAuthSyncChannel.onmessage = (ev) => {
+        if (ev && ev.data && ev.data.type === 'LOGOUT' && _student) {
+          logout(true);
+        }
+      };
+    }
     global.addEventListener('storage', (ev) => {
       if (ev.key === LANG_KEY && ev.newValue && ev.newValue !== _currentLang) {
         setLang(ev.newValue);
@@ -1974,6 +1981,8 @@
     return { base, regFee, otherFee, latePenalty, shipping, discount, total };
   }
 
+  // [v420] Multi-Tab Auth Sync Channel
+  const _studentAuthSyncChannel = (typeof BroadcastChannel === 'function') ? new BroadcastChannel('oca_student_auth_sync') : null;
   // [v419] 60-second SWR Cache for static/config fee_settings batch
   const _feeConfigSwr = { ts: 0, rows: null };
   async function fetchBatchedConfigFeeSettings(forceRefresh = false) {
@@ -3384,7 +3393,7 @@
 
     const now = Date.now();
     _lookupTimestamps = _lookupTimestamps.filter(ts => (now - ts) < 60000);
-    if (_lookupTimestamps.length >= 10) {
+    if (_lookupTimestamps.length >= 5) {
       if (errEl) { errEl.textContent = t('lookupRateLimit'); errEl.classList.remove('st-hidden'); }
       return;
     }
@@ -3404,57 +3413,76 @@
     _lookupTimestamps.push(now);
     if (btn) btn.disabled = true;
     try {
-      let query = _sb
-        .from('students')
-        .select('student_id, prefix, full_name, citizen_id, passport_no, phone_number, status')
-        .neq('status', 'DELETED')
-        .limit(20);
-      if (isDigits) {
-        query = query.or(`student_id.eq.${norm},citizen_id.ilike.%${norm.slice(-6)}%,phone_number.ilike.%${norm.slice(-4)}%,passport_no.ilike.%${norm}%`);
-      } else if (isAlnumPassport) {
-        query = query.or(`passport_no.ilike.%${norm}%,full_name.ilike.%${safeRaw}%`);
-      } else {
-        query = query.ilike('full_name', `%${safeRaw}%`);
+      let rows = [];
+      let usedMaskedRpc = false;
+      const rpcRes = await _sb.rpc('student_lookup_masked', { p_query: safeRaw });
+      const rpcCode = String((rpcRes && rpcRes.error && rpcRes.error.code) || '');
+      const rpcMsg = String((rpcRes && rpcRes.error && rpcRes.error.message) || '');
+      if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+        usedMaskedRpc = true;
+        rows = rpcRes.data;
+      } else if (rpcCode !== '42883' && rpcCode !== 'PGRST202' && !rpcMsg.includes('student_lookup_masked')) {
+        throw rpcRes.error;
       }
 
-      const { data, error } = await query;
-      if (error) throw error;
-      const qLow = safeRaw.toLowerCase();
-      const normLow = norm.toLowerCase();
-      const rows = (Array.isArray(data) ? data : []).filter((r) => {
-        const sidClean = String(r.student_id || '').trim().toLowerCase();
-        const cidClean = String(r.citizen_id || '').replace(/[\s-]/g, '').toLowerCase();
-        const passClean = String(r.passport_no || '').trim().toLowerCase();
-        const phoneClean = String(r.phone_number || '').replace(/[\s-]/g, '').toLowerCase();
-        const nameLow = String(r.full_name || '').toLowerCase();
+      if (!usedMaskedRpc) {
+        let query = _sb
+          .from('students')
+          .select('student_id, prefix, full_name, citizen_id, passport_no, phone_number, status')
+          .neq('status', 'DELETED')
+          .limit(20);
         if (isDigits) {
-          return sidClean === normLow || cidClean === normLow || phoneClean === normLow || passClean === normLow;
+          query = query.or(`student_id.eq.${norm},citizen_id.ilike.%${norm.slice(-6)}%,phone_number.ilike.%${norm.slice(-4)}%,passport_no.ilike.%${norm}%`);
+        } else if (isAlnumPassport) {
+          query = query.or(`passport_no.ilike.%${norm}%,full_name.ilike.%${safeRaw}%`);
+        } else {
+          query = query.ilike('full_name', `%${safeRaw}%`);
         }
-        if (isAlnumPassport) {
-          return passClean === normLow || nameLow.includes(qLow);
-        }
-        return nameLow.includes(qLow);
-      });
+
+        const { data, error } = await query;
+        if (error) throw error;
+        const qLow = safeRaw.toLowerCase();
+        const normLow = norm.toLowerCase();
+        rows = (Array.isArray(data) ? data : []).filter((r) => {
+          const sidClean = String(r.student_id || '').trim().toLowerCase();
+          const cidClean = String(r.citizen_id || '').replace(/[\s-]/g, '').toLowerCase();
+          const passClean = String(r.passport_no || '').trim().toLowerCase();
+          const phoneClean = String(r.phone_number || '').replace(/[\s-]/g, '').toLowerCase();
+          const nameLow = String(r.full_name || '').toLowerCase();
+          if (isDigits) {
+            return sidClean === normLow || cidClean === normLow || phoneClean === normLow || passClean === normLow;
+          }
+          if (isAlnumPassport) {
+            return passClean === normLow || nameLow.includes(qLow);
+          }
+          return nameLow.includes(qLow);
+        });
+      }
 
       if (!rows.length) {
         logStudentAudit('STUDENT_ID_LOOKUP', `Lookup returned 0 matches`, 'FAILED', 'GUEST', safeRaw || 'GUEST');
         if (errEl) { errEl.textContent = t('lookupNotFound'); errEl.classList.remove('st-hidden'); }
         return;
       }
-      logStudentAudit('STUDENT_ID_LOOKUP', `Lookup matched ${rows.length} record(s)`, 'SUCCESS', rows[0].student_id, formatStudentDisplayName(rows[0]));
+      const firstLabel = usedMaskedRpc ? String(rows[0].masked_name || rows[0].student_id) : formatStudentDisplayName(rows[0]);
+      logStudentAudit('STUDENT_ID_LOOKUP', `Lookup matched ${rows.length} record(s)`, 'SUCCESS', rows[0].student_id, firstLabel);
       if (resBox) {
-        resBox.innerHTML = rows.slice(0, 5).map(r => `
+        resBox.innerHTML = rows.slice(0, 5).map(r => {
+          const dispName = usedMaskedRpc ? String(r.masked_name || '***') : formatStudentDisplayName(r);
+          const subLine = usedMaskedRpc ? `Status: ${String(r.status || 'ACTIVE')}` : maskPhone(r.phone_number);
+          return `
           <div class="st-receipt-item" style="padding:10px 12px;">
             <div>
               <div class="st-accent-text" style="font-size:16px;font-weight:800;font-family:monospace;">${esc(r.student_id)}</div>
-              <div style="font-size:13px;font-weight:700;">${esc(formatStudentDisplayName(r))}</div>
-              <div class="st-muted-text" style="font-size:11.5px;">${esc(maskPhone(r.phone_number))}</div>
+              <div style="font-size:13px;font-weight:700;">${esc(dispName)}</div>
+              <div class="st-muted-text" style="font-size:11.5px;">${esc(subLine)}</div>
             </div>
             <button type="button" class="st-btn-gold" style="padding:7px 12px;font-size:12px;" onclick="OcaStudentPortal.useLookupSid('${esc(r.student_id)}')">
               ${esc(t('lookupUseSidBtn'))}
             </button>
           </div>
-        `).join('');
+        `;
+        }).join('');
       }
     } catch (err) {
       if (errEl) { errEl.textContent = err.message || String(err); errEl.classList.remove('st-hidden'); }
@@ -3507,6 +3535,7 @@
     if (eyeIc) eyeIc.className = 'fa-solid fa-eye';
     if (!fromStorageSync) {
       try { localStorage.setItem('oca_st_logout_signal', String(Date.now())); } catch (_) {}
+      try { if (_studentAuthSyncChannel) _studentAuthSyncChannel.postMessage({ type: 'LOGOUT', ts: Date.now() }); } catch (_) {}
     }
     showOnlyView('viewStudentAuth');
   }
