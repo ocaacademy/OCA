@@ -2769,8 +2769,8 @@
             if (reg && typeof reg.showNotification === 'function') {
               await reg.showNotification(t('rcIssuedToast') + (p.receiptNo || ''), {
                 body: (p.itemName || 'OCA') + ' • ฿' + Number(p.grandTotal || 0).toLocaleString('en-US'),
-                icon: './student-icon-192.png',
-                badge: './student-favicon.png',
+                icon: '../student-icon-192.png',
+                badge: '../student-favicon.png',
                 data: { url: './?tab=finance' }
               });
             }
@@ -2787,8 +2787,8 @@
             if (reg && typeof reg.showNotification === 'function') {
               await reg.showNotification('ประกาศใหม่จากสถาบัน OCA', {
                 body: row.name || 'มีประกาศใหม่จากสถาบัน',
-                icon: './student-icon-192.png',
-                badge: './student-favicon.png',
+                icon: '../student-icon-192.png',
+                badge: '../student-favicon.png',
                 data: { url: './' },
                 vibrate: [150, 80, 150]
               });
@@ -2839,13 +2839,17 @@
         if (reg && typeof reg.showNotification === 'function') {
           await reg.showNotification('OCA Student', {
             body: t('notifActiveBody'),
-            icon: './student-icon-192.png',
-            badge: './student-favicon.png'
+            icon: '../student-icon-192.png',
+            badge: '../student-favicon.png'
           });
         }
         if (reg && reg.pushManager && _sb && _student) {
           const { data: vapidRow, error: vErr } = await _sb.from('fee_settings').select('name').eq('key', 'student_vapid_public_key').maybeSingle();
           if (!vErr && vapidRow && vapidRow.name) {
+            const existingSub = await reg.pushManager.getSubscription();
+            if (existingSub) {
+              try { await existingSub.unsubscribe(); } catch (_) {}
+            }
             const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidRow.name.trim()) });
             const jsonStr = JSON.stringify(sub);
             const sid = String(_student.student_id || '').trim();
@@ -2872,7 +2876,9 @@
             }
           }
         }
-      } catch (_) {}
+      } catch (pushEx) {
+        console.warn('[enableNotifications]', pushEx && pushEx.message ? pushEx.message : pushEx);
+      }
     }
     showToast(t('notifEnabledToast'));
   }
