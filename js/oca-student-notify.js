@@ -93,8 +93,62 @@
     }
   }
 
+  async function notifySlipRejected(studentId, reason, course) {
+    try {
+      const sb = global._supabase;
+      const sid = String(studentId || '').trim();
+      if (!sb || !sid) return false;
+      const nowIso = new Date().toISOString();
+      const shortReason = String(reason || 'สลิปไม่ผ่านการตรวจสอบ').trim();
+      const shortCourse = String(course || '').trim();
+      const msgName = (`สลิปไม่ผ่าน (${shortCourse ? shortCourse + ': ' : ''}${shortReason})`).slice(0, 90);
+      const { error: upErr } = await sb.from('fee_settings').upsert([{
+        key: 'student_notif:' + sid,
+        name: msgName,
+        amount: 0,
+        mode: 'SLIP_REJECTED',
+        updated_at: nowIso
+      }], { onConflict: 'key' });
+      if (upErr) console.warn('[OcaStudentNotify.notifySlipRejected] upsert warning:', upErr.message || upErr);
+      try {
+        const ch = sb.channel('oca_student_notif_' + sid);
+        ch.subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            ch.send({
+              type: 'broadcast',
+              event: 'student_notif',
+              payload: { student_id: sid, mode: 'SLIP_REJECTED', reason: shortReason, course: shortCourse, ts: nowIso }
+            }).then(
+              () => { try { sb.removeChannel(ch); } catch (_) {} },
+              () => { try { sb.removeChannel(ch); } catch (_) {} }
+            );
+          }
+        });
+      } catch (_) {}
+      try {
+        const { data: pushFlag, error: flagErr } = await sb.from('fee_settings').select('amount').eq('key', 'student_push_enabled').maybeSingle();
+        if (!flagErr && pushFlag && Number(pushFlag.amount) === 1 && sb.functions && typeof sb.functions.invoke === 'function') {
+          const { error: fnErr } = await sb.functions.invoke('send-student-push', {
+            body: {
+              studentId: sid,
+              title: 'แจ้งเตือนการตรวจสลิป (OCA)',
+              body: `สลิปไม่ผ่าน: ${shortReason}`.slice(0, 180),
+              url: './index.html?tab=finance'
+            }
+          });
+          if (fnErr) console.warn('[OcaStudentNotify] Reject push warning:', fnErr.message || fnErr);
+        }
+      } catch (_) {}
+      return true;
+    } catch (err) {
+      console.warn('[OcaStudentNotify.notifySlipRejected] warning:', err);
+      return false;
+    }
+  }
+
   global.OcaStudentNotify = {
     notifyReceiptIssued,
-    notifyNoticePublished
+    notifyNoticePublished,
+    notifySlipRejected
   };
 })(window);
