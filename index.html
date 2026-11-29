@@ -77,7 +77,7 @@
   <script src="js/oca-offline-queue.js?v=261"></script>
   <script src="js/oca-rls-guard.js?v=276"></script>
   <script src="js/oca-backup-ops.js?v=277"></script>
-  <script src="js/oca-i18n-inner.js?v=422"></script>
+  <script src="js/oca-i18n-inner.js?v=423"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1092,7 +1092,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=422">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=423">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4809,7 +4809,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=422">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=423">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10738,7 +10738,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '422';
+      var LATEST_VERSION = '423';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -87300,7 +87300,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=422';
+      const swPath = basePath + 'sw.js?v=423';
       const swVerMatch = swPath.match(/\?v=(\d+)/);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87336,20 +87336,50 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           }, 2500);
         }
       });
+      function isUserBusyInForm() {
+        const ae = document.activeElement;
+        if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '')) return true;
+        const openModals = document.querySelectorAll('.oca-modal-overlay[style*="display: flex"], .oca-modal-overlay[style*="display:flex"], .modal.open');
+        return openModals && openModals.length > 0;
+      }
       function showOcaPwaUpdateBanner(waitingWorker) {
-        if (!waitingWorker || document.getElementById('ocaPwaUpdateBanner')) return;
-        const lang = String(window._currentSystemLang || 'th').toLowerCase();
-        const msg = lang === 'en' ? 'New version ready — tap to update' : (lang === 'zh' ? '发现新版本 — 点击立即更新' : 'มีเวอร์ชันใหม่พร้อมใช้งาน — แตะเพื่ออัปเดต');
-        const btnTxt = lang === 'en' ? 'Update Now' : (lang === 'zh' ? '立即更新' : 'อัปเดตทันที');
-        const bar = document.createElement('div');
-        bar.id = 'ocaPwaUpdateBanner';
-        bar.className = 'oca-pwa-update-banner';
-        bar.innerHTML = `<span>${msg}</span><button type="button" id="btnOcaPwaUpdateNow" class="oca-pwa-update-btn">${btnTxt}</button>`;
-        document.body.appendChild(bar);
-        document.getElementById('btnOcaPwaUpdateNow')?.addEventListener('click', () => {
-          try { waitingWorker.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
-          bar.remove();
-        });
+        if (!waitingWorker) return;
+        const activateNow = () => {
+          window._ocaDeferredAutoReload = false;
+          if (!document.getElementById('ocaPwaUpdateBanner')) {
+            const lang = String(window._currentSystemLang || 'th').toLowerCase();
+            const msg = lang === 'en' ? 'Auto-updating to latest version...' : (lang === 'zh' ? '正在自动更新到最新版本...' : 'กำลังอัปเดตเวอร์ชันใหม่อัตโนมัติ...');
+            const bar = document.createElement('div');
+            bar.id = 'ocaPwaUpdateBanner';
+            bar.className = 'oca-pwa-update-banner';
+            bar.innerHTML = `<span>${msg}</span>`;
+            document.body.appendChild(bar);
+          }
+          setTimeout(() => {
+            try { waitingWorker.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+          }, 600);
+        };
+        if (!isUserBusyInForm()) {
+          activateNow();
+          return;
+        }
+        window._ocaDeferredAutoReload = true;
+        if (!document.getElementById('ocaPwaUpdateBanner')) {
+          const lang = String(window._currentSystemLang || 'th').toLowerCase();
+          const msg = lang === 'en' ? 'Update ready — will auto-refresh when idle' : (lang === 'zh' ? '新版本已就绪 — 空闲时将自动更新' : 'มีเวอร์ชันใหม่ — จะอัปเดตอัตโนมัติเมื่อทำรายการเสร็จ');
+          const bar = document.createElement('div');
+          bar.id = 'ocaPwaUpdateBanner';
+          bar.className = 'oca-pwa-update-banner';
+          bar.innerHTML = `<span>${msg}</span>`;
+          document.body.appendChild(bar);
+        }
+        const deferTimer = setInterval(() => {
+          if (!window._ocaDeferredAutoReload) { clearInterval(deferTimer); return; }
+          if (!isUserBusyInForm()) {
+            clearInterval(deferTimer);
+            activateNow();
+          }
+        }, 3000);
       }
       function syncOcaOfflineBar() {
         const isOff = (typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -87370,7 +87400,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (422):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (423):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
