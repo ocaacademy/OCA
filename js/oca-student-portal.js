@@ -57,6 +57,8 @@
   let _notices = [];
   let _isCardFlipped = false;
   let _isApplyingI18n = false;
+  let _isSubmittingEnrollment = false;
+  let _isRegisteringStudent = false;
   let _thaiAddrIndex = null;
   let _lecturerMap = null;
   let _termInfo = null;
@@ -1572,6 +1574,7 @@
 
   async function handleRegister(ev) {
     ev.preventDefault();
+    if (_isRegisteringStudent) return;
     const errEl = document.getElementById('lblRegErr');
     const btn = document.getElementById('btnRegSubmit');
     if (errEl) errEl.classList.add('st-hidden');
@@ -1588,6 +1591,7 @@
       return;
     }
 
+    _isRegisteringStudent = true;
     if (btn) btn.disabled = true;
     try {
       const { yearBE, term } = await resolveActiveYearTerm();
@@ -1757,6 +1761,7 @@
         errEl.classList.remove('st-hidden');
       }
     } finally {
+      _isRegisteringStudent = false;
       if (btn) btn.disabled = false;
     }
   }
@@ -2550,6 +2555,7 @@
   }
 
   async function submitEnrollment() {
+    if (_isSubmittingEnrollment) return;
     const items = _checkoutItems.length ? _checkoutItems : (_checkoutCourse ? [_checkoutCourse] : []);
     if (!_sb || !_student || !items.length) return;
     if (!isEnrollmentWindowOpen()) { showToast(t('errEnrollClosed')); return; }
@@ -2558,12 +2564,13 @@
     const file = fileInput && fileInput.files && fileInput.files[0];
     const fileErr = validateImageFile(file);
     if (fileErr) { showToast(fileErr); return; }
-    if (!(await verifyImageMagicBytes(file))) { showToast(t('errMagicBytes')); return; }
 
+    _isSubmittingEnrollment = true;
     const btn = document.getElementById('btnSubmitCheckout');
     if (btn) btn.disabled = true;
 
     try {
+      if (!(await verifyImageMagicBytes(file))) { showToast(t('errMagicBytes')); return; }
       if (global.OcaSlipGuard && typeof global.OcaSlipGuard.verifySlipBeforeUpload === 'function') {
         const gRes = await global.OcaSlipGuard.verifySlipBeforeUpload(file, _sb);
         if (gRes && gRes.blocked) throw new Error(gRes.reason || t('errDupSlip'));
@@ -2681,6 +2688,7 @@
     } catch (err) {
       showToast(`${t('slipSubmitFail')} ${err.message || err}`);
     } finally {
+      _isSubmittingEnrollment = false;
       if (btn) btn.disabled = false;
     }
   }
