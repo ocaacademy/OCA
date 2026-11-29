@@ -1652,31 +1652,39 @@
       let insRows = null;
       let insertPayload = null;
       for (let attempt = 0; attempt < 3; attempt++) {
+        const minSid = prefixCode + '0000';
+        const maxSid = prefixCode + '9999';
+        const { data: latestRows, error: latErr } = await _sb
+          .from('students')
+          .select('student_id')
+          .gte('student_id', minSid)
+          .lte('student_id', maxSid)
+          .order('student_id', { ascending: false })
+          .limit(1);
+        if (latErr) throw latErr;
+        let realMaxSeq = 0;
+        if (Array.isArray(latestRows) && latestRows[0] && latestRows[0].student_id) {
+          const tail = Number(String(latestRows[0].student_id).slice(prefixCode.length));
+          if (Number.isFinite(tail) && tail >= 1) realMaxSeq = tail;
+        }
         let candidateSid = '';
         if (attempt === 0) {
           try {
-            const { data: rpcSid, error: rpcSidErr } = await _sb.rpc('next_oca_sequence_id', { p_prefix: prefixCode, p_min_start: 1 });
+            const { data: rpcSid, error: rpcSidErr } = await _sb.rpc('next_oca_sequence_id', { p_prefix: prefixCode, p_min_start: realMaxSeq + 1 });
             if (!rpcSidErr && rpcSid && /^\d{7}$/.test(String(rpcSid).trim())) {
-              candidateSid = String(rpcSid).trim();
+              const rpcTail = Number(String(rpcSid).trim().slice(prefixCode.length));
+              if (Number.isFinite(rpcTail) && rpcTail <= realMaxSeq + 50) {
+                candidateSid = String(rpcSid).trim();
+              } else {
+                console.warn('[handleRegSubmit] RPC sequence jump guarded:', rpcSid, 'realMaxSeq=', realMaxSeq);
+              }
             }
           } catch (_) {}
         }
         if (candidateSid) {
           newSid = candidateSid;
         } else {
-          const { data: latestRows, error: latErr } = await _sb
-            .from('students')
-            .select('student_id')
-            .like('student_id', prefixCode + '%')
-            .order('student_id', { ascending: false })
-            .limit(1);
-          if (latErr) throw latErr;
-          let nextSeq = 1;
-          if (Array.isArray(latestRows) && latestRows[0] && latestRows[0].student_id) {
-            const tail = Number(String(latestRows[0].student_id).slice(prefixCode.length));
-            if (Number.isFinite(tail) && tail >= 1) nextSeq = tail + 1;
-          }
-          newSid = prefixCode + String(nextSeq + attempt).padStart(4, '0');
+          newSid = prefixCode + String(realMaxSeq + 1 + attempt).padStart(4, '0');
         }
         insertPayload = {
           student_id: newSid,
