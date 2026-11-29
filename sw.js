@@ -1,4 +1,4 @@
-const CACHE_NAME = '412';
+const CACHE_NAME = '413';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -190,7 +190,7 @@ self.addEventListener('fetch', (event) => {
 
 // Background Web Push Notification (Android & iOS 16.4+ Home Screen PWA)
 self.addEventListener('push', (event) => {
-  let payload = { title: 'OCA Student', body: 'มีการอัปเดตใบเสร็จรับเงินของคุณ', url: './student.html?tab=finance' };
+  let payload = { title: 'OCA Student', body: 'มีการอัปเดตใบเสร็จรับเงินของคุณ', url: './student/?tab=finance' };
   try {
     if (event.data) {
       const parsed = event.data.json();
@@ -204,18 +204,18 @@ self.addEventListener('push', (event) => {
       body: payload.body,
       icon: './student-icon-192.png',
       badge: './student-favicon.png',
-      data: { url: payload.url || './student.html?tab=finance' }
+      data: { url: payload.url || './student/?tab=finance' }
     })
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification && event.notification.data && event.notification.data.url) || './student.html?tab=finance';
+  const targetUrl = (event.notification && event.notification.data && event.notification.data.url) || './student/?tab=finance';
   event.waitUntil(
     self.clients.matchAll({ includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if (client.url && client.url.includes('student.html') && 'focus' in client) {
+        if (client.url && client.url.includes('/student') && 'focus' in client) {
           return client.focus();
         }
       }
