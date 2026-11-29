@@ -1828,32 +1828,37 @@
     const openTermKey = `term_open_date_${tStr}`;
     const closeTermKey = `term_close_date_${tStr}`;
     const chunkPrefix = `cg_chunk_${yStr}_${tStr}_`;
+    const schedChunkPrefix = `sched_chunk_${yStr}_${tStr}_`;
 
     // 1. Authoritative Live DB Load (Staff Settings in fee_settings)
     if (_sb) {
       try {
         const [resDates, resChunks] = await Promise.all([
           _sb.from('fee_settings').select('key,name').in('key', [openYearKey, closeYearKey, openTermKey, closeTermKey]),
-          _sb.from('fee_settings').select('key,name').like('key', chunkPrefix + '%')
+          _sb.from('fee_settings').select('key,name').or(`key.like.${chunkPrefix}%,key.like.${schedChunkPrefix}%`)
         ]);
         const dateMap = {};
         if (!resDates.error && Array.isArray(resDates.data)) {
           resDates.data.forEach(r => { if (r && r.key && r.name) dateMap[r.key] = String(r.name).trim(); });
         }
-        let cgMap = null;
-        if (!resChunks.error && Array.isArray(resChunks.data) && resChunks.data.length > 0) {
-          const sorted = resChunks.data.slice().sort((a, b) => {
+        const reassembleChunks = (prefix) => {
+          if (resChunks.error || !Array.isArray(resChunks.data)) return null;
+          const rows = resChunks.data.filter(r => r && String(r.key || '').startsWith(prefix));
+          if (!rows.length) return null;
+          const sorted = rows.slice().sort((a, b) => {
             const na = parseInt(String(a.key).split('_').pop(), 10) || 0;
             const nb = parseInt(String(b.key).split('_').pop(), 10) || 0;
             return na - nb;
           });
-          const rawJson = sorted.map(r => r.name || '').join('');
-          try { cgMap = JSON.parse(rawJson); } catch (_) { cgMap = null; }
-        }
+          try { return JSON.parse(sorted.map(r => r.name || '').join('')); } catch (_) { return null; }
+        };
+        const cgMap = reassembleChunks(chunkPrefix);
+        const schedMap = reassembleChunks(schedChunkPrefix);
         _dbTermMeta = {
           dateFrom: dateMap[openYearKey] || dateMap[openTermKey] || '',
           dateTo: dateMap[closeYearKey] || dateMap[closeTermKey] || '',
           courseGroupMap: cgMap,
+          scheduleCoursesMap: schedMap,
           termKey: `${yStr}_${tStr}`
         };
       } catch (_) {}
@@ -1922,7 +1927,7 @@
   async function loadStudentAppData() {
     if (!_sb || !_student) return;
     const sid = String(_student.student_id || '').trim();
-    const [resSt, resC, resSc, resRc, resPend, resNotif, resFees, resLocks, resCourseDisc, resAud] = await Promise.all([
+    const [resSt, resC, resSc, resRc, resPend, resNotif, resFees, resLocks, resCourseDisc, resAud, resExams] = await Promise.all([
       _sb.from('students').select('*').eq('student_id', sid).maybeSingle(),
       _sb.from('courses').select('*').eq('is_active', true).order('code', { ascending: true }),
       _sb.from('schedules').select('*').eq('is_active', true).order('id', { ascending: true }),
@@ -1934,7 +1939,8 @@
       ]),
       _sb.from('fee_settings').select('key,amount,mode').like('key', 'kiosk_cat_lock:%'),
       _sb.from('fee_settings').select('key,amount,mode,start_date,end_date').like('key', 'course_disc_%'),
-      _sb.from('fee_settings').select('key,name,amount,mode').like('key', 'course_audience_%')
+      _sb.from('fee_settings').select('key,name,amount,mode').like('key', 'course_audience_%'),
+      _sb.from('fee_settings').select('key,name,amount,mode,start_date,end_date').like('key', 'exam_%')
     ]);
 
     if (!resSt.error && !resSt.data) {
@@ -1970,12 +1976,66 @@
     if (Array.isArray(resAud.data)) {
       resAud.data.forEach((r) => { if (r && r.key) _courseAudiences[r.key] = r.name || ''; });
     }
+    const mapLockKeyToStudentCat = (rawKey) => {
+      const k = String(rawKey || '').trim().toLowerCase();
+      if (!k) return '';
+      if (k === 'textbooks' || k.includes('ตำรา') || k.includes('book')) return 'BOOKS';
+      if (k === 'exam' || k.includes('สอบวัดความรู้') || k === 'สอบ') return 'EXAM';
+      if (k.includes('เด็ก') || k === 'kids') return 'KIDS';
+      if (k.includes('ขั้นต้น') || k === 'beg' || k === 'beginner') return 'BEG';
+      if (k.includes('ขั้นกลาง') || k === 'int' || k === 'intermediate') return 'INT';
+      if (k.includes('ขั้นสูง') || k === 'adv' || k === 'advanced') return 'ADV';
+      if (k.includes('สนทนา') || k === 'convo' || k === 'conversation') return 'CONVO';
+      if (k.includes('hsk')) return 'HSK';
+      if (k.includes('ศิลป') || k === 'art') return 'ART';
+      if (k.includes('ดนตรี') || k === 'music') return 'MUSIC';
+      return k.toUpperCase();
+    };
     _lockedCategories = new Set();
     if (Array.isArray(resLocks.data)) {
       resLocks.data.forEach((r) => {
-        if (r && r.key && (Number(r.amount) === 1 || String(r.mode || '').toUpperCase() === 'LOCKED')) {
-          _lockedCategories.add(r.key.replace('kiosk_cat_lock:', '').toUpperCase());
+        if (r && r.key && (Number(r.amount) === 1 || String(r.mode || '').toLowerCase() === 'locked')) {
+          const mappedCat = mapLockKeyToStudentCat(r.key.replace('kiosk_cat_lock:', ''));
+          if (mappedCat) _lockedCategories.add(mappedCat);
         }
+      });
+    }
+    if (resExams && Array.isArray(resExams.data) && resExams.data.length > 0) {
+      const examMetaMap = {};
+      resExams.data.forEach((r) => {
+        if (r && r.key && r.key.startsWith('exam_meta:')) {
+          examMetaMap[r.key.replace('exam_meta:', '')] = String(r.name || '').trim();
+        }
+      });
+      const existingCodes = new Set(_courses.map(c => String(c.code || '').toUpperCase()));
+      resExams.data.forEach((r) => {
+        if (!r || !r.key || !r.key.startsWith('exam_cfg:')) return;
+        if (String(r.mode || '').toLowerCase() === 'disabled') return;
+        const suffix = r.key.replace('exam_cfg:', '').trim();
+        const parts = String(r.name || '').split('|').map(x => x.trim());
+        const grp = parts[0] || 'สอบวัดระดับภาษาจีน';
+        const lvl = parts[1] || suffix;
+        const fmt = parts[2] || '';
+        const examTime = parts[3] || '';
+        const examRoom = parts[4] || '';
+        const examCode = ('EXAM-' + suffix).toUpperCase();
+        if (existingCodes.has(examCode)) return;
+        const title = [grp, lvl, fmt].filter(Boolean).join(' • ') + (r.start_date ? ` (${r.start_date})` : '');
+        _courses.push({
+          id: 'EXAM_' + suffix,
+          code: examCode,
+          name: title,
+          price: Number(r.amount || 0),
+          level: 'EXAM',
+          _isExamItem: true,
+          _examMeta: {
+            examDate: r.start_date || '',
+            admitCardDate: r.end_date || '',
+            time: examTime,
+            room: examRoom,
+            note: examMetaMap[suffix] || ''
+          }
+        });
       });
     }
     if (_feeRules.idle_timeout_minutes && Number(_feeRules.idle_timeout_minutes.amount) >= 5) {
@@ -2058,6 +2118,11 @@
       en: { ALL: 'All Courses', LEARNED: 'Completed', BOOKS: 'Textbooks', EXAM: 'Proficiency Exam', KIDS: 'Kids', BEG: 'Beginner', INT: 'Intermediate', ADV: 'Advanced', CONVO: 'Conversation', HSK: 'HSK Prep', ART: 'Chinese Art', MUSIC: 'Chinese Music', OTHER: 'Other Courses' },
       zh: { ALL: '全部课程', LEARNED: '已学课程', BOOKS: '购买教材', EXAM: '汉语水平测试', KIDS: '少儿汉语', BEG: '初级课程', INT: '中级课程', ADV: '高级课程', CONVO: '口语会话', HSK: 'HSK 辅导', ART: '书画艺术', MUSIC: '中国民乐', OTHER: '综合课程' }
     };
+    const shortLabels = {
+      th: { ALL: 'ทั้งหมด', LEARNED: 'เรียนแล้ว', BOOKS: 'ตำรา', EXAM: 'สอบวัดผล', KIDS: 'เด็ก', BEG: 'ขั้นต้น', INT: 'ขั้นกลาง', ADV: 'ขั้นสูง', CONVO: 'สนทนา', HSK: 'ติว HSK', ART: 'ศิลป์', MUSIC: 'ดนตรี', OTHER: 'อื่นๆ' },
+      en: { ALL: 'All', LEARNED: 'Done', BOOKS: 'Books', EXAM: 'Exam', KIDS: 'Kids', BEG: 'Beginner', INT: 'Interm.', ADV: 'Adv.', CONVO: 'Convo', HSK: 'HSK', ART: 'Art', MUSIC: 'Music', OTHER: 'Other' },
+      zh: { ALL: '全部', LEARNED: '已学', BOOKS: '教材', EXAM: '考试', KIDS: '少儿', BEG: '初级', INT: '中级', ADV: '高级', CONVO: '会话', HSK: 'HSK', ART: '书画', MUSIC: '民乐', OTHER: '其他' }
+    };
     const icons = {
       ALL: 'fa-layer-group', LEARNED: 'fa-circle-check', BOOKS: 'fa-book', EXAM: 'fa-file-signature',
       KIDS: 'fa-child-reaching', BEG: 'fa-seedling', INT: 'fa-user-graduate', ADV: 'fa-graduation-cap',
@@ -2069,11 +2134,12 @@
       CONVO: '#0891B2', HSK: '#DC2626', ART: '#DB2777', MUSIC: '#7C3AED', OTHER: '#475569'
     };
     const l = labels[_currentLang] || labels.th;
+    const sl = shortLabels[_currentLang] || shortLabels.th;
     const ids = ['ALL', 'LEARNED', 'BOOKS', 'EXAM', 'KIDS', 'BEG', 'INT', 'ADV', 'CONVO', 'HSK', 'ART', 'MUSIC', 'OTHER'];
     box.innerHTML = ids.map(id => {
       const isLocked = _lockedCategories.has(id);
       return `<button type="button" class="st-cat-btn ${_activeCat === id ? 'active' : ''}" onclick="OcaStudentPortal.selectCategory('${id}')">` +
-      `<span style="display:inline-flex;align-items:center;gap:7px;"><span class="oca-cat-dot" style="background:${_activeCat === id ? '#FDE68A' : (dotColors[id] || '#047857')};"></span><i class="fa-solid ${isLocked ? 'fa-lock' : icons[id]}"></i><span>${esc(l[id])}</span></span>` +
+      `<span style="display:inline-flex;align-items:center;gap:7px;"><span class="oca-cat-dot" style="background:${_activeCat === id ? '#FDE68A' : (dotColors[id] || '#047857')};"></span><i class="fa-solid ${isLocked ? 'fa-lock' : icons[id]}"></i><span class="oca-cat-lbl-full">${esc(l[id])}</span><span class="oca-cat-lbl-short">${esc(sl[id] || l[id])}</span></span>` +
       `<span style="font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:${_activeCat === id ? 'rgba(255,255,255,0.2)' : '#F1F5F9'};color:${_activeCat === id ? '#FFFFFF' : '#475569'};">${counts[id] || 0}</span>` +
       `</button>`;
     }).join('');
@@ -2247,7 +2313,19 @@
     }
     const selSched = document.getElementById('selCheckoutSched');
     if (selSched) {
-      selSched.innerHTML = _schedules.map(s => `<option value="${esc(s.name + ' ' + (s.day_time || ''))}">${esc(s.name)} (${esc(s.day_time || '')})</option>`).join('');
+      let schedList = _schedules;
+      const schedMap = _dbTermMeta && _dbTermMeta.scheduleCoursesMap;
+      if (schedMap && Object.keys(schedMap).length > 0) {
+        const itemCodes = items.map(x => String(x.code || '').toUpperCase().trim()).filter(Boolean);
+        const matched = _schedules.filter(s => {
+          const list = schedMap[s.name] || schedMap[String(s.id)] || [];
+          if (!Array.isArray(list) || !list.length) return false;
+          const upSet = new Set(list.map(c => String(c || '').toUpperCase().trim()));
+          return itemCodes.some(code => upSet.has(code));
+        });
+        if (matched.length > 0) schedList = matched;
+      }
+      selSched.innerHTML = schedList.map(s => `<option value="${esc(s.name + ' ' + (s.day_time || ''))}">${esc(s.name)} (${esc(s.day_time || '')})</option>`).join('');
     }
     const selDeliv = document.getElementById('selCheckoutDelivery');
     if (selDeliv && selDeliv.options[1]) {
@@ -2690,6 +2768,15 @@
     return isIos && !isStandalone;
   }
 
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+    return outputArray;
+  }
+
   async function enableNotifications() {
     if (isIosNonStandalone()) { openNotifModal(); return; }
     if (!('Notification' in global)) { showToast(t('notifUnsupported')); return; }
@@ -2708,15 +2795,30 @@
         if (reg && reg.pushManager && _sb && _student) {
           const { data: vapidRow, error: vErr } = await _sb.from('fee_settings').select('name').eq('key', 'student_vapid_public_key').maybeSingle();
           if (!vErr && vapidRow && vapidRow.name) {
-            const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidRow.name.trim() });
-            const { error: subErr } = await _sb.from('fee_settings').upsert([{
-              key: 'student_push_sub:' + _student.student_id,
-              name: JSON.stringify(sub).slice(0, 90),
-              amount: 1,
+            const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidRow.name.trim()) });
+            const jsonStr = JSON.stringify(sub);
+            const sid = String(_student.student_id || '').trim();
+            const chunks = [];
+            for (let i = 0; i < jsonStr.length; i += 85) chunks.push(jsonStr.slice(i, i + 85));
+            const nowIso = new Date().toISOString();
+            const upsertRows = chunks.map((chunk, idx) => ({
+              key: `student_push_sub:${sid}:${idx}`,
+              name: chunk,
+              amount: chunks.length,
               mode: 'PUSH_ACTIVE',
-              updated_at: new Date().toISOString()
-            }], { onConflict: 'key' });
+              updated_at: nowIso
+            }));
+            const { error: subErr } = await _sb.from('fee_settings').upsert(upsertRows, { onConflict: 'key' });
             if (subErr) console.warn('[push_sub]', subErr.message || subErr);
+            const { data: oldRows, error: oldErr } = await _sb.from('fee_settings').select('key').like('key', `student_push_sub:${sid}%`);
+            if (!oldErr && Array.isArray(oldRows)) {
+              const keep = new Set(upsertRows.map(r => r.key));
+              const stale = oldRows.map(r => r.key).filter(k => !keep.has(k));
+              if (stale.length) {
+                const { error: delErr } = await _sb.from('fee_settings').delete().in('key', stale);
+                if (delErr) console.warn('[push_sub cleanup]', delErr.message || delErr);
+              }
+            }
           }
         }
       } catch (_) {}
