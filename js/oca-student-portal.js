@@ -1959,13 +1959,25 @@
     } catch (_) {}
   }
 
+  function getBangkokTodayIso() {
+    try {
+      const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      if (/^\d{4}-\d{2}-\d{2}$/.test(fmt)) return fmt;
+    } catch (_) {}
+    return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+  }
+
+  function isStudentShippingDelivery(deliveryMethod) {
+    const dm = String(deliveryMethod || '').trim();
+    return ['ส่งตำรา', 'ส่งไปรษณีย์', 'ส่งไปตามที่อยู่', 'จัดส่งตามที่อยู่', 'จัดส่งพัสดุ', 'ส่งพัสดุ', 'จัดส่ง'].includes(dm);
+  }
+
   function isFeeRuleActive(row) {
     if (!row || Number(row.amount || 0) <= 0) return false;
     const mode = String(row.mode || 'ALWAYS').toUpperCase();
     if (mode === 'OFF' || mode === 'DISABLED') return false;
     if (mode === 'PERIOD' || mode === 'DATERANGE' || mode === 'DATE_RANGE' || mode === 'RANGE') {
-      const now = new Date();
-      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const today = getBangkokTodayIso();
       const sDate = row.start_date ? String(row.start_date).split('T')[0] : '';
       const eDate = row.end_date ? String(row.end_date).split('T')[0] : '';
       if (sDate && today < sDate) return false;
@@ -1977,26 +1989,38 @@
   function computeCheckoutBreakdown(itemsOrCourse, deliveryMethod) {
     const items = Array.isArray(itemsOrCourse) ? itemsOrCourse : (itemsOrCourse ? [itemsOrCourse] : []);
     const base = items.reduce((acc, c) => acc + Number((c && c.price) || 0), 0);
+    const isExamOnly = items.length > 0 && items.every((c) => detectCategory(c) === 'EXAM');
     const isNewStudent = _receipts.length === 0;
-    const regFee = isNewStudent && isFeeRuleActive(_feeRules.regFee) ? Number(_feeRules.regFee.amount) : 0;
-    const otherFee = isFeeRuleActive(_feeRules.otherRegFee) ? Number(_feeRules.otherRegFee.amount) : 0;
+    const regFee = (!isExamOnly && isNewStudent && isFeeRuleActive(_feeRules.regFee)) ? Number(_feeRules.regFee.amount) : 0;
+    const otherFee = (!isExamOnly && isFeeRuleActive(_feeRules.otherRegFee)) ? Number(_feeRules.otherRegFee.amount) : 0;
     const hasKids = items.some((c) => detectCategory(c) === 'KIDS');
-    const lateRule = (hasKids && _feeRules.lateRegPenaltyKids) ? _feeRules.lateRegPenaltyKids : _feeRules.lateRegPenalty;
-    const latePenalty = isFeeRuleActive(lateRule) ? Number(lateRule.amount) : 0;
-    const shipping = deliveryMethod === 'ส่งตำรา'
+    const lateRule = (hasKids && Object.prototype.hasOwnProperty.call(_feeRules, 'lateRegPenaltyKids'))
+      ? _feeRules.lateRegPenaltyKids
+      : _feeRules.lateRegPenalty;
+    const latePenalty = (!isExamOnly && isFeeRuleActive(lateRule)) ? Number(lateRule.amount) : 0;
+    const shipping = (!isExamOnly && isStudentShippingDelivery(deliveryMethod))
       ? (isFeeRuleActive(_feeRules.shippingFee) ? Number(_feeRules.shippingFee.amount) : _shippingFee)
       : 0;
-    const kidsRow = _feeRules.discountKids || _feeRules.discount_kids;
+    const kidsRow = _feeRules.disc_rule_kids || _feeRules.discountKids || _feeRules.discount_kids;
+    const artRow = _feeRules.disc_rule_art;
+    const musicRow = _feeRules.disc_rule_music;
+    const adultRuleRow = _feeRules.disc_rule_adult5 || _feeRules.discountNormal;
+    const hasArt = items.some((c) => detectCategory(c) === 'ART');
+    const hasMusic = items.some((c) => detectCategory(c) === 'MUSIC');
     const customCourseDisc = items.reduce((acc, c) => {
       const cd = _courseDiscounts['course_disc_' + c.id] || _courseDiscounts['course_disc_' + c.code];
       return acc + (cd && isFeeRuleActive(cd) ? Number(cd.amount) : 0);
     }, 0);
-    const baseDisc = customCourseDisc > 0
-      ? customCourseDisc
-      : (hasKids && isFeeRuleActive(kidsRow)
-        ? Number(kidsRow.amount)
-        : (isFeeRuleActive(_feeRules.discountNormal) ? Number(_feeRules.discountNormal.amount) : 0));
-    const otherDisc = isFeeRuleActive(_feeRules.discountOther) ? Number(_feeRules.discountOther.amount) : 0;
+    let baseDisc = 0;
+    if (customCourseDisc > 0) {
+      baseDisc = customCourseDisc;
+    } else if (!isExamOnly) {
+      if (hasKids && isFeeRuleActive(kidsRow)) baseDisc = Number(kidsRow.amount);
+      else if (hasArt && isFeeRuleActive(artRow)) baseDisc = Number(artRow.amount);
+      else if (hasMusic && isFeeRuleActive(musicRow)) baseDisc = Number(musicRow.amount);
+      else if (isFeeRuleActive(adultRuleRow)) baseDisc = Number(adultRuleRow.amount);
+    }
+    const otherDisc = (!isExamOnly && isFeeRuleActive(_feeRules.discountOther)) ? Number(_feeRules.discountOther.amount) : 0;
     const discount = baseDisc + otherDisc;
     const total = Math.max(0, base + regFee + otherFee + latePenalty + shipping - discount);
     return { base, regFee, otherFee, latePenalty, shipping, discount, total };
@@ -2020,6 +2044,7 @@
       `key.in.(${staticKeys.join(',')})`,
       'key.like.kiosk_cat_lock:%',
       'key.like.course_disc_%',
+      'key.like.disc_rule_%',
       'key.like.course_audience_%',
       'key.like.exam_%'
     ].join(',');
@@ -2388,11 +2413,28 @@
   function isEnrollmentWindowOpen() {
     if (!_enrollWindow) return true;
     const mode = String(_enrollWindow.mode || '').toUpperCase();
-    if (mode === 'OFF' || mode === 'CLOSED') return false;
-    if (mode === 'RANGE' || mode === 'DATE_RANGE') {
-      const nowIso = todayLocalIso();
-      if (_enrollWindow.start_date && nowIso < String(_enrollWindow.start_date)) return false;
-      if (_enrollWindow.end_date && nowIso > String(_enrollWindow.end_date)) return false;
+    if (mode === 'OFF' || mode === 'CLOSED' || mode === 'DISABLED') return false;
+    if (mode === 'RANGE' || mode === 'DATE_RANGE' || mode === 'DATERANGE' || mode === 'PERIOD' || mode === 'SCHEDULED') {
+      const nowMs = Date.now();
+      const todayBkk = getBangkokTodayIso();
+      const sRaw = _enrollWindow.start_date ? String(_enrollWindow.start_date).trim() : '';
+      const eRaw = _enrollWindow.end_date ? String(_enrollWindow.end_date).trim() : '';
+      if (sRaw) {
+        if (sRaw.includes('T') || sRaw.includes(' ')) {
+          const sMs = Date.parse(sRaw);
+          if (!isNaN(sMs) && nowMs < sMs) return false;
+        } else if (todayBkk < sRaw) {
+          return false;
+        }
+      }
+      if (eRaw) {
+        if (eRaw.includes('T') || eRaw.includes(' ')) {
+          const eMs = Date.parse(eRaw);
+          if (!isNaN(eMs) && nowMs > eMs) return false;
+        } else if (todayBkk > eRaw) {
+          return false;
+        }
+      }
     }
     return true;
   }
