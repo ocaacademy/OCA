@@ -82,6 +82,25 @@
     if (key) _receiptEmailCooldownMap.set(key, Date.now());
   }
 
+  function isEmailQuotaExhausted() {
+    try {
+      const liveInfo = global._lastBrevoQuotaInfo;
+      if (liveInfo && liveInfo.available !== false) {
+        const rem = Number(liveInfo.credits ?? liveInfo.remaining ?? liveInfo.emailCredits);
+        if (Number.isFinite(rem) && rem <= 0) return true;
+      }
+      const cachedRaw = global.localStorage ? global.localStorage.getItem('oca_brevo_quota_cache') : '';
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw);
+        if (parsed && parsed.available !== false) {
+          const rem = Number(parsed.credits ?? parsed.remaining ?? parsed.emailCredits);
+          if (Number.isFinite(rem) && rem <= 0) return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function getEmailConfigSync() {
     return { ..._cachedEmailConfig };
   }
@@ -231,6 +250,23 @@
   </div>
 </body></html>`;
 
+    let inAppNotified = false;
+    if (global.OcaStudentNotify && typeof global.OcaStudentNotify.notifySlipRejected === 'function') {
+      try {
+        inAppNotified = await global.OcaStudentNotify.notifySlipRejected(studentId, reason, course);
+      } catch (_) {}
+    }
+
+    if (isEmailQuotaExhausted()) {
+      return {
+        success: true,
+        inAppOnly: true,
+        inAppNotified,
+        channel: 'system',
+        message: 'โควตาอีเมลหมด — แจ้งเตือนนักศึกษาผ่านระบบแอปเรียบร้อยแล้ว'
+      };
+    }
+
     let sent = false;
     let errMsg = '';
     try {
@@ -255,6 +291,16 @@
     }
 
     if (!sent) {
+      const isQuotaErr = /quota|credit|limit|402|exceeded/i.test(String(errMsg || ''));
+      if (isQuotaErr && inAppNotified) {
+        return {
+          success: true,
+          inAppOnly: true,
+          inAppNotified: true,
+          channel: 'system',
+          message: 'โควตาอีเมลหมด — แจ้งเตือนนักศึกษาผ่านระบบแอปเรียบร้อยแล้ว'
+        };
+      }
       await enqueueFailedEmail({
         kind: 'slip_rejection',
         receiptNo: '',
@@ -1004,6 +1050,7 @@
     retryFailedEmail,
     retryAllFailedEmails,
     sendSlipRejectionEmail,
+    isEmailQuotaExhausted,
     sendTestEmailFromSettings,
     loadIdleTimeoutMinutes,
     saveIdleTimeoutMinutes,
