@@ -1,4 +1,4 @@
-const CACHE_NAME = '404';
+const CACHE_NAME = '405';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
