@@ -1,4 +1,4 @@
-const CACHE_NAME = '418';
+const CACHE_NAME = '419';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -19,6 +19,7 @@ const ASSETS_TO_CACHE = [
   './js/oca-offline-queue.js',
   './js/oca-rls-guard.js',
   './js/oca-backup-ops.js',
+  './js/oca-i18n-inner.js',
   'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js',
   'https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js',
   './icon-192.png',
