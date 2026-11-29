@@ -67,7 +67,34 @@
     }
   }
 
+  async function notifyNoticePublished(sb, title, body) {
+    try {
+      if (!sb) return false;
+      const { data: pushFlag, error: flagErr } = await sb
+        .from('fee_settings')
+        .select('amount')
+        .eq('key', 'student_push_enabled')
+        .maybeSingle();
+      if (!flagErr && pushFlag && Number(pushFlag.amount) === 1 && sb.functions && typeof sb.functions.invoke === 'function') {
+        const { error: fnErr } = await sb.functions.invoke('send-student-push', {
+          body: {
+            studentId: 'ALL',
+            title: String(title || 'ประกาศใหม่จากสถาบัน OCA').slice(0, 100),
+            body: String(body || 'กรุณาเปิดแอปนักศึกษาเพื่อดูรายละเอียด').slice(0, 180),
+            url: './index.html?tab=home'
+          }
+        });
+        if (fnErr) console.warn('[OcaStudentNotify] Notice push warning:', fnErr.message || fnErr);
+      }
+      return true;
+    } catch (err) {
+      console.warn('[OcaStudentNotify.notifyNoticePublished] warning:', err);
+      return false;
+    }
+  }
+
   global.OcaStudentNotify = {
-    notifyReceiptIssued
+    notifyReceiptIssued,
+    notifyNoticePublished
   };
 })(window);
