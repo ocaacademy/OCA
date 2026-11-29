@@ -2199,8 +2199,8 @@
             <div data-i18n-locked="true" class="oca-course-title">${esc(c.name)}</div>
             <div class="oca-course-foot" style="gap:6px;flex-wrap:wrap;">
               <div style="display:flex;gap:6px;align-items:center;">
-                <button type="button" class="${inCart ? 'st-btn-gold' : 'st-btn-info'}" style="padding:6px 10px;font-size:11.5px;border-radius:10px;" onclick="OcaStudentPortal.toggleCartItem('${esc(cKey)}')">
-                  <i class="fa-solid ${inCart ? 'fa-check' : 'fa-cart-plus'}"></i> ${esc(inCart ? t('btnInCart') : t('btnAddCart'))}
+                <button type="button" class="${inCart ? 'st-btn-gold' : 'st-btn-info'} oca-course-cart-btn" style="padding:6px 10px;font-size:11.5px;border-radius:10px;" onclick="OcaStudentPortal.toggleCartItem('${esc(cKey)}')" title="${esc(inCart ? t('btnInCart') : t('btnAddCart'))}">
+                  <i class="fa-solid ${inCart ? 'fa-check' : 'fa-cart-plus'}"></i><span class="oca-cart-btn-txt"> ${esc(inCart ? t('btnInCart') : t('btnAddCart'))}</span>
                 </button>
                 <button type="button" class="oca-course-enroll-btn" onclick="OcaStudentPortal.openCheckout('${esc(cKey)}')">${esc(t('enrollBtn'))}</button>
               </div>
