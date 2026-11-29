@@ -1761,6 +1761,8 @@
     if (mobName) mobName.textContent = fullName;
     if (mobSid) mobSid.textContent = _student.student_id;
     document.getElementById('lblAppStatus').textContent = _student.status || 'ACTIVE';
+    const mobStatus = document.getElementById('lblAppStatusMob');
+    if (mobStatus) mobStatus.textContent = _student.status || 'ACTIVE';
     document.getElementById('bannerLegacyDob')?.classList.toggle('st-hidden', !_needsDobSetup);
 
     document.getElementById('lblHomeCourse').textContent = _student.current_course || '-';
@@ -2646,7 +2648,25 @@
           } catch (_) {}
         }
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings' }, () => scheduleRealtimeRefresh(false))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings' }, async (payload) => {
+        scheduleRealtimeRefresh(false);
+        const ev = String(payload && payload.eventType || '').toUpperCase();
+        const row = payload && payload.new;
+        if (ev === 'INSERT' && row && String(row.key || '').startsWith('student_notice:') && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+          try {
+            const reg = await navigator.serviceWorker.ready;
+            if (reg && typeof reg.showNotification === 'function') {
+              await reg.showNotification('ประกาศใหม่จากสถาบัน OCA', {
+                body: row.name || 'มีประกาศใหม่จากสถาบัน',
+                icon: './student-icon-192.png',
+                badge: './student-favicon.png',
+                data: { url: './' },
+                vibrate: [150, 80, 150]
+              });
+            }
+          } catch (_) {}
+        }
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'courses' }, () => scheduleRealtimeRefresh(false))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'schedules' }, () => scheduleRealtimeRefresh(false))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'students', filter: 'student_id=eq.' + sid }, (payload) => {
