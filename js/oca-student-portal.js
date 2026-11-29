@@ -1652,19 +1652,32 @@
       let insRows = null;
       let insertPayload = null;
       for (let attempt = 0; attempt < 3; attempt++) {
-        const { data: latestRows, error: latErr } = await _sb
-          .from('students')
-          .select('student_id')
-          .like('student_id', prefixCode + '%')
-          .order('student_id', { ascending: false })
-          .limit(1);
-        if (latErr) throw latErr;
-        let nextSeq = 1;
-        if (Array.isArray(latestRows) && latestRows[0] && latestRows[0].student_id) {
-          const tail = Number(String(latestRows[0].student_id).slice(prefixCode.length));
-          if (Number.isFinite(tail) && tail >= 1) nextSeq = tail + 1;
+        let candidateSid = '';
+        if (attempt === 0) {
+          try {
+            const { data: rpcSid, error: rpcSidErr } = await _sb.rpc('next_oca_sequence_id', { p_prefix: prefixCode, p_min_start: 1 });
+            if (!rpcSidErr && rpcSid && /^\d{7}$/.test(String(rpcSid).trim())) {
+              candidateSid = String(rpcSid).trim();
+            }
+          } catch (_) {}
         }
-        newSid = prefixCode + String(nextSeq + attempt).padStart(4, '0');
+        if (candidateSid) {
+          newSid = candidateSid;
+        } else {
+          const { data: latestRows, error: latErr } = await _sb
+            .from('students')
+            .select('student_id')
+            .like('student_id', prefixCode + '%')
+            .order('student_id', { ascending: false })
+            .limit(1);
+          if (latErr) throw latErr;
+          let nextSeq = 1;
+          if (Array.isArray(latestRows) && latestRows[0] && latestRows[0].student_id) {
+            const tail = Number(String(latestRows[0].student_id).slice(prefixCode.length));
+            if (Number.isFinite(tail) && tail >= 1) nextSeq = tail + 1;
+          }
+          newSid = prefixCode + String(nextSeq + attempt).padStart(4, '0');
+        }
         insertPayload = {
           student_id: newSid,
           prefix,
@@ -2473,7 +2486,10 @@
       }
       const sid = String(_student.student_id).trim();
       const deliv = document.getElementById('selCheckoutDelivery')?.value || 'รับเอง';
-      const total = computeCheckoutBreakdown(items, deliv).total;
+      const selSchedVal = (document.getElementById('selCheckoutSchedule')?.value || '').trim();
+      const b = computeCheckoutBreakdown(items, deliv);
+      const total = b.total;
+      const { yearBE, term } = await resolveActiveYearTerm();
       const ext = (file.name.split('.').pop() || 'jpg').replace(/[^a-zA-Z0-9]/g, '');
       const path = `slips/student_slip_${sid}_${Date.now()}.${ext}`;
       const upOpts = { contentType: file.type || 'image/jpeg', upsert: true };
@@ -2486,13 +2502,88 @@
         storedPath = 'payment-slips/' + fbPath;
       }
 
-      const codesStr = items.map(c => c.code).join('+');
-      const summaryName = (`${codesStr} ${deliv}`).slice(0, 90);
-      const { error: pErr } = await _sb.from('fee_settings').upsert([
-        { key: 'pending_slip:' + sid, name: summaryName, amount: total, mode: 'PENDING', updated_at: new Date().toISOString() },
-        { key: 'pending_slip_url:' + sid, name: String(storedPath).slice(0, 90), amount: 1, mode: 'SLIP_URL', updated_at: new Date().toISOString() }
-      ], { onConflict: 'key' });
+      const firstItem = items[0] || {};
+      const codesStr = items.map(c => c.code || c.name).filter(Boolean).join('+');
+      const primaryCourse = String(firstItem.name || firstItem.code || codesStr).trim();
+      const summaryName = primaryCourse.slice(0, 90);
+      const decodedExt = decodeStudentExtNotes(_student.notes || '');
+      const extObj = (decodedExt && decodedExt.ext) ? decodedExt.ext : {};
+      const extraCoursesList = items.slice(1).filter(c => detectCategory(c) !== 'EXAM').map(c => ({
+        i: c.id || c.code || '',
+        c: c.code || c.id || '',
+        n: c.name || c.code || '',
+        q: 1,
+        p: Math.max(0, Number(c.price) || 0)
+      }));
+      const examItemsList = items.filter(c => detectCategory(c) === 'EXAM').map(ex => ({
+        i: ex.id || ex.code || '',
+        lv: ex.name || ex.code || '',
+        fm: ex.format || 'Paper',
+        q: 1,
+        p: Math.max(0, Number(ex.price) || 0),
+        ed: ex.examDate || '',
+        tm: ex.time || '',
+        rm: ex.room || '',
+        ac: ex.admitCardDate || ''
+      }));
+      const extraMeta = {
+        fn: formatStudentDisplayName(_student),
+        ph: String(_student.phone_number || '').trim(),
+        em: String(_student.email || '').trim(),
+        li: String(_student.line_id || '').trim(),
+        c: primaryCourse,
+        s: selSchedVal,
+        y: yearBE,
+        t: term,
+        dm: deliv,
+        lm: 'Onsite',
+        md: _receipts.length > 0 ? 'returning' : 'new',
+        bf: b.base,
+        rf: b.regFee,
+        ob: b.otherFee,
+        da: b.discount,
+        lp: b.latePenalty,
+        sf: b.shipping
+      };
+      if (extraCoursesList.length > 0) extraMeta.ec = extraCoursesList;
+      if (examItemsList.length > 0) {
+        extraMeta.ee = examItemsList;
+        if (items.every(c => detectCategory(c) === 'EXAM')) extraMeta.eo = 1;
+      }
+      if (extObj.company_name) {
+        extraMeta.cn = String(extObj.company_name).trim();
+        if (extObj.company_branch) extraMeta.cb = String(extObj.company_branch).trim();
+        if (extObj.company_tax_id) extraMeta.ct = String(extObj.company_tax_id).trim();
+        if (extObj.company_address) extraMeta.ca = String(extObj.company_address).trim();
+      }
+      const { error: delChunkErr } = await _sb.from('fee_settings').delete().like('key', 'pending_slip_c%:' + sid);
+      if (delChunkErr) console.warn('[submitEnrollment] stale chunk cleanup warning:', delChunkErr.message || delChunkErr);
+      const nowIso = new Date().toISOString();
+      const slipUpsertRows = [
+        { key: 'pending_slip:' + sid, name: summaryName, amount: total, mode: 'PENDING', updated_at: nowIso },
+        { key: 'pending_slip_url:' + sid, name: String(storedPath).slice(0, 90), amount: 1, mode: 'SLIP_URL', updated_at: nowIso }
+      ];
+      const metaJson = JSON.stringify(extraMeta);
+      for (let idx = 0, pos = 0; pos < metaJson.length; idx++, pos += 85) {
+        slipUpsertRows.push({
+          key: `pending_slip_c${idx}:${sid}`,
+          name: metaJson.slice(pos, pos + 85),
+          amount: idx,
+          mode: 'SLIP_CHUNK',
+          updated_at: nowIso
+        });
+      }
+      const { error: pErr } = await _sb.from('fee_settings').upsert(slipUpsertRows, { onConflict: 'key' });
       if (pErr) throw pErr;
+      if (String(_student.status || '').trim().toUpperCase() === 'SLIP_REJECTED') {
+        const { error: rstErr } = await _sb.from('students').update({ status: 'PENDING_PAYMENT_VERIFICATION' }).eq('student_id', sid);
+        if (rstErr) {
+          console.warn('[submitEnrollment] reset SLIP_REJECTED status warning:', rstErr.message || rstErr);
+        } else {
+          _student.status = 'PENDING_PAYMENT_VERIFICATION';
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: _needsDobSetup }));
+        }
+      }
 
       if (items.length > 1 || _cart.some(x => String(x.id || x.code) === String(items[0].id || items[0].code))) {
         _cart = [];
