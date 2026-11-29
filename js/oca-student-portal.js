@@ -1084,12 +1084,24 @@
         if (ev && ev.buttons > 0) return;
         scheduleHideHoverPopover();
       });
+      global.addEventListener('resize', hideHoverPopoverNow, { passive: true });
+      global.addEventListener('scroll', hideHoverPopoverNow, { passive: true });
     }
     return pop;
   }
 
+  function hideHoverPopoverNow() {
+    if (_hoverHideTimer) { clearTimeout(_hoverHideTimer); _hoverHideTimer = null; }
+    const pop = document.getElementById('ocaStudentHoverPopover');
+    if (pop) pop.classList.add('st-hidden');
+  }
+
   function showHoverPopover(triggerEl, html) {
     if (!triggerEl || !html) return;
+    if (global.innerWidth < 900 || (global.matchMedia && global.matchMedia('(hover: none)').matches)) {
+      hideHoverPopoverNow();
+      return;
+    }
     if (_hoverHideTimer) { clearTimeout(_hoverHideTimer); _hoverHideTimer = null; }
     const pop = getPopoverEl();
     if (!pop) return;
@@ -1107,10 +1119,7 @@
 
   function scheduleHideHoverPopover() {
     if (_hoverHideTimer) clearTimeout(_hoverHideTimer);
-    _hoverHideTimer = setTimeout(() => {
-      const pop = document.getElementById('ocaStudentHoverPopover');
-      if (pop) pop.classList.add('st-hidden');
-    }, 180);
+    _hoverHideTimer = setTimeout(hideHoverPopoverNow, 180);
   }
 
   function hoverNotice(id, el) {
@@ -1676,6 +1685,7 @@
   }
 
   function switchTab(tabName) {
+    hideHoverPopoverNow();
     document.querySelectorAll('.st-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
     document.querySelectorAll('.st-bottom-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
     document.querySelectorAll('.st-tab-panel').forEach(p => p.classList.toggle('st-hidden', p.id !== 'tabPanel_' + tabName));
@@ -1754,8 +1764,9 @@
     setVal('profFullName', _student.full_name || '');
     setVal('profFullNameEn', ext.full_name_en || '');
     setVal('profGender', ext.gender || '');
-    setVal('profIdType', ext.id_type || ((_student.passport_no && !_student.citizen_id) ? 'passport' : 'citizen'));
-    setVal('profCitizenId', _student.citizen_id || '');
+    const resolvedIdType = ext.id_type || ((_student.passport_no && !_student.citizen_id) ? 'passport' : 'citizen');
+    setVal('profIdType', resolvedIdType);
+    setVal('profCitizenId', resolvedIdType === 'passport' ? (_student.passport_no || _student.citizen_id || '') : (_student.citizen_id || ''));
     setVal('profPassportNo', _student.passport_no || '');
     setVal('profEthnicity', _student.ethnicity || '');
     setVal('profNationality', _student.nationality || '');
