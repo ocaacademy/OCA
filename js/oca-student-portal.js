@@ -1974,24 +1974,51 @@
     return { base, regFee, otherFee, latePenalty, shipping, discount, total };
   }
 
-  async function loadStudentAppData() {
+  // [v419] 60-second SWR Cache for static/config fee_settings batch
+  const _feeConfigSwr = { ts: 0, rows: null };
+  async function fetchBatchedConfigFeeSettings(forceRefresh = false) {
+    const now = Date.now();
+    if (!forceRefresh && _feeConfigSwr.rows && (now - _feeConfigSwr.ts) < 60000) {
+      return { data: _feeConfigSwr.rows, error: null };
+    }
+    const staticKeys = [
+      'regFee', 'otherRegFee', 'shippingFee', 'discountNormal', 'discountKids', 'discount_kids',
+      'discountOther', 'lateRegPenalty', 'lateRegPenaltyKids', 'shipping_fee', 'textbook_shipping',
+      'idle_timeout_minutes', 'cfg_cashier_payee', 'online_enroll_schedule'
+    ];
+    const orExpr = [
+      `key.in.(${staticKeys.join(',')})`,
+      'key.like.kiosk_cat_lock:%',
+      'key.like.course_disc_%',
+      'key.like.course_audience_%',
+      'key.like.exam_%'
+    ].join(',');
+    const res = await _sb.from('fee_settings').select('key,name,amount,mode,start_date,end_date').or(orExpr);
+    if (!res.error && Array.isArray(res.data)) {
+      _feeConfigSwr.ts = now;
+      _feeConfigSwr.rows = res.data;
+    }
+    return res;
+  }
+
+  async function loadStudentAppData(forceRefresh = false) {
     if (!_sb || !_student) return;
     const sid = String(_student.student_id || '').trim();
-    const [resSt, resC, resSc, resRc, resPend, resNotif, resFees, resLocks, resCourseDisc, resAud, resExams] = await Promise.all([
+    const [resSt, resC, resSc, resRc, resPend, resNotif, resBatchCfg] = await Promise.all([
       _sb.from('students').select('*').eq('student_id', sid).maybeSingle(),
-      _sb.from('courses').select('*').eq('is_active', true).order('code', { ascending: true }),
-      _sb.from('schedules').select('*').eq('is_active', true).order('id', { ascending: true }),
+      _sb.from('courses').select('id,code,name,price,linked_book,is_active').eq('is_active', true).order('code', { ascending: true }),
+      _sb.from('schedules').select('id,label,time_range,days,is_active').eq('is_active', true).order('id', { ascending: true }),
       _sb.from('receipts').select('*').eq('student_id', sid).order('created_at', { ascending: false }),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').like('key', 'pending_slip%:' + sid),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').eq('key', 'student_notif:' + sid).maybeSingle(),
-      _sb.from('fee_settings').select('key,name,amount,mode,start_date,end_date').in('key', [
-        'regFee', 'otherRegFee', 'shippingFee', 'discountNormal', 'discountKids', 'discount_kids', 'discountOther', 'lateRegPenalty', 'lateRegPenaltyKids', 'shipping_fee', 'textbook_shipping', 'idle_timeout_minutes', 'cfg_cashier_payee', 'online_enroll_schedule'
-      ]),
-      _sb.from('fee_settings').select('key,amount,mode').like('key', 'kiosk_cat_lock:%'),
-      _sb.from('fee_settings').select('key,amount,mode,start_date,end_date').like('key', 'course_disc_%'),
-      _sb.from('fee_settings').select('key,name,amount,mode').like('key', 'course_audience_%'),
-      _sb.from('fee_settings').select('key,name,amount,mode,start_date,end_date').like('key', 'exam_%')
+      fetchBatchedConfigFeeSettings(forceRefresh)
     ]);
+    const allCfgRows = (resBatchCfg && Array.isArray(resBatchCfg.data)) ? resBatchCfg.data : [];
+    const resLocks = { data: allCfgRows.filter(r => String(r.key || '').startsWith('kiosk_cat_lock:')), error: resBatchCfg.error };
+    const resCourseDisc = { data: allCfgRows.filter(r => String(r.key || '').startsWith('course_disc_')), error: resBatchCfg.error };
+    const resAud = { data: allCfgRows.filter(r => String(r.key || '').startsWith('course_audience_')), error: resBatchCfg.error };
+    const resExams = { data: allCfgRows.filter(r => String(r.key || '').startsWith('exam_')), error: resBatchCfg.error };
+    const resFees = { data: allCfgRows.filter(r => !String(r.key || '').startsWith('kiosk_cat_lock:') && !String(r.key || '').startsWith('course_disc_') && !String(r.key || '').startsWith('course_audience_') && !String(r.key || '').startsWith('exam_')), error: resBatchCfg.error };
 
     if (!resSt.error && !resSt.data) {
       logout();
@@ -2782,6 +2809,7 @@
         }
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings' }, async (payload) => {
+        _feeConfigSwr.ts = 0;
         scheduleRealtimeRefresh(false);
         const ev = String(payload && payload.eventType || '').toUpperCase();
         const row = payload && payload.new;
