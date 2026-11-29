@@ -1302,24 +1302,42 @@
   }
 
   function encodeStudentExtNotes(rawNotes, extObj) {
-    const cleanText = String(rawNotes || '').replace(/\s*\[EXT:\{[\s\S]*?\}\]\s*/g, '').trim();
+    const cleanText = String(rawNotes || '')
+      .replace(/\s*\[EXT:\{[\s\S]*?\}\]\s*/g, '')
+      .replace(/\s*\|?\s*EN:\s*[^|\[\n]+/gi, '')
+      .trim();
     const cleanExt = {};
     Object.keys(extObj || {}).forEach((k) => {
       const v = String(extObj[k] || '').trim();
       if (v) cleanExt[k] = v;
     });
-    if (!Object.keys(cleanExt).length) return cleanText;
-    return (cleanText ? cleanText + ' ' : '') + '[EXT:' + JSON.stringify(cleanExt) + ']';
+    const parts = [];
+    if (cleanText) parts.push(cleanText);
+    if (cleanExt.full_name_en) parts.push('EN: ' + cleanExt.full_name_en);
+    if (Object.keys(cleanExt).length) parts.push('[EXT:' + JSON.stringify(cleanExt) + ']');
+    return parts.join(' | ');
   }
 
   function decodeStudentExtNotes(notesStr) {
     const raw = String(notesStr || '');
-    const m = raw.match(/\[EXT:(\{[\s\S]*?\})\]/);
     let ext = {};
-    if (m && m[1]) {
-      try { ext = JSON.parse(m[1]) || {}; } catch (_) { ext = {}; }
+    const mStaff = raw.match(/\[EXT_PROFILE:(\{[\s\S]*?\})\]/);
+    if (mStaff && mStaff[1]) {
+      try { ext = Object.assign(ext, JSON.parse(mStaff[1]) || {}); } catch (_) {}
     }
-    const cleanText = raw.replace(/\s*\[EXT:\{[\s\S]*?\}\]\s*/g, '').trim();
+    const m = raw.match(/\[EXT:(\{[\s\S]*?\})\]/);
+    if (m && m[1]) {
+      try { ext = Object.assign(ext, JSON.parse(m[1]) || {}); } catch (_) {}
+    }
+    if (!ext.full_name_en) {
+      const mEn = raw.match(/(?:^|\|\s*)EN:\s*([^|\[\n]+)/i);
+      if (mEn && mEn[1]) ext.full_name_en = mEn[1].trim();
+    }
+    const cleanText = raw
+      .replace(/\s*\|?\s*\[EXT:\{[\s\S]*?\}\]\s*/g, '')
+      .replace(/\s*\|?\s*\[EXT_PROFILE:\{[\s\S]*?\}\]\s*/g, '')
+      .replace(/\s*\|?\s*EN:\s*[^|\[\n]+/gi, '')
+      .trim();
     return { cleanText, ext };
   }
 
@@ -1597,68 +1615,80 @@
       });
 
       const cleanCid = citizenId.replace(/[\s-]/g, '');
-      if (cleanCid.length >= 6) {
-        const { data: dupRows, error: dupErr } = await _sb
-          .from('students')
-          .select('student_id, full_name, status')
-          .eq('citizen_id', citizenId)
-          .limit(1);
+      const cidCandidates = Array.from(new Set([citizenId, cleanCid].filter(x => x && x.length >= 6)));
+      if (cidCandidates.length > 0) {
+        const dupQ = cidCandidates.length === 1
+          ? _sb.from('students').select('student_id, full_name, status').eq('citizen_id', citizenId).limit(1)
+          : _sb.from('students').select('student_id, full_name, status').in('citizen_id', cidCandidates).limit(1);
+        const { data: dupRows, error: dupErr } = await dupQ;
         if (!dupErr && Array.isArray(dupRows) && dupRows[0] && String(dupRows[0].status || '').toUpperCase() !== 'DELETED') {
           throw new Error(`${t('errDupCid1')} ${dupRows[0].student_id}${t('errDupCid2')}`);
         }
       }
-      if (passportNo.length >= 6) {
+      const passCandidate = passportNo || (idType === 'passport' ? cleanCid : '');
+      if (passCandidate.length >= 6) {
         const { data: dupPassRows, error: dupPassErr } = await _sb
           .from('students')
           .select('student_id, status')
-          .eq('passport_no', passportNo)
+          .eq('passport_no', passCandidate)
           .limit(1);
         if (!dupPassErr && Array.isArray(dupPassRows) && dupPassRows[0] && String(dupPassRows[0].status || '').toUpperCase() !== 'DELETED') {
           throw new Error(`${t('errDupPassport')} ${dupPassRows[0].student_id}${t('errDupCid2')}`);
         }
       }
 
-      const { data: latestRows, error: latErr } = await _sb
-        .from('students')
-        .select('student_id')
-        .like('student_id', prefixCode + '%')
-        .order('student_id', { ascending: false })
-        .limit(1);
-      if (latErr) throw latErr;
-      let nextSeq = 1;
-      if (Array.isArray(latestRows) && latestRows[0] && latestRows[0].student_id) {
-        const tail = Number(String(latestRows[0].student_id).slice(prefixCode.length));
-        if (Number.isFinite(tail) && tail >= 1) nextSeq = tail + 1;
+      let newSid = '';
+      let insRows = null;
+      let insertPayload = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const { data: latestRows, error: latErr } = await _sb
+          .from('students')
+          .select('student_id')
+          .like('student_id', prefixCode + '%')
+          .order('student_id', { ascending: false })
+          .limit(1);
+        if (latErr) throw latErr;
+        let nextSeq = 1;
+        if (Array.isArray(latestRows) && latestRows[0] && latestRows[0].student_id) {
+          const tail = Number(String(latestRows[0].student_id).slice(prefixCode.length));
+          if (Number.isFinite(tail) && tail >= 1) nextSeq = tail + 1;
+        }
+        newSid = prefixCode + String(nextSeq + attempt).padStart(4, '0');
+        insertPayload = {
+          student_id: newSid,
+          prefix,
+          full_name: fullName,
+          birth_date: dobIso,
+          citizen_id: idType === 'passport' ? cleanCid.slice(0, 13) : citizenId,
+          passport_no: idType === 'passport' ? (passportNo || citizenId).slice(0, 20) : passportNo,
+          ethnicity,
+          phone_number: phone,
+          line_id: lineId,
+          email,
+          nationality,
+          language_level: languageLevel,
+          address,
+          emergency_name: emergName,
+          emergency_relation: emergRel,
+          emergency_phone: emergPhone,
+          notes,
+          year_be: yearBE,
+          term,
+          registration_channel: 'STUDENT_WEBAPP',
+          status: 'พร้อมเรียน',
+          created_at: new Date().toISOString()
+        };
+        const { data: attemptRows, error: insErr } = await _sb.from('students').insert([insertPayload]).select('*');
+        if (!insErr) {
+          insRows = attemptRows;
+          break;
+        }
+        const errMsg = String(insErr.message || insErr || '');
+        if ((insErr.code === '23505' || errMsg.toLowerCase().includes('duplicate')) && attempt < 2) {
+          continue;
+        }
+        throw insErr;
       }
-      const newSid = prefixCode + String(nextSeq).padStart(4, '0');
-
-      const insertPayload = {
-        student_id: newSid,
-        prefix,
-        full_name: fullName,
-        birth_date: dobIso,
-        citizen_id: idType === 'passport' ? citizenId.replace(/[\s-]/g, '').slice(0, 13) : citizenId,
-        passport_no: idType === 'passport' ? (passportNo || citizenId).slice(0, 20) : passportNo,
-        ethnicity,
-        phone_number: phone,
-        line_id: lineId,
-        email,
-        nationality,
-        language_level: languageLevel,
-        address,
-        emergency_name: emergName,
-        emergency_relation: emergRel,
-        emergency_phone: emergPhone,
-        notes,
-        year_be: yearBE,
-        term,
-        registration_channel: 'STUDENT_WEBAPP',
-        status: 'ACTIVE',
-        created_at: new Date().toISOString()
-      };
-
-      const { data: insRows, error: insErr } = await _sb.from('students').insert([insertPayload]).select('*');
-      if (insErr) throw insErr;
 
       _student = (Array.isArray(insRows) && insRows[0]) ? insRows[0] : insertPayload;
       if (_pendingRegPhoto && _pendingRegPhoto.blob) {
@@ -1669,10 +1699,17 @@
             const pubUrl = _sb.storage.from('student-photos').getPublicUrl(pPath)?.data?.publicUrl;
             if (pubUrl) {
               const { error: phErr } = await _sb.from('students').update({ photo_url: pubUrl }).eq('student_id', newSid);
-              if (!phErr) _student.photo_url = pubUrl;
+              if (phErr) {
+                const { error: rpcPhErr } = await _sb.rpc('student_portal_update_profile', { p_student_id: newSid, p_photo_url: pubUrl });
+                if (!rpcPhErr) _student.photo_url = pubUrl;
+              } else {
+                _student.photo_url = pubUrl;
+              }
             }
           }
-        } catch (_) {}
+        } catch (phEx) {
+          console.warn('[reg photo]', phEx && phEx.message ? phEx.message : phEx);
+        }
         _pendingRegPhoto = null;
       }
       stopCamera();
@@ -2631,7 +2668,8 @@
       });
 
       const { error: rpcErr } = await _sb.rpc('student_portal_update_profile', {
-        p_student_id: sid, p_birth_date: dobIso, p_phone: phone, p_line_id: lineId, p_email: email, p_address: address
+        p_student_id: sid, p_birth_date: dobIso, p_phone: phone, p_line_id: lineId, p_email: email, p_address: address,
+        p_emergency_name: emergName, p_emergency_phone: emergPhone, p_emergency_relation: emergRel
       });
       const extendedFields = {
         prefix,
@@ -2652,11 +2690,15 @@
         notes,
         updated_at: new Date().toISOString()
       };
-      const { error: updErr } = await _sb.from('students').update(extendedFields).eq('student_id', sid);
+      const { data: updRows, error: updErr } = await _sb.from('students').update(extendedFields).eq('student_id', sid).select('*');
       if (updErr && rpcErr) throw updErr;
-      if (updErr) console.warn('[saveProfile extended]', updErr.message || updErr);
-
-      Object.assign(_student, extendedFields);
+      if (updErr || !Array.isArray(updRows) || updRows.length === 0) {
+        if (updErr) console.warn('[saveProfile extended]', updErr.message || updErr);
+        if (rpcErr) throw (updErr || rpcErr);
+        Object.assign(_student, { birth_date: dobIso, phone_number: phone, line_id: lineId, email, address, emergency_name: emergName, emergency_phone: emergPhone, emergency_relation: emergRel });
+      } else {
+        _student = updRows[0];
+      }
       _needsDobSetup = false;
       sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: false }));
       renderHeaderAndProfile();
@@ -3486,7 +3528,7 @@
         title: 'ติดตั้งแอป OCA Student บน iPhone / iPad',
         sub: 'เลือกติดตั้งได้ 2 วิธี (ฟรี 100% ไม่ต้องผ่าน App Store)',
         steps: [
-          '<b>วิธีที่ 1 (Safari — ง่ายที่สุด):</b> แตะปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรชี้ขึ้น) ด้านล่าง',
+          '<b>วิธีที่ 1 (Safari — แนะนำ):</b> เปิดหน้านี้ผ่าน <b>Safari</b> (หากเปิดจาก LINE ให้กด <b>เปิดใน Safari</b> ก่อน) &rarr; แตะปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรชี้ขึ้น) ด้านล่าง',
           'เลื่อนลงเลือก <b>เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)</b> แล้วแตะ <b>เพิ่ม</b>',
           '<b>วิธีที่ 2 (โปรไฟล์แอป iOS):</b> กดปุ่ม <b>ติดตั้งโปรไฟล์แอป iOS</b> ด้านล่าง &rarr; แตะ <b>อนุญาต (Allow)</b> &rarr; เปิดแอป <b>การตั้งค่า (Settings)</b> &rarr; แตะ <b>โปรไฟล์ที่ดาวน์โหลดแล้ว</b> &rarr; กด <b>ติดตั้ง</b>'
         ],
@@ -3494,13 +3536,13 @@
       },
       android: {
         title: 'ติดตั้งแอป OCA Student บน Android',
-        sub: 'เลือกดาวน์โหลดไฟล์แอป (.apk) หรือติดตั้งผ่าน Google Chrome',
+        sub: 'เลือกติดตั้งผ่าน Google Chrome หรือดาวน์โหลดไฟล์แอป (.apk)',
         steps: [
-          'กดปุ่ม <b>ดาวน์โหลดแอป Android (.apk)</b> ด้านล่าง (แนะนำ — ติดตั้งได้ทุกเครื่อง)',
-          'หรือเปิดใน Chrome แตะเมนู <b>⋮</b> มุมขวาบน &rarr; เลือก <b>ติดตั้งแอป</b>',
+          'เปิดใน Google Chrome แตะเมนู <b>⋮</b> มุมขวาบน &rarr; เลือก <b>ติดตั้งแอป</b> (หรือกดปุ่ม <b>ดาวน์โหลดแอป Android (.apk)</b> ด้านล่าง)',
+          'หากเครื่องขึ้นหน้าต่างถามให้สแกนความปลอดภัย ให้เลือก <b>ไม่สแกน</b> หรือ <b>ติดตั้งต่อไป</b>',
           'หาก Android ถามสิทธิ์ครั้งแรก ให้กดอนุญาต <b>ติดตั้งแอปที่ไม่รู้จัก</b>'
         ],
-        note: 'หากเปิดจาก LINE / Facebook สามารถกดปุ่มดาวน์โหลดไฟล์แอปด้านล่างได้ทันที'
+        note: 'สำคัญ: หากระบบมือถือถามให้สแกนแอป ให้กด "ไม่สแกน / ติดตั้งต่อไป" เพื่อให้ติดตั้งสำเร็จ (หากเปิดจาก LINE ให้กด "เปิดใน Google Chrome")'
       },
       inapp: {
         title: 'กรุณาเปิดด้วยเบราว์เซอร์',
