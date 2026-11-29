@@ -39,7 +39,40 @@
     global.ort.env.wasm.numThreads = 1;
   }
 
-  async function getRmbgSession() {
+  async function createSessionWithBestProvider(sourceOrBuf) {
+    const providers = (typeof navigator !== 'undefined' && navigator.gpu) ? ['webgpu', 'wasm'] : ['wasm'];
+    try {
+      return await global.ort.InferenceSession.create(sourceOrBuf, { executionProviders: providers });
+    } catch (_) {
+      return await global.ort.InferenceSession.create(sourceOrBuf, { executionProviders: ['wasm'] });
+    }
+  }
+
+  async function fetchWithProgress(url, onProgress) {
+    const res = await fetch(url, { mode: 'cors' });
+    if (!res.ok) throw new Error('RMBG-1.4 HTTP ' + res.status);
+    if (!res.body || typeof res.body.getReader !== 'function') {
+      return res;
+    }
+    const total = Number(res.headers.get('content-length') || 0);
+    const reader = res.body.getReader();
+    const chunks = [];
+    let loaded = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      loaded += value.byteLength;
+      if (typeof onProgress === 'function' && total > 0) {
+        const pct = Math.min(99, Math.round((loaded / total) * 100));
+        onProgress(`กำลังดาวน์โหลดโมเดล AI (${pct}%)...`);
+      }
+    }
+    const blob = new Blob(chunks, { type: res.headers.get('content-type') || 'application/octet-stream' });
+    return new Response(blob, { status: 200, statusText: 'OK', headers: res.headers });
+  }
+
+  async function getRmbgSession(onProgress) {
     if (_rmbgPromise) return _rmbgPromise;
     _rmbgPromise = (async () => {
       configureOrt();
@@ -49,19 +82,17 @@
           const cache = await global.caches.open(RMBG14_CACHE);
           let res = await cache.match(RMBG14_URL);
           if (!res) {
-            res = await fetch(RMBG14_URL, { mode: 'cors' });
-            if (!res.ok) throw new Error('RMBG-1.4 HTTP ' + res.status);
+            res = await fetchWithProgress(RMBG14_URL, onProgress);
             await cache.put(RMBG14_URL, res.clone());
           }
           buf = await res.arrayBuffer();
         }
       } catch (_) {}
       if (!buf) {
-        const res = await fetch(RMBG14_URL, { mode: 'cors' });
-        if (!res.ok) throw new Error('RMBG-1.4 HTTP ' + res.status);
+        const res = await fetchWithProgress(RMBG14_URL, onProgress);
         buf = await res.arrayBuffer();
       }
-      return global.ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
+      return await createSessionWithBestProvider(buf);
     })().catch((err) => {
       _rmbgPromise = null;
       throw err;
@@ -74,9 +105,9 @@
     _modnetPromise = (async () => {
       configureOrt();
       try {
-        return await global.ort.InferenceSession.create('./modnet_quantized.onnx', { executionProviders: ['wasm'] });
+        return await createSessionWithBestProvider('./modnet_quantized.onnx');
       } catch (_) {
-        return await global.ort.InferenceSession.create('https://huggingface.co/Xenova/modnet/resolve/main/onnx/model_quantized.onnx', { executionProviders: ['wasm'] });
+        return await createSessionWithBestProvider('https://huggingface.co/Xenova/modnet/resolve/main/onnx/model_quantized.onnx');
       }
     })().catch((err) => {
       _modnetPromise = null;
@@ -104,9 +135,9 @@
     return c;
   }
 
-  async function runRmbgMatte(srcCanvas) {
+  async function runRmbgMatte(srcCanvas, onProgress) {
     const size = 1024;
-    const sess = await getRmbgSession();
+    const sess = await getRmbgSession(onProgress);
     const tmp = document.createElement('canvas');
     tmp.width = size;
     tmp.height = size;
