@@ -3699,14 +3699,67 @@
     global.addEventListener('load', () => { syncPwaInstalledState(); });
   }
 
+  function showStudentPwaUpdateBanner(waitingWorker) {
+    if (!waitingWorker || document.getElementById('ocaStudentPwaUpdateBanner')) return;
+    const lang = String(_currentLang || 'th').toLowerCase();
+    const msg = lang === 'en' ? 'New version ready — tap to update' : (lang === 'zh' ? '发现新版本 — 点击立即更新' : 'มีเวอร์ชันใหม่พร้อมใช้งาน — แตะเพื่ออัปเดต');
+    const btnTxt = lang === 'en' ? 'Update Now' : (lang === 'zh' ? '立即更新' : 'อัปเดตทันที');
+    const bar = document.createElement('div');
+    bar.id = 'ocaStudentPwaUpdateBanner';
+    bar.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:99999;background:#022C22;color:#FFFFFF;border:1px solid #D4AF37;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 28px rgba(0,0,0,0.35);font-size:13px;font-weight:600;max-width:calc(100vw - 32px);';
+    bar.innerHTML = `<span>${msg}</span><button type="button" id="btnStudentPwaUpdateNow" style="background:#D4AF37;color:#111827;border:none;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;white-space:nowrap;">${btnTxt}</button>`;
+    document.body.appendChild(bar);
+    document.getElementById('btnStudentPwaUpdateNow')?.addEventListener('click', () => {
+      try { waitingWorker.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+      bar.remove();
+    });
+  }
+
+  function syncStudentOfflineBar() {
+    const isOff = (typeof navigator !== 'undefined' && navigator.onLine === false);
+    let bar = document.getElementById('ocaStudentOfflineBar');
+    if (!isOff) { if (bar) bar.remove(); return; }
+    if (bar) return;
+    const lang = String(_currentLang || 'th').toLowerCase();
+    const msg = lang === 'en' ? 'You are offline — please check your internet connection' : (lang === 'zh' ? '当前处于离线状态 — 请检查网络连接' : 'ขาดการเชื่อมต่ออินเทอร์เน็ต — กรุณาตรวจสอบเน็ต');
+    const retryTxt = lang === 'en' ? 'Retry' : (lang === 'zh' ? '重试' : 'ลองใหม่');
+    bar = document.createElement('div');
+    bar.id = 'ocaStudentOfflineBar';
+    bar.style.cssText = 'position:fixed;bottom:16px;left:16px;z-index:99998;background:#7F1D1D;color:#FFFFFF;border:1px solid #FCA5A5;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 28px rgba(0,0,0,0.35);font-size:13px;font-weight:600;max-width:calc(100vw - 32px);';
+    bar.innerHTML = `<span>${msg}</span><button type="button" id="btnStudentOfflineRetry" style="background:#FFFFFF;color:#7F1D1D;border:none;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;white-space:nowrap;">${retryTxt}</button>`;
+    document.body.appendChild(bar);
+    document.getElementById('btnStudentOfflineRetry')?.addEventListener('click', () => { syncStudentOfflineBar(); });
+  }
+
+  global.addEventListener('offline', syncStudentOfflineBar);
+  global.addEventListener('online', syncStudentOfflineBar);
+
   if ('serviceWorker' in navigator) {
     global.addEventListener('load', () => {
+      syncStudentOfflineBar();
       const inStudentDir = /\/student(\/|$)/i.test(global.location.pathname || '');
       const swPath = inStudentDir ? (global.location.pathname.endsWith('/') ? new URL('./sw.js', global.location.href).href : (global.location.origin + global.location.pathname + '/sw.js')) : './sw.js';
       const swOpts = inStudentDir
         ? { scope: global.location.pathname.endsWith('/') ? new URL('./', global.location.href).href : (global.location.origin + global.location.pathname + '/'), updateViaCache: 'none' }
         : { updateViaCache: 'none' };
-      navigator.serviceWorker.register(swPath, swOpts).catch(() => {});
+      let _studentSwRefreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!_studentSwRefreshing) { _studentSwRefreshing = true; global.location.reload(); }
+      });
+      navigator.serviceWorker.register(swPath, swOpts).then((reg) => {
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          showStudentPwaUpdateBanner(reg.waiting);
+        }
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              showStudentPwaUpdateBanner(nw);
+            }
+          });
+        });
+      }).catch(() => {});
     });
   }
 
