@@ -1092,7 +1092,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=420">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=421">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4809,7 +4809,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=420">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=421">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10738,7 +10738,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '420';
+      var LATEST_VERSION = '421';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -87296,7 +87296,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=420';
+      const swPath = basePath + 'sw.js?v=421';
       const swVerMatch = swPath.match(/\?v=(\d+)/);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87332,8 +87332,53 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           }, 2500);
         }
       });
+      function showOcaPwaUpdateBanner(waitingWorker) {
+        if (!waitingWorker || document.getElementById('ocaPwaUpdateBanner')) return;
+        const lang = String(window._currentSystemLang || 'th').toLowerCase();
+        const msg = lang === 'en' ? 'New version ready — tap to update' : (lang === 'zh' ? '发现新版本 — 点击立即更新' : 'มีเวอร์ชันใหม่พร้อมใช้งาน — แตะเพื่ออัปเดต');
+        const btnTxt = lang === 'en' ? 'Update Now' : (lang === 'zh' ? '立即更新' : 'อัปเดตทันที');
+        const bar = document.createElement('div');
+        bar.id = 'ocaPwaUpdateBanner';
+        bar.className = 'oca-pwa-update-banner';
+        bar.innerHTML = `<span>${msg}</span><button type="button" id="btnOcaPwaUpdateNow" class="oca-pwa-update-btn">${btnTxt}</button>`;
+        document.body.appendChild(bar);
+        document.getElementById('btnOcaPwaUpdateNow')?.addEventListener('click', () => {
+          try { waitingWorker.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+          bar.remove();
+        });
+      }
+      function syncOcaOfflineBar() {
+        const isOff = (typeof navigator !== 'undefined' && navigator.onLine === false);
+        let bar = document.getElementById('ocaOfflineStatusBar');
+        if (!isOff) { if (bar) bar.remove(); return; }
+        if (bar) return;
+        const lang = String(window._currentSystemLang || 'th').toLowerCase();
+        const msg = lang === 'en' ? 'You are offline — please check your connection before saving' : (lang === 'zh' ? '当前处于离线状态 — 保存前请检查网络连接' : 'ขาดการเชื่อมต่ออินเทอร์เน็ต — กรุณาตรวจสอบเน็ตก่อนบันทึกข้อมูล');
+        const retryTxt = lang === 'en' ? 'Retry' : (lang === 'zh' ? '重试' : 'ลองใหม่');
+        bar = document.createElement('div');
+        bar.id = 'ocaOfflineStatusBar';
+        bar.className = 'oca-offline-status-bar';
+        bar.innerHTML = `<span>${msg}</span><button type="button" id="btnOcaOfflineRetry" class="oca-offline-retry-btn">${retryTxt}</button>`;
+        document.body.appendChild(bar);
+        document.getElementById('btnOcaOfflineRetry')?.addEventListener('click', () => { syncOcaOfflineBar(); });
+      }
+      window.addEventListener('offline', syncOcaOfflineBar);
+      window.addEventListener('online', syncOcaOfflineBar);
+      syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (420):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (421):', reg.scope);
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          showOcaPwaUpdateBanner(reg.waiting);
+        }
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              showOcaPwaUpdateBanner(nw);
+            }
+          });
+        });
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') reg.update().catch(() => {});
         });
