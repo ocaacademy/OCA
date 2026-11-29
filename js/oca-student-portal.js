@@ -2029,7 +2029,7 @@
     const [resSt, resC, resSc, resRc, resPend, resNotif, resBatchCfg] = await Promise.all([
       _sb.from('students').select('*').eq('student_id', sid).maybeSingle(),
       _sb.from('courses').select('id,code,name,price,linked_book,is_active').eq('is_active', true).order('code', { ascending: true }),
-      _sb.from('schedules').select('id,label,time_range,days,is_active').eq('is_active', true).order('id', { ascending: true }),
+      _sb.from('schedules').select('id,name,day_time,is_active').eq('is_active', true).order('id', { ascending: true }),
       _sb.from('receipts').select('*').eq('student_id', sid).order('created_at', { ascending: false }),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').like('key', 'pending_slip%:' + sid),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').eq('key', 'student_notif:' + sid).maybeSingle(),
