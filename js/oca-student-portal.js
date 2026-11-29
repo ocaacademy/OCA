@@ -1305,6 +1305,8 @@
     const cleanText = String(rawNotes || '')
       .replace(/\s*\[EXT:\{[\s\S]*?\}\]\s*/g, '')
       .replace(/\s*\|?\s*EN:\s*[^|\[\n]+/gi, '')
+      .replace(/^[\s|]+|[\s|]+$/g, '')
+      .replace(/\|\s*\|+/g, '|')
       .trim();
     const cleanExt = {};
     Object.keys(extObj || {}).forEach((k) => {
@@ -1337,6 +1339,8 @@
       .replace(/\s*\|?\s*\[EXT:\{[\s\S]*?\}\]\s*/g, '')
       .replace(/\s*\|?\s*\[EXT_PROFILE:\{[\s\S]*?\}\]\s*/g, '')
       .replace(/\s*\|?\s*EN:\s*[^|\[\n]+/gi, '')
+      .replace(/^[\s|]+|[\s|]+$/g, '')
+      .replace(/\|\s*\|+/g, '|')
       .trim();
     return { cleanText, ext };
   }
