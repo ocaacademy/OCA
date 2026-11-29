@@ -3790,20 +3790,56 @@
     global.addEventListener('load', () => { syncPwaInstalledState(); });
   }
 
-  function showStudentPwaUpdateBanner(waitingWorker) {
-    if (!waitingWorker || document.getElementById('ocaStudentPwaUpdateBanner')) return;
-    const lang = String(_currentLang || 'th').toLowerCase();
-    const msg = lang === 'en' ? 'New version ready — tap to update' : (lang === 'zh' ? '发现新版本 — 点击立即更新' : 'มีเวอร์ชันใหม่พร้อมใช้งาน — แตะเพื่ออัปเดต');
-    const btnTxt = lang === 'en' ? 'Update Now' : (lang === 'zh' ? '立即更新' : 'อัปเดตทันที');
-    const bar = document.createElement('div');
-    bar.id = 'ocaStudentPwaUpdateBanner';
-    bar.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:99999;background:#022C22;color:#FFFFFF;border:1px solid #D4AF37;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 28px rgba(0,0,0,0.35);font-size:13px;font-weight:600;max-width:calc(100vw - 32px);';
-    bar.innerHTML = `<span>${msg}</span><button type="button" id="btnStudentPwaUpdateNow" style="background:#D4AF37;color:#111827;border:none;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;white-space:nowrap;">${btnTxt}</button>`;
-    document.body.appendChild(bar);
-    document.getElementById('btnStudentPwaUpdateNow')?.addEventListener('click', () => {
-      try { waitingWorker.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
-      bar.remove();
+  function isStudentBusyInForm() {
+    const ae = document.activeElement;
+    if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '')) return true;
+    const regView = document.getElementById('viewStudentRegister');
+    if (regView && !regView.classList.contains('st-hidden')) return true;
+    const busyModals = ['modalStudentCheckout', 'modalStudentIdLookup', 'modalRegSuccessSid'];
+    return busyModals.some(id => {
+      const el = document.getElementById(id);
+      return el && !el.classList.contains('st-hidden');
     });
+  }
+
+  function showStudentPwaUpdateBanner(waitingWorker) {
+    if (!waitingWorker) return;
+    const activateNow = () => {
+      global._ocaStudentDeferredAutoReload = false;
+      if (!document.getElementById('ocaStudentPwaUpdateBanner')) {
+        const lang = String(_currentLang || 'th').toLowerCase();
+        const msg = lang === 'en' ? 'Auto-updating to latest version...' : (lang === 'zh' ? '正在自动更新到最新版本...' : 'กำลังอัปเดตเวอร์ชันใหม่อัตโนมัติ...');
+        const bar = document.createElement('div');
+        bar.id = 'ocaStudentPwaUpdateBanner';
+        bar.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:99999;background:#022C22;color:#FFFFFF;border:1px solid #D4AF37;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 28px rgba(0,0,0,0.35);font-size:13px;font-weight:600;max-width:calc(100vw - 32px);';
+        bar.innerHTML = `<span>${msg}</span>`;
+        document.body.appendChild(bar);
+      }
+      setTimeout(() => {
+        try { waitingWorker.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+      }, 600);
+    };
+    if (!isStudentBusyInForm()) {
+      activateNow();
+      return;
+    }
+    global._ocaStudentDeferredAutoReload = true;
+    if (!document.getElementById('ocaStudentPwaUpdateBanner')) {
+      const lang = String(_currentLang || 'th').toLowerCase();
+      const msg = lang === 'en' ? 'Update ready — will auto-refresh when idle' : (lang === 'zh' ? '新版本已就绪 — 空闲时将自动更新' : 'มีเวอร์ชันใหม่ — จะอัปเดตอัตโนมัติเมื่อทำรายการเสร็จ');
+      const bar = document.createElement('div');
+      bar.id = 'ocaStudentPwaUpdateBanner';
+      bar.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:99999;background:#022C22;color:#FFFFFF;border:1px solid #D4AF37;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 28px rgba(0,0,0,0.35);font-size:13px;font-weight:600;max-width:calc(100vw - 32px);';
+      bar.innerHTML = `<span>${msg}</span>`;
+      document.body.appendChild(bar);
+    }
+    const deferTimer = setInterval(() => {
+      if (!global._ocaStudentDeferredAutoReload) { clearInterval(deferTimer); return; }
+      if (!isStudentBusyInForm()) {
+        clearInterval(deferTimer);
+        activateNow();
+      }
+    }, 3000);
   }
 
   function syncStudentOfflineBar() {
@@ -3850,6 +3886,10 @@
             }
           });
         });
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
+        setInterval(() => { reg.update().catch(() => {}); }, 15 * 60 * 1000);
       }).catch(() => {});
     });
   }
