@@ -876,14 +876,45 @@
     const cleanSid = String(sid || '').trim();
     if (!cleanSid || !_sb || !_sb.storage) return '';
     try {
-      const { data, error } = await _sb.storage.from('student-photos').list('', { search: cleanSid, limit: 15 });
-      if (error || !Array.isArray(data) || !data.length) return '';
-      const imgFiles = data
-        .filter(f => f && f.name && f.name.includes(cleanSid) && /\.(jpe?g|png|webp)$/i.test(f.name))
-        .sort((a, b) => String(b.updated_at || b.created_at || b.name).localeCompare(String(a.updated_at || a.created_at || a.name)));
-      if (!imgFiles.length) return '';
-      const pub = _sb.storage.from('student-photos').getPublicUrl(imgFiles[0].name);
-      return (pub && pub.data && pub.data.publicUrl) ? pub.data.publicUrl : '';
+      // 1. Direct public URL HEAD probes (works even when storage.list() returns [] under anon RLS)
+      const directPaths = [
+        `photos/st_${cleanSid}.jpg`,
+        `photos/st_${cleanSid}.png`,
+        `photos/st_${cleanSid}.webp`,
+        `photos/${cleanSid}.jpg`,
+        `st_${cleanSid}.jpg`
+      ];
+      const probeResults = await Promise.all(directPaths.map(async (relPath) => {
+        try {
+          const pub = _sb.storage.from('student-photos').getPublicUrl(relPath);
+          const url = pub && pub.data && pub.data.publicUrl;
+          if (!url) return '';
+          const resp = await fetch(url, { method: 'HEAD' });
+          const ct = (resp.headers.get('content-type') || '').toLowerCase();
+          return (resp.ok && ct.startsWith('image/')) ? url : '';
+        } catch (_) {
+          return '';
+        }
+      }));
+      const directHit = probeResults.find(Boolean);
+      if (directHit) return directHit;
+
+      // 2. Fallback to storage.list() across 'photos' and root '' (timestamped filenames)
+      for (const prefix of ['photos', '']) {
+        try {
+          const { data, error } = await _sb.storage.from('student-photos').list(prefix, { search: cleanSid, limit: 15 });
+          if (error || !Array.isArray(data) || !data.length) continue;
+          const imgFiles = data
+            .filter(f => f && f.name && f.name.includes(cleanSid) && /\.(jpe?g|png|webp)$/i.test(f.name))
+            .sort((a, b) => String(b.updated_at || b.created_at || b.name).localeCompare(String(a.updated_at || a.created_at || a.name)));
+          if (imgFiles.length) {
+            const fullPath = prefix ? `${prefix}/${imgFiles[0].name}` : imgFiles[0].name;
+            const pub = _sb.storage.from('student-photos').getPublicUrl(fullPath);
+            if (pub && pub.data && pub.data.publicUrl) return pub.data.publicUrl;
+          }
+        } catch (_) {}
+      }
+      return '';
     } catch (_) {
       return '';
     }
@@ -1707,9 +1738,13 @@
       const foundUrl = await resolveStudentPhotoBySidAsync(sid);
       if (foundUrl && _student && String(_student.student_id || '').trim() === sid) {
         _student.photo_url = foundUrl;
+        try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: _needsDobSetup })); } catch (_) {}
         ['imgAppAvatar', 'imgAppAvatarMob', 'imgCardPhoto', 'imgProfileAiPreview'].forEach((id) => {
           const im = document.getElementById(id);
-          if (im) im.src = foundUrl;
+          if (im) {
+            im.referrerPolicy = 'no-referrer';
+            im.src = foundUrl;
+          }
         });
       }
     };
@@ -1717,6 +1752,16 @@
     const setImg = (id) => {
       const el = document.getElementById(id);
       if (!el) return;
+      el.referrerPolicy = 'no-referrer';
+      if (photo === DEFAULT_STUDENT_AVATAR && (id === 'imgAppAvatar' || id === 'imgAppAvatarMob')) {
+        el.title = 'คลิกเพื่ออัปโหลดรูปโปรไฟล์';
+        el.style.cursor = 'pointer';
+        el.onclick = () => switchTab('profile');
+      } else if (id === 'imgAppAvatar' || id === 'imgAppAvatarMob') {
+        el.removeAttribute('title');
+        el.style.cursor = '';
+        el.onclick = null;
+      }
       el.onerror = () => {
         el.onerror = null;
         el.src = DEFAULT_STUDENT_AVATAR;
