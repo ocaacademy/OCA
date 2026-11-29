@@ -1986,14 +1986,41 @@
     return true;
   }
 
-  function computeCheckoutBreakdown(itemsOrCourse, deliveryMethod) {
+  function hasPaidTuitionHistory() {
+    if (!Array.isArray(_receipts) || !_receipts.length) return false;
+    return _receipts.some((r) => {
+      if (!r) return false;
+      const st = String(r.status || '').toUpperCase();
+      const claimSt = String(r.claim_status || '').toUpperCase();
+      const editNotes = String(r.edit_notes || '');
+      if (
+        claimSt === 'VOIDED' || claimSt === 'CANCELLED' || claimSt === 'DELETED' ||
+        claimSt === 'SLIP_REJECTED' || claimSt === 'PENDING_PAYMENT_VERIFICATION' ||
+        st === 'VOIDED' || st.includes('VOID') || st === 'CANCELLED' || st === 'DELETED' ||
+        st === 'SLIP_REJECTED' || st === 'PENDING_PAYMENT_VERIFICATION' ||
+        editNotes.includes('[ยกเลิกใบเสร็จ')
+      ) return false;
+      const rType = String(r.receipt_type || 'tuition').toLowerCase().trim();
+      if (rType === 'book' || rType === 'textbook' || rType === 'exam' || rType === 'hsk' || rType === 'yct') return false;
+      return rType === 'tuition' || Boolean(r.course_name || r.item_name);
+    });
+  }
+
+  function computeCheckoutBreakdown(itemsOrCourse, deliveryMethod, scheduleVal = '') {
     const items = Array.isArray(itemsOrCourse) ? itemsOrCourse : (itemsOrCourse ? [itemsOrCourse] : []);
     const base = items.reduce((acc, c) => acc + Number((c && c.price) || 0), 0);
     const isExamOnly = items.length > 0 && items.every((c) => detectCategory(c) === 'EXAM');
-    const isNewStudent = _receipts.length === 0;
+    const isNewStudent = !hasPaidTuitionHistory();
     const regFee = (!isExamOnly && isNewStudent && isFeeRuleActive(_feeRules.regFee)) ? Number(_feeRules.regFee.amount) : 0;
     const otherFee = (!isExamOnly && isFeeRuleActive(_feeRules.otherRegFee)) ? Number(_feeRules.otherRegFee.amount) : 0;
-    const hasKids = items.some((c) => detectCategory(c) === 'KIDS');
+    const isCourseKids = (c) => {
+      if (!c) return false;
+      const audRaw = String(_courseAudiences['course_audience_' + c.id] || _courseAudiences['course_audience_' + c.code] || '').trim().toLowerCase();
+      if (audRaw === 'kids') return true;
+      if (audRaw === 'adult') return false;
+      return detectCategory(c) === 'KIDS';
+    };
+    const hasKids = items.some(isCourseKids);
     const lateRule = (hasKids && Object.prototype.hasOwnProperty.call(_feeRules, 'lateRegPenaltyKids'))
       ? _feeRules.lateRegPenaltyKids
       : _feeRules.lateRegPenalty;
@@ -2004,20 +2031,26 @@
     const kidsRow = _feeRules.disc_rule_kids || _feeRules.discountKids || _feeRules.discount_kids;
     const artRow = _feeRules.disc_rule_art;
     const musicRow = _feeRules.disc_rule_music;
+    const adult3Row = _feeRules.disc_rule_adult3;
     const adultRuleRow = _feeRules.disc_rule_adult5 || _feeRules.discountNormal;
     const hasArt = items.some((c) => detectCategory(c) === 'ART');
     const hasMusic = items.some((c) => detectCategory(c) === 'MUSIC');
+    const schedStr = String(scheduleVal || (document.getElementById('selCheckoutSched')?.value || '')).trim();
+    const is3HrAdult = !hasKids && !hasArt && !hasMusic && /SCH-08|3\s*(?:ชม|ชั่วโมง|hrs?)/i.test(schedStr + ' ' + items.map(c => (c.code || '') + ' ' + (c.name || '')).join(' '));
     const customCourseDisc = items.reduce((acc, c) => {
       const cd = _courseDiscounts['course_disc_' + c.id] || _courseDiscounts['course_disc_' + c.code];
       return acc + (cd && isFeeRuleActive(cd) ? Number(cd.amount) : 0);
     }, 0);
     let baseDisc = 0;
-    if (customCourseDisc > 0) {
+    if (latePenalty > 0) {
+      baseDisc = 0;
+    } else if (customCourseDisc > 0) {
       baseDisc = customCourseDisc;
     } else if (!isExamOnly) {
       if (hasKids && isFeeRuleActive(kidsRow)) baseDisc = Number(kidsRow.amount);
       else if (hasArt && isFeeRuleActive(artRow)) baseDisc = Number(artRow.amount);
       else if (hasMusic && isFeeRuleActive(musicRow)) baseDisc = Number(musicRow.amount);
+      else if (is3HrAdult && isFeeRuleActive(adult3Row)) baseDisc = Number(adult3Row.amount);
       else if (isFeeRuleActive(adultRuleRow)) baseDisc = Number(adultRuleRow.amount);
     }
     const otherDisc = (!isExamOnly && isFeeRuleActive(_feeRules.discountOther)) ? Number(_feeRules.discountOther.amount) : 0;
@@ -2500,7 +2533,8 @@
     if (!_checkoutItems.length && !_checkoutCourse) return;
     const items = _checkoutItems.length ? _checkoutItems : [_checkoutCourse];
     const deliv = document.getElementById('selCheckoutDelivery')?.value || 'รับเอง';
-    const b = computeCheckoutBreakdown(items, deliv);
+    const schedVal = (document.getElementById('selCheckoutSched')?.value || '').trim();
+    const b = computeCheckoutBreakdown(items, deliv, schedVal);
     const box = document.getElementById('boxCheckoutFeeBreakdown');
     if (box) {
       const codeLabel = items.map(c => c.code).join(', ');
@@ -2536,8 +2570,8 @@
       }
       const sid = String(_student.student_id).trim();
       const deliv = document.getElementById('selCheckoutDelivery')?.value || 'รับเอง';
-      const selSchedVal = (document.getElementById('selCheckoutSchedule')?.value || '').trim();
-      const b = computeCheckoutBreakdown(items, deliv);
+      const selSchedVal = (document.getElementById('selCheckoutSched')?.value || '').trim();
+      const b = computeCheckoutBreakdown(items, deliv, selSchedVal);
       const total = b.total;
       const { yearBE, term } = await resolveActiveYearTerm();
       const ext = (file.name.split('.').pop() || 'jpg').replace(/[^a-zA-Z0-9]/g, '');
@@ -2586,8 +2620,8 @@
         y: yearBE,
         t: term,
         dm: deliv,
-        lm: 'Onsite',
-        md: _receipts.length > 0 ? 'returning' : 'new',
+        lm: (document.getElementById('selCheckoutMode')?.value || 'Onsite').trim(),
+        md: hasPaidTuitionHistory() ? 'returning' : 'new',
         bf: b.base,
         rf: b.regFee,
         ob: b.otherFee,
