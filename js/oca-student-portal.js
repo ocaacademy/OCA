@@ -60,6 +60,7 @@
   let _thaiAddrIndex = null;
   let _lecturerMap = null;
   let _termInfo = null;
+  let _dbTermMeta = { dateFrom: '', dateTo: '', courseGroupMap: null, termKey: '' };
   let _hoverHideTimer = null;
   let _idleTimer = null;
   let _realtimeSyncTimer = null;
@@ -1818,17 +1819,57 @@
   }
 
   async function loadLecturerAndTermMeta(yearBE, term) {
+    const yStr = String(yearBE || '').trim();
+    const tStr = String(term || '').trim();
+    const openYearKey = `term_open_date_${yStr}_${tStr}`;
+    const closeYearKey = `term_close_date_${yStr}_${tStr}`;
+    const openTermKey = `term_open_date_${tStr}`;
+    const closeTermKey = `term_close_date_${tStr}`;
+    const chunkPrefix = `cg_chunk_${yStr}_${tStr}_`;
+
+    // 1. Authoritative Live DB Load (Staff Settings in fee_settings)
+    if (_sb) {
+      try {
+        const [resDates, resChunks] = await Promise.all([
+          _sb.from('fee_settings').select('key,name').in('key', [openYearKey, closeYearKey, openTermKey, closeTermKey]),
+          _sb.from('fee_settings').select('key,name').like('key', chunkPrefix + '%')
+        ]);
+        const dateMap = {};
+        if (!resDates.error && Array.isArray(resDates.data)) {
+          resDates.data.forEach(r => { if (r && r.key && r.name) dateMap[r.key] = String(r.name).trim(); });
+        }
+        let cgMap = null;
+        if (!resChunks.error && Array.isArray(resChunks.data) && resChunks.data.length > 0) {
+          const sorted = resChunks.data.slice().sort((a, b) => {
+            const na = parseInt(String(a.key).split('_').pop(), 10) || 0;
+            const nb = parseInt(String(b.key).split('_').pop(), 10) || 0;
+            return na - nb;
+          });
+          const rawJson = sorted.map(r => r.name || '').join('');
+          try { cgMap = JSON.parse(rawJson); } catch (_) { cgMap = null; }
+        }
+        _dbTermMeta = {
+          dateFrom: dateMap[openYearKey] || dateMap[openTermKey] || '',
+          dateTo: dateMap[closeYearKey] || dateMap[closeTermKey] || '',
+          courseGroupMap: cgMap,
+          termKey: `${yStr}_${tStr}`
+        };
+      } catch (_) {}
+    }
+
+    // 2. Secondary static JSON fallback only if DB lacks term dates or lecturer map
     try {
-      if (!_lecturerMap) {
+      if (!_lecturerMap && !_dbTermMeta.courseGroupMap) {
         const resL = await fetch('./assets/data/oca_class_lecturer_registry.json');
         if (resL.ok) _lecturerMap = await resL.json();
       }
-      if (!_termInfo) {
+      if (!_termInfo && (!_dbTermMeta.dateFrom || !_dbTermMeta.courseGroupMap)) {
         const knownTerms = ['700', '699', '698', '697', '696', '695'];
-        const cand = String(yearBE).slice(-2) + String(term);
-        const target = knownTerms.includes(cand) ? cand : '700';
-        const resT = await fetch(`./assets/data/term_timetables/term_${target}.json`);
-        if (resT.ok) _termInfo = await resT.json();
+        const cand = yStr.slice(-2) + tStr;
+        if (knownTerms.includes(cand)) {
+          const resT = await fetch(`./assets/data/term_timetables/term_${cand}.json`);
+          if (resT.ok) _termInfo = await resT.json();
+        }
       }
     } catch (_) {}
   }
@@ -1837,11 +1878,13 @@
     if (!row || Number(row.amount || 0) <= 0) return false;
     const mode = String(row.mode || 'ALWAYS').toUpperCase();
     if (mode === 'OFF' || mode === 'DISABLED') return false;
-    if (mode === 'RANGE' || mode === 'DATE_RANGE') {
+    if (mode === 'PERIOD' || mode === 'DATERANGE' || mode === 'DATE_RANGE' || mode === 'RANGE') {
       const now = new Date();
       const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-      if (row.start_date && today < String(row.start_date)) return false;
-      if (row.end_date && today > String(row.end_date)) return false;
+      const sDate = row.start_date ? String(row.start_date).split('T')[0] : '';
+      const eDate = row.end_date ? String(row.end_date).split('T')[0] : '';
+      if (sDate && today < sDate) return false;
+      if (eDate && today > eDate) return false;
     }
     return true;
   }
@@ -2314,12 +2357,28 @@
     }
 
     const displayCourse = curCourse || (latestRc ? (latestRc.item_name || latestRc.item_code) : '-');
-    const displaySched = curSched || (latestRc ? latestRc.schedule_info : '-') || '-';
+    const displaySched = curSched || (latestRc ? (latestRc.schedule || latestRc.schedule_info) : '-') || '-';
     const displayMode = latestRc ? (latestRc.learning_mode || 'Onsite') : 'Onsite';
 
-    let lecturerName = '';
-    if (_termInfo && Array.isArray(_termInfo.slots)) {
-      const codeToken = displayCourse.split(/[\s-]/)[0].toUpperCase();
+    let lecturerName = (latestRc && latestRc.teacher_name) ? String(latestRc.teacher_name).trim() : '';
+    let roomName = (latestRc && latestRc.room) ? String(latestRc.room).trim() : '';
+    const codeToken = displayCourse.split(/[\s-]/)[0].toUpperCase();
+    if ((!lecturerName || !roomName) && _dbTermMeta && _dbTermMeta.courseGroupMap && codeToken) {
+      const entries = [];
+      Object.keys(_dbTermMeta.courseGroupMap).forEach((k) => {
+        if (k.toUpperCase().startsWith(codeToken + '::')) {
+          const arr = _dbTermMeta.courseGroupMap[k];
+          if (Array.isArray(arr)) entries.push(...arr);
+        }
+      });
+      if (entries.length > 0) {
+        const grpHint = (latestRc && latestRc.class_group) ? String(latestRc.class_group).trim().toUpperCase() : '';
+        const matched = (grpHint && entries.find(e => String(e.section || '').trim().toUpperCase() === grpHint)) || entries[0];
+        if (!lecturerName && matched && matched.lecturerName) lecturerName = String(matched.lecturerName).trim();
+        if (!roomName && matched && matched.room) roomName = String(matched.room).trim();
+      }
+    }
+    if (!lecturerName && _termInfo && Array.isArray(_termInfo.slots)) {
       for (const slot of _termInfo.slots) {
         const hit = (slot.classes || []).find(cl => String(cl.courseCode || '').toUpperCase() === codeToken);
         if (hit) {
@@ -2329,7 +2388,9 @@
         }
       }
     }
-    const termDates = (_termInfo && _termInfo.dateFrom && _termInfo.dateTo) ? `${_termInfo.dateFrom} - ${_termInfo.dateTo}` : '';
+    const dFrom = (_dbTermMeta && _dbTermMeta.dateFrom) || (_termInfo && _termInfo.dateFrom) || '';
+    const dTo = (_dbTermMeta && _dbTermMeta.dateTo) || (_termInfo && _termInfo.dateTo) || '';
+    const termDates = (dFrom && dTo) ? `${dFrom} - ${dTo}` : (dFrom || '');
 
     box.innerHTML = `
       <div class="st-schedule-active-card">
@@ -2338,7 +2399,7 @@
           ${latestRc ? `<span style="background:#DCFCE7;color:#166534;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;">#${esc(latestRc.receipt_no)}</span>` : ''}
         </div>
         <div data-i18n-locked="true" style="font-size:16.5px;font-weight:800;">${esc(displayCourse)}</div>
-        <div data-i18n-locked="true" class="st-accent-text" style="font-size:13.5px;font-weight:700;"><i class="fa-regular fa-clock"></i> ${esc(displaySched)} • ${esc(displayMode)}</div>
+        <div data-i18n-locked="true" class="st-accent-text" style="font-size:13.5px;font-weight:700;"><i class="fa-regular fa-clock"></i> ${esc(displaySched)} • ${esc(displayMode)}${roomName ? ` • ห้อง ${esc(roomName)}` : ''}</div>
         ${lecturerName ? `<div class="st-muted-text" style="font-size:13px;"><i class="fa-solid fa-chalkboard-user"></i> <strong>${esc(t('lecturerLbl'))}:</strong> ${esc(lecturerName)}</div>` : ''}
         ${termDates ? `<div class="st-muted-text" style="font-size:12.5px;"><i class="fa-solid fa-calendar-check"></i> <strong>${esc(t('termPeriodLbl'))}:</strong> ${esc(termDates)}</div>` : ''}
       </div>
@@ -2744,7 +2805,7 @@
     const subTotal = Number(r.base_amount || r.grand_total || 0) + Number(r.reg_fee || 0) + Number(r.card_fee || 0) + Number(r.other_reg_fee || 0) + Number(r.shipping_fee || 0);
     const discSum = Number(r.discount_normal || 0) + Number(r.discount_other || 0);
     const isCredit = /credit|บัตร/i.test(String(r.payment_method || ''));
-    const termDateText = (_termInfo && _termInfo.dateFrom) ? _termInfo.dateFrom : 'ตามประกาศสถาบัน';
+    const termDateText = (_dbTermMeta && _dbTermMeta.dateFrom) || (_termInfo && _termInfo.dateFrom) || 'ตามประกาศสถาบัน';
 
     document.getElementById('lblRcDetailTitle').textContent = '#' + (r.receipt_no || '');
     const cashierEl = document.getElementById('lblRcCashierName');
