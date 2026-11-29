@@ -77,7 +77,7 @@
   <script src="js/oca-offline-queue.js?v=261"></script>
   <script src="js/oca-rls-guard.js?v=276"></script>
   <script src="js/oca-backup-ops.js?v=277"></script>
-  <script src="js/oca-i18n-inner.js?v=424"></script>
+  <script src="js/oca-i18n-inner.js?v=425"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1092,7 +1092,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=424">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=425">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4809,7 +4809,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=424">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=425">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10738,7 +10738,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '424';
+      var LATEST_VERSION = '425';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -31356,11 +31356,13 @@ if (action === 'getDashboardStats') {
           const actor = getAuditActor();
           const staffLabel = actor.username || actor.fullName || 'staff';
           const existingRef = String(target.payment_ref || '').trim();
+          const existingEditNotes = String(target.edit_notes || '').trim();
           const voidTag = `[VOIDED: ${voidReason} | ${staffLabel}]`;
-          const newPaymentRef = existingRef ? `${existingRef} ${voidTag}` : voidTag;
+          const newPaymentRef = (existingRef ? `${existingRef} ${voidTag}` : voidTag).slice(0, 48);
+          const newEditNotes = existingEditNotes ? `${existingEditNotes}\n${voidTag}` : voidTag;
           const { data: voidedRows, error: voidErr } = await _supabase
             .from('receipts')
-            .update({ claim_status: 'VOIDED', payment_ref: newPaymentRef })
+            .update({ claim_status: 'VOIDED', payment_ref: newPaymentRef, edit_notes: newEditNotes })
             .eq('id', target.id)
             .neq('claim_status', 'VOIDED')
             .select('id');
@@ -87300,7 +87302,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=424';
+      const swPath = basePath + 'sw.js?v=425';
       const swVerMatch = swPath.match(/\?v=(\d+)/);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87400,7 +87402,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (424):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (425):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
