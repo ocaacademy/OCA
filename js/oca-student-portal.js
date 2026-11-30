@@ -59,6 +59,7 @@
   let _isApplyingI18n = false;
   let _isSubmittingEnrollment = false;
   let _isRegisteringStudent = false;
+  let _latestRejectReason = '';
   let _thaiAddrIndex = null;
   let _lecturerMap = null;
   let _termInfo = null;
@@ -201,6 +202,9 @@
       regSuccessSid: 'ลงทะเบียนสำเร็จ! รหัสนักศึกษาของคุณคือ',
       errAccountMissing: 'ไม่พบข้อมูลบัญชีนักศึกษาในระบบ',
       errDupSlip: 'ตรวจพบสลิปซ้ำหรือไม่ถูกต้อง',
+      errAlreadyEnrolledTerm: 'ท่านได้ลงทะเบียนและชำระเงินคอร์สนี้ในเทอมปัจจุบันแล้ว',
+      slipRejectedTitle: 'สลิปการโอนเงินไม่ได้รับการอนุมัติ',
+      slipRejectedResubmitBtn: 'เลือกคอร์สและส่งสลิปใหม่',
       slipSubmitSuccess: 'ส่งใบสมัครและสลิปเรียบร้อยแล้ว',
       slipSubmitFail: 'ส่งสลิปไม่สำเร็จ:',
       photoSaveSuccess: 'บันทึกรูปโปรไฟล์เรียบร้อยแล้ว',
@@ -457,6 +461,9 @@
       regSuccessSid: 'Registration successful! Your Student ID is',
       errAccountMissing: 'Student account not found.',
       errDupSlip: 'Duplicate or invalid payment slip detected.',
+      errAlreadyEnrolledTerm: 'You are already enrolled in this course for the current term.',
+      slipRejectedTitle: 'Payment Slip Rejected',
+      slipRejectedResubmitBtn: 'Select Course & Re-submit Slip',
       slipSubmitSuccess: 'Enrollment & payment slip submitted successfully.',
       slipSubmitFail: 'Submission failed:',
       photoSaveSuccess: 'Profile photo saved successfully.',
@@ -713,6 +720,9 @@
       regSuccessSid: '注册成功！您的学号为',
       errAccountMissing: '未在系统中找到学员账户信息',
       errDupSlip: '检测到重复或无效的转账凭证',
+      errAlreadyEnrolledTerm: '您本学期已报名并缴费该课程',
+      slipRejectedTitle: '转账凭证未通过审核',
+      slipRejectedResubmitBtn: '重新选课并上传凭证',
       slipSubmitSuccess: '报名与转账凭证提交成功',
       slipSubmitFail: '凭证提交失败：',
       photoSaveSuccess: '头像保存成功',
@@ -941,7 +951,12 @@
     el.textContent = msg;
     el.classList.remove('st-hidden');
     clearTimeout(el._t);
-    el._t = setTimeout(() => el.classList.add('st-hidden'), 3800);
+    clearTimeout(el._ht);
+    requestAnimationFrame(() => el.classList.add('st-toast-show'));
+    el._t = setTimeout(() => {
+      el.classList.remove('st-toast-show');
+      el._ht = setTimeout(() => el.classList.add('st-hidden'), 260);
+    }, 3800);
   }
 
   async function logStudentAudit(action, details, status, overrideSid, overrideName) {
@@ -2230,7 +2245,15 @@
     await loadLecturerAndTermMeta(activeTerm.yearBE, activeTerm.term);
 
     _notifs = [];
-    if (resNotif && resNotif.data) _notifs.push(resNotif.data);
+    _latestRejectReason = '';
+    if (resNotif && resNotif.data) {
+      _notifs.push(resNotif.data);
+      const nMode = String(resNotif.data.mode || '').toUpperCase();
+      const nName = String(resNotif.data.name || '').trim();
+      if (nMode === 'SLIP_REJECTED' || nName.includes('ปฏิเสธ') || nName.toLowerCase().includes('reject')) {
+        _latestRejectReason = nName;
+      }
+    }
     _receipts.slice(0, 5).forEach(r => {
       _notifs.push({
         key: 'rc_' + r.receipt_no,
@@ -2256,6 +2279,7 @@
     renderCoursesGrid();
     renderScheduleTab();
     renderFinanceTab();
+    renderHomeSlipRejectedBanner();
   }
 
   function detectCategory(c) {
@@ -2477,6 +2501,27 @@
     return true;
   }
 
+  function getCurrentTermPaidCourseCodes() {
+    const activeY = Number((_dbTermMeta && _dbTermMeta.yearBE) || 0);
+    const activeT = Number((_dbTermMeta && _dbTermMeta.term) || 0);
+    const paidCodes = new Set();
+    if (!Array.isArray(_receipts) || !_receipts.length) return paidCodes;
+    _receipts.forEach((r) => {
+      if (!r) return;
+      const st = String(r.status || '').toUpperCase();
+      const claimSt = String(r.claim_status || '').toUpperCase();
+      if (claimSt === 'VOIDED' || st === 'VOIDED' || st === 'CANCELLED' || st === 'SLIP_REJECTED' || st === 'PENDING_PAYMENT_VERIFICATION') return;
+      const rType = String(r.receipt_type || 'tuition').toLowerCase().trim();
+      if (rType === 'book' || rType === 'textbook' || rType === 'exam' || rType === 'hsk' || rType === 'yct') return;
+      const ry = Number(r.year_be || 0);
+      const rt = Number(r.term || 0);
+      if (activeY && activeT && (ry !== activeY || rt !== activeT)) return;
+      const code = String(r.item_code || '').trim().toUpperCase();
+      if (code) paidCodes.add(code);
+    });
+    return paidCodes;
+  }
+
   function openCheckoutList(items) {
     if (!items || !items.length) return;
     if (!isEnrollmentWindowOpen()) {
@@ -2485,6 +2530,17 @@
     }
     if (_pendingSlips.length > 0) {
       showToast(t('errPendingSlipExists'));
+      return;
+    }
+    const paidThisTerm = getCurrentTermPaidCourseCodes();
+    const dupCourse = items.find((c) => {
+      const cat = detectCategory(c);
+      if (cat === 'BOOKS' || cat === 'EXAM') return false;
+      const codeUp = String((c && c.code) || '').trim().toUpperCase();
+      return Boolean(codeUp && paidThisTerm.has(codeUp));
+    });
+    if (dupCourse) {
+      showToast(`${t('errAlreadyEnrolledTerm')} (${dupCourse.code})`);
       return;
     }
     _checkoutItems = items;
@@ -2693,72 +2749,124 @@
     }
   }
 
+  function renderSlipRejectedBannerHtml() {
+    if (!_student || String(_student.status || '').trim().toUpperCase() !== 'SLIP_REJECTED' || _pendingSlips.length > 0) return '';
+    const reasonLine = _latestRejectReason ? `<div style="font-size:12.5px;margin-top:4px;opacity:0.92;">${esc(_latestRejectReason)}</div>` : '';
+    return `
+      <div class="st-card st-warn-card" style="padding:14px 16px;border-left:4px solid #DC2626;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:200px;">
+          <div style="font-size:13.5px;font-weight:800;color:#DC2626;"><i class="fa-solid fa-circle-exclamation"></i> ${esc(t('slipRejectedTitle'))}</div>
+          ${reasonLine}
+        </div>
+        <button type="button" class="st-btn-primary" style="font-size:12.5px;padding:8px 14px;white-space:nowrap;" onclick="OcaStudentPortal.switchTab('enroll')">
+          <i class="fa-solid fa-rotate-right"></i> ${esc(t('slipRejectedResubmitBtn'))}
+        </button>
+      </div>
+    `;
+  }
+
+  function renderHomeSlipRejectedBanner() {
+    const box = document.getElementById('boxHomeSlipRejectedBanner');
+    if (!box) return;
+    const html = renderSlipRejectedBannerHtml();
+    if (!html) {
+      box.innerHTML = '';
+      box.classList.add('st-hidden');
+    } else {
+      box.innerHTML = html;
+      box.classList.remove('st-hidden');
+    }
+  }
+
   function renderScheduleTab() {
     const box = document.getElementById('boxStudentScheduleList');
     if (!box) return;
     const curCourse = String(_student?.current_course || '').trim();
     const curSched = String(_student?.current_schedule || '').trim();
-    const latestRc = _receipts[0] || null;
+    const activeY = Number((_dbTermMeta && _dbTermMeta.yearBE) || 0);
+    const activeT = Number((_dbTermMeta && _dbTermMeta.term) || 0);
+    const validTuition = (Array.isArray(_receipts) ? _receipts : []).filter((r) => {
+      if (!r) return false;
+      const st = String(r.status || '').toUpperCase();
+      const claimSt = String(r.claim_status || '').toUpperCase();
+      if (claimSt === 'VOIDED' || st === 'VOIDED' || st === 'CANCELLED' || st === 'SLIP_REJECTED' || st === 'PENDING_PAYMENT_VERIFICATION') return false;
+      const rType = String(r.receipt_type || 'tuition').toLowerCase().trim();
+      return rType !== 'book' && rType !== 'textbook' && rType !== 'exam' && rType !== 'hsk' && rType !== 'yct';
+    });
+    let activeReceipts = activeY && activeT
+      ? validTuition.filter(r => Number(r.year_be || 0) === activeY && Number(r.term || 0) === activeT)
+      : validTuition;
+    if (!activeReceipts.length && validTuition.length) activeReceipts = [validTuition[0]];
 
-    if (!curCourse && !latestRc) {
+    if (!curCourse && !activeReceipts.length) {
       box.innerHTML = `<div class="st-muted-text" style="font-size:13px;">${esc(t('noScheduleMsg'))}</div>`;
       return;
     }
 
-    const displayCourse = curCourse || (latestRc ? (latestRc.item_name || latestRc.item_code) : '-');
-    const displaySched = curSched || (latestRc ? (latestRc.schedule || latestRc.schedule_info) : '-') || '-';
-    const displayMode = latestRc ? (latestRc.learning_mode || 'Onsite') : 'Onsite';
-
-    let lecturerName = (latestRc && latestRc.teacher_name) ? String(latestRc.teacher_name).trim() : '';
-    let roomName = (latestRc && latestRc.room) ? String(latestRc.room).trim() : '';
-    const codeToken = displayCourse.split(/[\s-]/)[0].toUpperCase();
-    if ((!lecturerName || !roomName) && _dbTermMeta && _dbTermMeta.courseGroupMap && codeToken) {
-      const entries = [];
-      Object.keys(_dbTermMeta.courseGroupMap).forEach((k) => {
-        if (k.toUpperCase().startsWith(codeToken + '::')) {
-          const arr = _dbTermMeta.courseGroupMap[k];
-          if (Array.isArray(arr)) entries.push(...arr);
-        }
-      });
-      if (entries.length > 0) {
-        const grpHint = (latestRc && latestRc.class_group) ? String(latestRc.class_group).trim().toUpperCase() : '';
-        const matched = (grpHint && entries.find(e => String(e.section || '').trim().toUpperCase() === grpHint)) || entries[0];
-        if (!lecturerName && matched && matched.lecturerName) lecturerName = String(matched.lecturerName).trim();
-        if (!roomName && matched && matched.room) roomName = String(matched.room).trim();
-      }
-    }
-    if (!lecturerName && _termInfo && Array.isArray(_termInfo.slots)) {
-      for (const slot of _termInfo.slots) {
-        const hit = (slot.classes || []).find(cl => String(cl.courseCode || '').toUpperCase() === codeToken);
-        if (hit) {
-          const lecObj = _lecturerMap && _lecturerMap.lecturers && hit.lecturerId ? _lecturerMap.lecturers[String(hit.lecturerId)] : null;
-          lecturerName = hit.lecturerName || (lecObj && lecObj.name) || '';
-          break;
-        }
-      }
-    }
     const dFrom = (_dbTermMeta && _dbTermMeta.dateFrom) || (_termInfo && _termInfo.dateFrom) || '';
     const dTo = (_dbTermMeta && _dbTermMeta.dateTo) || (_termInfo && _termInfo.dateTo) || '';
     const termDates = (dFrom && dTo) ? `${dFrom} - ${dTo}` : (dFrom || '');
-
-    box.innerHTML = `
-      <div class="st-schedule-active-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span style="background:#022C22;color:#FDE68A;font-size:11.5px;font-weight:800;padding:3px 10px;border-radius:999px;"><i class="fa-solid fa-star"></i> ${esc(t('currentCourseBadge'))}</span>
-          ${latestRc ? `<span style="background:#DCFCE7;color:#166534;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;">#${esc(latestRc.receipt_no)}</span>` : ''}
+    const entriesList = activeReceipts.length
+      ? activeReceipts
+      : [{ item_name: curCourse, schedule: curSched, learning_mode: 'Onsite', receipt_no: '' }];
+    const seenKeys = new Set();
+    const cardsHtml = [];
+    entriesList.forEach((latestRc) => {
+      const displayCourse = (latestRc.item_name || latestRc.item_code || curCourse || '-').trim();
+      const uniqKey = (latestRc.receipt_no ? latestRc.receipt_no + ':' : '') + String(latestRc.item_code || displayCourse).toUpperCase();
+      if (seenKeys.has(uniqKey)) return;
+      seenKeys.add(uniqKey);
+      const displaySched = latestRc.schedule || latestRc.schedule_info || curSched || '-';
+      const displayMode = latestRc.learning_mode || 'Onsite';
+      let lecturerName = latestRc.teacher_name ? String(latestRc.teacher_name).trim() : '';
+      let roomName = latestRc.room ? String(latestRc.room).trim() : '';
+      const codeToken = displayCourse.split(/[\s-]/)[0].toUpperCase();
+      if ((!lecturerName || !roomName) && _dbTermMeta && _dbTermMeta.courseGroupMap && codeToken) {
+        const entries = [];
+        Object.keys(_dbTermMeta.courseGroupMap).forEach((k) => {
+          if (k.toUpperCase().startsWith(codeToken + '::')) {
+            const arr = _dbTermMeta.courseGroupMap[k];
+            if (Array.isArray(arr)) entries.push(...arr);
+          }
+        });
+        if (entries.length > 0) {
+          const grpHint = latestRc.class_group ? String(latestRc.class_group).trim().toUpperCase() : '';
+          const matched = (grpHint && entries.find(e => String(e.section || '').trim().toUpperCase() === grpHint)) || entries[0];
+          if (!lecturerName && matched && matched.lecturerName) lecturerName = String(matched.lecturerName).trim();
+          if (!roomName && matched && matched.room) roomName = String(matched.room).trim();
+        }
+      }
+      if (!lecturerName && _termInfo && Array.isArray(_termInfo.slots)) {
+        for (const slot of _termInfo.slots) {
+          const hit = (slot.classes || []).find(cl => String(cl.courseCode || '').toUpperCase() === codeToken);
+          if (hit) {
+            const lecObj = _lecturerMap && _lecturerMap.lecturers && hit.lecturerId ? _lecturerMap.lecturers[String(hit.lecturerId)] : null;
+            lecturerName = hit.lecturerName || (lecObj && lecObj.name) || '';
+            break;
+          }
+        }
+      }
+      cardsHtml.push(`
+        <div class="st-schedule-active-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="background:#022C22;color:#FDE68A;font-size:11.5px;font-weight:800;padding:3px 10px;border-radius:999px;"><i class="fa-solid fa-star"></i> ${esc(t('currentCourseBadge'))}</span>
+            ${latestRc.receipt_no ? `<span style="background:#DCFCE7;color:#166534;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;">#${esc(latestRc.receipt_no)}</span>` : ''}
+          </div>
+          <div data-i18n-locked="true" style="font-size:16.5px;font-weight:800;">${esc(displayCourse)}</div>
+          <div data-i18n-locked="true" class="st-accent-text" style="font-size:13.5px;font-weight:700;"><i class="fa-regular fa-clock"></i> ${esc(displaySched)} • ${esc(displayMode)}${roomName ? ` • ห้อง ${esc(roomName)}` : ''}</div>
+          ${lecturerName ? `<div class="st-muted-text" style="font-size:13px;"><i class="fa-solid fa-chalkboard-user"></i> <strong>${esc(t('lecturerLbl'))}:</strong> ${esc(lecturerName)}</div>` : ''}
+          ${termDates ? `<div class="st-muted-text" style="font-size:12.5px;"><i class="fa-solid fa-calendar-check"></i> <strong>${esc(t('termPeriodLbl'))}:</strong> ${esc(termDates)}</div>` : ''}
         </div>
-        <div data-i18n-locked="true" style="font-size:16.5px;font-weight:800;">${esc(displayCourse)}</div>
-        <div data-i18n-locked="true" class="st-accent-text" style="font-size:13.5px;font-weight:700;"><i class="fa-regular fa-clock"></i> ${esc(displaySched)} • ${esc(displayMode)}${roomName ? ` • ห้อง ${esc(roomName)}` : ''}</div>
-        ${lecturerName ? `<div class="st-muted-text" style="font-size:13px;"><i class="fa-solid fa-chalkboard-user"></i> <strong>${esc(t('lecturerLbl'))}:</strong> ${esc(lecturerName)}</div>` : ''}
-        ${termDates ? `<div class="st-muted-text" style="font-size:12.5px;"><i class="fa-solid fa-calendar-check"></i> <strong>${esc(t('termPeriodLbl'))}:</strong> ${esc(termDates)}</div>` : ''}
-      </div>
-    `;
+      `);
+    });
+    box.innerHTML = `<div style="display:flex;flex-direction:column;gap:12px;">${cardsHtml.join('')}</div>`;
   }
 
   function renderFinanceTab() {
     const pendBox = document.getElementById('boxStudentPendingSlips');
     if (pendBox) {
-      pendBox.innerHTML = _pendingSlips.map(p => `
+      const rejHtml = renderSlipRejectedBannerHtml();
+      const pendHtml = _pendingSlips.map(p => `
         <div class="st-card st-warn-card" style="padding:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
           <div>
             <div class="st-warn-label" style="font-size:13px;font-weight:800;">${esc(t('slipPendingCount'))}</div>
@@ -2767,6 +2875,7 @@
           <span style="background:#F59E0B;color:#0F172A;font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;">PENDING</span>
         </div>
       `).join('');
+      pendBox.innerHTML = rejHtml + pendHtml;
     }
     const rcBox = document.getElementById('boxStudentReceiptsList');
     if (!rcBox) return;
@@ -2896,9 +3005,6 @@
       });
       const extendedFields = {
         prefix,
-        full_name: fullName || _student.full_name,
-        citizen_id: idType === 'passport' ? citizenId.replace(/[\s-]/g, '').slice(0, 13) : citizenId,
-        passport_no: idType === 'passport' ? (passportNo || citizenId).slice(0, 20) : passportNo,
         ethnicity,
         nationality,
         birth_date: dobIso,
@@ -3139,10 +3245,20 @@
   function openNotifModal() {
     document.getElementById('boxIosNotifGuide')?.classList.toggle('st-hidden', !isIosNonStandalone());
     renderNotifModalList();
-    document.getElementById('modalStudentNotif')?.classList.remove('st-hidden');
+    const modal = document.getElementById('modalStudentNotif');
+    if (!modal) return;
+    clearTimeout(modal._closeTimer);
+    modal.classList.remove('st-hidden');
+    requestAnimationFrame(() => modal.classList.add('st-drawer-open'));
   }
 
-  function closeNotifModal() { document.getElementById('modalStudentNotif')?.classList.add('st-hidden'); }
+  function closeNotifModal() {
+    const modal = document.getElementById('modalStudentNotif');
+    if (!modal) return;
+    modal.classList.remove('st-drawer-open');
+    clearTimeout(modal._closeTimer);
+    modal._closeTimer = setTimeout(() => modal.classList.add('st-hidden'), 260);
+  }
 
   function markAllNotifsRead() {
     if (_student) localStorage.setItem('oca_st_notif_seen_' + _student.student_id, String(Date.now()));
@@ -3544,6 +3660,12 @@
     return s.slice(0, 2) + 'x-xxx-' + s.slice(-4);
   }
 
+  function maskDisplayName(name) {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '***';
+    return parts.map(p => (p.length <= 2 ? p[0] + '*' : p.slice(0, 2) + '***')).join(' ');
+  }
+
   function openSidLookupModal() {
     document.getElementById('lblLookupErr')?.classList.add('st-hidden');
     const qEl = document.getElementById('inpLookupQuery');
@@ -3611,13 +3733,11 @@
       if (!usedMaskedRpc) {
         let query = _sb
           .from('students')
-          .select('student_id, prefix, full_name, citizen_id, passport_no, phone_number, status')
+          .select('student_id, prefix, full_name, phone_number, status')
           .neq('status', 'DELETED')
           .limit(20);
         if (isDigits) {
-          query = query.or(`student_id.eq.${norm},citizen_id.ilike.%${norm.slice(-6)}%,phone_number.ilike.%${norm.slice(-4)}%,passport_no.ilike.%${norm}%`);
-        } else if (isAlnumPassport) {
-          query = query.or(`passport_no.ilike.%${norm}%,full_name.ilike.%${safeRaw}%`);
+          query = query.or(`student_id.eq.${norm},phone_number.ilike.%${norm.slice(-4)}%`);
         } else {
           query = query.ilike('full_name', `%${safeRaw}%`);
         }
@@ -3628,15 +3748,10 @@
         const normLow = norm.toLowerCase();
         rows = (Array.isArray(data) ? data : []).filter((r) => {
           const sidClean = String(r.student_id || '').trim().toLowerCase();
-          const cidClean = String(r.citizen_id || '').replace(/[\s-]/g, '').toLowerCase();
-          const passClean = String(r.passport_no || '').trim().toLowerCase();
           const phoneClean = String(r.phone_number || '').replace(/[\s-]/g, '').toLowerCase();
           const nameLow = String(r.full_name || '').toLowerCase();
           if (isDigits) {
-            return sidClean === normLow || cidClean === normLow || phoneClean === normLow || passClean === normLow;
-          }
-          if (isAlnumPassport) {
-            return passClean === normLow || nameLow.includes(qLow);
+            return sidClean === normLow || phoneClean === normLow;
           }
           return nameLow.includes(qLow);
         });
@@ -3647,11 +3762,11 @@
         if (errEl) { errEl.textContent = t('lookupNotFound'); errEl.classList.remove('st-hidden'); }
         return;
       }
-      const firstLabel = usedMaskedRpc ? String(rows[0].masked_name || rows[0].student_id) : formatStudentDisplayName(rows[0]);
+      const firstLabel = usedMaskedRpc ? String(rows[0].masked_name || rows[0].student_id) : maskDisplayName(formatStudentDisplayName(rows[0]));
       logStudentAudit('STUDENT_ID_LOOKUP', `Lookup matched ${rows.length} record(s)`, 'SUCCESS', rows[0].student_id, firstLabel);
       if (resBox) {
         resBox.innerHTML = rows.slice(0, 5).map(r => {
-          const dispName = usedMaskedRpc ? String(r.masked_name || '***') : formatStudentDisplayName(r);
+          const dispName = usedMaskedRpc ? String(r.masked_name || '***') : maskDisplayName(formatStudentDisplayName(r));
           const subLine = usedMaskedRpc ? `Status: ${String(r.status || 'ACTIVE')}` : maskPhone(r.phone_number);
           return `
           <div class="st-receipt-item" style="padding:10px 12px;">
