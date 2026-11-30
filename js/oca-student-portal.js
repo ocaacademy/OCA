@@ -317,6 +317,9 @@
       badgeOptional: 'ไม่บังคับ',
       phFullNameEn: 'ชื่อ นามสกุล (ภาษาอังกฤษ)',
       phDob: '15/05/2540',
+      profIdLockedNotice: 'ข้อมูลยืนยันตัวตนถูกล็อกเพื่อความปลอดภัย — หากต้องการแก้ไขกรุณาติดต่อเจ้าหน้าที่',
+      secProfCorporate: 'ข้อมูลบริษัท / นิติบุคคล (กรอกเฉพาะกรณีบริษัทสนับสนุนค่าเล่าเรียน)',
+      lblStatus: 'สถานะ',
       btnOpenCam: 'เปิดกล้องสด',
       btnSnapPhoto: 'กดถ่ายภาพ',
       btnFlipCam: 'สลับกล้อง',
@@ -589,6 +592,9 @@
       badgeOptional: 'Optional',
       phFullNameEn: 'First Last (English)',
       phDob: 'DD/MM/YYYY (e.g. 15/05/1997)',
+      profIdLockedNotice: 'Identity fields are locked for security — please contact OCA staff to update.',
+      secProfCorporate: 'Corporate Billing Info (Company Sponsored)',
+      lblStatus: 'Status',
       btnOpenCam: 'Open Camera',
       btnSnapPhoto: 'Take Photo',
       btnFlipCam: 'Flip Camera',
@@ -861,6 +867,9 @@
       badgeOptional: '选填',
       phFullNameEn: '英文姓名 (First Last)',
       phDob: '日/月/年 (如 15/05/1997)',
+      profIdLockedNotice: '身份验证信息已安全锁定 — 如需修改请联系书院工作人员。',
+      secProfCorporate: '公司/法人开票信息（仅限公司赞助学费）',
+      lblStatus: '状态',
       btnOpenCam: '开启摄像头',
       btnSnapPhoto: '拍照',
       btnFlipCam: '切换镜头',
@@ -1119,7 +1128,12 @@
     const termEl = document.getElementById('lblLoginActiveTerm');
     if (termEl && _activeTermCache) {
       termEl.textContent = `${t('termPrefix')} ${_activeTermCache.term}/${_activeTermCache.yearBE}`;
+      termEl.style.visibility = 'visible';
     }
+  }
+
+  function syncHomePendingBadge() {
+    syncHomePendingBadge();
   }
 
   function setLang(lang) {
@@ -1134,6 +1148,7 @@
     renderNoticeCards();
     if (_student) {
       renderHeaderAndProfile();
+      syncHomePendingBadge();
       renderEnrollCategories();
       renderCoursesGrid();
       renderScheduleTab();
@@ -2003,7 +2018,7 @@
     const sumBox = document.getElementById('boxProfileDbSummary');
     if (sumBox) {
       sumBox.innerHTML =
-        `<div><strong>ID:</strong> <span data-i18n-locked="true">${esc(_student.student_id)}</span> • <strong>Status:</strong> ${esc(_student.status || 'ACTIVE')}</div>` +
+        `<div><strong>ID:</strong> <span data-i18n-locked="true">${esc(_student.student_id)}</span> • <strong>${esc(t('lblStatus'))}:</strong> ${esc(_student.status || 'ACTIVE')}</div>` +
         `<div><strong>${esc(t('fldNationality'))}:</strong> ${esc(_student.nationality || '-')} ${(_student.ethnicity ? '(' + esc(_student.ethnicity) + ')' : '')}</div>` +
         `<div><strong>${esc(t('fldLangLevel'))}:</strong> ${esc(_student.language_level || '-')} • <strong>${esc(t('homeTotalCoursesLbl'))}:</strong> ${_receipts.length}</div>` +
         `<div><strong>${esc(t('homeCourseLbl'))}:</strong> <span data-i18n-locked="true">${esc(_student.current_course || '-')}</span></div>`;
@@ -2363,12 +2378,7 @@
     updateNotifBadge();
     renderHeaderAndProfile();
 
-    const pendEl = document.getElementById('lblHomePending');
-    if (pendEl) {
-      pendEl.textContent = _pendingSlips.length > 0
-        ? `${t('slipPendingCount')} ${_pendingSlips.length} ${t('itemsUnit')}`
-        : t('noSlipPending');
-    }
+    syncHomePendingBadge();
 
     restoreCartFromSession();
     renderEnrollCategories();
@@ -2696,7 +2706,13 @@
         });
         if (matched.length > 0) schedList = matched;
       }
-      selSched.innerHTML = schedList.map(s => `<option value="${esc(s.name + ' ' + (s.day_time || ''))}">${esc(s.name)} (${esc(s.day_time || '')})</option>`).join('');
+      selSched.innerHTML = schedList.map(s => {
+        const nm = String(s.name || '').trim();
+        const dt = String(s.day_time || '').trim();
+        const label = (!dt || dt === nm || nm.includes(dt)) ? nm : `${nm} (${dt})`;
+        const val = (!dt || dt === nm || nm.includes(dt)) ? nm : `${nm} ${dt}`;
+        return `<option value="${esc(val)}">${esc(label)}</option>`;
+      }).join('');
     }
     const selDeliv = document.getElementById('selCheckoutDelivery');
     if (selDeliv && selDeliv.options[1]) {
@@ -3451,16 +3467,19 @@
     const stSid = r.student_id || (_student ? _student.student_id : '-');
     const stAddr = r.buyer_address || (_student && _student.address) || '-';
     const schedModeSub = `รอบ ${esc(r.schedule || r.schedule_info || '-')} (${esc(r.learning_mode || 'Onsite')})`;
+    const extraFees = Number(r.reg_fee || 0) + Number(r.card_fee || 0) + Number(r.other_reg_fee || 0) + Number(r.shipping_fee || 0);
+    const discSum = Number(r.discount_normal || 0) + Number(r.discount_other || 0);
+    const rawBase = Number(r.base_amount || 0);
+    const displayBase = rawBase > 0 ? rawBase : Math.max(0, Number(r.grand_total || 0) + discSum - extraFees);
     const feeRows = [
-      `<tr><td><div>${esc(r.item_name || r.item_code || '-')}</div><div style="font-size:10.5px;color:#64748b;margin-top:1px;">${schedModeSub}</div></td><td style="text-align:right;font-family:monospace;font-weight:700;color:#0369A1;">${fmtAmt(r.base_amount || r.grand_total)}</td></tr>`
+      `<tr><td><div>${esc(r.item_name || r.item_code || '-')}</div><div style="font-size:10.5px;color:#64748b;margin-top:1px;">${schedModeSub}</div></td><td style="text-align:right;font-family:monospace;font-weight:700;color:#0369A1;">${fmtAmt(displayBase)}</td></tr>`
     ];
     if (Number(r.reg_fee || 0) > 0) feeRows.push(`<tr><td>${esc(t('feeReg'))}</td><td style="text-align:right;font-family:monospace;color:#0369A1;">${fmtAmt(r.reg_fee)}</td></tr>`);
     if (Number(r.card_fee || 0) > 0) feeRows.push(`<tr><td>Smart Card Fee</td><td style="text-align:right;font-family:monospace;color:#0369A1;">${fmtAmt(r.card_fee)}</td></tr>`);
     if (Number(r.other_reg_fee || 0) > 0) feeRows.push(`<tr><td>${esc(t('feeOther'))}</td><td style="text-align:right;font-family:monospace;color:#0369A1;">${fmtAmt(r.other_reg_fee)}</td></tr>`);
     if (Number(r.shipping_fee || 0) > 0) feeRows.push(`<tr><td>${esc(t('feeShipping'))}</td><td style="text-align:right;font-family:monospace;color:#0369A1;">${fmtAmt(r.shipping_fee)}</td></tr>`);
 
-    const subTotal = Number(r.base_amount || r.grand_total || 0) + Number(r.reg_fee || 0) + Number(r.card_fee || 0) + Number(r.other_reg_fee || 0) + Number(r.shipping_fee || 0);
-    const discSum = Number(r.discount_normal || 0) + Number(r.discount_other || 0);
+    const subTotal = displayBase + extraFees;
     const isCredit = /credit|บัตร/i.test(String(r.payment_method || ''));
     const termDateText = (_dbTermMeta && _dbTermMeta.dateFrom) || (_termInfo && _termInfo.dateFrom) || 'ตามประกาศสถาบัน';
 
@@ -3531,7 +3550,7 @@
     const noBook = stUpper === 'NO_BOOK_CLAIM' || stUpper === 'NOT_REQUIRED' || matStr.includes('ไม่มี') || matStr === 'NONE' || matStr === 'บัตรนักศึกษา';
     const token = String(r.claim_token || '').trim();
 
-    if (qrBox) qrBox.innerHTML = '';
+    if (qrBox) { qrBox.innerHTML = ''; qrBox.style.display = 'none'; }
     if (stUpper === 'VOIDED' || stUpper === 'CANCELLED') {
       if (qrMsg) qrMsg.innerHTML = `<span class="oca-dm-stamp-void"><i class="fa-solid fa-ban"></i> ${esc(t('qrVoidedStamp'))}</span>`;
     } else if (stUpper === 'CLAIMED') {
@@ -3545,6 +3564,7 @@
       if (qrMsg) qrMsg.innerHTML = `<span class="oca-dm-stamp-warn"><i class="fa-solid fa-shield-halved"></i> ${esc(t('qrNoTokenBlocked'))}</span>`;
     } else {
       if (qrBox && global.QRCode) {
+        qrBox.style.display = 'inline-block';
         new global.QRCode(qrBox, { text: token, width: 120, height: 120 });
       }
       if (qrMsg) qrMsg.textContent = `${t('qrOneTimeNote')} • #${r.receipt_no}`;
