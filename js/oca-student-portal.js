@@ -1070,7 +1070,6 @@
   function showStudentDialog(opts) {
     const o = opts || {};
     const modal = document.getElementById('modalStudentHybridDialog');
-    const iconBox = document.getElementById('boxStudentDialogIcon');
     const titleEl = document.getElementById('lblStudentDialogTitle');
     const msgEl = document.getElementById('lblStudentDialogMsg');
     const cancelBtn = document.getElementById('btnStudentDialogCancel');
@@ -1082,21 +1081,8 @@
     const mode = o.mode === 'confirm' ? 'confirm' : 'alert';
     const tone = o.tone || 'info';
     modal.setAttribute('data-mode', mode);
-    if (iconBox) {
-      if (tone === 'success') {
-        iconBox.style.background = '#DCFCE7';
-        iconBox.style.color = '#047857';
-        iconBox.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
-      } else if (tone === 'danger') {
-        iconBox.style.background = '#FEE2E2';
-        iconBox.style.color = '#DC2626';
-        iconBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i>';
-      } else {
-        iconBox.style.background = '#FEF3C7';
-        iconBox.style.color = '#B45309';
-        iconBox.innerHTML = '<i class="fa-solid fa-circle-question"></i>';
-      }
-    }
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    titleEl.style.color = tone === 'danger' ? '#DC2626' : (tone === 'success' ? '#10B981' : (isDark ? '#FAF8F5' : '#0F3D2E'));
     titleEl.textContent = String(o.title || '');
     msgEl.textContent = String(o.message || '');
     if (cancelBtn) {
@@ -1108,12 +1094,18 @@
       }
     }
     confirmBtn.textContent = String(o.confirmText || (mode === 'confirm' ? t('dlgConfirm') : t('dlgAck')));
-    confirmBtn.className = tone === 'danger' ? 'st-btn-primary' : (tone === 'success' ? 'st-btn-gold' : 'st-btn-primary');
+    confirmBtn.className = 'st-oca-btn-primary';
     if (tone === 'danger') {
       confirmBtn.style.background = '#DC2626';
+      confirmBtn.style.borderColor = '#DC2626';
       confirmBtn.style.color = '#FFFFFF';
+    } else if (tone === 'success') {
+      confirmBtn.style.background = '#10B981';
+      confirmBtn.style.borderColor = '#10B981';
+      confirmBtn.style.color = '#022C22';
     } else {
       confirmBtn.style.background = '';
+      confirmBtn.style.borderColor = '';
       confirmBtn.style.color = '';
     }
     _activeStudentDialogConfirm = typeof o.onConfirm === 'function' ? o.onConfirm : null;
