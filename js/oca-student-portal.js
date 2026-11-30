@@ -46,6 +46,7 @@
   let _lockedCategories = new Set();
   let _bankAccountInfo = 'ธนาคารกสิกรไทย • โรงเรียนวิทยสถานแห่งวัฒนธรรมตะวันออก';
   let _activeCat = 'ALL';
+  let _activeTermCache = null;
   let _cart = [];
   let _checkoutItems = [];
   let _checkoutCourse = null;
@@ -252,7 +253,7 @@
       lookupModalTitle: 'ตรวจสอบรหัสนักศึกษา',
       lookupSub: 'ค้นหารหัสนักศึกษาด้วยช่องค้นหาเดียว (ชื่อ-นามสกุล, บัตรประชาชน, พาสปอร์ต หรือเบอร์โทร)',
       lookupSingleLbl: 'ชื่อ-นามสกุล / เลขบัตรประชาชน / พาสปอร์ต / เบอร์โทรศัพท์',
-      lookupSinglePh: 'กรอกชื่อ-นามสกุล, เลขบัตรประชาชน, เลขพาสปอร์ต หรือเบอร์โทรศัพท์',
+      lookupSinglePh: 'ชื่อ-นามสกุล / เลขบัตร / พาสปอร์ต / เบอร์โทร',
       btnSearchSid: 'ค้นหารหัสนักศึกษา',
       lookupNeedInput: 'กรุณากรอกข้อมูลอย่างน้อย 3 ตัวอักษร (หรือ 6 หลักสำหรับเลขบัตร/เบอร์โทร)',
       btnAddCart: 'ใส่ตะกร้า',
@@ -303,6 +304,19 @@
       lookupRateLimit: 'ค้นหาบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่',
       lookupNotFound: 'ไม่พบข้อมูลนักศึกษาที่ตรงกับเงื่อนไข',
       lookupUseSidBtn: 'ใช้รหัสนี้เข้าสู่ระบบ',
+      campusAddress: '64/28 ถ.รองเมือง ซ. 1 แขวงรองเมือง เขตปทุมวัน กทม. 10330',
+      prefixMr: 'นาย',
+      prefixMiss: 'นางสาว',
+      prefixMrs: 'นาง',
+      prefixMaster: 'ด.ช.',
+      prefixMissChild: 'ด.ญ.',
+      prefixOther: 'อื่นๆ',
+      optSelectProvince: '-- เลือกจังหวัด --',
+      optSelectDistrict: '-- เลือกอำเภอ / เขต --',
+      optSelectSubdistrict: '-- เลือกตำบล / แขวง --',
+      badgeOptional: 'ไม่บังคับ',
+      phFullNameEn: 'ชื่อ นามสกุล (ภาษาอังกฤษ)',
+      phDob: '15/05/2540',
       btnOpenCam: 'เปิดกล้องสด',
       btnSnapPhoto: 'กดถ่ายภาพ',
       btnFlipCam: 'สลับกล้อง',
@@ -562,6 +576,19 @@
       lookupRateLimit: 'Too many lookup attempts. Please wait a moment.',
       lookupNotFound: 'No matching student record found.',
       lookupUseSidBtn: 'Use This ID to Sign In',
+      campusAddress: '64/28 Rong Muang Rd., Soi 1, Pathum Wan, Bangkok 10330',
+      prefixMr: 'Mr.',
+      prefixMiss: 'Ms.',
+      prefixMrs: 'Mrs.',
+      prefixMaster: 'Master',
+      prefixMissChild: 'Miss',
+      prefixOther: 'Other',
+      optSelectProvince: '-- Select Province --',
+      optSelectDistrict: '-- Select District --',
+      optSelectSubdistrict: '-- Select Sub-district --',
+      badgeOptional: 'Optional',
+      phFullNameEn: 'First Last (English)',
+      phDob: 'DD/MM/YYYY (e.g. 15/05/1997)',
       btnOpenCam: 'Open Camera',
       btnSnapPhoto: 'Take Photo',
       btnFlipCam: 'Flip Camera',
@@ -821,6 +848,19 @@
       lookupRateLimit: '查询次数过多，请稍后再试',
       lookupNotFound: '未找到匹配的学员记录',
       lookupUseSidBtn: '使用此学号登录',
+      campusAddress: '曼谷巴吞旺区荣芒路1巷 64/28 邮编 10330',
+      prefixMr: '先生',
+      prefixMiss: '小姐',
+      prefixMrs: '女士',
+      prefixMaster: '男童',
+      prefixMissChild: '女童',
+      prefixOther: '其他',
+      optSelectProvince: '-- 请选择府/省 --',
+      optSelectDistrict: '-- 请选择区/县 --',
+      optSelectSubdistrict: '-- 请选择分区/镇 --',
+      badgeOptional: '选填',
+      phFullNameEn: '英文姓名 (First Last)',
+      phDob: '日/月/年 (如 15/05/1997)',
       btnOpenCam: '开启摄像头',
       btnSnapPhoto: '拍照',
       btnFlipCam: '切换镜头',
@@ -1075,12 +1115,20 @@
     }
   }
 
+  function syncActiveTermBadge() {
+    const termEl = document.getElementById('lblLoginActiveTerm');
+    if (termEl && _activeTermCache) {
+      termEl.textContent = `${t('termPrefix')} ${_activeTermCache.term}/${_activeTermCache.yearBE}`;
+    }
+  }
+
   function setLang(lang) {
     _currentLang = I18N[lang] ? lang : 'th';
     localStorage.setItem(LANG_KEY, _currentLang);
     document.documentElement.lang = _currentLang;
     document.querySelectorAll('.st-lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === _currentLang));
     applyI18nToNode(document);
+    syncActiveTermBadge();
     const flipLbl = document.getElementById('lblFlipCardBtn');
     if (flipLbl) flipLbl.textContent = t(_isCardFlipped ? 'flipCardFront' : 'flipCardBack');
     renderNoticeCards();
@@ -1262,7 +1310,7 @@
     if (!db || !provSel) return;
     const prev = provSel.value;
     const provs = Array.isArray(db.provinces) ? db.provinces : [];
-    provSel.innerHTML = '<option value="">-- เลือกจังหวัด --</option>' +
+    provSel.innerHTML = `<option value="" data-i18n="optSelectProvince">${esc(t('optSelectProvince'))}</option>` +
       provs.map(pr => `<option value="${esc(pr.name)}">${esc(pr.name)}</option>`).join('');
     if (prev) provSel.value = prev;
   }
@@ -1276,10 +1324,10 @@
     const zipInp = document.getElementById(ids.zip);
     if (distSel) {
       const dists = (db && db.districtsByProv && db.districtsByProv[provName]) || [];
-      distSel.innerHTML = '<option value="">-- เลือกอำเภอ / เขต --</option>' +
+      distSel.innerHTML = `<option value="" data-i18n="optSelectDistrict">${esc(t('optSelectDistrict'))}</option>` +
         dists.map(d => `<option value="${esc(d.name)}" data-id="${esc(d.id)}">${esc(d.name)}</option>`).join('');
     }
-    if (subSel) subSel.innerHTML = '<option value="">-- เลือกตำบล / แขวง --</option>';
+    if (subSel) subSel.innerHTML = `<option value="" data-i18n="optSelectSubdistrict">${esc(t('optSelectSubdistrict'))}</option>`;
     if (zipInp) zipInp.value = '';
     composeThaiAddress(mode);
   }
@@ -1294,7 +1342,7 @@
     const distId = distOpt ? distOpt.getAttribute('data-id') : '';
     if (subSel) {
       const subs = (db && db.subdistrictsByDist && distId && db.subdistrictsByDist[String(distId)]) || [];
-      subSel.innerHTML = '<option value="">-- เลือกตำบล / แขวง --</option>' +
+      subSel.innerHTML = `<option value="" data-i18n="optSelectSubdistrict">${esc(t('optSelectSubdistrict'))}</option>` +
         subs.map(s => `<option value="${esc(s.name)}" data-zip="${esc(s.zipCode || '')}">${esc(s.name)}</option>`).join('');
     }
     if (zipInp) zipInp.value = '';
@@ -3559,8 +3607,8 @@
   async function loadNoticeBoard() {
     try {
       const term = await resolveActiveYearTerm();
-      const termEl = document.getElementById('lblLoginActiveTerm');
-      if (termEl) termEl.textContent = `${t('termPrefix')} ${term.term}/${term.yearBE}`;
+      _activeTermCache = term;
+      syncActiveTermBadge();
       if (_sb && global.OcaNoticeBoard && typeof global.OcaNoticeBoard.fetchNotices === 'function') {
         _notices = await global.OcaNoticeBoard.fetchNotices(_sb, { includeExpired: false });
       }
