@@ -1541,6 +1541,7 @@
 
   async function handleLogin(ev) {
     ev.preventDefault();
+    if (!ensureOnlineOrToast()) return;
     const sid = (document.getElementById('inpLoginSid')?.value || '').trim();
     const secret = (document.getElementById('inpLoginSecret')?.value || '').trim();
     const errEl = document.getElementById('lblLoginErr');
@@ -1616,6 +1617,7 @@
 
   async function handleRegister(ev) {
     ev.preventDefault();
+    if (!ensureOnlineOrToast()) return;
     if (_isRegisteringStudent) return;
     const errEl = document.getElementById('lblRegErr');
     const btn = document.getElementById('btnRegSubmit');
@@ -2677,6 +2679,7 @@
   }
 
   async function submitEnrollment() {
+    if (!ensureOnlineOrToast()) return;
     if (_isSubmittingEnrollment) return;
     const items = _checkoutItems.length ? _checkoutItems : (_checkoutCourse ? [_checkoutCourse] : []);
     if (!_sb || !_student || !items.length) return;
@@ -2995,6 +2998,7 @@
   }
 
   async function saveAiPhoto() {
+    if (!ensureOnlineOrToast()) return;
     if (!_sb || !_student || !_pendingAiPhoto || !_pendingAiPhoto.blob) return;
     const btn = document.getElementById('btnSaveAiPhoto');
     if (btn) btn.disabled = true;
@@ -3025,6 +3029,7 @@
 
   async function saveProfile(ev) {
     ev.preventDefault();
+    if (!ensureOnlineOrToast()) return;
     if (!_sb || !_student) return;
     const dobIso = normalizeDobIso(document.getElementById('profDob')?.value || '');
     if (!dobIso) { showToast(t('errBadDob')); return; }
@@ -4213,6 +4218,19 @@
     }, 3000);
   }
 
+  let _lastOnlineSyncTs = 0;
+
+  function ensureOnlineOrToast() {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const lang = String(_currentLang || 'th').toLowerCase();
+      const msg = lang === 'en' ? 'You are offline — please check your internet connection' : (lang === 'zh' ? '当前处于离线状态 — 请检查网络连接' : 'ขณะนี้ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาตรวจสอบสัญญาณแล้วลองใหม่');
+      showToast(msg);
+      syncStudentOfflineBar();
+      return false;
+    }
+    return true;
+  }
+
   function syncStudentOfflineBar() {
     const isOff = (typeof navigator !== 'undefined' && navigator.onLine === false);
     let bar = document.getElementById('ocaStudentOfflineBar');
@@ -4221,16 +4239,27 @@
     const lang = String(_currentLang || 'th').toLowerCase();
     const msg = lang === 'en' ? 'You are offline — please check your internet connection' : (lang === 'zh' ? '当前处于离线状态 — 请检查网络连接' : 'ขาดการเชื่อมต่ออินเทอร์เน็ต — กรุณาตรวจสอบเน็ต');
     const retryTxt = lang === 'en' ? 'Retry' : (lang === 'zh' ? '重试' : 'ลองใหม่');
+    const mobBottom = (global.innerWidth < 900 && document.body && document.body.classList.contains('oca-app-logged-in')) ? 'calc(82px + env(safe-area-inset-bottom, 0px))' : '16px';
     bar = document.createElement('div');
     bar.id = 'ocaStudentOfflineBar';
-    bar.style.cssText = 'position:fixed;bottom:16px;left:16px;z-index:99998;background:#7F1D1D;color:#FFFFFF;border:1px solid #FCA5A5;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 28px rgba(0,0,0,0.35);font-size:13px;font-weight:600;max-width:calc(100vw - 32px);';
+    bar.style.cssText = `position:fixed;bottom:${mobBottom};left:16px;z-index:99998;background:#7F1D1D;color:#FFFFFF;border:1px solid #FCA5A5;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 28px rgba(0,0,0,0.35);font-size:13px;font-weight:600;max-width:calc(100vw - 32px);`;
     bar.innerHTML = `<span>${msg}</span><button type="button" id="btnStudentOfflineRetry" style="background:#FFFFFF;color:#7F1D1D;border:none;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;white-space:nowrap;">${retryTxt}</button>`;
     document.body.appendChild(bar);
     document.getElementById('btnStudentOfflineRetry')?.addEventListener('click', () => { syncStudentOfflineBar(); });
   }
 
   global.addEventListener('offline', syncStudentOfflineBar);
-  global.addEventListener('online', syncStudentOfflineBar);
+  global.addEventListener('online', () => {
+    syncStudentOfflineBar();
+    const now = Date.now();
+    if (_student && (now - _lastOnlineSyncTs) > 5000) {
+      _lastOnlineSyncTs = now;
+      const lang = String(_currentLang || 'th').toLowerCase();
+      const msg = lang === 'en' ? 'Back online — refreshing data...' : (lang === 'zh' ? '网络已恢复，正在刷新数据...' : 'กลับมาออนไลน์แล้ว กำลังอัปเดตข้อมูล...');
+      showToast(msg);
+      loadStudentAppData().catch(() => {});
+    }
+  });
 
   if ('serviceWorker' in navigator) {
     global.addEventListener('load', () => {
