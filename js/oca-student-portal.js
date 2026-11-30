@@ -1491,6 +1491,7 @@
     showOnlyView('viewStudentAuth');
   }
   function backToWelcome() {
+    document.documentElement.classList.remove('oca-skip-welcome');
     try { sessionStorage.removeItem(PREAUTH_VIEW_KEY); } catch (_) {}
     showOnlyView('viewStudentWelcome');
   }
@@ -4308,6 +4309,7 @@
         const preView = sessionStorage.getItem(PREAUTH_VIEW_KEY);
         if (preView === 'register') openRegisterView();
         else if (preView === 'auth') showOnlyView('viewStudentAuth');
+        else document.documentElement.classList.remove('oca-skip-welcome');
       }
     } catch (_) {}
   });
