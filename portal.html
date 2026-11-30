@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v456"></script>
-<script src="js/oca-student-notify.js?v=v456"></script>
+<script src="js/oca-hover-popover.js?v=v457"></script>
+<script src="js/oca-student-notify.js?v=v457"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v456"></script>
-  <script src="js/oca-offline-queue.js?v=v456"></script>
-  <script src="js/oca-rls-guard.js?v=v456"></script>
-  <script src="js/oca-backup-ops.js?v=v456"></script>
-  <script src="js/oca-i18n-inner.js?v=v456"></script>
+  <script src="js/oca-watchdog.js?v=v457"></script>
+  <script src="js/oca-offline-queue.js?v=v457"></script>
+  <script src="js/oca-rls-guard.js?v=v457"></script>
+  <script src="js/oca-backup-ops.js?v=v457"></script>
+  <script src="js/oca-i18n-inner.js?v=v457"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v456">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v457">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4818,7 +4818,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v456">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v457">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10756,7 +10756,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v456';
+      var LATEST_VERSION = 'v457';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -47411,7 +47411,8 @@ if (action === 'getDashboardStats') {
       const dlRoom = document.getElementById('ocaGlobalRoomDatalist');
       if (!dlLec && !dlRoom) return;
       if (dlLec) {
-        if ((!Array.isArray(cachedUsersList) || cachedUsersList.length === 0) && typeof _supabase !== 'undefined' && _supabase && !window._ocaFetchingTeachersForDatalist) {
+        const _hasAuthStaff = (typeof getSavedCurrentUser === 'function' && !!getSavedCurrentUser() && !!sessionStorage.getItem('oca_staff_sb_auth'));
+        if (_hasAuthStaff && (!Array.isArray(cachedUsersList) || cachedUsersList.length === 0) && typeof _supabase !== 'undefined' && _supabase && !window._ocaFetchingTeachersForDatalist) {
           window._ocaFetchingTeachersForDatalist = true;
           _supabase.rpc('get_safe_staff_users').then(({ data, error }) => {
             window._ocaFetchingTeachersForDatalist = false;
@@ -63596,6 +63597,16 @@ if (action === 'getDashboardStats') {
           }
           return null;
         }
+        if (!sessionStorage.getItem('oca_staff_sb_auth')) {
+          _cachedCurrentUserObj = null;
+          _cachedCurrentUserExp = 0;
+          sessionStorage.removeItem('oca_current_user');
+          sessionStorage.removeItem('oca_sess_sig');
+          sessionStorage.removeItem('oca_entered_dashboard');
+          sessionStorage.removeItem('oca_session_alive');
+          if (typeof window !== 'undefined') window.currentUser = null;
+          return null;
+        }
         const frozen = Object.freeze(parsed);
         _cachedCurrentUserObj = frozen;
         _cachedCurrentUserExp = now + 2000;
@@ -63879,18 +63890,20 @@ if (action === 'getDashboardStats') {
       if (typeof _supabase !== 'undefined' && _supabase) {
         try {
           // 0. ตรวจสอบสถานะบัญชีพนักงานผ่าน RPC (get_safe_staff_users) เพื่อรองรับ RLS บน staff_users
-          const { data: safeStaffRows, error: safeStaffErr } = await _supabase.rpc('get_safe_staff_users');
-          if (!safeStaffErr && Array.isArray(safeStaffRows) && safeStaffRows.length > 0) {
-            const matchedStaff = safeStaffRows.find(r => String(r && r.username || '').toLowerCase().trim() === u);
-            const stUpper = String((matchedStaff && matchedStaff.status) || '').toUpperCase().trim();
-            const isSuspended = Boolean(matchedStaff && (
-              matchedStaff.is_active === false ||
-              ['INACTIVE', 'SUSPENDED', 'DISABLED', 'DELETED'].includes(stUpper)
-            ));
-            if (!matchedStaff || isSuspended) {
-              console.warn('[Session Security] User deleted or suspended in DB:', u);
-              if (typeof logoutStaff === 'function') await logoutStaff(true);
-              return;
+          if (sessionStorage.getItem('oca_staff_sb_auth')) {
+            const { data: safeStaffRows, error: safeStaffErr } = await _supabase.rpc('get_safe_staff_users');
+            if (!safeStaffErr && Array.isArray(safeStaffRows) && safeStaffRows.length > 0) {
+              const matchedStaff = safeStaffRows.find(r => String(r && r.username || '').toLowerCase().trim() === u);
+              const stUpper = String((matchedStaff && matchedStaff.status) || '').toUpperCase().trim();
+              const isSuspended = Boolean(matchedStaff && (
+                matchedStaff.is_active === false ||
+                ['INACTIVE', 'SUSPENDED', 'DISABLED', 'DELETED'].includes(stUpper)
+              ));
+              if (!matchedStaff || isSuspended) {
+                console.warn('[Session Security] User deleted or suspended in DB:', u);
+                if (typeof logoutStaff === 'function') await logoutStaff(true);
+                return;
+              }
             }
           }
           const { data, error } = await _supabase
@@ -87488,7 +87501,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v456';
+      const swPath = basePath + 'sw.js?v=v457';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87623,7 +87636,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v456):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v457):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
