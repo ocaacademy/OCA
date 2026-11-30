@@ -4072,6 +4072,23 @@
     showToast(t('pwaInstalled'));
   });
 
+  global.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const modalClosers = [
+      ['modalStudentPwaGuide', closePwaGuide],
+      ['modalStudentNoticeDetail', closeNoticeDetail],
+      ['modalStudentReceiptDetail', closeReceiptDetail],
+      ['modalStudentNotif', closeNotifModal]
+    ];
+    for (const [id, fn] of modalClosers) {
+      const el = document.getElementById(id);
+      if (el && !el.classList.contains('st-hidden')) {
+        fn();
+        break;
+      }
+    }
+  });
+
   if (typeof global.addEventListener === 'function') {
     global.addEventListener('load', () => { syncPwaInstalledState(); });
   }
@@ -4079,6 +4096,7 @@
   function isStudentBusyInForm() {
     const ae = document.activeElement;
     if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '')) return true;
+    if (_camStream) return true;
     const regView = document.getElementById('viewStudentRegister');
     if (regView && !regView.classList.contains('st-hidden')) return true;
     const busyModals = ['modalStudentCheckout', 'modalStudentIdLookup', 'modalRegSuccessSid'];
