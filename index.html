@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v459"></script>
-<script src="js/oca-student-notify.js?v=v459"></script>
+<script src="js/oca-hover-popover.js?v=v460"></script>
+<script src="js/oca-student-notify.js?v=v460"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v459"></script>
-  <script src="js/oca-offline-queue.js?v=v459"></script>
-  <script src="js/oca-rls-guard.js?v=v459"></script>
-  <script src="js/oca-backup-ops.js?v=v459"></script>
-  <script src="js/oca-i18n-inner.js?v=v459"></script>
+  <script src="js/oca-watchdog.js?v=v460"></script>
+  <script src="js/oca-offline-queue.js?v=v460"></script>
+  <script src="js/oca-rls-guard.js?v=v460"></script>
+  <script src="js/oca-backup-ops.js?v=v460"></script>
+  <script src="js/oca-i18n-inner.js?v=v460"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v459">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v460">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4818,7 +4818,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v459">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v460">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10756,7 +10756,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v459';
+      var LATEST_VERSION = 'v460';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -54485,7 +54485,7 @@ if (action === 'getDashboardStats') {
       // 1. Receipt No: Strict single-line tabular-nums badge with nowrap inline-block
       const hasCoupledSlip = (window._receiptSlipsMap && window._receiptSlipsMap.has(String(row.receiptNo))) || (row.paymentRef && (row.paymentRef.includes('SLIP') || row.paymentRef.includes('ONLINE')));
       const slipBadgeHtml = hasCoupledSlip ? ('<span class="oca-badge-slip" style="background:rgba(16,185,129,0.15); border:1px solid rgba(4,120,87,0.35); color:#047857; padding:2px 6px; border-radius:5px; font-size:11px; font-weight:700; margin-left:6px; display:inline-flex; align-items:center; gap:3px; cursor:pointer;" onclick="openReceiptDetailViewer(&#39;' + escapeHtml(row.receiptNo) + '&#39;, &#39;slip&#39;); event.stopPropagation();" title="มีสลิปโอนเงินที่ผ่านการตรวจสอบ (คลิกดู)"><i class="fa-solid fa-receipt"></i> สลิป</span>') : '';
-      const rcptBadgeHtml = '<td style="padding-left:14px !important; padding-right:12px !important; white-space:nowrap !important; min-width:145px !important; width:145px !important;"><span class="whitespace-nowrap inline-block" style="font-family:monospace; font-weight:800; font-size:12.5px; color:#0F172A; background:rgba(215,166,0,0.14); border:1px solid rgba(180,83,9,0.38); padding:4px 10px; border-radius:7px; display:inline-block; white-space:nowrap !important; word-break:keep-all !important; font-variant-numeric:tabular-nums; letter-spacing:0.3px; cursor:pointer;" onclick="openReceiptDetailViewer(&#39;' + escapeHtml(row.receiptNo) + '&#39;, &#39;receipt&#39;)">' + toArabicDigits(row.receiptNo) + '</span>' + slipBadgeHtml + '</td>';
+      const rcptBadgeHtml = '<td style="padding-left:14px !important; padding-right:12px !important; white-space:nowrap !important; min-width:145px !important; width:145px !important;"><span class="whitespace-nowrap inline-block" style="font-family:monospace; font-weight:800; font-size:12.5px; color:var(--text-main); background:rgba(215,166,0,0.14); border:1px solid rgba(180,83,9,0.38); padding:4px 10px; border-radius:7px; display:inline-block; white-space:nowrap !important; word-break:keep-all !important; font-variant-numeric:tabular-nums; letter-spacing:0.3px; cursor:pointer;" onclick="openReceiptDetailViewer(&#39;' + escapeHtml(row.receiptNo) + '&#39;, &#39;receipt&#39;)">' + toArabicDigits(row.receiptNo) + '</span>' + slipBadgeHtml + '</td>';
       // 2. Receipt Type: Dynamic language translation & no-wrap badge
       const rType = String(row.type || row.receiptType || 'tuition').toLowerCase();
       let typeLabel = 'ค่าเล่าเรียน';
@@ -54885,9 +54885,13 @@ if (action === 'getDashboardStats') {
           otherRegFee = Math.max(0, rawOtherReg - transferFee - shippingFee);
         }
       }
-      const subTotal = isTuition ? (baseAmount + regFee + cardFee + otherRegFee + transferFee + shippingFee) : (baseAmount + shippingFee);
+      const discSumPrev = normalDiscount + otherDiscount;
+      const extraFeesPrev = isTuition ? (regFee + cardFee + otherRegFee + transferFee + shippingFee) : shippingFee;
+      const needsGrossAdjust = baseAmount <= 0 || (isTuition && discSumPrev > 0 && Math.abs((baseAmount + extraFeesPrev - discSumPrev) - gTotal) > 0.01 && Math.abs((baseAmount + extraFeesPrev) - gTotal) <= 0.01);
+      const displayBase = needsGrossAdjust ? Math.max(0, gTotal + discSumPrev - extraFeesPrev) : baseAmount;
+      const subTotal = displayBase + extraFeesPrev;
       const elBase = document.getElementById('lblPrevBaseAmount');
-      if (elBase) elBase.textContent = toArabicDigits(baseAmount.toLocaleString('en-US', { minimumFractionDigits: 2 }));
+      if (elBase) elBase.textContent = toArabicDigits(displayBase.toLocaleString('en-US', { minimumFractionDigits: 2 }));
       const rowReg = document.getElementById('rowPrevLine2');
       const elReg = document.getElementById('lblPrevRegFee');
       if (rowReg && elReg) {
@@ -64600,33 +64604,37 @@ if (action === 'getDashboardStats') {
       }
     }
     async function syncStaffAuthJwtBridge(username, password) {
-      try {
-        if (!username || !password || typeof _supabase === 'undefined' || !_supabase || !_supabase.auth) return false;
-        const ctrl = (typeof window.AbortController === 'function') ? new window.AbortController() : null;
-        const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 4500) : null;
+      if (!username || !password || typeof _supabase === 'undefined' || !_supabase || !_supabase.auth) return false;
+      for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const resp = await fetch(`${SUPABASE_URL}/functions/v1/staff-auth-bridge`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'apikey': SUPABASE_ANON_KEY
-            },
-            body: JSON.stringify({ username, password }),
-            signal: ctrl ? ctrl.signal : undefined
-          });
-          if (!resp.ok) return false;
-          const data = await resp.json().catch(() => null);
-          if (data && data.success && data.access_token && data.refresh_token) {
-            await _supabase.auth.setSession({
-              access_token: data.access_token,
-              refresh_token: data.refresh_token
+          const ctrl = (typeof window.AbortController === 'function') ? new window.AbortController() : null;
+          const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 5000) : null;
+          try {
+            const resp = await fetch(`${SUPABASE_URL}/functions/v1/staff-auth-bridge`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'apikey': SUPABASE_ANON_KEY
+              },
+              body: JSON.stringify({ username, password }),
+              signal: ctrl ? ctrl.signal : undefined
             });
-            return true;
+            if (resp.ok) {
+              const data = await resp.json().catch(() => null);
+              if (data && data.success && data.access_token && data.refresh_token) {
+                await _supabase.auth.setSession({
+                  access_token: data.access_token,
+                  refresh_token: data.refresh_token
+                });
+                return true;
+              }
+            }
+          } finally {
+            if (timer) clearTimeout(timer);
           }
-        } finally {
-          if (timer) clearTimeout(timer);
-        }
-      } catch (_) {}
+        } catch (_) {}
+        if (attempt === 0) await new Promise(r => setTimeout(r, 600));
+      }
       return false;
     }
     /**
@@ -64685,7 +64693,15 @@ if (action === 'getDashboardStats') {
           btnSubmit.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> เข้าสู่ระบบ (Sign In)';
         }
         if (res && res.success && res.user) {
-          await syncStaffAuthJwtBridge(username, password).catch(() => {});
+          const jwtOk = await syncStaffAuthJwtBridge(username, password).catch(() => false);
+          if (!jwtOk) {
+            if (alertBox) {
+              alertBox.textContent = 'ไม่สามารถเชื่อมต่อระบบยืนยันตัวตนความปลอดภัยได้ กรุณาลองเข้าสู่ระบบอีกครั้ง';
+              alertBox.style.display = 'block';
+            }
+            showRightToast('เชื่อมต่อสิทธิ์ความปลอดภัยไม่สำเร็จ', 'กรุณากดเข้าสู่ระบบใหม่อีกครั้ง', '⚠️', 4500);
+            return;
+          }
           // Security Layer 1: Reset lockout counter on success
           localStorage.removeItem('oca_login_attempts');
           localStorage.removeItem('oca_login_lockout_until');
@@ -87501,7 +87517,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v459';
+      const swPath = basePath + 'sw.js?v=v460';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87636,7 +87652,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v459):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v460):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
