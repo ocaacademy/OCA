@@ -77,7 +77,7 @@
   <script src="js/oca-offline-queue.js?v=261"></script>
   <script src="js/oca-rls-guard.js?v=276"></script>
   <script src="js/oca-backup-ops.js?v=277"></script>
-  <script src="js/oca-i18n-inner.js?v=v432"></script>
+  <script src="js/oca-i18n-inner.js?v=v433"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1092,7 +1092,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v432">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v433">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4809,7 +4809,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v432">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v433">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10738,7 +10738,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v432';
+      var LATEST_VERSION = 'v433';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -24617,6 +24617,17 @@ body.printing-report #printReportContainer {
       return lastRes;
     }
     window.withSupabaseRetry = withSupabaseRetry;
+    async function ocaFetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+      const ctrl = (typeof window !== 'undefined' && typeof window.AbortController === 'function') ? new window.AbortController() : null;
+      const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, Math.max(500, Number(timeoutMs) || 8000)) : null;
+      try {
+        const opts = (ctrl && !options.signal) ? Object.assign({}, options, { signal: ctrl.signal }) : options;
+        return await fetch(url, opts);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+    window.ocaFetchWithTimeout = ocaFetchWithTimeout;
     async function hydrateTeacherSchedulesFromSupabase() {
       try {
         if (typeof _supabase === 'undefined' || !_supabase) return window._ocaTeacherScheduleMap;
@@ -29272,17 +29283,30 @@ if (action === 'getDashboardStats') {
             }
           } else {
             const cleanAlpha = safeQ.replace(/[^0-9A-Za-z]/g, '');
-            let qBuilder = _supabase.from('students').select('*');
+            let exactHit = [];
             if (cleanAlpha && /^[0-9A-Za-z]{4,20}$/.test(cleanAlpha)) {
-              qBuilder = qBuilder.or(`full_name.ilike.%${safeQ}%,citizen_id.ilike.%${cleanAlpha}%,smart_card_uid.ilike.%${cleanAlpha}%`);
-            } else {
-              qBuilder = qBuilder.ilike('full_name', `%${safeQ}%`);
+              const { data: dExact, error: errExact } = await _supabase.from('students')
+                .select('*')
+                .or(`citizen_id.eq.${cleanAlpha},smart_card_uid.eq.${cleanAlpha}`)
+                .limit(10);
+              if (errExact) console.warn('[searchStudentsForCard] exact error:', errExact.message);
+              if (dExact && dExact.length > 0) exactHit = dExact;
             }
-            const { data: dName, error: errName } = await qBuilder
-              .order('student_id', { ascending: false })
-              .limit(20);
-            if (errName) console.warn('[searchStudentsForCard] name error:', errName.message);
-            if (dName && dName.length > 0) stList = dName;
+            if (exactHit.length > 0) {
+              stList = exactHit;
+            } else {
+              let qBuilder = _supabase.from('students').select('*');
+              if (cleanAlpha && /^[0-9A-Za-z]{4,20}$/.test(cleanAlpha)) {
+                qBuilder = qBuilder.or(`full_name.ilike.%${safeQ}%,citizen_id.ilike.%${cleanAlpha}%,smart_card_uid.ilike.%${cleanAlpha}%`);
+              } else {
+                qBuilder = qBuilder.ilike('full_name', `%${safeQ}%`);
+              }
+              const { data: dName, error: errName } = await qBuilder
+                .order('student_id', { ascending: false })
+                .limit(20);
+              if (errName) console.warn('[searchStudentsForCard] name error:', errName.message);
+              if (dName && dName.length > 0) stList = dName;
+            }
           }
         }
           stList = (stList || []).filter(s => s && s.status !== 'DELETED' && !String(s.notes || '').includes('[DELETED_ARCHIVE]'));
@@ -34487,7 +34511,7 @@ if (action === 'getDashboardStats') {
               const cache = await window.caches.open(RMBG14_CACHE_NAME);
               let cachedRes = await cache.match(RMBG14_MODEL_URL);
               if (!cachedRes) {
-                const netRes = await fetch(RMBG14_MODEL_URL, { mode: 'cors' });
+                const netRes = await ocaFetchWithTimeout(RMBG14_MODEL_URL, { mode: 'cors' }, 25000);
                 if (!netRes.ok) throw new Error(`RMBG-1.4 download failed: HTTP ${netRes.status}`);
                 await cache.put(RMBG14_MODEL_URL, netRes.clone());
                 cachedRes = netRes;
@@ -34498,7 +34522,7 @@ if (action === 'getDashboardStats') {
             console.warn('[RMBG-1.4] Cache Storage fallback to direct fetch:', cacheErr);
           }
           if (!modelBytes) {
-            const directRes = await fetch(RMBG14_MODEL_URL, { mode: 'cors' });
+            const directRes = await ocaFetchWithTimeout(RMBG14_MODEL_URL, { mode: 'cors' }, 25000);
             if (!directRes.ok) throw new Error(`RMBG-1.4 download failed: HTTP ${directRes.status}`);
             modelBytes = new Uint8Array(await directRes.arrayBuffer());
           }
@@ -35536,7 +35560,7 @@ if (action === 'getDashboardStats') {
         }
       } catch (e) {}
       try {
-        const res = await fetch('./assets/data/thai_address_compact.json');
+        const res = await ocaFetchWithTimeout('./assets/data/thai_address_compact.json', {}, 8000);
         if (res.ok) {
           const data = await res.json();
           if (data && data.provinces && data.districtsByProv) {
@@ -35556,9 +35580,9 @@ if (action === 'getDashboardStats') {
       try {
         const CDN_BASE = 'https://cdn.jsdelivr.net/gh/kongvut/thai-province-data@master/api/latest/';
         const [pRes, dRes, sRes] = await Promise.all([
-          fetch(CDN_BASE + 'province.json'),
-          fetch(CDN_BASE + 'district.json'),
-          fetch(CDN_BASE + 'sub_district.json')
+          ocaFetchWithTimeout(CDN_BASE + 'province.json', {}, 8000),
+          ocaFetchWithTimeout(CDN_BASE + 'district.json', {}, 8000),
+          ocaFetchWithTimeout(CDN_BASE + 'sub_district.json', {}, 8000)
         ]);
         const provinces = await pRes.json();
         const districts = await dRes.json();
@@ -58594,17 +58618,19 @@ if (action === 'getDashboardStats') {
         const yearMaxR = isAllYears ? '9999999' : (String(Number(yy) + 1).padStart(2, '0') + '00000');
         try {
           const countUrl = `${SUPABASE_URL}/rest/v1/receipts?select=receipt_no&receipt_no=gte.${yearMinR}&receipt_no=lt.${yearMaxR}&receipt_type=eq.tuition&or=(claim_status.is.null,claim_status.neq.VOIDED)`;
-          const countResp = await fetch(countUrl, {
+          const countResp = await ocaFetchWithTimeout(countUrl, {
             headers: {
               'apikey': SUPABASE_ANON_KEY,
               'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
               'Prefer': isAllYears ? 'count=estimated' : 'count=exact',
               'Range': '0-0'
             }
-          });
-          const cr = countResp.headers.get('Content-Range');
-          if (cr && cr.includes('/')) {
-            yearTotal = parseInt(cr.split('/')[1], 10) || 0;
+          }, 10000);
+          if (countResp.ok) {
+            const cr = countResp.headers.get('Content-Range');
+            if (cr && cr.includes('/')) {
+              yearTotal = parseInt(cr.split('/')[1], 10) || 0;
+            }
           }
         } catch (_) {}
         // 2. Fetch Tuition Receipts in batches of 1000
@@ -58613,12 +58639,12 @@ if (action === 'getDashboardStats') {
         const batchSize = 1000;
         while (offset < 20000) {
           const fetchUrl = `${SUPABASE_URL}/rest/v1/receipts?select=receipt_no,item_code,item_name,student_id,claim_status,edit_notes,base_amount,discount_normal,discount_other,grand_total&receipt_no=gte.${minR}&receipt_no=lt.${maxR}&receipt_type=eq.tuition${termEqParam}&offset=${offset}&limit=${batchSize}`;
-          const resp = await fetch(fetchUrl, {
+          const resp = await ocaFetchWithTimeout(fetchUrl, {
             headers: {
               'apikey': SUPABASE_ANON_KEY,
               'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
             }
-          });
+          }, 10000);
           if (!resp.ok) break;
           const batch = await resp.json();
           if (!Array.isArray(batch) || batch.length === 0) break;
@@ -80296,7 +80322,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       ];
       for (const url of endpoints) {
         try {
-          const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
+          const resp = await ocaFetchWithTimeout(url, { headers: { 'Accept': 'application/json' } }, 4000);
           if (!resp.ok) continue;
           const data = await resp.json();
           const lat = parseFloat(data.latitude);
@@ -87331,7 +87357,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v432';
+      const swPath = basePath + 'sw.js?v=v433';
       const swVerMatch = swPath.match(/\?v=(\d+)/);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87431,7 +87457,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v432):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v433):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
