@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v463"></script>
-<script src="js/oca-student-notify.js?v=v463"></script>
+<script src="js/oca-hover-popover.js?v=v464"></script>
+<script src="js/oca-student-notify.js?v=v464"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v463"></script>
-  <script src="js/oca-offline-queue.js?v=v463"></script>
-  <script src="js/oca-rls-guard.js?v=v463"></script>
-  <script src="js/oca-backup-ops.js?v=v463"></script>
-  <script src="js/oca-i18n-inner.js?v=v463"></script>
+  <script src="js/oca-watchdog.js?v=v464"></script>
+  <script src="js/oca-offline-queue.js?v=v464"></script>
+  <script src="js/oca-rls-guard.js?v=v464"></script>
+  <script src="js/oca-backup-ops.js?v=v464"></script>
+  <script src="js/oca-i18n-inner.js?v=v464"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v463">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v464">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4818,7 +4818,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v463">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v464">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10756,7 +10756,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v463';
+      var LATEST_VERSION = 'v464';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -26431,20 +26431,13 @@ body.printing-report #printReportContainer {
                   try {
                   const sessId = params.sessionId || ('sess_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9));
                   authedStaff.sessionId = sessId;
-                  { const { error: wErr } = await _supabase.from('fee_settings').upsert({
-                    key: 'session:' + u,
-                    name: sessId,
-                    mode: authedStaff.deviceId,
-                    amount: 1,
-                    updated_at: new Date().toISOString()
-                  }, { onConflict: 'key' }); if (wErr) throw wErr; }
-                  { const { error: wErr } = await _supabase.from('fee_settings').upsert({
-                    key: 'staff_last_login:' + u,
-                    name: new Date().toISOString().slice(0, 90),
-                    mode: authedStaff.deviceId || 'OCA-DEVICE',
-                    amount: 1,
-                    updated_at: new Date().toISOString()
-                  }, { onConflict: 'key' }); if (wErr) throw wErr; }
+                  if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('oca_staff_sb_auth')) {
+                    const { error: wErr } = await _supabase.from('fee_settings').upsert([
+                      { key: 'session:' + u, name: sessId, mode: authedStaff.deviceId, amount: 1, updated_at: new Date().toISOString() },
+                      { key: 'staff_last_login:' + u, name: new Date().toISOString().slice(0, 90), mode: authedStaff.deviceId || 'OCA-DEVICE', amount: 1, updated_at: new Date().toISOString() }
+                    ], { onConflict: 'key' });
+                    if (wErr) throw wErr;
+                  }
                 } catch (_) {}
                 { const { error: wErr } = await _supabase.from('security_audit_logs').insert([{
                     action: 'LOGIN_SUCCESS',
@@ -63653,14 +63646,11 @@ if (action === 'getDashboardStats') {
       const devId = deviceId || (typeof getOrCreateDeviceId === 'function' ? getOrCreateDeviceId() : 'OCA-DEVICE');
       try {
         if (typeof _supabase !== 'undefined' && _supabase) {
-          // 1. Authoritative Cloud Record in fee_settings
-          { const { error: wErr } = await _supabase.from('fee_settings').upsert({
-            key: 'session:' + u,
-            name: sessionId,
-            mode: devId,
-            amount: 1,
-            updated_at: new Date().toISOString()
-          }, { onConflict: 'key' }); if (wErr) throw wErr; }
+          // 1. Authoritative Cloud Record in fee_settings (runs post-JWT bridge)
+          { const { error: wErr } = await _supabase.from('fee_settings').upsert([
+            { key: 'session:' + u, name: sessionId, mode: devId, amount: 1, updated_at: new Date().toISOString() },
+            { key: 'staff_last_login:' + u, name: new Date().toISOString().slice(0, 90), mode: devId || 'OCA-DEVICE', amount: 1, updated_at: new Date().toISOString() }
+          ], { onConflict: 'key' }); if (wErr) throw wErr; }
           // 2. Realtime WebSocket Broadcast (<100ms ultra-fast delivery)
           if (_ocaRealtimeChannel) {
             _ocaRealtimeChannel.send({
@@ -87520,7 +87510,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v463';
+      const swPath = basePath + 'sw.js?v=v464';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87655,7 +87645,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v463):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v464):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
