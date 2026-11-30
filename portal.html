@@ -77,7 +77,7 @@
   <script src="js/oca-offline-queue.js?v=261"></script>
   <script src="js/oca-rls-guard.js?v=276"></script>
   <script src="js/oca-backup-ops.js?v=277"></script>
-  <script src="js/oca-i18n-inner.js?v=v434"></script>
+  <script src="js/oca-i18n-inner.js?v=v435"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1092,7 +1092,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v434">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v435">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4809,7 +4809,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v434">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v435">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10738,7 +10738,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v434';
+      var LATEST_VERSION = 'v435';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -87357,7 +87357,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v434';
+      const swPath = basePath + 'sw.js?v=v435';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87366,13 +87366,19 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         console.log('OCA PWA Controller changed: ServiceWorker updated seamlessly.');
         if (!hadSwController || ocaSwRefreshing) return;
         try {
-          if (sessionStorage.getItem('oca_sw_auto_reloaded_ver') === swVer) return;
+          const lastReloadTs = Number(sessionStorage.getItem('oca_sw_last_reload_ts') || 0);
+          if ((Date.now() - lastReloadTs) < 10000) {
+            document.getElementById('ocaPwaUpdateBanner')?.remove();
+            return;
+          }
         } catch (e) {}
-        const isUserBusyInForm = () => Boolean(document.querySelector('.oca-modal-overlay.show, .oca-modal-overlay[style*="flex"], .oca-modal-overlay[style*="block"], #modalCourse[style*="flex"], #modalEditStudent[style*="flex"]')) || (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName));
         const triggerSafeReload = () => {
           if (ocaSwRefreshing) return;
           ocaSwRefreshing = true;
-          try { sessionStorage.setItem('oca_sw_auto_reloaded_ver', swVer); } catch (e) {}
+          try {
+            sessionStorage.setItem('oca_sw_last_reload_ts', String(Date.now()));
+            sessionStorage.setItem('oca_sw_auto_reloaded_ver', swVer);
+          } catch (e) {}
           if (typeof toast === 'function') {
             toast('อัปเดตเวอร์ชันใหม่', 'กำลังโหลดเวอร์ชันล่าสุดอัตโนมัติ...', 'info');
           }
@@ -87396,7 +87402,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       function isUserBusyInForm() {
         const ae = document.activeElement;
         if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '')) return true;
-        const openModals = document.querySelectorAll('.oca-modal-overlay[style*="display: flex"], .oca-modal-overlay[style*="display:flex"], .modal.open');
+        const openModals = document.querySelectorAll('.oca-modal-overlay.show, .oca-modal-overlay[style*="flex"], .oca-modal-overlay[style*="block"], .oca-custom-modal-backdrop[style*="flex"], .oca-custom-modal-backdrop[style*="block"], #modalCourse[style*="flex"], #modalEditStudent[style*="flex"], .modal.open');
         return openModals && openModals.length > 0;
       }
       function showOcaPwaUpdateBanner(waitingWorker) {
@@ -87418,8 +87424,10 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           }, 600);
           setTimeout(() => {
             try {
-              if (!ocaSwRefreshing && sessionStorage.getItem('oca_sw_auto_reloaded_ver') !== swVer) {
+              const lastTs = Number(sessionStorage.getItem('oca_sw_last_reload_ts') || 0);
+              if (!ocaSwRefreshing && !isUserBusyInForm() && (Date.now() - lastTs) >= 10000) {
                 ocaSwRefreshing = true;
+                sessionStorage.setItem('oca_sw_last_reload_ts', String(Date.now()));
                 sessionStorage.setItem('oca_sw_auto_reloaded_ver', swVer);
                 window.location.reload();
                 return;
@@ -87469,7 +87477,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v434):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v435):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
