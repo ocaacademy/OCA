@@ -940,7 +940,15 @@
 
   function validateImageFile(file) {
     if (!file) return t('errNoImage');
-    if (file.type && !ALLOWED_MIME.includes(String(file.type).toLowerCase())) {
+    const fName = String(file.name || '').toLowerCase();
+    const fType = String(file.type || '').toLowerCase();
+    if (/\.hei[cf]$/.test(fName) || fType.includes('heic') || fType.includes('heif')) {
+      const lang = String(_currentLang || 'th').toLowerCase();
+      if (lang === 'en') return 'iPhone .HEIC format is not supported. Please take a screenshot or convert to JPG/PNG.';
+      if (lang === 'zh') return '暂不支持 iPhone .HEIC 格式，请截图或转换为 JPG/PNG 后再上传。';
+      return 'ไฟล์ .HEIC จาก iPhone ยังไม่รองรับ กรุณาแคปหน้าจอหรือบันทึกเป็น JPG/PNG แล้วลองใหม่';
+    }
+    if (file.type && !ALLOWED_MIME.includes(fType)) {
       return t('errImageType');
     }
     if (Number(file.size || 0) > MAX_UPLOAD_BYTES) {
@@ -1110,6 +1118,10 @@
     global.addEventListener('storage', (ev) => {
       if (ev.key === LANG_KEY && ev.newValue && ev.newValue !== _currentLang) {
         setLang(ev.newValue);
+      }
+      if (ev.key === 'oca_student_theme' && ev.newValue) {
+        document.documentElement.setAttribute('data-theme', ev.newValue === 'dark' ? 'dark' : 'light');
+        syncThemeIcons();
       }
       if (ev.key === 'oca_st_logout_signal' && _student) {
         logout(true);
