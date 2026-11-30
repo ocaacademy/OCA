@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v465"></script>
-<script src="js/oca-student-notify.js?v=v465"></script>
+<script src="js/oca-hover-popover.js?v=v466"></script>
+<script src="js/oca-student-notify.js?v=v466"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v465"></script>
-  <script src="js/oca-offline-queue.js?v=v465"></script>
-  <script src="js/oca-rls-guard.js?v=v465"></script>
-  <script src="js/oca-backup-ops.js?v=v465"></script>
-  <script src="js/oca-i18n-inner.js?v=v465"></script>
+  <script src="js/oca-watchdog.js?v=v466"></script>
+  <script src="js/oca-offline-queue.js?v=v466"></script>
+  <script src="js/oca-rls-guard.js?v=v466"></script>
+  <script src="js/oca-backup-ops.js?v=v466"></script>
+  <script src="js/oca-i18n-inner.js?v=v466"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v465">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v466">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4818,7 +4818,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v465">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v466">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10903,7 +10903,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v465';
+      var LATEST_VERSION = 'v466';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -11432,6 +11432,17 @@ body.printing-report #printReportContainer {
                 </div>
 
                 <button type="button" class="oca-btn-notif-clear" onclick="markAllNotificationsAsRead(event)" style="background:#0369A1 !important; color:#FFFFFF !important; border:1.5px solid #0369A1 !important; font-weight:700 !important; font-size:12px !important; border-radius:9999px !important; padding:6px 16px !important; cursor:pointer !important; box-shadow:0 2px 6px rgba(3,105,161,0.3) !important;">อ่านทั้งหมด</button>
+              </div>
+
+              <div id="boxStaffPhoneNotifyToggle" style="padding:10px 20px; background:#F1F5F9; border-bottom:1px solid #E2E8F0; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                  <i class="fa-solid fa-mobile-screen-button" style="color:#0F3D2E; font-size:14px;"></i>
+                  <div>
+                    <div style="font-size:12px; font-weight:700; color:#0F172A; line-height:1.2;">แจ้งเตือนเข้าโทรศัพท์ (สลิป/งานสำคัญ)</div>
+                    <div id="lblStaffPhoneNotifyStatus" style="font-size:11px; color:#64748B; font-weight:600;">ปิดอยู่ (คลิกเพื่อเปิดรับแจ้งเตือน)</div>
+                  </div>
+                </div>
+                <button type="button" id="btnToggleStaffPhoneNotify" onclick="toggleStaffPhoneNotifications(event)" style="background:#FFFFFF; color:#0F172A; border:1px solid #CBD5E1; border-radius:999px; padding:5px 12px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;">เปิดใช้งาน</button>
               </div>
 
               <div class="oca-notif-list oca-custom-scrollbar" id="listNotifications" style="max-height: 420px; overflow-y: auto !important;">
@@ -25076,7 +25087,155 @@ body.printing-report #printReportContainer {
       }
     }
     window.broadcastOcaDataSync = broadcastOcaDataSync;
+    // =========================================================================
+    // STAFF OPT-IN PHONE NOTIFICATIONS (RBAC-SCOPED: SLIPS / REGISTRATIONS)
+    // =========================================================================
+    function getStaffPhoneNotifyCacheKey(uname) {
+      return 'oca_staff_phone_notify_' + String(uname || '').toLowerCase().trim();
+    }
+    function isStaffPhoneNotifyEnabled() {
+      try {
+        const u = (typeof getSavedCurrentUser === 'function') ? getSavedCurrentUser() : null;
+        if (!u || !u.username) return false;
+        return localStorage.getItem(getStaffPhoneNotifyCacheKey(u.username)) === '1';
+      } catch (_) { return false; }
+    }
+    function syncStaffPhoneNotifyUi() {
+      const btn = document.getElementById('btnToggleStaffPhoneNotify');
+      const lbl = document.getElementById('lblStaffPhoneNotifyStatus');
+      if (!btn || !lbl) return;
+      const NotifApi = (typeof window !== 'undefined' && window.Notification) ? window.Notification : null;
+      const supported = Boolean(NotifApi);
+      const perm = supported ? NotifApi.permission : 'denied';
+      const enabled = isStaffPhoneNotifyEnabled() && perm === 'granted';
+      if (!supported) {
+        lbl.textContent = 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน';
+        btn.textContent = 'ไม่รองรับ';
+        btn.disabled = true;
+        return;
+      }
+      if (perm === 'denied') {
+        lbl.textContent = 'ถูกบล็อกในเบราว์เซอร์ (โปรดอนุญาตในการตั้งค่าเว็บ)';
+        btn.textContent = 'ถูกบล็อก';
+        btn.style.background = '#FEE2E2';
+        btn.style.color = '#991B1B';
+        btn.style.borderColor = '#FCA5A5';
+        return;
+      }
+      if (enabled) {
+        lbl.textContent = 'เปิดอยู่ • แจ้งเตือนเฉพาะสิทธิ์ของคุณ';
+        btn.textContent = 'เปิดอยู่ (ปิด)';
+        btn.style.background = '#0F3D2E';
+        btn.style.color = '#FFFFFF';
+        btn.style.borderColor = '#D4AF37';
+      } else {
+        lbl.textContent = 'ปิดอยู่ (คลิกเพื่อเปิดรับแจ้งเตือนบนมือถือ)';
+        btn.textContent = 'เปิดใช้งาน';
+        btn.style.background = '#FFFFFF';
+        btn.style.color = '#0F172A';
+        btn.style.borderColor = '#CBD5E1';
+      }
+    }
+    async function loadStaffPhoneNotifyPref() {
+      try {
+        const u = (typeof getSavedCurrentUser === 'function') ? getSavedCurrentUser() : null;
+        if (!u || !u.username || typeof _supabase === 'undefined' || !_supabase) return;
+        if (typeof sessionStorage !== 'undefined' && !sessionStorage.getItem('oca_staff_sb_auth')) {
+          syncStaffPhoneNotifyUi();
+          return;
+        }
+        const prefKey = 'staff_push_pref:' + String(u.username).toLowerCase().trim();
+        const { data, error } = await _supabase.from('fee_settings').select('name').eq('key', prefKey).maybeSingle();
+        if (error) throw error;
+        if (data && (data.name === '1' || data.name === '0')) {
+          localStorage.setItem(getStaffPhoneNotifyCacheKey(u.username), data.name);
+        }
+      } catch (_) {}
+      syncStaffPhoneNotifyUi();
+    }
+    async function toggleStaffPhoneNotifications(ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      const u = (typeof getSavedCurrentUser === 'function') ? getSavedCurrentUser() : null;
+      if (!u || !u.username) return;
+      const NotifApi = (typeof window !== 'undefined' && window.Notification) ? window.Notification : null;
+      if (!NotifApi) {
+        if (typeof showToast === 'function') showToast('ไม่รองรับการแจ้งเตือน', 'อุปกรณ์หรือเบราว์เซอร์นี้ไม่รองรับ Web Notification', '⚠️');
+        return;
+      }
+      const nextOn = !isStaffPhoneNotifyEnabled() || NotifApi.permission !== 'granted';
+      if (nextOn && NotifApi.permission !== 'granted') {
+        const resPerm = await NotifApi.requestPermission();
+        if (resPerm !== 'granted') {
+          syncStaffPhoneNotifyUi();
+          if (typeof showToast === 'function') showToast('ไม่ได้รับอนุญาตแจ้งเตือน', 'กรุณาอนุญาตการแจ้งเตือนในเบราว์เซอร์ก่อนเปิดใช้งาน', '⚠️');
+          return;
+        }
+      }
+      const val = nextOn ? '1' : '0';
+      try { localStorage.setItem(getStaffPhoneNotifyCacheKey(u.username), val); } catch (_) {}
+      try {
+        if (typeof _supabase !== 'undefined' && _supabase && typeof sessionStorage !== 'undefined' && sessionStorage.getItem('oca_staff_sb_auth')) {
+          const prefKey = 'staff_push_pref:' + String(u.username).toLowerCase().trim();
+          const { error: upErr } = await _supabase.from('fee_settings').upsert([{
+            key: prefKey,
+            name: val,
+            mode: 'STAFF_PUSH',
+            amount: 0,
+            updated_at: new Date().toISOString()
+          }], { onConflict: 'key' });
+          if (upErr) throw upErr;
+        }
+      } catch (err) {
+        console.warn('[StaffPhoneNotify] save pref warning:', err && err.message ? err.message : err);
+      }
+      syncStaffPhoneNotifyUi();
+      if (typeof showToast === 'function') {
+        showToast(nextOn ? 'เปิดแจ้งเตือนบนโทรศัพท์แล้ว' : 'ปิดแจ้งเตือนบนโทรศัพท์แล้ว', nextOn ? 'ระบบจะแจ้งเตือนเฉพาะงานสำคัญตามสิทธิ์ของคุณ' : '', nextOn ? '✓' : 'info');
+      }
+    }
+    function triggerStaffPhoneNotification(category, title, body, dedupId) {
+      try {
+        const NotifApi = (typeof window !== 'undefined' && window.Notification) ? window.Notification : null;
+        if (!isStaffPhoneNotifyEnabled() || !NotifApi || NotifApi.permission !== 'granted') return;
+        const u = (typeof getSavedCurrentUser === 'function') ? getSavedCurrentUser() : null;
+        if (!u) return;
+        const role = String(u.role || '').toLowerCase();
+        const isAdmin = role === 'admin' || role === 'administrator' || String(u.username || '').toLowerCase() === 'admin';
+        if (!isAdmin) {
+          if (category === 'slip' && role !== 'cashier' && role !== 'finance') return;
+          if (category === 'student' && role !== 'registrar' && role !== 'staff') return;
+          if (category === 'teacher' && role !== 'registrar' && role !== 'teacher' && role !== 'academic') return;
+        }
+        window._ocaNotifiedPhoneKeys = window._ocaNotifiedPhoneKeys || new Set();
+        const dk = String(category) + ':' + String(dedupId || Date.now());
+        if (window._ocaNotifiedPhoneKeys.has(dk)) return;
+        window._ocaNotifiedPhoneKeys.add(dk);
+        const notifOpts = {
+          body: String(body || ''),
+          icon: './icon-192.png',
+          badge: './icon-192.png',
+          tag: 'oca-staff-' + String(category),
+          renotify: true
+        };
+        if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
+          navigator.serviceWorker.ready.then(reg => {
+            if (reg && typeof reg.showNotification === 'function') {
+              reg.showNotification(String(title || 'OCA Staff'), notifOpts);
+            } else {
+              new NotifApi(String(title || 'OCA Staff'), notifOpts);
+            }
+          }).catch(() => { try { new NotifApi(String(title || 'OCA Staff'), notifOpts); } catch (_) {} });
+        } else {
+          new NotifApi(String(title || 'OCA Staff'), notifOpts);
+        }
+      } catch (_) {}
+    }
+    window.toggleStaffPhoneNotifications = toggleStaffPhoneNotifications;
+    window.loadStaffPhoneNotifyPref = loadStaffPhoneNotifyPref;
+    window.triggerStaffPhoneNotification = triggerStaffPhoneNotification;
+
     function initOcaRealtimeEngine() {
+      if (typeof loadStaffPhoneNotifyPref === 'function') loadStaffPhoneNotifyPref();
       if (!_supabase || _ocaRealtimeChannel || _isConnectingRealtime) return;
       if (window._activeOcaChannel && window._activeOcaChannel !== _ocaRealtimeChannel) {
         try { _supabase.removeChannel(window._activeOcaChannel); } catch (_) {}
@@ -25113,13 +25272,17 @@ body.printing-report #printReportContainer {
                 }
               } catch (_) {}
               if (hasPending) {
-                if (typeof showToast === 'function') showToast('มีคำสั่งอัปเดตแคช PWA', 'พบรายการรอซิงก์ค้างอยู่ ข้ามการรีโหลดอัตโนมัติ', '⚠️');
+                if (typeof showStaffUpdateSlidePopup === 'function') {
+                  showStaffUpdateSlidePopup('มีคำสั่งอัปเดตแคช PWA', 'พบรายการรอซิงก์ค้างอยู่ ข้ามการรีโหลดอัตโนมัติ', 4500, 'fa-solid fa-triangle-exclamation');
+                }
                 return;
               }
               try {
                 window.localStorage.setItem('oca_last_pwa_reload_ts', String(remoteTs));
               } catch (_) {}
-              if (typeof showToast === 'function') showToast('ผู้ดูแลระบบสั่งอัปเดตเวอร์ชันใหม่', 'กำลังล้างแคชและรีโหลดหน้าจอใน 3 วินาที...', '🔄');
+              if (typeof showStaffUpdateSlidePopup === 'function') {
+                showStaffUpdateSlidePopup('ผู้ดูแลระบบสั่งอัปเดตเวอร์ชันใหม่', 'กำลังล้างแคชและรีโหลดหน้าจอใน 3 วินาที...', 0, 'fa-solid fa-rotate fa-spin');
+              }
               setTimeout(async () => {
                 try {
                   if ('serviceWorker' in navigator) {
@@ -25788,6 +25951,12 @@ body.printing-report #printReportContainer {
         }
       } catch (_) {}
       // 2. ดำเนินการอัปเดตโมดูลที่เกี่ยวข้องทันทีแบบ Real-time (In-memory updates)
+      if (table === 'students' && payload && payload.eventType === 'INSERT' && payload.new) {
+        if (typeof triggerStaffPhoneNotification === 'function') {
+          const stName = payload.new.full_name || payload.new.student_id || '';
+          triggerStaffPhoneNotification('student', 'มีนักศึกษาใหม่ลงทะเบียนออนไลน์', `รหัส ${payload.new.student_id || '-'} • ${stName}`, payload.new.student_id || '');
+        }
+      }
       if (table === 'receipts') {
         if (payload && Array.isArray(receiptHistoryCachedLogs)) {
           if (payload.eventType === 'DELETE' && payload.old) {
@@ -25843,6 +26012,12 @@ body.printing-report #printReportContainer {
                 renderKioskCourseGrid();
               }
             }
+          }
+        }
+        if (!isDeleteEv && payload && payload.new && typeof payload.new.key === 'string' && payload.new.key.startsWith('pending_slip:') && String(payload.new.mode || '').toUpperCase() === 'PENDING') {
+          if (typeof triggerStaffPhoneNotification === 'function') {
+            const sid = payload.new.key.replace('pending_slip:', '');
+            triggerStaffPhoneNotification('slip', 'มีสลิปโอนเงินใหม่รอตรวจสอบ', `${payload.new.name || sid} (฿${Number(payload.new.amount || 0).toLocaleString('en-US')})`, payload.new.key + ':' + (payload.new.updated_at || ''));
           }
         }
         if (payload && payload.new && payload.new.key === 'active_academic_term' && payload.new.name) {
@@ -87702,7 +87877,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v465';
+      const swPath = basePath + 'sw.js?v=v466';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87832,7 +88007,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v465):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v466):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
