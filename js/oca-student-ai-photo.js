@@ -48,28 +48,34 @@
     }
   }
 
-  async function fetchWithProgress(url, onProgress) {
-    const res = await fetch(url, { mode: 'cors' });
-    if (!res.ok) throw new Error('RMBG-1.4 HTTP ' + res.status);
-    if (!res.body || typeof res.body.getReader !== 'function') {
-      return res;
-    }
-    const total = Number(res.headers.get('content-length') || 0);
-    const reader = res.body.getReader();
-    const chunks = [];
-    let loaded = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      loaded += value.byteLength;
-      if (typeof onProgress === 'function' && total > 0) {
-        const pct = Math.min(99, Math.round((loaded / total) * 100));
-        onProgress(`กำลังดาวน์โหลดโมเดล AI (${pct}%)...`);
+  async function fetchWithProgress(url, onProgress, timeoutMs = 25000) {
+    const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, Math.max(5000, Number(timeoutMs) || 25000)) : null;
+    try {
+      const res = await fetch(url, ctrl ? { mode: 'cors', signal: ctrl.signal } : { mode: 'cors' });
+      if (!res.ok) throw new Error('RMBG-1.4 HTTP ' + res.status);
+      if (!res.body || typeof res.body.getReader !== 'function') {
+        return res;
       }
+      const total = Number(res.headers.get('content-length') || 0);
+      const reader = res.body.getReader();
+      const chunks = [];
+      let loaded = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        loaded += value.byteLength;
+        if (typeof onProgress === 'function' && total > 0) {
+          const pct = Math.min(99, Math.round((loaded / total) * 100));
+          onProgress(`กำลังดาวน์โหลดโมเดล AI (${pct}%)...`);
+        }
+      }
+      const blob = new Blob(chunks, { type: res.headers.get('content-type') || 'application/octet-stream' });
+      return new Response(blob, { status: 200, statusText: 'OK', headers: res.headers });
+    } finally {
+      if (timer) clearTimeout(timer);
     }
-    const blob = new Blob(chunks, { type: res.headers.get('content-type') || 'application/octet-stream' });
-    return new Response(blob, { status: 200, statusText: 'OK', headers: res.headers });
   }
 
   async function getRmbgSession(onProgress) {
