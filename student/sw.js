@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oca-student-434';
+const CACHE_NAME = 'oca-student-435';
 const ASSETS_TO_CACHE = [
   './',
   './manifest.json',
@@ -78,8 +78,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  const reqPath = url.split('?')[0].toLowerCase();
+  const isFreshAsset = reqPath.endsWith('.html') || reqPath.endsWith('.js') || reqPath.endsWith('.css') || reqPath.endsWith('.json') || reqPath.endsWith('/');
+  const fetchTarget = isFreshAsset ? new Request(event.request, { cache: 'no-cache' }) : event.request;
+
   event.respondWith(
-    fetch(event.request)
+    fetch(fetchTarget)
       .then((res) => {
         if (res && res.status === 200) {
           const clone = res.clone();
