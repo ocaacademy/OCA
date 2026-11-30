@@ -3489,8 +3489,11 @@
       ? Math.max(0, rawOtherFee - bundledSum)
       : rawOtherFee;
     const extraFees = regFeeVal + cardFeeVal + pureOtherFee + xferFee + shipFee;
-    const needsGrossAdjust = rawBase <= 0 || (discSum > 0 && Math.abs((rawBase + extraFees - discSum) - grand) > 0.01 && Math.abs((rawBase + extraFees) - grand) <= 0.01);
-    const displayBase = needsGrossAdjust ? Math.max(0, grand + discSum - extraFees) : rawBase;
+    const rcNoStr = String(r.receipt_no || '').trim();
+    const rcYearBE = Number(r.year_be || 0) || (/^\d{2}/.test(rcNoStr) ? (2500 + Number(rcNoStr.slice(0, 2))) : 0);
+    const isYear70Plus = rcYearBE >= 2570;
+    const needsGrossAdjust = isYear70Plus && (rawBase <= 0 || (discSum > 0 && Math.abs((rawBase + extraFees - discSum) - grand) > 0.01 && Math.abs((rawBase + extraFees) - grand) <= 0.01));
+    const displayBase = needsGrossAdjust ? Math.max(0, grand + discSum - extraFees) : (rawBase > 0 ? rawBase : grand);
     const feeRows = [
       `<tr><td><div>${esc(r.item_name || r.item_code || '-')}</div><div style="font-size:10.5px;color:#64748b;margin-top:1px;">${schedModeSub}</div></td><td style="text-align:right;font-family:monospace;font-weight:700;color:#0369A1;">${fmtAmt(displayBase)}</td></tr>`
     ];
