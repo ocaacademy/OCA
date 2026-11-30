@@ -1133,7 +1133,12 @@
   }
 
   function syncHomePendingBadge() {
-    syncHomePendingBadge();
+    const pendEl = document.getElementById('lblHomePending');
+    if (pendEl) {
+      pendEl.textContent = _pendingSlips.length > 0
+        ? `${t('slipPendingCount')} ${_pendingSlips.length} ${t('itemsUnit')}`
+        : t('noSlipPending');
+    }
   }
 
   function setLang(lang) {
