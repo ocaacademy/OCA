@@ -4214,6 +4214,7 @@
           if (!global._ocaStudentSwReloaded && (Date.now() - lastTs) >= 10000) {
             global._ocaStudentSwReloaded = true;
             sessionStorage.setItem('oca_student_sw_last_reload_ts', String(Date.now()));
+            sessionStorage.setItem('oca_student_just_updated', '1');
             global.location.reload();
             return;
           }
@@ -4309,7 +4310,10 @@
         const triggerStudentSafeReload = () => {
           if (_studentSwRefreshing) return;
           _studentSwRefreshing = true;
-          try { sessionStorage.setItem('oca_student_sw_last_reload_ts', String(Date.now())); } catch (_) {}
+          try {
+            sessionStorage.setItem('oca_student_sw_last_reload_ts', String(Date.now()));
+            sessionStorage.setItem('oca_student_just_updated', '1');
+          } catch (_) {}
           setTimeout(() => { global.location.reload(); }, 600);
         };
         if (!isStudentBusyInForm()) {
@@ -4389,7 +4393,7 @@
     downloadElAsPng(area, `oca-receipt-${title}.png`);
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  function bootStudentPortal() {
     global.__ocaStudentBooted = true;
     const isRedirectingHtml = /^https?:$/i.test(global.location.protocol) && /\/student\.html$/i.test(global.location.pathname || '');
     if (isRedirectingHtml) return;
@@ -4423,7 +4427,21 @@
     } catch (_) {
       document.documentElement.classList.remove('oca-skip-welcome', 'oca-boot-auth', 'oca-boot-register', 'oca-boot-app');
     }
-  });
+    try {
+      if (sessionStorage.getItem('oca_student_just_updated') === '1') {
+        sessionStorage.removeItem('oca_student_just_updated');
+        const lang = String(_currentLang || 'th').toLowerCase();
+        const updMsg = lang === 'en' ? 'Updated to the latest version' : (lang === 'zh' ? '已自动更新至最新版本' : 'อัปเดตเป็นเวอร์ชันล่าสุดเรียบร้อยแล้ว');
+        setTimeout(() => { showToast(updMsg); }, 350);
+      }
+    } catch (_) {}
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootStudentPortal);
+  } else {
+    bootStudentPortal();
+  }
 
   global.OcaStudentPortal = {
     setLang,
