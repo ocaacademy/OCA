@@ -3474,8 +3474,10 @@
     const schedModeSub = `รอบ ${esc(r.schedule || r.schedule_info || '-')} (${esc(r.learning_mode || 'Onsite')})`;
     const extraFees = Number(r.reg_fee || 0) + Number(r.card_fee || 0) + Number(r.other_reg_fee || 0) + Number(r.shipping_fee || 0);
     const discSum = Number(r.discount_normal || 0) + Number(r.discount_other || 0);
+    const grand = Number(r.grand_total || 0);
     const rawBase = Number(r.base_amount || 0);
-    const displayBase = rawBase > 0 ? rawBase : Math.max(0, Number(r.grand_total || 0) + discSum - extraFees);
+    const needsGrossAdjust = rawBase <= 0 || (discSum > 0 && Math.abs((rawBase + extraFees - discSum) - grand) > 0.01 && Math.abs((rawBase + extraFees) - grand) <= 0.01);
+    const displayBase = needsGrossAdjust ? Math.max(0, grand + discSum - extraFees) : rawBase;
     const feeRows = [
       `<tr><td><div>${esc(r.item_name || r.item_code || '-')}</div><div style="font-size:10.5px;color:#64748b;margin-top:1px;">${schedModeSub}</div></td><td style="text-align:right;font-family:monospace;font-weight:700;color:#0369A1;">${fmtAmt(displayBase)}</td></tr>`
     ];
