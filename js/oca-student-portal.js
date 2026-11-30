@@ -60,10 +60,11 @@
   let _isSubmittingEnrollment = false;
   let _isRegisteringStudent = false;
   let _latestRejectReason = '';
+  let _activeYearTerm = { yearBE: 0, term: 0 };
   let _thaiAddrIndex = null;
   let _lecturerMap = null;
   let _termInfo = null;
-  let _dbTermMeta = { dateFrom: '', dateTo: '', courseGroupMap: null, termKey: '' };
+  let _dbTermMeta = { yearBE: 0, term: 0, dateFrom: '', dateTo: '', courseGroupMap: null, termKey: '' };
   let _hoverHideTimer = null;
   let _idleTimer = null;
   let _realtimeSyncTimer = null;
@@ -1953,6 +1954,8 @@
         const cgMap = reassembleChunks(chunkPrefix);
         const schedMap = reassembleChunks(schedChunkPrefix);
         _dbTermMeta = {
+          yearBE: Number(yearBE) || 0,
+          term: Number(term) || 0,
           dateFrom: dateMap[openYearKey] || dateMap[openTermKey] || '',
           dateTo: dateMap[closeYearKey] || dateMap[closeTermKey] || '',
           courseGroupMap: cgMap,
@@ -2242,6 +2245,7 @@
     }
 
     const activeTerm = await resolveActiveYearTerm();
+    _activeYearTerm = { yearBE: Number(activeTerm && activeTerm.yearBE) || 0, term: Number(activeTerm && activeTerm.term) || 0 };
     await loadLecturerAndTermMeta(activeTerm.yearBE, activeTerm.term);
 
     _notifs = [];
@@ -2502,8 +2506,8 @@
   }
 
   function getCurrentTermPaidCourseCodes() {
-    const activeY = Number((_dbTermMeta && _dbTermMeta.yearBE) || 0);
-    const activeT = Number((_dbTermMeta && _dbTermMeta.term) || 0);
+    const activeY = Number((_activeYearTerm && _activeYearTerm.yearBE) || (_dbTermMeta && _dbTermMeta.yearBE) || 0);
+    const activeT = Number((_activeYearTerm && _activeYearTerm.term) || (_dbTermMeta && _dbTermMeta.term) || 0);
     const paidCodes = new Set();
     if (!Array.isArray(_receipts) || !_receipts.length) return paidCodes;
     _receipts.forEach((r) => {
@@ -2783,8 +2787,8 @@
     if (!box) return;
     const curCourse = String(_student?.current_course || '').trim();
     const curSched = String(_student?.current_schedule || '').trim();
-    const activeY = Number((_dbTermMeta && _dbTermMeta.yearBE) || 0);
-    const activeT = Number((_dbTermMeta && _dbTermMeta.term) || 0);
+    const activeY = Number((_activeYearTerm && _activeYearTerm.yearBE) || (_dbTermMeta && _dbTermMeta.yearBE) || 0);
+    const activeT = Number((_activeYearTerm && _activeYearTerm.term) || (_dbTermMeta && _dbTermMeta.term) || 0);
     const validTuition = (Array.isArray(_receipts) ? _receipts : []).filter((r) => {
       if (!r) return false;
       const st = String(r.status || '').toUpperCase();
@@ -2968,12 +2972,9 @@
     try {
       const sid = String(_student.student_id).trim();
       const prefix = (document.getElementById('profPrefix')?.value || '').trim();
-      const fullName = (document.getElementById('profFullName')?.value || '').trim();
       const fullNameEn = (document.getElementById('profFullNameEn')?.value || '').trim();
       const gender = (document.getElementById('profGender')?.value || '').trim();
       const idType = (document.getElementById('profIdType')?.value || 'citizen').trim();
-      const citizenId = (document.getElementById('profCitizenId')?.value || '').trim();
-      const passportNo = (document.getElementById('profPassportNo')?.value || '').trim();
       const ethnicity = (document.getElementById('profEthnicity')?.value || '').trim();
       const nationality = (document.getElementById('profNationality')?.value || '').trim();
       const phone = (document.getElementById('profPhone')?.value || '').trim();
@@ -3105,6 +3106,14 @@
             }
           } catch (_) {}
         }
+      })
+      .on('broadcast', { event: 'student_notif' }, async (msg) => {
+        const p = (msg && msg.payload) ? msg.payload : msg;
+        if (!p || String(p.student_id || '') !== sid) return;
+        if (String(p.mode || '').toUpperCase() === 'SLIP_REJECTED') {
+          showToast(`${t('slipRejectedTitle')}: ${p.reason || ''}`);
+        }
+        await loadStudentAppData(true);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings' }, async (payload) => {
         _feeConfigSwr.ts = 0;
@@ -3816,6 +3825,12 @@
     _receipts = [];
     _pendingSlips = [];
     _notifs = [];
+    _latestRejectReason = '';
+    _activeYearTerm = { yearBE: 0, term: 0 };
+    _isSubmittingEnrollment = false;
+    _isRegisteringStudent = false;
+    const rejBanner = document.getElementById('boxHomeSlipRejectedBanner');
+    if (rejBanner) { rejBanner.innerHTML = ''; rejBanner.classList.add('st-hidden'); }
     _cart = [];
     _checkoutItems = [];
     _checkoutCourse = null;
