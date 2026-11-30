@@ -40,6 +40,7 @@
   let _pendingSlips = [];
   let _shippingFee = 50;
   let _feeRules = {};
+  let _customFees = [];
   let _courseDiscounts = {};
   let _courseAudiences = {};
   let _enrollWindow = null;
@@ -2147,8 +2148,20 @@
     const isBookOnly = items.length > 0 && items.every((c) => detectCategory(c) === 'BOOKS');
     const isNonTuitionOnly = isExamOnly || isBookOnly;
     const isNewStudent = !hasPaidTuitionHistory();
-    const regFee = (!isNonTuitionOnly && isNewStudent && isFeeRuleActive(_feeRules.regFee)) ? Number(_feeRules.regFee.amount) : 0;
-    const otherFee = (!isNonTuitionOnly && isFeeRuleActive(_feeRules.otherRegFee)) ? Number(_feeRules.otherRegFee.amount) : 0;
+    let regFee = (!isNonTuitionOnly && isNewStudent && isFeeRuleActive(_feeRules.regFee)) ? Number(_feeRules.regFee.amount) : 0;
+    let otherFee = (!isNonTuitionOnly && isFeeRuleActive(_feeRules.otherRegFee)) ? Number(_feeRules.otherRegFee.amount) : 0;
+    if (!isNonTuitionOnly && Array.isArray(_customFees) && _customFees.length > 0) {
+      _customFees.forEach((cf) => {
+        if (!cf || !isFeeRuleActive(cf)) return;
+        const amt = Number(cf.amount || 0);
+        if (amt <= 0) return;
+        if (/นักเรียนใหม่|แรกเข้า|new\s*student/i.test(String(cf.name || ''))) {
+          if (isNewStudent) regFee += amt;
+        } else {
+          otherFee += amt;
+        }
+      });
+    }
     const isCourseKids = (c) => {
       if (!c) return false;
       const audRaw = String(_courseAudiences['course_audience_' + c.id] || _courseAudiences['course_audience_' + c.code] || '').trim().toLowerCase();
@@ -2217,7 +2230,9 @@
       'key.like.course_disc_%',
       'key.like.disc_rule_%',
       'key.like.course_audience_%',
-      'key.like.exam_%'
+      'key.like.exam_%',
+      'key.like.tb:%',
+      'key.like.custom_fee_%'
     ].join(',');
     const res = await _sb.from('fee_settings').select('key,name,amount,mode,start_date,end_date').or(orExpr);
     if (!res.error && Array.isArray(res.data)) {
@@ -2227,24 +2242,45 @@
     return res;
   }
 
+  const _appConfigSwr = { ts: 0, rows: null };
+  async function fetchStudentAppSettings(forceRefresh = false) {
+    const now = Date.now();
+    if (!forceRefresh && _appConfigSwr.rows && (now - _appConfigSwr.ts) < 60000) {
+      return { data: _appConfigSwr.rows, error: null };
+    }
+    try {
+      const res = await _sb.from('app_settings').select('key,value').in('key', ['idle_timeout_minutes', 'slip_guard_config']);
+      if (!res.error && Array.isArray(res.data)) {
+        _appConfigSwr.ts = now;
+        _appConfigSwr.rows = res.data;
+      }
+      return res;
+    } catch (err) {
+      return { data: null, error: err };
+    }
+  }
+
   async function loadStudentAppData(forceRefresh = false) {
     if (!_sb || !_student) return;
     const sid = String(_student.student_id || '').trim();
-    const [resSt, resC, resSc, resRc, resPend, resNotif, resBatchCfg] = await Promise.all([
+    const [resSt, resC, resSc, resRc, resPend, resNotif, resBatchCfg, resAppCfg] = await Promise.all([
       _sb.from('students').select('*').eq('student_id', sid).maybeSingle(),
       _sb.from('courses').select('id,code,name,price,linked_book,is_active').eq('is_active', true).order('code', { ascending: true }),
       _sb.from('schedules').select('id,name,day_time,is_active').eq('is_active', true).order('id', { ascending: true }),
       _sb.from('receipts').select('*').eq('student_id', sid).order('created_at', { ascending: false }),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').like('key', 'pending_slip%:' + sid),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').eq('key', 'student_notif:' + sid).maybeSingle(),
-      fetchBatchedConfigFeeSettings(forceRefresh)
+      fetchBatchedConfigFeeSettings(forceRefresh),
+      fetchStudentAppSettings(forceRefresh)
     ]);
     const allCfgRows = (resBatchCfg && Array.isArray(resBatchCfg.data)) ? resBatchCfg.data : [];
     const resLocks = { data: allCfgRows.filter(r => String(r.key || '').startsWith('kiosk_cat_lock:')), error: resBatchCfg.error };
     const resCourseDisc = { data: allCfgRows.filter(r => String(r.key || '').startsWith('course_disc_')), error: resBatchCfg.error };
     const resAud = { data: allCfgRows.filter(r => String(r.key || '').startsWith('course_audience_')), error: resBatchCfg.error };
     const resExams = { data: allCfgRows.filter(r => String(r.key || '').startsWith('exam_')), error: resBatchCfg.error };
-    const resFees = { data: allCfgRows.filter(r => !String(r.key || '').startsWith('kiosk_cat_lock:') && !String(r.key || '').startsWith('course_disc_') && !String(r.key || '').startsWith('course_audience_') && !String(r.key || '').startsWith('exam_')), error: resBatchCfg.error };
+    const resTextbooks = { data: allCfgRows.filter(r => String(r.key || '').startsWith('tb:')), error: resBatchCfg.error };
+    const resCustomFees = { data: allCfgRows.filter(r => String(r.key || '').startsWith('custom_fee_')), error: resBatchCfg.error };
+    const resFees = { data: allCfgRows.filter(r => !String(r.key || '').startsWith('kiosk_cat_lock:') && !String(r.key || '').startsWith('course_disc_') && !String(r.key || '').startsWith('course_audience_') && !String(r.key || '').startsWith('exam_') && !String(r.key || '').startsWith('tb:') && !String(r.key || '').startsWith('custom_fee_')), error: resBatchCfg.error };
 
     if (!resSt.error && !resSt.data) {
       logout();
@@ -2270,8 +2306,10 @@
     if (Array.isArray(resFees.data)) {
       resFees.data.forEach((r) => { if (r && r.key) _feeRules[r.key] = r; });
     }
+    _customFees = Array.isArray(resCustomFees.data) ? resCustomFees.data : [];
     _enrollWindow = _feeRules.online_enroll_schedule || null;
     _courseDiscounts = {};
+    _customFees = [];
     if (Array.isArray(resCourseDisc.data)) {
       resCourseDisc.data.forEach((r) => { if (r && r.key) _courseDiscounts[r.key] = r; });
     }
@@ -2341,9 +2379,47 @@
         });
       });
     }
-    if (_feeRules.idle_timeout_minutes && Number(_feeRules.idle_timeout_minutes.amount) >= 5) {
-      const mins = Math.min(240, Math.max(5, Number(_feeRules.idle_timeout_minutes.amount)));
+    if (resTextbooks && Array.isArray(resTextbooks.data) && resTextbooks.data.length > 0) {
+      const existingBookCodes = new Set(_courses.map(c => String(c.code || '').toUpperCase()));
+      resTextbooks.data.forEach((r) => {
+        if (!r || !r.key || !r.key.startsWith('tb:')) return;
+        const tbMode = String(r.mode || '').trim();
+        if (tbMode.toLowerCase() === 'disabled') return;
+        const stockNum = /^\d+$/.test(tbMode) ? Number(tbMode) : 1;
+        if (stockNum <= 0) return;
+        const tbCode = r.key.replace(/^tb:/, '').trim().toUpperCase();
+        const tbPrice = Number(r.amount || 0);
+        if (!tbCode || tbPrice <= 0 || existingBookCodes.has(tbCode)) return;
+        existingBookCodes.add(tbCode);
+        _courses.push({
+          id: 'TB_' + tbCode,
+          code: tbCode,
+          name: String(r.name || tbCode).trim(),
+          price: tbPrice,
+          level: 'BOOKS',
+          _isBookItem: true,
+          _stock: stockNum
+        });
+      });
+    }
+    const appCfgMap = {};
+    if (resAppCfg && Array.isArray(resAppCfg.data)) {
+      resAppCfg.data.forEach((r) => { if (r && r.key) appCfgMap[r.key] = r.value; });
+    }
+    const idleVal = appCfgMap.idle_timeout_minutes !== undefined
+      ? Number(appCfgMap.idle_timeout_minutes)
+      : (_feeRules.idle_timeout_minutes ? Number(_feeRules.idle_timeout_minutes.amount) : 0);
+    if (idleVal >= 5) {
+      const mins = Math.min(240, Math.max(5, idleVal));
       _idleTimeoutMs = mins * 60 * 1000;
+    }
+    const slipGuardVal = appCfgMap.slip_guard_config;
+    if (slipGuardVal && typeof slipGuardVal === 'object') {
+      const bName = String(slipGuardVal.bankName || '').trim();
+      const bAcc = String(slipGuardVal.bankAccountName || '').trim();
+      if (bName || bAcc) {
+        _bankAccountInfo = [bName, bAcc].filter(Boolean).join(' • ');
+      }
     }
     if (_feeRules.cfg_cashier_payee && _feeRules.cfg_cashier_payee.name) {
       const payeeName = String(_feeRules.cfg_cashier_payee.name).trim();
@@ -2398,6 +2474,7 @@
   }
 
   function detectCategory(c) {
+    if (c && c._isBookItem) return 'BOOKS';
     const codeUp = String((c && c.code) || '').toUpperCase().trim();
     const txt = ((c && c.code || '') + ' ' + (c && c.name || '') + ' ' + (c && c.level || '')).toLowerCase();
     if (txt.includes('ตำรา') || txt.includes('หนังสือ') || txt.includes('book') || /^TB/.test(codeUp)) return 'BOOKS';
@@ -4024,6 +4101,7 @@
     _checkoutCourse = null;
     _feeRules = {};
     _courseDiscounts = {};
+    _customFees = [];
     _courseAudiences = {};
     _enrollWindow = null;
     _lockedCategories.clear();
