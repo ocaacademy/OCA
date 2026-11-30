@@ -1,4 +1,4 @@
-const CACHE_NAME = 'v456';
+const CACHE_NAME = 'v457';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
