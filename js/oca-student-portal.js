@@ -14,6 +14,7 @@
   const SUPABASE_URL = 'https://bapsvgjgexjhqnykilse.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_LLxdgD2RTMYpl8ygAK3v9w_vRAbqpWQ';
   const SESSION_KEY = 'oca_student_session';
+  const PREAUTH_VIEW_KEY = 'oca_student_preauth_view';
   const LANG_KEY = 'oca_student_lang';
   const LOGIN_GUARD_KEY = 'oca_st_login_guard';
   const MAX_LOGIN_FAILS = 5;
@@ -1483,13 +1484,23 @@
     if (document.body) document.body.classList.toggle('oca-app-logged-in', viewId === 'viewStudentApp');
   }
 
-  function enterLoginFromWelcome() { showOnlyView('viewStudentAuth'); }
-  function backToWelcome() { showOnlyView('viewStudentWelcome'); }
+  function enterLoginFromWelcome() {
+    try { sessionStorage.setItem(PREAUTH_VIEW_KEY, 'auth'); } catch (_) {}
+    showOnlyView('viewStudentAuth');
+  }
+  function backToWelcome() {
+    try { sessionStorage.removeItem(PREAUTH_VIEW_KEY); } catch (_) {}
+    showOnlyView('viewStudentWelcome');
+  }
   function openRegisterView() {
+    try { sessionStorage.setItem(PREAUTH_VIEW_KEY, 'register'); } catch (_) {}
     showOnlyView('viewStudentRegister');
     initThaiAddressDropdowns('reg');
   }
-  function backToLogin() { showOnlyView('viewStudentAuth'); }
+  function backToLogin() {
+    try { sessionStorage.setItem(PREAUTH_VIEW_KEY, 'auth'); } catch (_) {}
+    showOnlyView('viewStudentAuth');
+  }
 
   function toggleSidebar(forceOpen) {
     const sbEl = document.getElementById('stAppSidebar');
@@ -3861,6 +3872,7 @@
       try { localStorage.setItem('oca_st_logout_signal', String(Date.now())); } catch (_) {}
       try { if (_studentAuthSyncChannel) _studentAuthSyncChannel.postMessage({ type: 'LOGOUT', ts: Date.now() }); } catch (_) {}
     }
+    try { sessionStorage.setItem(PREAUTH_VIEW_KEY, 'auth'); } catch (_) {}
     showOnlyView('viewStudentAuth');
   }
 
@@ -4231,6 +4243,10 @@
         _needsDobSetup = Boolean(saved.needsDobSetup);
         const tabParam = new URLSearchParams(global.location.search || '').get('tab') || 'home';
         enterApp(tabParam);
+      } else {
+        const preView = sessionStorage.getItem(PREAUTH_VIEW_KEY);
+        if (preView === 'register') openRegisterView();
+        else if (preView === 'auth') showOnlyView('viewStudentAuth');
       }
     } catch (_) {}
   });
