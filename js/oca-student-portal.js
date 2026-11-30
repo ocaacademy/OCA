@@ -4054,8 +4054,11 @@
       }, 600);
       setTimeout(() => {
         try {
-          if (!global._ocaStudentSwReloaded) {
+          if (isStudentBusyInForm()) return;
+          const lastTs = Number(sessionStorage.getItem('oca_student_sw_last_reload_ts') || 0);
+          if (!global._ocaStudentSwReloaded && (Date.now() - lastTs) >= 10000) {
             global._ocaStudentSwReloaded = true;
+            sessionStorage.setItem('oca_student_sw_last_reload_ts', String(Date.now()));
             global.location.reload();
             return;
           }
@@ -4113,9 +4116,34 @@
       const swOpts = inStudentDir
         ? { scope: global.location.pathname.endsWith('/') ? new URL('./', global.location.href).href : (global.location.origin + global.location.pathname + '/'), updateViaCache: 'none' }
         : { updateViaCache: 'none' };
+      const hadStudentSwController = Boolean(navigator.serviceWorker.controller);
       let _studentSwRefreshing = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!_studentSwRefreshing) { _studentSwRefreshing = true; global.location.reload(); }
+        if (!hadStudentSwController || _studentSwRefreshing) return;
+        try {
+          const lastTs = Number(sessionStorage.getItem('oca_student_sw_last_reload_ts') || 0);
+          if ((Date.now() - lastTs) < 10000) {
+            document.getElementById('ocaStudentPwaUpdateBanner')?.remove();
+            return;
+          }
+        } catch (_) {}
+        const triggerStudentSafeReload = () => {
+          if (_studentSwRefreshing) return;
+          _studentSwRefreshing = true;
+          try { sessionStorage.setItem('oca_student_sw_last_reload_ts', String(Date.now())); } catch (_) {}
+          setTimeout(() => { global.location.reload(); }, 600);
+        };
+        if (!isStudentBusyInForm()) {
+          triggerStudentSafeReload();
+        } else if (!global._ocaStudentPendingSwReload) {
+          global._ocaStudentPendingSwReload = true;
+          const waitTimer = setInterval(() => {
+            if (!isStudentBusyInForm()) {
+              clearInterval(waitTimer);
+              triggerStudentSafeReload();
+            }
+          }, 2500);
+        }
       });
       navigator.serviceWorker.register(swPath, swOpts).then((reg) => {
         if (reg.waiting && navigator.serviceWorker.controller) {
