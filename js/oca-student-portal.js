@@ -1496,6 +1496,7 @@
     showOnlyView('viewStudentWelcome');
   }
   function openRegisterView() {
+    pushStudentHistoryGuard('register');
     try { sessionStorage.setItem(PREAUTH_VIEW_KEY, 'register'); } catch (_) {}
     showOnlyView('viewStudentRegister');
     initThaiAddressDropdowns('reg');
@@ -1819,6 +1820,7 @@
   function switchTab(tabName) {
     hideHoverPopoverNow();
     const targetTab = (tabName && document.getElementById('tabPanel_' + tabName)) ? String(tabName) : 'home';
+    if (targetTab !== 'home') pushStudentHistoryGuard('tab:' + targetTab);
     try { sessionStorage.setItem(ACTIVE_TAB_KEY, targetTab); } catch (_) {}
     document.querySelectorAll('.st-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === targetTab));
     document.querySelectorAll('.st-bottom-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === targetTab));
@@ -2587,6 +2589,7 @@
 
   function openCheckoutList(items) {
     if (!items || !items.length) return;
+    pushStudentHistoryGuard('modal:checkout');
     if (!isEnrollmentWindowOpen()) {
       showToast(t('errEnrollClosed'));
       return;
@@ -3312,6 +3315,7 @@
   }
 
   function openNotifModal() {
+    pushStudentHistoryGuard('modal:notif');
     document.getElementById('boxIosNotifGuide')?.classList.toggle('st-hidden', !isIosNonStandalone());
     renderNotifModalList();
     const modal = document.getElementById('modalStudentNotif');
@@ -3736,6 +3740,7 @@
   }
 
   function openSidLookupModal() {
+    pushStudentHistoryGuard('modal:lookup');
     document.getElementById('lblLookupErr')?.classList.add('st-hidden');
     const qEl = document.getElementById('inpLookupQuery');
     if (qEl) qEl.value = '';
@@ -4071,6 +4076,53 @@
     document.documentElement.classList.add('oca-standalone');
     markPwaInstalled(true);
     showToast(t('pwaInstalled'));
+  });
+
+  function pushStudentHistoryGuard(tag) {
+    try {
+      if (global.history && typeof global.history.pushState === 'function') {
+        const cur = global.history.state;
+        if (!cur || cur.ocaStudentGuard !== tag) {
+          global.history.pushState({ ocaStudentGuard: tag, ts: Date.now() }, '', global.location.href);
+        }
+      }
+    } catch (_) {}
+  }
+
+  global.addEventListener('popstate', () => {
+    const modalClosers = [
+      ['modalStudentPwaGuide', closePwaGuide],
+      ['modalStudentNoticeDetail', closeNoticeDetail],
+      ['modalStudentReceiptDetail', closeReceiptDetail],
+      ['modalStudentIdLookup', closeSidLookupModal],
+      ['modalStudentNotif', closeNotifModal],
+      ['modalStudentCheckout', closeCheckout]
+    ];
+    for (const [id, fn] of modalClosers) {
+      const el = document.getElementById(id);
+      if (el && !el.classList.contains('st-hidden')) {
+        fn();
+        return;
+      }
+    }
+    const sbEl = document.getElementById('stAppSidebar');
+    if (sbEl && sbEl.classList.contains('open')) {
+      toggleSidebar(false);
+      return;
+    }
+    const regView = document.getElementById('viewStudentRegister');
+    if (regView && !regView.classList.contains('st-hidden')) {
+      backToLogin();
+      return;
+    }
+    const appView = document.getElementById('viewStudentApp');
+    if (appView && !appView.classList.contains('st-hidden')) {
+      const activeBtn = document.querySelector('.st-tab-btn.active');
+      const curTab = activeBtn ? activeBtn.dataset.tab : 'home';
+      if (curTab && curTab !== 'home') {
+        switchTab('home');
+      }
+    }
   });
 
   global.addEventListener('keydown', (e) => {
