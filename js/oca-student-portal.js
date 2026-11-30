@@ -3681,6 +3681,14 @@
     await startCamera(mode);
   }
 
+  function revokePendingBlobUrl(obj) {
+    try {
+      if (obj && typeof obj.dataUrl === 'string' && obj.dataUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(obj.dataUrl);
+      }
+    } catch (_) {}
+  }
+
   async function processPortraitInput(sourceBlobOrFile, mode) {
     const isReg = mode === 'reg';
     const ids = camDomIds(isReg ? 'reg' : 'prof');
@@ -3698,8 +3706,10 @@
         res = { blob: sourceBlobOrFile, dataUrl: URL.createObjectURL(sourceBlobOrFile) };
       }
       if (isReg) {
+        revokePendingBlobUrl(_pendingRegPhoto);
         _pendingRegPhoto = res;
       } else {
+        revokePendingBlobUrl(_pendingAiPhoto);
         _pendingAiPhoto = res;
         document.getElementById('btnSaveAiPhoto')?.classList.remove('st-hidden');
       }
@@ -3900,6 +3910,10 @@
     }
     _activeStudentNotifSid = '';
     _photoFallbackTriedSid = '';
+    revokePendingBlobUrl(_pendingRegPhoto);
+    revokePendingBlobUrl(_pendingAiPhoto);
+    _pendingRegPhoto = null;
+    _pendingAiPhoto = null;
     _student = null;
     _needsDobSetup = false;
     _courses = [];
