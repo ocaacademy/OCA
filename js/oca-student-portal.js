@@ -1201,10 +1201,21 @@
   /* THAI ADDRESS CASCADING DROPDOWNS + AUTOCOMPLETE (77 PROVINCES DB) */
   let _thaiAddrData = null;
 
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+    const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, Math.max(500, Number(timeoutMs) || 8000)) : null;
+    try {
+      const opts = (ctrl && !options.signal) ? Object.assign({}, options, { signal: ctrl.signal }) : options;
+      return await fetch(url, opts);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   async function loadThaiAddressDb() {
     if (_thaiAddrData) return _thaiAddrData;
     try {
-      const res = await fetch('./assets/data/thai_address_compact.json');
+      const res = await fetchWithTimeout('./assets/data/thai_address_compact.json', {}, 8000);
       if (!res.ok) return null;
       _thaiAddrData = await res.json();
       return _thaiAddrData;
@@ -1968,14 +1979,14 @@
     // 2. Secondary static JSON fallback only if DB lacks term dates or lecturer map
     try {
       if (!_lecturerMap && !_dbTermMeta.courseGroupMap) {
-        const resL = await fetch('./assets/data/oca_class_lecturer_registry.json');
+        const resL = await fetchWithTimeout('./assets/data/oca_class_lecturer_registry.json', {}, 8000);
         if (resL.ok) _lecturerMap = await resL.json();
       }
       if (!_termInfo && (!_dbTermMeta.dateFrom || !_dbTermMeta.courseGroupMap)) {
         const knownTerms = ['700', '699', '698', '697', '696', '695'];
         const cand = yStr.slice(-2) + tStr;
         if (knownTerms.includes(cand)) {
-          const resT = await fetch(`./assets/data/term_timetables/term_${cand}.json`);
+          const resT = await fetchWithTimeout(`./assets/data/term_timetables/term_${cand}.json`, {}, 8000);
           if (resT.ok) _termInfo = await resT.json();
         }
       }
