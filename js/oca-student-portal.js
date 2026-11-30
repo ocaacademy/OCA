@@ -1491,7 +1491,7 @@
     showOnlyView('viewStudentAuth');
   }
   function backToWelcome() {
-    document.documentElement.classList.remove('oca-skip-welcome');
+    document.documentElement.classList.remove('oca-skip-welcome', 'oca-boot-auth', 'oca-boot-register', 'oca-boot-app');
     try { sessionStorage.removeItem(PREAUTH_VIEW_KEY); } catch (_) {}
     showOnlyView('viewStudentWelcome');
   }
@@ -4283,6 +4283,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    global.__ocaStudentBooted = true;
     const isRedirectingHtml = /^https?:$/i.test(global.location.protocol) && /\/student\.html$/i.test(global.location.pathname || '');
     if (isRedirectingHtml) return;
     syncThemeIcons();
@@ -4311,7 +4312,10 @@
         else if (preView === 'auth') showOnlyView('viewStudentAuth');
         else document.documentElement.classList.remove('oca-skip-welcome');
       }
-    } catch (_) {}
+      document.documentElement.classList.remove('oca-boot-auth', 'oca-boot-register', 'oca-boot-app');
+    } catch (_) {
+      document.documentElement.classList.remove('oca-skip-welcome', 'oca-boot-auth', 'oca-boot-register', 'oca-boot-app');
+    }
   });
 
   global.OcaStudentPortal = {
