@@ -15,6 +15,8 @@
   const SUPABASE_ANON_KEY = 'sb_publishable_LLxdgD2RTMYpl8ygAK3v9w_vRAbqpWQ';
   const SESSION_KEY = 'oca_student_session';
   const PREAUTH_VIEW_KEY = 'oca_student_preauth_view';
+  const ACTIVE_TAB_KEY = 'oca_student_active_tab';
+  const CART_KEY = 'oca_student_cart_ids';
   const LANG_KEY = 'oca_student_lang';
   const LOGIN_GUARD_KEY = 'oca_st_login_guard';
   const MAX_LOGIN_FAILS = 5;
@@ -1815,9 +1817,11 @@
 
   function switchTab(tabName) {
     hideHoverPopoverNow();
-    document.querySelectorAll('.st-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
-    document.querySelectorAll('.st-bottom-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
-    document.querySelectorAll('.st-tab-panel').forEach(p => p.classList.toggle('st-hidden', p.id !== 'tabPanel_' + tabName));
+    const targetTab = (tabName && document.getElementById('tabPanel_' + tabName)) ? String(tabName) : 'home';
+    try { sessionStorage.setItem(ACTIVE_TAB_KEY, targetTab); } catch (_) {}
+    document.querySelectorAll('.st-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === targetTab));
+    document.querySelectorAll('.st-bottom-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === targetTab));
+    document.querySelectorAll('.st-tab-panel').forEach(p => p.classList.toggle('st-hidden', p.id !== 'tabPanel_' + targetTab));
     toggleSidebar(false);
     if (global.innerWidth < 900) {
       try { global.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {}
@@ -2301,6 +2305,7 @@
         : t('noSlipPending');
     }
 
+    restoreCartFromSession();
     renderEnrollCategories();
     renderCoursesGrid();
     renderScheduleTab();
@@ -2390,6 +2395,35 @@
     bar.classList.remove('st-hidden');
   }
 
+  function persistCartToSession() {
+    try {
+      const sid = String((_student && _student.student_id) || '').trim();
+      if (!sid) { sessionStorage.removeItem(CART_KEY); return; }
+      const ids = _cart.map(x => String(x.id || x.code || '')).filter(Boolean);
+      if (ids.length) sessionStorage.setItem(CART_KEY, JSON.stringify({ sid, ids }));
+      else sessionStorage.removeItem(CART_KEY);
+    } catch (_) {}
+  }
+
+  function restoreCartFromSession() {
+    try {
+      const raw = sessionStorage.getItem(CART_KEY);
+      if (!raw || !_student || !_student.student_id) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || parsed.sid !== String(_student.student_id).trim() || !Array.isArray(parsed.ids)) return;
+      const paidCodes = getCurrentTermPaidCourseCodes();
+      _cart = parsed.ids
+        .map(id => _courses.find(x => String(x.id || x.code) === String(id)))
+        .filter(c => {
+          if (!c) return false;
+          const cat = detectCategory(c);
+          if (_lockedCategories.has(cat)) return false;
+          const codeUp = String(c.code || '').trim().toUpperCase();
+          return !codeUp || !paidCodes.has(codeUp);
+        });
+    } catch (_) {}
+  }
+
   function toggleCartItem(courseId) {
     const c = _courses.find(x => String(x.id || x.code) === String(courseId));
     if (!c) return;
@@ -2402,12 +2436,14 @@
     const idx = _cart.findIndex(x => String(x.id || x.code) === key);
     if (idx >= 0) _cart.splice(idx, 1);
     else _cart.push(c);
+    persistCartToSession();
     renderCartBar();
     renderCoursesGrid();
   }
 
   function clearCart() {
     _cart = [];
+    persistCartToSession();
     renderCartBar();
     renderCoursesGrid();
   }
@@ -2760,6 +2796,7 @@
 
       if (items.length > 1 || _cart.some(x => String(x.id || x.code) === String(items[0].id || items[0].code))) {
         _cart = [];
+        persistCartToSession();
         renderCartBar();
       }
       closeCheckout();
@@ -3862,6 +3899,10 @@
     _enrollWindow = null;
     _lockedCategories.clear();
     sessionStorage.removeItem(SESSION_KEY);
+    try {
+      sessionStorage.removeItem(ACTIVE_TAB_KEY);
+      sessionStorage.removeItem(CART_KEY);
+    } catch (_) {}
     const sidInp = document.getElementById('inpLoginSid');
     const secInp = document.getElementById('inpLoginSecret');
     const eyeIc = document.getElementById('iconLoginSecretEye');
@@ -4241,7 +4282,9 @@
       if (saved && saved.student && saved.student.student_id) {
         _student = saved.student;
         _needsDobSetup = Boolean(saved.needsDobSetup);
-        const tabParam = new URLSearchParams(global.location.search || '').get('tab') || 'home';
+        const urlTab = new URLSearchParams(global.location.search || '').get('tab');
+        const savedTab = sessionStorage.getItem(ACTIVE_TAB_KEY) || '';
+        const tabParam = urlTab || savedTab || 'home';
         enterApp(tabParam);
       } else {
         const preView = sessionStorage.getItem(PREAUTH_VIEW_KEY);
