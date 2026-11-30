@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v450"></script>
-<script src="js/oca-student-notify.js?v=v450"></script>
+<script src="js/oca-hover-popover.js?v=v451"></script>
+<script src="js/oca-student-notify.js?v=v451"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v450"></script>
-  <script src="js/oca-offline-queue.js?v=v450"></script>
-  <script src="js/oca-rls-guard.js?v=v450"></script>
-  <script src="js/oca-backup-ops.js?v=v450"></script>
-  <script src="js/oca-i18n-inner.js?v=v450"></script>
+  <script src="js/oca-watchdog.js?v=v451"></script>
+  <script src="js/oca-offline-queue.js?v=v451"></script>
+  <script src="js/oca-rls-guard.js?v=v451"></script>
+  <script src="js/oca-backup-ops.js?v=v451"></script>
+  <script src="js/oca-i18n-inner.js?v=v451"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v450">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v451">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4818,7 +4818,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v450">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v451">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10756,7 +10756,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v450';
+      var LATEST_VERSION = 'v451';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -28167,12 +28167,16 @@ if (action === 'getDashboardStats') {
             ...dashObj,
             stats: dashObj
           };
+          if (!window._ocaDashStatsCache || typeof window._ocaDashStatsCache !== 'object') window._ocaDashStatsCache = {};
           window._ocaDashStatsCache[targetYearBE] = { ts: Date.now(), data: dashResult };
           return dashResult;
             } finally {
-              delete window._ocaDashStatsInFlight[targetYearBE];
+              if (window._ocaDashStatsInFlight && typeof window._ocaDashStatsInFlight === 'object') {
+                delete window._ocaDashStatsInFlight[targetYearBE];
+              }
             }
           })();
+          if (!window._ocaDashStatsInFlight || typeof window._ocaDashStatsInFlight !== 'object') window._ocaDashStatsInFlight = {};
           window._ocaDashStatsInFlight[targetYearBE] = _dashPromise;
           return _dashPromise;
         }
@@ -63732,7 +63736,8 @@ if (action === 'getDashboardStats') {
       if (typeof receiptHistoryCachedLogs !== 'undefined') receiptHistoryCachedLogs = [];
       window._ocaScheduleCoursesByTermMap = {};
       window._courseGroupInstructorByTermMap = {};
-      window._ocaDashStatsCache = null;
+      window._ocaDashStatsCache = {};
+      window._ocaDashStatsInFlight = {};
       window._cachedDashData = null;
       if (typeof _lastStudentsStatusLoadedAt !== 'undefined') _lastStudentsStatusLoadedAt = 0;
       if (typeof isReportSecurityUnlocked !== 'undefined') isReportSecurityUnlocked = false;
@@ -64812,7 +64817,8 @@ if (action === 'getDashboardStats') {
       if (sInp) sInp.value = '';
       const sQInp = document.getElementById('inpSearchQuery');
       if (sQInp) sQInp.value = '';
-      window._ocaDashStatsCache = null;
+      window._ocaDashStatsCache = {};
+      window._ocaDashStatsInFlight = {};
       window._cachedDashData = null;
       if (typeof _lastStudentsStatusLoadedAt !== 'undefined') _lastStudentsStatusLoadedAt = 0;
       const cInp = document.getElementById('inpClassroomSearch');
@@ -87482,7 +87488,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v450';
+      const swPath = basePath + 'sw.js?v=v451';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87617,7 +87623,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v450):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v451):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
