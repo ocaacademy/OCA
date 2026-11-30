@@ -4469,21 +4469,23 @@
   }
 
   function bootStudentPortal() {
-    global.__ocaStudentBooted = true;
     const isRedirectingHtml = /^https?:$/i.test(global.location.protocol) && /\/student\.html$/i.test(global.location.pathname || '');
-    if (isRedirectingHtml) return;
-    syncThemeIcons();
-    initRealtimeI18nObserver();
-    initIdleMonitor();
-    setLang(_currentLang);
-    loadNoticeBoard();
-    if (_sb && global.OcaNoticeBoard && typeof global.OcaNoticeBoard.subscribeNotices === 'function') {
-      global.OcaNoticeBoard.subscribeNotices(_sb, async () => {
-        await loadNoticeBoard();
-        if (_student) showToast(t('noticeBoardTitle'));
-      });
+    if (isRedirectingHtml) {
+      global.__ocaStudentBooted = true;
+      return;
     }
     try {
+      syncThemeIcons();
+      initRealtimeI18nObserver();
+      initIdleMonitor();
+      setLang(_currentLang);
+      loadNoticeBoard();
+      if (_sb && global.OcaNoticeBoard && typeof global.OcaNoticeBoard.subscribeNotices === 'function') {
+        global.OcaNoticeBoard.subscribeNotices(_sb, async () => {
+          await loadNoticeBoard();
+          if (_student) showToast(t('noticeBoardTitle'));
+        });
+      }
       const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
       if (saved && saved.student && saved.student.student_id) {
         _student = saved.student;
@@ -4491,16 +4493,24 @@
         const urlTab = new URLSearchParams(global.location.search || '').get('tab');
         const savedTab = sessionStorage.getItem(ACTIVE_TAB_KEY) || '';
         const tabParam = urlTab || savedTab || 'home';
-        enterApp(tabParam);
+        enterApp(tabParam).catch((err) => {
+          console.error('[boot enterApp]', err);
+          try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+          showOnlyView('viewStudentAuth');
+        });
       } else {
         const preView = sessionStorage.getItem(PREAUTH_VIEW_KEY);
         if (preView === 'register') openRegisterView();
         else if (preView === 'auth') showOnlyView('viewStudentAuth');
         else document.documentElement.classList.remove('oca-skip-welcome');
       }
-      document.documentElement.classList.remove('oca-boot-auth', 'oca-boot-register', 'oca-boot-app');
-    } catch (_) {
+      global.__ocaStudentBooted = true;
+    } catch (bootErr) {
+      console.error('[bootStudentPortal]', bootErr);
       document.documentElement.classList.remove('oca-skip-welcome', 'oca-boot-auth', 'oca-boot-register', 'oca-boot-app');
+      try { showOnlyView('viewStudentAuth'); } catch (_) {}
+    } finally {
+      document.documentElement.classList.remove('oca-boot-auth', 'oca-boot-register', 'oca-boot-app');
     }
     try {
       if (sessionStorage.getItem('oca_student_just_updated') === '1') {
