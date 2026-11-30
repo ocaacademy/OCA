@@ -2144,9 +2144,11 @@
     const items = Array.isArray(itemsOrCourse) ? itemsOrCourse : (itemsOrCourse ? [itemsOrCourse] : []);
     const base = items.reduce((acc, c) => acc + Number((c && c.price) || 0), 0);
     const isExamOnly = items.length > 0 && items.every((c) => detectCategory(c) === 'EXAM');
+    const isBookOnly = items.length > 0 && items.every((c) => detectCategory(c) === 'BOOKS');
+    const isNonTuitionOnly = isExamOnly || isBookOnly;
     const isNewStudent = !hasPaidTuitionHistory();
-    const regFee = (!isExamOnly && isNewStudent && isFeeRuleActive(_feeRules.regFee)) ? Number(_feeRules.regFee.amount) : 0;
-    const otherFee = (!isExamOnly && isFeeRuleActive(_feeRules.otherRegFee)) ? Number(_feeRules.otherRegFee.amount) : 0;
+    const regFee = (!isNonTuitionOnly && isNewStudent && isFeeRuleActive(_feeRules.regFee)) ? Number(_feeRules.regFee.amount) : 0;
+    const otherFee = (!isNonTuitionOnly && isFeeRuleActive(_feeRules.otherRegFee)) ? Number(_feeRules.otherRegFee.amount) : 0;
     const isCourseKids = (c) => {
       if (!c) return false;
       const audRaw = String(_courseAudiences['course_audience_' + c.id] || _courseAudiences['course_audience_' + c.code] || '').trim().toLowerCase();
@@ -2158,7 +2160,7 @@
     const lateRule = (hasKids && Object.prototype.hasOwnProperty.call(_feeRules, 'lateRegPenaltyKids'))
       ? _feeRules.lateRegPenaltyKids
       : _feeRules.lateRegPenalty;
-    const latePenalty = (!isExamOnly && isFeeRuleActive(lateRule)) ? Number(lateRule.amount) : 0;
+    const latePenalty = (!isNonTuitionOnly && isFeeRuleActive(lateRule)) ? Number(lateRule.amount) : 0;
     const shipping = (!isExamOnly && isStudentShippingDelivery(deliveryMethod))
       ? (isFeeRuleActive(_feeRules.shippingFee) ? Number(_feeRules.shippingFee.amount) : _shippingFee)
       : 0;
@@ -2178,16 +2180,18 @@
     let baseDisc = 0;
     if (latePenalty > 0) {
       baseDisc = 0;
+    } else if (isNonTuitionOnly) {
+      baseDisc = 0;
     } else if (customCourseDisc > 0) {
       baseDisc = customCourseDisc;
-    } else if (!isExamOnly) {
+    } else {
       if (hasKids && isFeeRuleActive(kidsRow)) baseDisc = Number(kidsRow.amount);
       else if (hasArt && isFeeRuleActive(artRow)) baseDisc = Number(artRow.amount);
       else if (hasMusic && isFeeRuleActive(musicRow)) baseDisc = Number(musicRow.amount);
       else if (is3HrAdult && isFeeRuleActive(adult3Row)) baseDisc = Number(adult3Row.amount);
       else if (isFeeRuleActive(adultRuleRow)) baseDisc = Number(adultRuleRow.amount);
     }
-    const otherDisc = (!isExamOnly && isFeeRuleActive(_feeRules.discountOther)) ? Number(_feeRules.discountOther.amount) : 0;
+    const otherDisc = (!isNonTuitionOnly && isFeeRuleActive(_feeRules.discountOther)) ? Number(_feeRules.discountOther.amount) : 0;
     const discount = baseDisc + otherDisc;
     const total = Math.max(0, base + regFee + otherFee + latePenalty + shipping - discount);
     return { base, regFee, otherFee, latePenalty, shipping, discount, total };
@@ -3472,19 +3476,29 @@
     const stSid = r.student_id || (_student ? _student.student_id : '-');
     const stAddr = r.buyer_address || (_student && _student.address) || '-';
     const schedModeSub = `รอบ ${esc(r.schedule || r.schedule_info || '-')} (${esc(r.learning_mode || 'Onsite')})`;
-    const extraFees = Number(r.reg_fee || 0) + Number(r.card_fee || 0) + Number(r.other_reg_fee || 0) + Number(r.shipping_fee || 0);
+    const regFeeVal = Number(r.reg_fee || 0);
+    const cardFeeVal = Number(r.card_fee || 0);
+    const rawOtherFee = Number(r.other_reg_fee || 0);
+    const xferFee = Number(r.transfer_fee || 0);
+    const shipFee = Number(r.shipping_fee || 0);
     const discSum = Number(r.discount_normal || 0) + Number(r.discount_other || 0);
     const grand = Number(r.grand_total || 0);
     const rawBase = Number(r.base_amount || 0);
+    const bundledSum = shipFee + xferFee;
+    const pureOtherFee = (bundledSum > 0 && rawOtherFee >= bundledSum && (rawBase <= 0 || Math.abs((rawBase + regFeeVal + cardFeeVal + rawOtherFee - discSum) - grand) <= 0.01))
+      ? Math.max(0, rawOtherFee - bundledSum)
+      : rawOtherFee;
+    const extraFees = regFeeVal + cardFeeVal + pureOtherFee + xferFee + shipFee;
     const needsGrossAdjust = rawBase <= 0 || (discSum > 0 && Math.abs((rawBase + extraFees - discSum) - grand) > 0.01 && Math.abs((rawBase + extraFees) - grand) <= 0.01);
     const displayBase = needsGrossAdjust ? Math.max(0, grand + discSum - extraFees) : rawBase;
     const feeRows = [
       `<tr><td><div>${esc(r.item_name || r.item_code || '-')}</div><div style="font-size:10.5px;color:#64748b;margin-top:1px;">${schedModeSub}</div></td><td style="text-align:right;font-family:monospace;font-weight:700;color:#0369A1;">${fmtAmt(displayBase)}</td></tr>`
     ];
-    if (Number(r.reg_fee || 0) > 0) feeRows.push(`<tr><td>${esc(t('feeReg'))}</td><td style="text-align:right;font-family:monospace;color:#0369A1;">${fmtAmt(r.reg_fee)}</td></tr>`);
-    if (Number(r.card_fee || 0) > 0) feeRows.push(`<tr><td>Smart Card Fee</td><td style="text-align:right;font-family:monospace;color:#0369A1;">${fmtAmt(r.card_fee)}</td></tr>`);
-    if (Number(r.other_reg_fee || 0) > 0) feeRows.push(`<tr><td>${esc(t('feeOther'))}</td><td style="text-align:right;font-family:monospace;color:#0369A1;">${fmtAmt(r.other_reg_fee)}</td></tr>`);
-    if (Number(r.shipping_fee || 0) > 0) feeRows.push(`<tr><td>${esc(t('feeShipping'))}</td><td style="text-align:right;font-family:monospace;color:#0369A1;">${fmtAmt(r.shipping_fee)}</td></tr>`);
+    if (regFeeVal > 0) feeRows.push(`<tr><td>${esc(t('feeReg'))}</td><td style="text-align:right;font-family:monospace;color:#0369A1;">${fmtAmt(regFeeVal)}</td></tr>`);
+    if (cardFeeVal > 0) feeRows.push(`<tr><td>Smart Card Fee</td><td style="text-align:right;font-family:monospace;color:#0369A1;">${fmtAmt(cardFeeVal)}</td></tr>`);
+    if (pureOtherFee > 0) feeRows.push(`<tr><td>${esc(t('feeOther'))}</td><td style="text-align:right;font-family:monospace;color:#0369A1;">${fmtAmt(pureOtherFee)}</td></tr>`);
+    if (xferFee > 0) feeRows.push(`<tr><td>ค่าธรรมเนียมโอนย้าย / Transfer Fee</td><td style="text-align:right;font-family:monospace;color:#0369A1;">${fmtAmt(xferFee)}</td></tr>`);
+    if (shipFee > 0) feeRows.push(`<tr><td>${esc(t('feeShipping'))}</td><td style="text-align:right;font-family:monospace;color:#0369A1;">${fmtAmt(shipFee)}</td></tr>`);
 
     const subTotal = displayBase + extraFees;
     const isCredit = /credit|บัตร/i.test(String(r.payment_method || ''));
