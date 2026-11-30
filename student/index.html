@@ -567,6 +567,32 @@
       background: #FFFFFF; color: #0F172A; border-radius: 16px; padding: 20px;
       box-shadow: 0 20px 50px rgba(0,0,0,0.3);
     }
+    /* RIGHT SLIDE-IN NOTIFICATION DRAWER & TOAST (STUDENT PORTAL) */
+    #modalStudentNotif.st-notif-drawer-backdrop {
+      justify-content: flex-end; align-items: stretch; padding: 0;
+      opacity: 0; transition: opacity 0.25s ease;
+    }
+    #modalStudentNotif.st-notif-drawer-backdrop.st-drawer-open { opacity: 1; }
+    #modalStudentNotif .st-notif-drawer-box {
+      width: min(420px, 92vw); max-width: 420px; height: 100dvh; max-height: 100dvh;
+      border-radius: 16px 0 0 16px; display: flex; flex-direction: column;
+      transform: translateX(100%); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #modalStudentNotif.st-drawer-open .st-notif-drawer-box { transform: translateX(0); }
+    #stToast.st-toast-slide {
+      position: fixed; top: 76px; right: 16px; z-index: 100000; max-width: min(360px, calc(100vw - 32px));
+      background: #022C22; color: #FFFFFF; border: 1.5px solid #D4AF37; border-radius: 12px;
+      padding: 12px 16px; font-size: 13px; font-weight: 600; box-shadow: 0 12px 30px rgba(0,0,0,0.28);
+      transform: translateX(120%); opacity: 0; transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+      pointer-events: auto;
+    }
+    #stToast.st-toast-slide.st-toast-show { transform: translateX(0); opacity: 1; }
+    .st-input[readonly], .st-input:disabled {
+      background: #F1F5F9; color: #475569; cursor: not-allowed; opacity: 0.9;
+    }
+    html[data-theme="dark"] .st-input[readonly], html[data-theme="dark"] .st-input:disabled {
+      background: #0F172A !important; color: #94A3B8 !important; border-color: #334155 !important;
+    }
 
     /* MOBILE BOTTOM NAVIGATION BAR (< 900px) */
     .st-bottom-nav { display: none; }
@@ -812,8 +838,8 @@
     </div>
   </header>
 
-  <!-- TOAST -->
-  <div id="stToast" class="st-hidden" style="position: fixed; bottom: 20px; right: 16px; z-index: 100000; max-width: 340px; background: #022C22; color: #FFFFFF; border: 1.5px solid #D4AF37; border-radius: 12px; padding: 12px 16px; font-size: 13px; font-weight: 600; box-shadow: 0 12px 30px rgba(0,0,0,0.25);"></div>
+  <!-- TOAST (RIGHT SLIDE-IN) -->
+  <div id="stToast" class="st-hidden st-toast-slide"></div>
 
   <!-- VIEW 0: WELCOME SCREEN -->
   <section id="viewStudentWelcome" class="oca-welcome-overlay">
@@ -1251,6 +1277,7 @@
 
         <!-- TAB 1: HOME -->
         <div id="tabPanel_home" class="st-tab-panel" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
+          <div id="boxHomeSlipRejectedBanner" class="st-hidden" style="grid-column: 1 / -1;"></div>
           <div class="st-card" style="padding: 16px; border-top: 3px solid #047857;">
             <div style="display: flex; align-items: center; justify-content: space-between;">
               <div data-i18n="homeCourseLbl" style="font-size: 12px; color: #64748B; font-weight: 700;">คอร์สปัจจุบัน</div>
@@ -1400,7 +1427,7 @@
                   </div>
                   <div>
                     <label data-i18n="fldFullName" style="display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 4px;">ชื่อ-นามสกุล *</label>
-                    <input id="profFullName" class="st-input" type="text" required />
+                    <input id="profFullName" class="st-input" type="text" readonly required />
                   </div>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -1421,19 +1448,20 @@
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                   <div>
                     <label data-i18n="fldIdType" style="display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 4px;">ประเภทเอกสาร</label>
-                    <select id="profIdType" class="st-input" onchange="OcaStudentPortal.onIdTypeChange('prof')">
+                    <select id="profIdType" class="st-input" disabled onchange="OcaStudentPortal.onIdTypeChange('prof')">
                       <option value="citizen" data-i18n="idTypeCitizen">บัตรประชาชนไทย (13 หลัก)</option>
                       <option value="passport" data-i18n="idTypePassport">พาสปอร์ตชาวต่างชาติ (Passport)</option>
                     </select>
                   </div>
                   <div>
                     <label data-i18n="fldCitizen" style="display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 4px;">เลขบัตรประชาชน / พาสปอร์ต</label>
-                    <input id="profCitizenId" class="st-input" type="text" maxlength="20" />
+                    <input id="profCitizenId" class="st-input" type="text" maxlength="20" readonly />
                   </div>
                 </div>
                 <div>
                   <label data-i18n="fldPassport" style="display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 4px;">เลขพาสปอร์ต (Passport No.)</label>
-                  <input id="profPassportNo" class="st-input" type="text" />
+                  <input id="profPassportNo" class="st-input" type="text" readonly />
+                  <div style="font-size: 11.5px; color: #64748B; margin-top: 4px;"><i class="fa-solid fa-lock" style="margin-right: 4px;"></i>ข้อมูลยืนยันตัวตนถูกล็อกเพื่อความปลอดภัย — หากต้องการแก้ไขกรุณาติดต่อเจ้าหน้าที่</div>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                   <div>
@@ -1650,9 +1678,9 @@
     </div>
   </div>
 
-  <!-- UNIFIED NOTIFICATION BELL MODAL (RECEIPTS + ACADEMY NOTICES) -->
-  <div id="modalStudentNotif" class="st-modal-backdrop st-hidden">
-    <div class="st-modal-box">
+  <!-- UNIFIED NOTIFICATION BELL MODAL (RIGHT SLIDE-IN DRAWER) -->
+  <div id="modalStudentNotif" class="st-modal-backdrop st-notif-drawer-backdrop st-hidden" onclick="if(event.target===this)OcaStudentPortal.closeNotifModal()">
+    <div class="st-modal-box st-notif-drawer-box">
       <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #E2E8F0; padding-bottom: 10px; margin-bottom: 12px;">
         <h3 style="margin: 0; font-size: 16px; font-weight: 800;"><i class="fa-solid fa-bell" style="color: #D97706;"></i> <span data-i18n="notifModalTitle">การแจ้งเตือนและประกาศสถาบัน</span></h3>
         <button type="button" class="st-modal-close" onclick="OcaStudentPortal.closeNotifModal()"><i class="fa-solid fa-xmark"></i></button>
@@ -1669,7 +1697,7 @@
           <i class="fa-solid fa-check-double"></i> <span data-i18n="markAllRead">ทำเครื่องหมายอ่านแล้วทั้งหมด</span>
         </button>
       </div>
-      <div id="boxStudentNotifList" class="oca-custom-scrollbar" style="display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; padding-right: 4px;"></div>
+      <div id="boxStudentNotifList" class="oca-custom-scrollbar" style="display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px;"></div>
     </div>
   </div>
 
