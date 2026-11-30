@@ -4039,18 +4039,29 @@
     if (!waitingWorker) return;
     const activateNow = () => {
       global._ocaStudentDeferredAutoReload = false;
-      if (!document.getElementById('ocaStudentPwaUpdateBanner')) {
-        const lang = String(_currentLang || 'th').toLowerCase();
-        const msg = lang === 'en' ? 'Auto-updating to latest version...' : (lang === 'zh' ? '正在自动更新到最新版本...' : 'กำลังอัปเดตเวอร์ชันใหม่อัตโนมัติ...');
-        const bar = document.createElement('div');
+      const lang = String(_currentLang || 'th').toLowerCase();
+      const msg = lang === 'en' ? 'Auto-updating to latest version...' : (lang === 'zh' ? '正在自动更新到最新版本...' : 'กำลังอัปเดตเวอร์ชันใหม่อัตโนมัติ...');
+      let bar = document.getElementById('ocaStudentPwaUpdateBanner');
+      if (!bar) {
+        bar = document.createElement('div');
         bar.id = 'ocaStudentPwaUpdateBanner';
         bar.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:99999;background:#022C22;color:#FFFFFF;border:1px solid #D4AF37;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 28px rgba(0,0,0,0.35);font-size:13px;font-weight:600;max-width:calc(100vw - 32px);';
-        bar.innerHTML = `<span>${msg}</span>`;
         document.body.appendChild(bar);
       }
+      bar.innerHTML = `<span>${msg}</span>`;
       setTimeout(() => {
         try { waitingWorker.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
       }, 600);
+      setTimeout(() => {
+        try {
+          if (!global._ocaStudentSwReloaded) {
+            global._ocaStudentSwReloaded = true;
+            global.location.reload();
+            return;
+          }
+        } catch (_) {}
+        document.getElementById('ocaStudentPwaUpdateBanner')?.remove();
+      }, 3500);
     };
     if (!isStudentBusyInForm()) {
       activateNow();
