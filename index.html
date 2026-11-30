@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
   <!-- PWA & Supabase Cloud SDK -->
-  <script>if (window.location.protocol.startsWith('http')) { const m = document.createElement('link'); m.rel = 'manifest'; m.href = './manifest.json'; document.head.appendChild(m); } try { const _u = sessionStorage.getItem('oca_current_user'); const _pre = sessionStorage.getItem('oca_staff_preauth_view'); if ((_u && _u !== 'null') || _pre === 'login') { document.documentElement.classList.add('oca-skip-welcome'); } } catch (_) {}</script>
+  <script>if (window.location.protocol.startsWith('http')) { const m = document.createElement('link'); m.rel = 'manifest'; m.href = './manifest.json'; document.head.appendChild(m); } try { const _u = sessionStorage.getItem('oca_current_user'); const _pre = sessionStorage.getItem('oca_staff_preauth_view'); const _h = document.documentElement; if (_u && _u !== 'null') { _h.classList.add('oca-skip-welcome'); } else if (_pre === 'login') { document.documentElement.classList.add('oca-skip-welcome'); _h.classList.add('oca-boot-login'); } if (_h.classList.contains('oca-skip-welcome')) { setTimeout(function () { if (!window.__ocaStaffBooted) { _h.classList.remove('oca-skip-welcome', 'oca-boot-login'); } }, 4000); } } catch (_) {}</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" integrity="sha384-2zrRDgDHSYB/GN3nFW3fsZXoxEhKIr3N2h63Tc6DEOB9JJdFIu8xMJT2Cph/gBil" crossorigin="anonymous"></script>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://storage.googleapis.com https://api.ipify.org https://freeipapi.com https://ipapi.co https://worldtimeapi.org https://script.google.com https://script.googleusercontent.com; worker-src 'self' blob:; frame-src 'self' blob: https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self';">
@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v441"></script>
-<script src="js/oca-student-notify.js?v=v441"></script>
+<script src="js/oca-hover-popover.js?v=v442"></script>
+<script src="js/oca-student-notify.js?v=v442"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v441"></script>
-  <script src="js/oca-offline-queue.js?v=v441"></script>
-  <script src="js/oca-rls-guard.js?v=v441"></script>
-  <script src="js/oca-backup-ops.js?v=v441"></script>
-  <script src="js/oca-i18n-inner.js?v=v441"></script>
+  <script src="js/oca-watchdog.js?v=v442"></script>
+  <script src="js/oca-offline-queue.js?v=v442"></script>
+  <script src="js/oca-rls-guard.js?v=v442"></script>
+  <script src="js/oca-backup-ops.js?v=v442"></script>
+  <script src="js/oca-i18n-inner.js?v=v442"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -110,6 +110,9 @@
     }
     html.oca-skip-welcome #viewWelcome {
       display: none !important;
+    }
+    html.oca-boot-login #viewLoginSplit {
+      display: flex !important;
     }
     /* =========================================================================
        กำแพงกั้น CSS (Scoped CSS Wall Engine under #oca-app-root)
@@ -1095,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v441">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v442">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4812,7 +4815,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v441">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v442">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10741,7 +10744,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v441';
+      var LATEST_VERSION = 'v442';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -50303,6 +50306,7 @@ if (action === 'getDashboardStats') {
   function showWelcomeScreen(e) {
     if (e && e.preventDefault) e.preventDefault();
     document.documentElement.classList.remove('oca-skip-welcome');
+    document.documentElement.classList.remove('oca-boot-login');
     try {
       if (typeof sessionStorage !== 'undefined') {
         sessionStorage.removeItem('oca_entered_dashboard');
@@ -56910,6 +56914,8 @@ if (action === 'getDashboardStats') {
     // =========================================================================
     // Check initial route parameter (defaults to Welcome Screen first)
     function checkInitialRoute() {
+      window.__ocaStaffBooted = true;
+      document.documentElement.classList.remove('oca-boot-login');
       let isPublicReg = false;
       try {
         const urlParams = new URLSearchParams(window.location.search);
@@ -64500,6 +64506,7 @@ if (action === 'getDashboardStats') {
      */
     function backToWelcomeScreen() {
       document.documentElement.classList.remove('oca-skip-welcome');
+      document.documentElement.classList.remove('oca-boot-login');
       try {
         if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('oca_staff_preauth_view');
       } catch (_) {}
@@ -87376,7 +87383,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v441';
+      const swPath = basePath + 'sw.js?v=v442';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87509,7 +87516,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v441):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v442):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
