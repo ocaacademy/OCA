@@ -186,6 +186,8 @@
       btnDownloadReceipt: 'บันทึกรูปใบเสร็จ (PNG)',
       toggleThemeTitle: 'สลับโหมดมืด/สว่าง',
       feeTuition: 'ค่าเรียน',
+      feeBooks: 'ค่าตำราเรียน',
+      feeExam: 'ค่าสมัครสอบ',
       feeReg: 'ค่าแรกเข้า (นักศึกษาใหม่)',
       feeOther: 'ค่าธรรมเนียมอื่นๆ',
       feeLatePenalty: 'ค่าปรับลงทะเบียนล่าช้า',
@@ -461,6 +463,8 @@
       btnDownloadReceipt: 'Save Receipt (PNG)',
       toggleThemeTitle: 'Toggle Dark/Light Mode',
       feeTuition: 'Tuition Fee',
+      feeBooks: 'Textbook Fee',
+      feeExam: 'Exam Registration Fee',
       feeReg: 'Registration Fee (New Student)',
       feeOther: 'Other Fees',
       feeLatePenalty: 'Late Registration Penalty',
@@ -736,6 +740,8 @@
       btnDownloadReceipt: '保存收据 (PNG)',
       toggleThemeTitle: '切换深色/浅色模式',
       feeTuition: '课程学费',
+      feeBooks: '教材费',
+      feeExam: '考试报名费',
       feeReg: '新生注册费',
       feeOther: '其他费用',
       feeLatePenalty: '逾期注册滞纳金',
@@ -2040,17 +2046,36 @@
     const closeTermKey = `term_close_date_${tStr}`;
     const chunkPrefix = `cg_chunk_${yStr}_${tStr}_`;
     const schedChunkPrefix = `sched_chunk_${yStr}_${tStr}_`;
+    const roundOpenPrefix = `round_open_date_${yStr}_${tStr}_`;
+    const roundCustomPrefix = `round_open_custom_${yStr}_${tStr}_`;
 
     // 1. Authoritative Live DB Load (Staff Settings in fee_settings)
     if (_sb) {
       try {
         const [resDates, resChunks] = await Promise.all([
           _sb.from('fee_settings').select('key,name').in('key', [openYearKey, closeYearKey, openTermKey, closeTermKey]),
-          _sb.from('fee_settings').select('key,name').or(`key.like.${chunkPrefix}%,key.like.${schedChunkPrefix}%`)
+          _sb.from('fee_settings').select('key,name').or(`key.like.${chunkPrefix}%,key.like.${schedChunkPrefix}%,key.like.${roundOpenPrefix}%,key.like.${roundCustomPrefix}%`)
         ]);
         const dateMap = {};
         if (!resDates.error && Array.isArray(resDates.data)) {
           resDates.data.forEach(r => { if (r && r.key && r.name) dateMap[r.key] = String(r.name).trim(); });
+        }
+        const roundOpenDates = {};
+        if (!resChunks.error && Array.isArray(resChunks.data)) {
+          resChunks.data.forEach((r) => {
+            const k = String((r && r.key) || '');
+            const val = String((r && r.name) || '').trim();
+            if (!val) return;
+            if (k.startsWith(roundOpenPrefix)) {
+              const schCode = k.slice(roundOpenPrefix.length).trim().toUpperCase();
+              if (schCode) roundOpenDates[schCode] = val;
+            } else if (k.startsWith(roundCustomPrefix)) {
+              const parts = val.split('|');
+              const codePart = String(parts[0] || '').replace(/:$/, '').trim().toUpperCase();
+              const dtPart = String(parts[1] || '').trim();
+              if (codePart && dtPart) roundOpenDates[codePart] = dtPart;
+            }
+          });
         }
         const reassembleChunks = (prefix) => {
           if (resChunks.error || !Array.isArray(resChunks.data)) return null;
@@ -2070,6 +2095,7 @@
           term: Number(term) || 0,
           dateFrom: dateMap[openYearKey] || dateMap[openTermKey] || '',
           dateTo: dateMap[closeYearKey] || dateMap[closeTermKey] || '',
+          roundOpenDates,
           courseGroupMap: cgMap,
           scheduleCoursesMap: schedMap,
           termKey: `${yStr}_${tStr}`
@@ -2249,7 +2275,7 @@
       return { data: _appConfigSwr.rows, error: null };
     }
     try {
-      const res = await _sb.from('app_settings').select('key,value').in('key', ['idle_timeout_minutes', 'slip_guard_config']);
+      const res = await _sb.from('app_settings').select('key,value').in('key', ['idle_timeout_minutes', 'slip_guard_config', 'pwa_force_reload_ts']);
       if (!res.error && Array.isArray(res.data)) {
         _appConfigSwr.ts = now;
         _appConfigSwr.rows = res.data;
@@ -2258,6 +2284,48 @@
     } catch (err) {
       return { data: null, error: err };
     }
+  }
+
+  function handlePwaForceReloadTs(tsVal) {
+    const ts = Number(tsVal || 0);
+    if (!ts || !Number.isFinite(ts)) return;
+    try {
+      const seenKey = 'oca_student_force_reload_seen';
+      const rawSeen = localStorage.getItem(seenKey);
+      if (rawSeen === null) {
+        localStorage.setItem(seenKey, String(ts));
+        return;
+      }
+      const seenTs = Number(rawSeen || 0);
+      if (ts > seenTs && ts > (Date.now() - 86400000)) {
+        localStorage.setItem(seenKey, String(ts));
+        const regVisible = !document.getElementById('viewStudentRegister')?.classList.contains('st-hidden');
+        if (regVisible || _camStream) return;
+        try { sessionStorage.setItem('oca_student_just_updated', '1'); } catch (_) {}
+        global.location.reload();
+      }
+    } catch (_) {}
+  }
+
+  function resolveRoundOpenDate(schedStr) {
+    const map = _dbTermMeta && _dbTermMeta.roundOpenDates;
+    const fallback = (_dbTermMeta && _dbTermMeta.dateFrom) || (_termInfo && _termInfo.dateFrom) || '';
+    if (!map || !Object.keys(map).length) return fallback;
+    const raw = String(schedStr || '').trim();
+    const m = raw.match(/SCH-\d+/i);
+    if (m && map[m[0].toUpperCase()]) return map[m[0].toUpperCase()];
+    if (Array.isArray(_schedules) && _schedules.length > 0 && raw) {
+      const idx = _schedules.findIndex((s) => {
+        const nm = String((s && s.name) || '').trim();
+        const dt = String((s && s.day_time) || '').trim();
+        return (nm && raw.includes(nm)) || (dt && raw.includes(dt));
+      });
+      if (idx >= 0) {
+        const keyGuess = 'SCH-' + String(idx + 1).padStart(2, '0');
+        if (map[keyGuess]) return map[keyGuess];
+      }
+    }
+    return fallback;
   }
 
   async function loadStudentAppData(forceRefresh = false) {
@@ -2420,6 +2488,9 @@
       if (bName || bAcc) {
         _bankAccountInfo = [bName, bAcc].filter(Boolean).join(' • ');
       }
+    }
+    if (appCfgMap.pwa_force_reload_ts !== undefined) {
+      handlePwaForceReloadTs(appCfgMap.pwa_force_reload_ts);
     }
     if (_feeRules.cfg_cashier_payee && _feeRules.cfg_cashier_payee.name) {
       const payeeName = String(_feeRules.cfg_cashier_payee.name).trim();
@@ -2778,8 +2849,12 @@
         `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span><strong>${esc(c.code)}</strong> — ${esc(c.name)}</span><span style="font-family:monospace;font-weight:700;">฿${Number(c.price || 0).toLocaleString('en-US')}</span></div>`
       ).join('');
     }
+    const isBookOnly = items.every((c) => detectCategory(c) === 'BOOKS');
+    const isExamOnly = items.every((c) => detectCategory(c) === 'EXAM');
+    const isNonTuitionOnly = isBookOnly || isExamOnly;
     const selSched = document.getElementById('selCheckoutSched');
     if (selSched) {
+      if (selSched.parentElement) selSched.parentElement.style.display = isNonTuitionOnly ? 'none' : '';
       let schedList = _schedules;
       const schedMap = _dbTermMeta && _dbTermMeta.scheduleCoursesMap;
       if (schedMap && Object.keys(schedMap).length > 0) {
@@ -2800,9 +2875,15 @@
         return `<option value="${esc(val)}">${esc(label)}</option>`;
       }).join('');
     }
+    const selMode = document.getElementById('selCheckoutMode');
+    if (selMode && selMode.parentElement) selMode.parentElement.style.display = isNonTuitionOnly ? 'none' : '';
     const selDeliv = document.getElementById('selCheckoutDelivery');
-    if (selDeliv && selDeliv.options[1]) {
-      selDeliv.options[1].textContent = `${t('delivShip')} (+฿${_shippingFee})`;
+    if (selDeliv) {
+      if (selDeliv.parentElement) selDeliv.parentElement.style.display = isExamOnly ? 'none' : '';
+      if (isExamOnly) selDeliv.value = 'รับเอง';
+      if (selDeliv.options[1]) {
+        selDeliv.options[1].textContent = `${t('delivShip')} (+฿${_shippingFee})`;
+      }
     }
     recalcCheckout();
     document.getElementById('modalStudentCheckout')?.classList.remove('st-hidden');
@@ -2829,7 +2910,10 @@
     const box = document.getElementById('boxCheckoutFeeBreakdown');
     if (box) {
       const codeLabel = items.map(c => c.code).join(', ');
-      const rows = [`<div style="display:flex;justify-content:space-between;"><span>${esc(t('feeTuition'))} (${esc(codeLabel)})</span><span>฿${b.base.toLocaleString('en-US')}</span></div>`];
+      const isBookOnly = items.every((c) => detectCategory(c) === 'BOOKS');
+      const isExamOnly = items.every((c) => detectCategory(c) === 'EXAM');
+      const baseFeeLabel = isBookOnly ? t('feeBooks') : (isExamOnly ? t('feeExam') : t('feeTuition'));
+      const rows = [`<div style="display:flex;justify-content:space-between;"><span>${esc(baseFeeLabel)} (${esc(codeLabel)})</span><span>฿${b.base.toLocaleString('en-US')}</span></div>`];
       if (b.regFee > 0) rows.push(`<div style="display:flex;justify-content:space-between;"><span>${esc(t('feeReg'))}</span><span>+฿${b.regFee.toLocaleString('en-US')}</span></div>`);
       if (b.otherFee > 0) rows.push(`<div style="display:flex;justify-content:space-between;"><span>${esc(t('feeOther'))}</span><span>+฿${b.otherFee.toLocaleString('en-US')}</span></div>`);
       if (b.latePenalty > 0) rows.push(`<div style="display:flex;justify-content:space-between;color:#D97706;"><span>${esc(t('feeLatePenalty'))}</span><span>+฿${b.latePenalty.toLocaleString('en-US')}</span></div>`);
@@ -2886,12 +2970,21 @@
       const summaryName = primaryCourse.slice(0, 90);
       const decodedExt = decodeStudentExtNotes(_student.notes || '');
       const extObj = (decodedExt && decodedExt.ext) ? decodedExt.ext : {};
-      const extraCoursesList = items.slice(1).filter(c => detectCategory(c) !== 'EXAM').map(c => ({
+      const extraCoursesList = items.slice(1).filter(c => {
+        const cat = detectCategory(c);
+        return cat !== 'EXAM' && cat !== 'BOOKS';
+      }).map(c => ({
         i: c.id || c.code || '',
         c: c.code || c.id || '',
         n: c.name || c.code || '',
         q: 1,
         p: Math.max(0, Number(c.price) || 0)
+      }));
+      const bookItemsList = items.filter(c => detectCategory(c) === 'BOOKS').map(bk => ({
+        i: bk.code || bk.id || '',
+        n: bk.name || bk.code || '',
+        q: 1,
+        p: Math.max(0, Number(bk.price) || 0)
       }));
       const examItemsList = items.filter(c => detectCategory(c) === 'EXAM').map(ex => ({
         i: ex.id || ex.code || '',
@@ -2924,9 +3017,21 @@
         sf: b.shipping
       };
       if (extraCoursesList.length > 0) extraMeta.ec = extraCoursesList;
+      if (bookItemsList.length > 0) {
+        extraMeta.eb = bookItemsList;
+        if (items.every(c => detectCategory(c) === 'BOOKS')) {
+          extraMeta.bo = 1;
+          extraMeta.s = '-';
+          extraMeta.lm = '-';
+        }
+      }
       if (examItemsList.length > 0) {
         extraMeta.ee = examItemsList;
-        if (items.every(c => detectCategory(c) === 'EXAM')) extraMeta.eo = 1;
+        if (items.every(c => detectCategory(c) === 'EXAM')) {
+          extraMeta.eo = 1;
+          extraMeta.s = '-';
+          extraMeta.lm = '-';
+        }
       }
       if (extObj.company_name) {
         extraMeta.cn = String(extObj.company_name).trim();
@@ -3049,6 +3154,8 @@
       if (seenKeys.has(uniqKey)) return;
       seenKeys.add(uniqKey);
       const displaySched = latestRc.schedule || latestRc.schedule_info || curSched || '-';
+      const roundOpen = resolveRoundOpenDate(displaySched);
+      const cardDates = (roundOpen && dTo) ? `${roundOpen} - ${dTo}` : (roundOpen || termDates);
       const displayMode = latestRc.learning_mode || 'Onsite';
       let lecturerName = latestRc.teacher_name ? String(latestRc.teacher_name).trim() : '';
       let roomName = latestRc.room ? String(latestRc.room).trim() : '';
@@ -3087,7 +3194,7 @@
           <div data-i18n-locked="true" style="font-size:16.5px;font-weight:800;">${esc(displayCourse)}</div>
           <div data-i18n-locked="true" class="st-accent-text" style="font-size:13.5px;font-weight:700;"><i class="fa-regular fa-clock"></i> ${esc(displaySched)} • ${esc(displayMode)}${roomName ? ` • ห้อง ${esc(roomName)}` : ''}</div>
           ${lecturerName ? `<div class="st-muted-text" style="font-size:13px;"><i class="fa-solid fa-chalkboard-user"></i> <strong>${esc(t('lecturerLbl'))}:</strong> ${esc(lecturerName)}</div>` : ''}
-          ${termDates ? `<div class="st-muted-text" style="font-size:12.5px;"><i class="fa-solid fa-calendar-check"></i> <strong>${esc(t('termPeriodLbl'))}:</strong> ${esc(termDates)}</div>` : ''}
+          ${cardDates ? `<div class="st-muted-text" style="font-size:12.5px;"><i class="fa-solid fa-calendar-check"></i> <strong>${esc(t('termPeriodLbl'))}:</strong> ${esc(cardDates)}</div>` : ''}
         </div>
       `);
     });
@@ -3379,6 +3486,7 @@
         scheduleRealtimeRefresh(false);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'receipts', filter: 'student_id=eq.' + sid }, () => scheduleRealtimeRefresh(true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, () => { _appConfigSwr.ts = 0; scheduleRealtimeRefresh(false); })
       .subscribe();
   }
 
@@ -3582,7 +3690,7 @@
 
     const subTotal = displayBase + extraFees;
     const isCredit = /credit|บัตร/i.test(String(r.payment_method || ''));
-    const termDateText = (_dbTermMeta && _dbTermMeta.dateFrom) || (_termInfo && _termInfo.dateFrom) || 'ตามประกาศสถาบัน';
+    const termDateText = resolveRoundOpenDate(r.schedule || r.schedule_info || '') || 'ตามประกาศสถาบัน';
 
     document.getElementById('lblRcDetailTitle').textContent = '#' + (r.receipt_no || '');
     const cashierEl = document.getElementById('lblRcCashierName');
