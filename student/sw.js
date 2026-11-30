@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oca-student-443';
+const CACHE_NAME = 'oca-student-444';
 const ASSETS_TO_CACHE = [
   './',
   './manifest.json',
