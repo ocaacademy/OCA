@@ -1,4 +1,4 @@
-const CACHE_NAME = 'v439';
+const CACHE_NAME = 'v440';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -160,6 +160,24 @@ self.addEventListener('fetch', (event) => {
             return res;
           })
           .catch(() => new Response('Offline', { status: 503, statusText: 'Offline' }));
+      })
+    );
+    return;
+  }
+  const isStaticImg = isSameOrigin && /\.(?:jpg|jpeg|png|webp|svg|ico)$/i.test(reqPath);
+  if (isStaticImg) {
+    event.respondWith(
+      caches.match(event.request, { ignoreSearch: true }).then((cached) => {
+        const networkFetch = fetch(event.request)
+          .then((res) => {
+            if (res && res.status === 200) {
+              const clone = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            }
+            return res;
+          })
+          .catch(() => cached);
+        return cached || networkFetch;
       })
     );
     return;
