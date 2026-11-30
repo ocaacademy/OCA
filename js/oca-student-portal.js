@@ -27,7 +27,7 @@
   const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 
   const _sb = (global.supabase && typeof global.supabase.createClient === 'function')
-    ? global.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    ? global.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
     : null;
   global._supabase = _sb;
 
