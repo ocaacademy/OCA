@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oca-student-442';
+const CACHE_NAME = 'oca-student-443';
 const ASSETS_TO_CACHE = [
   './',
   './manifest.json',
@@ -71,8 +71,10 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(async () => {
+const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OCA Student Offline</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#022C22;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:24px;text-align:center}.card{max-width:380px;background:#064E3B;border:1.5px solid #D4AF37;border-radius:18px;padding:28px 22px;box-shadow:0 20px 50px rgba(0,0,0,.45)}h1{margin:0 0 10px;font-size:20px;color:#FDE68A}p{margin:0 0 20px;font-size:14px;line-height:1.6;color:#E2E8F0}button{background:linear-gradient(135deg,#D4AF37,#B45309);color:#0F172A;border:none;border-radius:10px;padding:11px 22px;font-size:14px;font-weight:700;cursor:pointer}</style></head><body><div class="card"><h1>東方文化書院 · OCA Student</h1><p>ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาตรวจสอบสัญญาณแล้วลองใหม่อีกครั้ง<br>You are offline. Please check your connection.</p><button type="button" onclick="location.reload()">ลองเชื่อมต่อใหม่ / Retry</button></div></body></html>';
+
           const cached = await caches.match(event.request) || await caches.match('./', { ignoreSearch: true });
-          return cached || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
+          return cached || new Response(OFFLINE_FALLBACK_HTML, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
         })
     );
     return;
