@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v447"></script>
-<script src="js/oca-student-notify.js?v=v447"></script>
+<script src="js/oca-hover-popover.js?v=v448"></script>
+<script src="js/oca-student-notify.js?v=v448"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v447"></script>
-  <script src="js/oca-offline-queue.js?v=v447"></script>
-  <script src="js/oca-rls-guard.js?v=v447"></script>
-  <script src="js/oca-backup-ops.js?v=v447"></script>
-  <script src="js/oca-i18n-inner.js?v=v447"></script>
+  <script src="js/oca-watchdog.js?v=v448"></script>
+  <script src="js/oca-offline-queue.js?v=v448"></script>
+  <script src="js/oca-rls-guard.js?v=v448"></script>
+  <script src="js/oca-backup-ops.js?v=v448"></script>
+  <script src="js/oca-i18n-inner.js?v=v448"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v447">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v448">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4818,7 +4818,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v447">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v448">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10756,7 +10756,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v447';
+      var LATEST_VERSION = 'v448';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -63767,6 +63767,7 @@ if (action === 'getDashboardStats') {
       const kickedUsername = (data && data.username) ? data.username : (getSavedCurrentUser() ? getSavedCurrentUser().username : '');
       console.warn('[Session Security] Forced session logout executed for:', kickedUsername);
       // 1. ล้างข้อมูลเซสชันและ State ในเครื่องทั้งหมด
+      try { if (typeof _supabase !== 'undefined' && _supabase && _supabase.auth) _supabase.auth.signOut().catch(() => {}); } catch (_) {}
       purgeStaffClientState();
       saveCurrentUser(null);
       window.currentUser = null;
@@ -64558,6 +64559,36 @@ if (action === 'getDashboardStats') {
         welcomeView.classList.remove('hide');
       }
     }
+    async function syncStaffAuthJwtBridge(username, password) {
+      try {
+        if (!username || !password || typeof _supabase === 'undefined' || !_supabase || !_supabase.auth) return false;
+        const ctrl = (typeof window.AbortController === 'function') ? new window.AbortController() : null;
+        const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 4500) : null;
+        try {
+          const resp = await fetch(`${SUPABASE_URL}/functions/v1/staff-auth-bridge`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'apikey': SUPABASE_ANON_KEY
+            },
+            body: JSON.stringify({ username, password }),
+            signal: ctrl ? ctrl.signal : undefined
+          });
+          if (!resp.ok) return false;
+          const data = await resp.json().catch(() => null);
+          if (data && data.success && data.access_token && data.refresh_token) {
+            await _supabase.auth.setSession({
+              access_token: data.access_token,
+              refresh_token: data.refresh_token
+            });
+            return true;
+          }
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      } catch (_) {}
+      return false;
+    }
     /**
      * จัดส่งคำขอเข้าสู่ระบบบุคลากร (Staff Sign In)
      */
@@ -64614,6 +64645,7 @@ if (action === 'getDashboardStats') {
           btnSubmit.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> เข้าสู่ระบบ (Sign In)';
         }
         if (res && res.success && res.user) {
+          syncStaffAuthJwtBridge(username, password).catch(() => {});
           // Security Layer 1: Reset lockout counter on success
           localStorage.removeItem('oca_login_attempts');
           localStorage.removeItem('oca_login_lockout_until');
@@ -64832,6 +64864,7 @@ if (action === 'getDashboardStats') {
           if (k && purgeRegex.test(k)) sessionStorage.removeItem(k);
         }
       } catch (_) {}
+      try { if (typeof _supabase !== 'undefined' && _supabase && _supabase.auth) _supabase.auth.signOut().catch(() => {}); } catch (_) {}
       saveCurrentUser(null);
       // นำทางกลับหน้า Split-Screen Login
       const splitView = document.getElementById('viewLoginSplit');
@@ -67992,6 +68025,7 @@ if (action === 'getDashboardStats') {
       _ocaIdleTimer = setTimeout(() => {
         const activeUser = getSavedCurrentUser();
         if (activeUser) {
+          try { if (typeof _supabase !== 'undefined' && _supabase && _supabase.auth) _supabase.auth.signOut().catch(() => {}); } catch (_) {}
           saveCurrentUser(null);
           try {
             sessionStorage.removeItem('oca_security_unlocked');
@@ -87420,7 +87454,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v447';
+      const swPath = basePath + 'sw.js?v=v448';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87553,7 +87587,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v447):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v448):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
