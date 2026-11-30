@@ -336,6 +336,16 @@
       sidCopiedToast: 'คัดลอกรหัสนักศึกษาแล้ว',
       regSuccessHint: 'กรุณาจดหรือบันทึกรหัสนักศึกษานี้ไว้ใช้เข้าสู่ระบบคู่กับวันเดือนปีเกิด 8 หลัก',
       btnAckRegSuccess: 'รับทราบและเข้าสู่หน้าเลือกคอร์สเรียน',
+      dlgConfirm: 'ยืนยัน',
+      dlgCancel: 'ยกเลิก',
+      dlgAck: 'รับทราบ',
+      logoutConfirmTitle: 'ยืนยันการออกจากระบบ',
+      logoutConfirmMsg: 'คุณต้องการออกจากระบบนักศึกษาใช่หรือไม่?',
+      logoutConfirmBtn: 'ออกจากระบบ',
+      slipSubmitModalTitle: 'ส่งสลิปโอนเงินสำเร็จ',
+      slipSubmitModalMsg: 'กรุณารอเจ้าหน้าที่ตรวจสอบและอนุมัติใบเสร็จ (ตรวจสอบสถานะได้ที่แถบการเงิน)',
+      slipRejectModalTitle: 'สลิปการโอนเงินไม่ผ่านการตรวจสอบ',
+      slipRejectModalResubmit: 'ไปส่งสลิปใหม่',
       noticeValidRange: 'ระยะเวลาประชาสัมพันธ์',
       noticeOpenLink: 'เปิดลิงก์แนบ',
       noticeDownloadDoc: 'ดาวน์โหลดเอกสารแนบ',
@@ -613,6 +623,16 @@
       sidCopiedToast: 'Student ID copied to clipboard',
       regSuccessHint: 'Please save this 7-digit Student ID to sign in together with your 8-digit birth date.',
       btnAckRegSuccess: 'Acknowledge & Continue to Courses',
+      dlgConfirm: 'Confirm',
+      dlgCancel: 'Cancel',
+      dlgAck: 'Acknowledge',
+      logoutConfirmTitle: 'Confirm Sign Out',
+      logoutConfirmMsg: 'Are you sure you want to sign out of the Student Portal?',
+      logoutConfirmBtn: 'Sign Out',
+      slipSubmitModalTitle: 'Payment Slip Submitted',
+      slipSubmitModalMsg: 'Please wait for staff verification. You can track the status in the Finance tab.',
+      slipRejectModalTitle: 'Payment Slip Rejected',
+      slipRejectModalResubmit: 'Resubmit Slip',
       noticeValidRange: 'Display Period',
       noticeOpenLink: 'Open Link',
       noticeDownloadDoc: 'Download Attachment',
@@ -890,6 +910,16 @@
       sidCopiedToast: '已复制学号',
       regSuccessHint: '请妥善保存此7位学号，用于搭配8位出生日期登录系统。',
       btnAckRegSuccess: '已知晓并前往选课页面',
+      dlgConfirm: '确认',
+      dlgCancel: '取消',
+      dlgAck: '已知晓',
+      logoutConfirmTitle: '确认退出登录',
+      logoutConfirmMsg: '您确定要退出学员系统吗？',
+      logoutConfirmBtn: '退出登录',
+      slipSubmitModalTitle: '转账凭证已提交',
+      slipSubmitModalMsg: '请等待工作人员审核并开具收据（可在财务页查看进度）。',
+      slipRejectModalTitle: '转账凭证未通过审核',
+      slipRejectModalResubmit: '重新提交凭证',
       noticeValidRange: '公告有效期',
       noticeOpenLink: '打开附件链接',
       noticeDownloadDoc: '下载附件文档',
@@ -1025,6 +1055,86 @@
       el.classList.remove('st-toast-show');
       el._ht = setTimeout(() => el.classList.add('st-hidden'), 260);
     }, 3800);
+  }
+
+  let _activeStudentDialogConfirm = null;
+
+  function closeStudentDialog(fromBackdrop) {
+    const modal = document.getElementById('modalStudentHybridDialog');
+    if (!modal || modal.classList.contains('st-hidden')) return;
+    if (fromBackdrop && modal.getAttribute('data-mode') === 'confirm') return;
+    modal.classList.add('st-hidden');
+    _activeStudentDialogConfirm = null;
+  }
+
+  function showStudentDialog(opts) {
+    const o = opts || {};
+    const modal = document.getElementById('modalStudentHybridDialog');
+    const iconBox = document.getElementById('boxStudentDialogIcon');
+    const titleEl = document.getElementById('lblStudentDialogTitle');
+    const msgEl = document.getElementById('lblStudentDialogMsg');
+    const cancelBtn = document.getElementById('btnStudentDialogCancel');
+    const confirmBtn = document.getElementById('btnStudentDialogConfirm');
+    if (!modal || !titleEl || !msgEl || !confirmBtn) {
+      if (o.message) showToast(o.message);
+      return;
+    }
+    const mode = o.mode === 'confirm' ? 'confirm' : 'alert';
+    const tone = o.tone || 'info';
+    modal.setAttribute('data-mode', mode);
+    if (iconBox) {
+      if (tone === 'success') {
+        iconBox.style.background = '#DCFCE7';
+        iconBox.style.color = '#047857';
+        iconBox.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+      } else if (tone === 'danger') {
+        iconBox.style.background = '#FEE2E2';
+        iconBox.style.color = '#DC2626';
+        iconBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i>';
+      } else {
+        iconBox.style.background = '#FEF3C7';
+        iconBox.style.color = '#B45309';
+        iconBox.innerHTML = '<i class="fa-solid fa-circle-question"></i>';
+      }
+    }
+    titleEl.textContent = String(o.title || '');
+    msgEl.textContent = String(o.message || '');
+    if (cancelBtn) {
+      if (mode === 'confirm') {
+        cancelBtn.textContent = String(o.cancelText || t('dlgCancel'));
+        cancelBtn.classList.remove('st-hidden');
+      } else {
+        cancelBtn.classList.add('st-hidden');
+      }
+    }
+    confirmBtn.textContent = String(o.confirmText || (mode === 'confirm' ? t('dlgConfirm') : t('dlgAck')));
+    confirmBtn.className = tone === 'danger' ? 'st-btn-primary' : (tone === 'success' ? 'st-btn-gold' : 'st-btn-primary');
+    if (tone === 'danger') {
+      confirmBtn.style.background = '#DC2626';
+      confirmBtn.style.color = '#FFFFFF';
+    } else {
+      confirmBtn.style.background = '';
+      confirmBtn.style.color = '';
+    }
+    _activeStudentDialogConfirm = typeof o.onConfirm === 'function' ? o.onConfirm : null;
+    confirmBtn.onclick = () => {
+      const fn = _activeStudentDialogConfirm;
+      closeStudentDialog(false);
+      if (fn) fn();
+    };
+    modal.classList.remove('st-hidden');
+  }
+
+  function requestLogout() {
+    showStudentDialog({
+      mode: 'confirm',
+      tone: 'danger',
+      title: t('logoutConfirmTitle'),
+      message: t('logoutConfirmMsg'),
+      confirmText: t('logoutConfirmBtn'),
+      cancelText: t('dlgCancel'),
+      onConfirm: () => logout(false)
+    });
   }
 
   async function logStudentAudit(action, details, status, overrideSid, overrideName) {
@@ -2542,6 +2652,26 @@
     renderScheduleTab();
     renderFinanceTab();
     renderHomeSlipRejectedBanner();
+    if (_student && String(_student.status || '').trim().toUpperCase() === 'SLIP_REJECTED' && _pendingSlips.length === 0) {
+      const ackKey = 'oca_st_ack_reject_' + String(_student.student_id || '');
+      const rejSig = String(_latestRejectReason || 'SLIP_REJECTED');
+      try {
+        if (sessionStorage.getItem(ackKey) !== rejSig) {
+          sessionStorage.setItem(ackKey, rejSig);
+          setTimeout(() => {
+            showStudentDialog({
+              mode: 'confirm',
+              tone: 'danger',
+              title: t('slipRejectModalTitle'),
+              message: _latestRejectReason || t('slipRejectedTitle'),
+              confirmText: t('slipRejectModalResubmit'),
+              cancelText: t('dlgAck'),
+              onConfirm: () => switchTab('enroll')
+            });
+          }, 350);
+        }
+      } catch (_) {}
+    }
   }
 
   function detectCategory(c) {
@@ -3077,7 +3207,13 @@
       await loadStudentAppData();
       switchTab('finance');
       logStudentAudit('STUDENT_ENROLL_SLIP', `Submitted slip for ${codesStr} (${deliv}) ฿${total}`, 'SUCCESS');
-      showToast(t('slipSubmitSuccess'));
+      showStudentDialog({
+        mode: 'alert',
+        tone: 'success',
+        title: t('slipSubmitModalTitle'),
+        message: `${codesStr} (฿${Number(total || 0).toLocaleString('en-US')})\n${t('slipSubmitModalMsg')}`,
+        confirmText: t('dlgAck')
+      });
     } catch (err) {
       showToast(`${t('slipSubmitFail')} ${err.message || err}`);
     } finally {
@@ -4791,6 +4927,9 @@
     openNoticeDetail,
     closeNoticeDetail,
     logout,
+    requestLogout,
+    showStudentDialog,
+    closeStudentDialog,
     installPwa,
     openAndroidChromeIntent,
     closePwaGuide
