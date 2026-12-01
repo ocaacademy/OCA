@@ -37,6 +37,7 @@
   let _courses = [];
   let _schedules = [];
   let _receipts = [];
+  let _receiptsLoaded = false;
   let _pendingSlips = [];
   let _shippingFee = 50;
   let _feeRules = {};
@@ -2177,7 +2178,7 @@
 
     document.getElementById('lblHomeCourse').textContent = _student.current_course || '-';
     document.getElementById('lblHomeSched').textContent = _student.current_schedule || '-';
-    document.getElementById('lblHomeCoursesCount').textContent = String(_receipts.length || 0);
+    document.getElementById('lblHomeCoursesCount').textContent = _receiptsLoaded ? String(_receipts.length || 0) : '...';
 
     const decodedNotes = decodeStudentExtNotes(_student.notes || '');
     const ext = decodedNotes.ext || {};
@@ -2235,7 +2236,7 @@
       sumBox.innerHTML =
         `<div><strong>ID:</strong> <span data-i18n-locked="true">${esc(_student.student_id)}</span> • <strong>${esc(t('lblStatus'))}:</strong> ${esc(_student.status || 'ACTIVE')}</div>` +
         `<div><strong>${esc(t('fldNationality'))}:</strong> ${esc(_student.nationality || '-')} ${(_student.ethnicity ? '(' + esc(_student.ethnicity) + ')' : '')}</div>` +
-        `<div><strong>${esc(t('fldLangLevel'))}:</strong> ${esc(_student.language_level || '-')} • <strong>${esc(t('homeTotalCoursesLbl'))}:</strong> ${_receipts.length}</div>` +
+        `<div><strong>${esc(t('fldLangLevel'))}:</strong> ${esc(_student.language_level || '-')} • <strong>${esc(t('homeTotalCoursesLbl'))}:</strong> ${_receiptsLoaded ? _receipts.length : '...'}</div>` +
         `<div><strong>${esc(t('homeCourseLbl'))}:</strong> <span data-i18n-locked="true">${esc(_student.current_course || '-')}</span></div>`;
     }
   }
@@ -2631,6 +2632,7 @@
     _courses = Array.isArray(resC.data) ? resC.data : [];
     _schedules = Array.isArray(resSc.data) ? resSc.data : [];
     _receipts = Array.isArray(resRc.data) ? resRc.data.filter(r => String(r.claim_status || '').toUpperCase() !== 'VOIDED') : [];
+    _receiptsLoaded = true;
     _pendingSlips = Array.isArray(resPend.data) ? resPend.data.filter(r => r.key && r.key.startsWith('pending_slip:')) : [];
     _feeRules = {};
     if (Array.isArray(resFees.data)) {
@@ -3648,6 +3650,32 @@
       if (btn) btn.disabled = true;
       try {
         const sid = String(_student.student_id).trim();
+        if (!hadId && citizenId) {
+          const cleanCid = citizenId.replace(/[\s-]/g, '');
+          const cidCandidates = Array.from(new Set([citizenId, cleanCid].filter(x => x && x.length >= 6)));
+          if (cidCandidates.length > 0) {
+            const { data: dupRows, error: dupErr } = await _sb
+              .from('students')
+              .select('student_id, status')
+              .in('citizen_id', cidCandidates)
+              .neq('student_id', sid)
+              .limit(1);
+            if (!dupErr && Array.isArray(dupRows) && dupRows[0] && String(dupRows[0].status || '').toUpperCase() !== 'DELETED') {
+              throw new Error(`${t('errDupCid1')} ${dupRows[0].student_id}${t('errDupCid2')}`);
+            }
+          }
+        }
+        if (passportNo && passportNo !== _student.passport_no) {
+          const { data: dupPassRows, error: dupPassErr } = await _sb
+            .from('students')
+            .select('student_id, status')
+            .eq('passport_no', passportNo)
+            .neq('student_id', sid)
+            .limit(1);
+          if (!dupPassErr && Array.isArray(dupPassRows) && dupPassRows[0] && String(dupPassRows[0].status || '').toUpperCase() !== 'DELETED') {
+            throw new Error(`${t('errDupPassport')} ${dupPassRows[0].student_id}${t('errDupCid2')}`);
+          }
+        }
         const phone = rawPhoneInp;
         const lineId = (document.getElementById('profLine')?.value || '').trim();
         const email = (document.getElementById('profEmail')?.value || '').trim();
@@ -4553,6 +4581,7 @@
     _courses = [];
     _schedules = [];
     _receipts = [];
+    _receiptsLoaded = false;
     _pendingSlips = [];
     _notifs = [];
     _latestRejectReason = '';
