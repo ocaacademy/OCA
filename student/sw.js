@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oca-student-473';
+const CACHE_NAME = 'oca-student-474';
 const ASSETS_TO_CACHE = [
   './',
   './manifest.json',
@@ -60,9 +60,16 @@ self.addEventListener('fetch', (event) => {
   if (!url.startsWith(self.location.origin)) return;
   if (url.includes('supabase.co') || url.includes('script.google.com')) return;
 
+function fetchWithSwTimeout(req, opts = {}, ms = 6000) {
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, ms) : null;
+  const finalOpts = (ctrl && !opts.signal) ? Object.assign({}, opts, { signal: ctrl.signal }) : opts;
+  return fetch(req, finalOpts).finally(() => { if (timer) clearTimeout(timer); });
+}
+
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request, { cache: 'reload' })
+      fetchWithSwTimeout(event.request, { cache: 'reload' }, 6000)
         .then((res) => {
           if (res && res.status === 200) {
             const clone = res.clone();
@@ -103,7 +110,7 @@ const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charse
   const fetchTarget = isFreshAsset ? new Request(event.request, { cache: 'no-cache' }) : event.request;
 
   event.respondWith(
-    fetch(fetchTarget)
+    fetchWithSwTimeout(fetchTarget, {}, 6000)
       .then((res) => {
         if (res && res.status === 200) {
           const clone = res.clone();
