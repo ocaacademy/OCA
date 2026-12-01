@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v472"></script>
-<script src="js/oca-student-notify.js?v=v472"></script>
+<script src="js/oca-hover-popover.js?v=v473"></script>
+<script src="js/oca-student-notify.js?v=v473"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v472"></script>
-  <script src="js/oca-offline-queue.js?v=v472"></script>
-  <script src="js/oca-rls-guard.js?v=v472"></script>
-  <script src="js/oca-backup-ops.js?v=v472"></script>
-  <script src="js/oca-i18n-inner.js?v=v472"></script>
+  <script src="js/oca-watchdog.js?v=v473"></script>
+  <script src="js/oca-offline-queue.js?v=v473"></script>
+  <script src="js/oca-rls-guard.js?v=v473"></script>
+  <script src="js/oca-backup-ops.js?v=v473"></script>
+  <script src="js/oca-i18n-inner.js?v=v473"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v472">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v473">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4818,7 +4818,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v472">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v473">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10903,7 +10903,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v472';
+      var LATEST_VERSION = 'v473';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -40524,12 +40524,17 @@ if (action === 'getDashboardStats') {
       const elPercent = document.getElementById('dashBrevoPercentText');
       let tubeColor = 'linear-gradient(90deg, #10b981 0%, #34d399 100%)';
       let glowColor = 'rgba(16,185,129,0.5)';
-      let statusHtml = '<i class="fa-solid fa-circle-check"></i> พร้อมใช้งานปกติ (Prepaid)';
+      const _curBrevoLang = window._currentSystemLang || 'th';
+      let statusHtml = _curBrevoLang === 'zh'
+        ? '<i class="fa-solid fa-circle-check"></i> 正常可用 (预付费)'
+        : (_curBrevoLang === 'en' ? '<i class="fa-solid fa-circle-check"></i> Active (Prepaid)' : '<i class="fa-solid fa-circle-check"></i> พร้อมใช้งานปกติ (Prepaid)');
       let statusColor = '#34d399';
       if (isFailover) {
         tubeColor = 'linear-gradient(90deg, #0284c7 0%, #38bdf8 100%)';
         glowColor = 'rgba(56,189,248,0.5)';
-        statusHtml = '<i class="fa-solid fa-arrows-rotate"></i> สลับใช้โควตาฟรีอัตโนมัติ (รอเติม Prepaid)';
+        statusHtml = _curBrevoLang === 'zh'
+          ? '<i class="fa-solid fa-arrows-rotate"></i> 已自动切换免费额度 (等待充值)'
+          : (_curBrevoLang === 'en' ? '<i class="fa-solid fa-arrows-rotate"></i> Auto-Failover Free Quota (Prepaid Refill Needed)' : '<i class="fa-solid fa-arrows-rotate"></i> สลับใช้โควตาฟรีอัตโนมัติ (รอเติม Prepaid)');
         statusColor = '#38bdf8';
       }
       const emailCfgThreshold = (window.OcaEmailAdmin && typeof window.OcaEmailAdmin.getEmailConfigSync === 'function')
@@ -44161,8 +44166,8 @@ if (action === 'getDashboardStats') {
       }
       // 0. ซิงค์หน้า Dashboard (#tabDashboard)
       const selDashY = document.getElementById('dashYearSelect');
-      syncYearSelectOption(selDashY, activeYearStr, forceSync, y => y);
       if (forceSync || !currentDashboardYear) {
+        syncYearSelectOption(selDashY, activeYearStr, forceSync, y => y);
         currentDashboardYear = activeYearStr;
         const elChartYear = document.getElementById('dashChartYear');
         if (elChartYear) elChartYear.textContent = toArabicDigits(activeYearStr);
@@ -44171,6 +44176,11 @@ if (action === 'getDashboardStats') {
           const lang = window._currentSystemLang || 'th';
           const yearPrefix = (lang === 'zh') ? '学年 ' : (lang === 'en' ? 'Year ' : 'ปี ');
           elYearBadge.textContent = yearPrefix + toArabicDigits(activeYearStr);
+        }
+      } else if (selDashY && currentDashboardYear) {
+        const curDashStr = String(currentDashboardYear);
+        if (Array.from(selDashY.options).some(o => o.value === curDashStr)) {
+          selDashY.value = curDashStr;
         }
       }
       // 0.1 ซิงค์หน้ารายงานจัดกลุ่มเรียน & ติดตามการเข้าเรียน (#tabReport)
@@ -87960,7 +87970,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v472';
+      const swPath = basePath + 'sw.js?v=v473';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88090,7 +88100,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v472):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v473):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
