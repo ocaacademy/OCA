@@ -993,6 +993,19 @@
 
   global.handleExportFull8TableBackup = async function () {
     if (!_isOcaAdminAllowed()) return;
+    if (typeof global.ensureRecentSecurityPin === 'function') {
+      const pinOk = await global.ensureRecentSecurityPin(
+        _t('ยืนยัน PIN ก่อนสำรองข้อมูลครบ 8 ตาราง', 'Verify PIN for 8-Table Full Backup', '验证安全 PIN 以完整备份 8 张表'),
+        _t('กรุณากรอกรหัส PIN ความปลอดภัยเพื่อดาวน์โหลดไฟล์สำรองข้อมูลทั้งระบบ', 'Enter your Security PIN to download the full system backup.', '请输入安全 PIN 码以下载全系统备份文件。')
+      );
+      if (!pinOk) return;
+    } else if (typeof global.requireSecurityPinVerification === 'function') {
+      const pinOk = await global.requireSecurityPinVerification(
+        _t('ยืนยัน PIN ก่อนสำรองข้อมูลครบ 8 ตาราง', 'Verify PIN for 8-Table Full Backup', '验证安全 PIN 以完整备份 8 张表'),
+        _t('กรุณากรอกรหัส PIN ความปลอดภัยเพื่อดาวน์โหลดไฟล์สำรองข้อมูลทั้งระบบ', 'Enter your Security PIN to download the full system backup.', '请输入安全 PIN 码以下载全系统备份文件。')
+      );
+      if (!pinOk) return;
+    }
     const btn = document.getElementById('btnExportFull8TableBackup');
     if (btn) { btn.disabled = true; btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${_t('กำลังสำรองข้อมูล 8 ตาราง...', 'Backing up 8 tables...', '正在备份 8 张表...')}`; }
     try {
