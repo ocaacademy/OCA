@@ -346,6 +346,16 @@
       slipSubmitModalMsg: 'กรุณารอเจ้าหน้าที่ตรวจสอบและอนุมัติใบเสร็จ (ตรวจสอบสถานะได้ที่แถบการเงิน)',
       slipRejectModalTitle: 'สลิปการโอนเงินไม่ผ่านการตรวจสอบ',
       slipRejectModalResubmit: 'ไปส่งสลิปใหม่',
+      profIncompleteTitle: 'กรุณากรอกข้อมูลประวัติส่วนตัวที่ยังขาดให้ครบถ้วน:',
+      profIncompleteBtn: 'ไปกรอกข้อมูลให้ครบ',
+      profLockedHint: 'ข้อมูลสำคัญที่บันทึกแล้วจะถูกล็อกอัตโนมัติ — หากต้องการแก้ไขภายหลังกรุณาติดต่อเจ้าหน้าที่',
+      profCompanyLockHint: 'ชื่อบริษัทและเลขผู้เสียภาษี 13 หลักจะถูกล็อกหลังบันทึก ส่วนสาขาและที่อยู่สำนักงานสามารถแก้ไขเองได้',
+      errSinglePhoneOnly: 'กรุณากรอกเบอร์โทรศัพท์หลักเพียง 1 เบอร์เท่านั้น (แยกเบอร์ฉุกเฉินไปช่องผู้ติดต่อฉุกเฉิน)',
+      errBadCitizenId: 'กรุณากรอกเลขบัตรประชาชน 13 หลัก หรือเลขพาสปอร์ตให้ถูกต้อง',
+      profReviewTitle: 'ตรวจทานข้อมูลสำคัญก่อนบันทึกและล็อก',
+      profReviewWarn: 'ข้อมูลข้างต้นจะถูกล็อกทันทีหลังบันทึก หากต้องการแก้ไขภายหลังต้องติดต่อเจ้าหน้าที่เท่านั้น',
+      profReviewConfirmBtn: 'ยืนยันข้อมูลถูกต้อง & บันทึก',
+      profReviewBackBtn: 'กลับไปตรวจทาน',
       noticeValidRange: 'ระยะเวลาประชาสัมพันธ์',
       noticeOpenLink: 'เปิดลิงก์แนบ',
       noticeDownloadDoc: 'ดาวน์โหลดเอกสารแนบ',
@@ -633,6 +643,16 @@
       slipSubmitModalMsg: 'Please wait for staff verification. You can track the status in the Finance tab.',
       slipRejectModalTitle: 'Payment Slip Rejected',
       slipRejectModalResubmit: 'Resubmit Slip',
+      profIncompleteTitle: 'Please complete the missing profile fields:',
+      profIncompleteBtn: 'Complete Profile Now',
+      profLockedHint: 'Saved critical fields are locked automatically — please contact staff to update them later.',
+      profCompanyLockHint: 'Company name and 13-digit Tax ID lock after saving; branch and office address remain editable.',
+      errSinglePhoneOnly: 'Please enter only 1 primary phone number (put emergency phone in the Emergency Phone field).',
+      errBadCitizenId: 'Please enter a valid 13-digit Citizen ID or Passport number.',
+      profReviewTitle: 'Review Critical Fields Before Locking',
+      profReviewWarn: 'These fields will lock immediately after saving. Future changes require staff assistance.',
+      profReviewConfirmBtn: 'Confirm & Save',
+      profReviewBackBtn: 'Review Again',
       noticeValidRange: 'Display Period',
       noticeOpenLink: 'Open Link',
       noticeDownloadDoc: 'Download Attachment',
@@ -920,6 +940,16 @@
       slipSubmitModalMsg: '请等待工作人员审核并开具收据（可在财务页查看进度）。',
       slipRejectModalTitle: '转账凭证未通过审核',
       slipRejectModalResubmit: '重新提交凭证',
+      profIncompleteTitle: '请补充完善以下缺失的个人资料：',
+      profIncompleteBtn: '立即补充资料',
+      profLockedHint: '重要资料保存后将自动锁定 — 如需修改请联系工作人员。',
+      profCompanyLockHint: '公司名称和13位税号保存后将锁定，分公司及办公地址可自行修改。',
+      errSinglePhoneOnly: '主联系电话栏仅限填写1个号码（紧急联系电话请填在紧急联系人栏）。',
+      errBadCitizenId: '请填写有效的13位身份证号或护照号码。',
+      profReviewTitle: '保存并锁定前请核对重要信息',
+      profReviewWarn: '以上信息保存后将立即锁定，后续修改需联系工作人员处理。',
+      profReviewConfirmBtn: '确认无误并保存',
+      profReviewBackBtn: '返回核对',
       noticeValidRange: '公告有效期',
       noticeOpenLink: '打开附件链接',
       noticeDownloadDoc: '下载附件文档',
@@ -996,6 +1026,18 @@
       }
     }
     return { prefix, fullName: full };
+  }
+
+  function splitDualPhoneNumbers(rawPhone, rawEmerg) {
+    const p = String(rawPhone || '').trim();
+    const e = String(rawEmerg || '').trim();
+    if (!p) return { primary: '', emergency: e };
+    const matches = p.match(/\+?\d[\d\-]{6,14}/g) || [];
+    const cleanNums = matches.map(m => m.replace(/[^\d+]/g, '')).filter(m => m.replace(/\D/g, '').length >= 8);
+    if (cleanNums.length >= 2) {
+      return { primary: cleanNums[0], emergency: e || cleanNums[1] };
+    }
+    return { primary: p, emergency: e };
   }
 
   function formatStudentDisplayName(st) {
@@ -2171,7 +2213,8 @@
     setVal('profNationality', _student.nationality || '');
     setVal('profDob', formatIsoToThaiDob(_student.birth_date || ''));
     setVal('profAge', calcAgeFromDobInput(_student.birth_date || ''));
-    setVal('profPhone', _student.phone_number || '');
+    const spPhoneProf = splitDualPhoneNumbers(_student.phone_number, _student.emergency_phone);
+    setVal('profPhone', spPhoneProf.primary || '');
     setVal('profLine', _student.line_id || '');
     setVal('profCompanyName', ext.company_name || '');
     setVal('profCompanyBranch', ext.company_branch || '');
@@ -2182,8 +2225,9 @@
     setVal('profAddress', _student.address || '');
     setVal('profEmergName', _student.emergency_name || '');
     setVal('profEmergRelation', _student.emergency_relation || '');
-    setVal('profEmergPhone', _student.emergency_phone || '');
+    setVal('profEmergPhone', spPhoneProf.emergency || '');
     setVal('profNotes', String(_student.notes || '').replace(/\s*\[EXT:\{[\s\S]*?\}\]\s*/g, '').trim());
+    applyProfileFieldLocks(ext);
 
     const sumBox = document.getElementById('boxProfileDbSummary');
     if (sumBox) {
@@ -2192,6 +2236,64 @@
         `<div><strong>${esc(t('fldNationality'))}:</strong> ${esc(_student.nationality || '-')} ${(_student.ethnicity ? '(' + esc(_student.ethnicity) + ')' : '')}</div>` +
         `<div><strong>${esc(t('fldLangLevel'))}:</strong> ${esc(_student.language_level || '-')} • <strong>${esc(t('homeTotalCoursesLbl'))}:</strong> ${_receipts.length}</div>` +
         `<div><strong>${esc(t('homeCourseLbl'))}:</strong> <span data-i18n-locked="true">${esc(_student.current_course || '-')}</span></div>`;
+    }
+  }
+
+  function applyProfileFieldLocks(extObj) {
+    if (!_student) return;
+    const ext = extObj || decodeStudentExtNotes(_student.notes || '').ext || {};
+    const spProf = splitStudentPrefixAndName(_student.prefix, _student.full_name);
+    const hasIdVal = Boolean(String(_student.citizen_id || '').trim() || String(_student.passport_no || '').trim());
+    const lockSpecs = [
+      { id: 'profPrefix', locked: Boolean(spProf.prefix), isSelect: true },
+      { id: 'profFullName', locked: Boolean(spProf.fullName) },
+      { id: 'profFullNameEn', locked: Boolean(String(ext.full_name_en || '').trim()) },
+      { id: 'profGender', locked: Boolean(String(ext.gender || '').trim()), isSelect: true },
+      { id: 'profIdType', locked: hasIdVal, isSelect: true },
+      { id: 'profCitizenId', locked: hasIdVal },
+      { id: 'profPassportNo', locked: Boolean(String(_student.passport_no || '').trim()) },
+      { id: 'profDob', locked: Boolean(String(_student.birth_date || '').trim()) },
+      { id: 'profEthnicity', locked: Boolean(String(_student.ethnicity || '').trim()) },
+      { id: 'profNationality', locked: Boolean(String(_student.nationality || '').trim()) },
+      { id: 'profCompanyName', locked: Boolean(String(ext.company_name || '').trim()) },
+      { id: 'profCompanyTaxId', locked: Boolean(String(ext.company_tax_id || '').trim()) }
+    ];
+    for (const f of lockSpecs) {
+      const el = document.getElementById(f.id);
+      if (!el) continue;
+      if (f.isSelect) {
+        el.disabled = Boolean(f.locked);
+      } else {
+        el.readOnly = Boolean(f.locked);
+      }
+      el.classList.toggle('st-field-locked', Boolean(f.locked));
+    }
+
+    const missing = [];
+    if (!String(_student.birth_date || '').trim()) missing.push(t('fldDob').replace(' *', ''));
+    if (!hasIdVal) missing.push(t('fldCitizen'));
+    if (!String(_student.ethnicity || '').trim()) missing.push(t('fldEthnicity'));
+    if (!String(_student.nationality || '').trim()) missing.push(t('fldNationality'));
+    if (!String(_student.email || '').trim()) missing.push(t('fldEmail'));
+    if (!String(_student.emergency_name || '').trim()) missing.push(t('fldEmergName'));
+    const spPhoneChk = splitDualPhoneNumbers(_student.phone_number, _student.emergency_phone);
+    if (!spPhoneChk.emergency) missing.push(t('fldEmergPhone'));
+
+    const profBox = document.getElementById('boxProfileCompletenessBanner');
+    const homeBox = document.getElementById('boxHomeCompletenessBanner');
+    if (missing.length === 0) {
+      if (profBox) { profBox.innerHTML = ''; profBox.classList.add('st-hidden'); }
+      if (homeBox) { homeBox.innerHTML = ''; homeBox.classList.add('st-hidden'); }
+      return;
+    }
+    const listHtml = missing.map(x => `<span style="display:inline-block;background:rgba(245,158,11,0.18);border:1px solid rgba(217,119,6,0.4);border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700;margin:2px 4px 2px 0;">${esc(x)}</span>`).join('');
+    if (profBox) {
+      profBox.innerHTML = `<div class="st-warn-card" style="padding:11px 14px;border-radius:12px;border:1.5px solid #F59E0B;"><div style="font-size:12.5px;font-weight:800;margin-bottom:6px;"><i class="fa-solid fa-clipboard-list"></i> ${esc(t('profIncompleteTitle'))}</div><div>${listHtml}</div></div>`;
+      profBox.classList.remove('st-hidden');
+    }
+    if (homeBox) {
+      homeBox.innerHTML = `<div class="st-warn-card" style="padding:12px 16px;border-radius:14px;border:1.5px solid #F59E0B;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"><div style="flex:1;min-width:200px;"><div style="font-size:13px;font-weight:800;margin-bottom:4px;"><i class="fa-solid fa-clipboard-list"></i> ${esc(t('profIncompleteTitle'))}</div><div>${listHtml}</div></div><button type="button" class="st-btn-primary" style="padding:7px 14px;font-size:12.5px;white-space:nowrap;" onclick="OcaStudentPortal.switchTab('profile')"><i class="fa-solid fa-pen-to-square"></i> ${esc(t('profIncompleteBtn'))}</button></div>`;
+      homeBox.classList.remove('st-hidden');
     }
   }
 
@@ -3481,88 +3583,152 @@
   }
 
   async function saveProfile(ev) {
-    ev.preventDefault();
+    if (ev) ev.preventDefault();
     if (!ensureOnlineOrToast()) return;
     if (!_sb || !_student) return;
     const dobIso = normalizeDobIso(document.getElementById('profDob')?.value || '');
     if (!dobIso) { showToast(t('errBadDob')); return; }
-    const companyTaxId = (document.getElementById('profCompanyTaxId')?.value || '').trim().replace(/\D/g, '');
-    if (companyTaxId && companyTaxId.length !== 13) { showToast(t('errBadTaxId')); return; }
-    const btn = document.getElementById('btnSaveProfile');
-    if (btn) btn.disabled = true;
-    try {
-      const sid = String(_student.student_id).trim();
-      const rawPrefix = (document.getElementById('profPrefix')?.value || '').trim();
-      const spSave = splitStudentPrefixAndName(rawPrefix, _student.full_name);
-      const prefix = spSave.prefix || rawPrefix;
-      const fullNameEn = (document.getElementById('profFullNameEn')?.value || '').trim();
-      const gender = (document.getElementById('profGender')?.value || '').trim();
-      const idType = (document.getElementById('profIdType')?.value || 'citizen').trim();
-      const ethnicity = (document.getElementById('profEthnicity')?.value || '').trim();
-      const nationality = (document.getElementById('profNationality')?.value || '').trim();
-      const phone = (document.getElementById('profPhone')?.value || '').trim();
-      const lineId = (document.getElementById('profLine')?.value || '').trim();
-      const email = (document.getElementById('profEmail')?.value || '').trim();
-      const languageLevel = (document.getElementById('profLanguageLevel')?.value || '').trim();
-      composeThaiAddress('prof');
-      const address = (document.getElementById('profAddress')?.value || '').trim();
-      const emergName = (document.getElementById('profEmergName')?.value || '').trim();
-      const emergRel = (document.getElementById('profEmergRelation')?.value || '').trim();
-      const emergPhone = (document.getElementById('profEmergPhone')?.value || '').trim();
-      const companyName = (document.getElementById('profCompanyName')?.value || '').trim();
-      const companyBranch = (document.getElementById('profCompanyBranch')?.value || '').trim();
-      const companyAddress = (document.getElementById('profCompanyAddress')?.value || '').trim();
-      const rawNotes = (document.getElementById('profNotes')?.value || '').trim().slice(0, 300);
-      const notes = encodeStudentExtNotes(rawNotes, {
-        id_type: idType,
-        full_name_en: fullNameEn,
-        gender,
-        company_name: companyName,
-        company_branch: companyBranch,
-        company_tax_id: companyTaxId,
-        company_address: companyAddress
-      });
+    const rawPhoneInp = (document.getElementById('profPhone')?.value || '').trim();
+    const phoneMatches = (rawPhoneInp.match(/\+?\d[\d\-]{6,14}/g) || []).filter(m => m.replace(/\D/g, '').length >= 8);
+    if (phoneMatches.length >= 2) { showToast(t('errSinglePhoneOnly')); return; }
+    const companyTaxIdInp = (document.getElementById('profCompanyTaxId')?.value || '').trim().replace(/\D/g, '');
+    if (companyTaxIdInp && companyTaxIdInp.length !== 13) { showToast(t('errBadTaxId')); return; }
 
-      const { error: rpcErr } = await _sb.rpc('student_portal_update_profile', {
-        p_student_id: sid, p_birth_date: dobIso, p_phone: phone, p_line_id: lineId, p_email: email, p_address: address,
-        p_emergency_name: emergName, p_emergency_phone: emergPhone, p_emergency_relation: emergRel
-      });
-      const extendedFields = {
-        prefix,
-        ...(spSave.fullName && spSave.fullName !== _student.full_name ? { full_name: spSave.fullName } : {}),
-        ethnicity,
-        nationality,
-        birth_date: dobIso,
-        phone_number: phone,
-        line_id: lineId,
-        email,
-        language_level: languageLevel,
-        address,
-        emergency_name: emergName,
-        emergency_relation: emergRel,
-        emergency_phone: emergPhone,
-        notes,
-        updated_at: new Date().toISOString()
-      };
-      const { data: updRows, error: updErr } = await _sb.from('students').update(extendedFields).eq('student_id', sid).select('*');
-      if (updErr && rpcErr) throw updErr;
-      if (updErr || !Array.isArray(updRows) || updRows.length === 0) {
-        if (updErr) console.warn('[saveProfile extended]', updErr.message || updErr);
-        if (rpcErr) throw (updErr || rpcErr);
-        Object.assign(_student, { birth_date: dobIso, phone_number: phone, line_id: lineId, email, address, emergency_name: emergName, emergency_phone: emergPhone, emergency_relation: emergRel });
+    const decodedPrev = decodeStudentExtNotes(_student.notes || '');
+    const prevExt = decodedPrev.ext || {};
+    const prevSp = splitStudentPrefixAndName(_student.prefix, _student.full_name);
+
+    const rawPrefix = (document.getElementById('profPrefix')?.value || '').trim();
+    const rawFullName = (document.getElementById('profFullName')?.value || '').trim();
+    const spSave = splitStudentPrefixAndName(rawPrefix, rawFullName || _student.full_name);
+    const prefix = prevSp.prefix || spSave.prefix || rawPrefix;
+    const fullName = prevSp.fullName || spSave.fullName || rawFullName;
+    const fullNameEn = String(prevExt.full_name_en || '').trim() || (document.getElementById('profFullNameEn')?.value || '').trim();
+    const gender = String(prevExt.gender || '').trim() || (document.getElementById('profGender')?.value || '').trim();
+    const hadId = Boolean(String(_student.citizen_id || '').trim() || String(_student.passport_no || '').trim());
+    const idType = hadId ? (prevExt.id_type || ((_student.passport_no && !_student.citizen_id) ? 'passport' : 'citizen')) : (document.getElementById('profIdType')?.value || 'citizen').trim();
+    const rawCidInp = (document.getElementById('profCitizenId')?.value || '').trim();
+    const rawPassInp = (document.getElementById('profPassportNo')?.value || '').trim();
+    let citizenId = String(_student.citizen_id || '').trim();
+    let passportNo = String(_student.passport_no || '').trim();
+    if (!hadId && (rawCidInp || rawPassInp)) {
+      if (idType === 'passport') {
+        const cleanPass = (rawPassInp || rawCidInp).replace(/\s+/g, '').toUpperCase();
+        if (cleanPass.length < 6) { showToast(t('errBadCitizenId')); return; }
+        passportNo = cleanPass;
+        citizenId = cleanPass;
       } else {
-        _student = updRows[0];
+        const cleanCid = rawCidInp.replace(/\D/g, '');
+        if (cleanCid.length !== 13) { showToast(t('errBadCitizenId')); return; }
+        citizenId = cleanCid;
+        if (rawPassInp) passportNo = rawPassInp.replace(/\s+/g, '').toUpperCase();
       }
-      _needsDobSetup = false;
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: false }));
-      renderHeaderAndProfile();
-      logStudentAudit('STUDENT_PROFILE_UPDATE', `Student ${sid} updated personal profile`, 'SUCCESS');
-      showToast(t('profSaveSuccess'));
-    } catch (err) {
-      showToast(`${t('profSaveFail')} ${err.message || err}`);
-    } finally {
-      if (btn) btn.disabled = false;
     }
+    const ethnicity = String(_student.ethnicity || '').trim() || (document.getElementById('profEthnicity')?.value || '').trim();
+    const nationality = String(_student.nationality || '').trim() || (document.getElementById('profNationality')?.value || '').trim();
+    const companyName = String(prevExt.company_name || '').trim() || (document.getElementById('profCompanyName')?.value || '').trim();
+    const companyTaxId = String(prevExt.company_tax_id || '').trim() || companyTaxIdInp;
+
+    const newlyLocked = [];
+    if (!prevSp.prefix && prefix) newlyLocked.push(`${t('fldPrefix')}: ${prefix}`);
+    if (!prevSp.fullName && fullName) newlyLocked.push(`${t('fldFullName').replace(' *', '')}: ${fullName}`);
+    if (!String(prevExt.full_name_en || '').trim() && fullNameEn) newlyLocked.push(`${t('fldFullNameEn')}: ${fullNameEn}`);
+    if (!String(prevExt.gender || '').trim() && gender) newlyLocked.push(`${t('fldGender')}: ${gender}`);
+    if (!hadId && (citizenId || passportNo)) newlyLocked.push(`${t('fldCitizen')}: ${idType === 'passport' ? passportNo : citizenId}`);
+    if (!String(_student.birth_date || '').trim() && dobIso) newlyLocked.push(`${t('fldDob').replace(' *', '')}: ${formatIsoToThaiDob(dobIso)}`);
+    if (!String(_student.ethnicity || '').trim() && ethnicity) newlyLocked.push(`${t('fldEthnicity')}: ${ethnicity}`);
+    if (!String(_student.nationality || '').trim() && nationality) newlyLocked.push(`${t('fldNationality')}: ${nationality}`);
+    if (!String(prevExt.company_name || '').trim() && companyName) newlyLocked.push(`${t('fldCompanyName')}: ${companyName}`);
+    if (!String(prevExt.company_tax_id || '').trim() && companyTaxId) newlyLocked.push(`${t('fldCompanyTaxId')}: ${companyTaxId}`);
+
+    const executeSaveProfile = async () => {
+      const btn = document.getElementById('btnSaveProfile');
+      if (btn) btn.disabled = true;
+      try {
+        const sid = String(_student.student_id).trim();
+        const phone = rawPhoneInp;
+        const lineId = (document.getElementById('profLine')?.value || '').trim();
+        const email = (document.getElementById('profEmail')?.value || '').trim();
+        const languageLevel = (document.getElementById('profLanguageLevel')?.value || '').trim();
+        composeThaiAddress('prof');
+        const address = (document.getElementById('profAddress')?.value || '').trim();
+        const emergName = (document.getElementById('profEmergName')?.value || '').trim();
+        const emergRel = (document.getElementById('profEmergRelation')?.value || '').trim();
+        const emergPhone = (document.getElementById('profEmergPhone')?.value || '').trim();
+        const companyBranch = (document.getElementById('profCompanyBranch')?.value || '').trim();
+        const companyAddress = (document.getElementById('profCompanyAddress')?.value || '').trim();
+        const rawNotes = (document.getElementById('profNotes')?.value || '').trim().slice(0, 300);
+        const notes = encodeStudentExtNotes(rawNotes, {
+          id_type: idType,
+          full_name_en: fullNameEn,
+          gender,
+          company_name: companyName,
+          company_branch: companyBranch,
+          company_tax_id: companyTaxId,
+          company_address: companyAddress
+        });
+
+        const { error: rpcErr } = await _sb.rpc('student_portal_update_profile', {
+          p_student_id: sid, p_birth_date: dobIso, p_phone: phone, p_line_id: lineId, p_email: email, p_address: address,
+          p_emergency_name: emergName, p_emergency_phone: emergPhone, p_emergency_relation: emergRel
+        });
+        const extendedFields = {
+          prefix,
+          ...(fullName && fullName !== _student.full_name ? { full_name: fullName } : {}),
+          ...(!hadId && citizenId ? { citizen_id: citizenId } : {}),
+          ...(passportNo && passportNo !== _student.passport_no ? { passport_no: passportNo } : {}),
+          ethnicity,
+          nationality,
+          birth_date: dobIso,
+          phone_number: phone,
+          line_id: lineId,
+          email,
+          language_level: languageLevel,
+          address,
+          emergency_name: emergName,
+          emergency_relation: emergRel,
+          emergency_phone: emergPhone,
+          notes,
+          updated_at: new Date().toISOString()
+        };
+        const { data: updRows, error: updErr } = await _sb.from('students').update(extendedFields).eq('student_id', sid).select('*');
+        if (updErr && rpcErr) throw updErr;
+        if (updErr || !Array.isArray(updRows) || updRows.length === 0) {
+          if (updErr) console.warn('[saveProfile extended]', updErr.message || updErr);
+          if (rpcErr) throw (updErr || rpcErr);
+          Object.assign(_student, { birth_date: dobIso, phone_number: phone, line_id: lineId, email, address, emergency_name: emergName, emergency_phone: emergPhone, emergency_relation: emergRel });
+        } else {
+          _student = updRows[0];
+        }
+        _needsDobSetup = false;
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: false }));
+        renderHeaderAndProfile();
+        if (newlyLocked.length > 0) {
+          logStudentAudit('STUDENT_PROFILE_LOCKED_FIELDS', `Student ${sid} locked critical fields: ${newlyLocked.join(', ').slice(0, 180)}`, 'SUCCESS');
+        } else {
+          logStudentAudit('STUDENT_PROFILE_UPDATE', `Student ${sid} updated personal profile`, 'SUCCESS');
+        }
+        showToast(t('profSaveSuccess'));
+      } catch (err) {
+        showToast(`${t('profSaveFail')} ${err.message || err}`);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+
+    if (newlyLocked.length > 0) {
+      showStudentDialog({
+        mode: 'confirm',
+        tone: 'info',
+        title: t('profReviewTitle'),
+        message: newlyLocked.join('\n') + '\n\n' + t('profReviewWarn'),
+        confirmText: t('profReviewConfirmBtn'),
+        cancelText: t('profReviewBackBtn'),
+        onConfirm: () => { executeSaveProfile(); }
+      });
+      return;
+    }
+    await executeSaveProfile();
   }
 
   function updateNotifBadge() {
