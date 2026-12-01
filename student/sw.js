@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oca-student-487';
+const CACHE_NAME = 'oca-student-488';
 const ASSETS_TO_CACHE = [
   './',
   './manifest.json',
@@ -101,7 +101,7 @@ const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charse
             }
             return res;
           })
-          .catch(() => cached);
+          .catch(() => cached || new Response('', { status: 408 }));
         return cached || networkFetch;
       })
     );
@@ -135,9 +135,11 @@ self.addEventListener('push', (event) => {
   try {
     if (event.data) {
       const parsed = event.data.json();
-      if (parsed && parsed.title) payload = Object.assign(payload, parsed);
+      if (parsed && typeof parsed === 'object') payload = Object.assign(payload, parsed);
     }
-  } catch (_) {}
+  } catch (_) {
+    try { if (event.data) payload.body = event.data.text(); } catch (__) {}
+  }
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
