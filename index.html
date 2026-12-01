@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v493"></script>
-<script src="js/oca-student-notify.js?v=v493"></script>
+<script src="js/oca-hover-popover.js?v=v494"></script>
+<script src="js/oca-student-notify.js?v=v494"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v493"></script>
-  <script src="js/oca-offline-queue.js?v=v493"></script>
-  <script src="js/oca-rls-guard.js?v=v493"></script>
-  <script src="js/oca-backup-ops.js?v=v493"></script>
-  <script src="js/oca-i18n-inner.js?v=v493"></script>
+  <script src="js/oca-watchdog.js?v=v494"></script>
+  <script src="js/oca-offline-queue.js?v=v494"></script>
+  <script src="js/oca-rls-guard.js?v=v494"></script>
+  <script src="js/oca-backup-ops.js?v=v494"></script>
+  <script src="js/oca-i18n-inner.js?v=v494"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v493">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v494">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4813,7 +4813,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v493">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v494">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10899,7 +10899,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v493';
+      var LATEST_VERSION = 'v494';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -26816,6 +26816,7 @@ body.printing-report #printReportContainer {
                   refresh_token: bridgeData.refresh_token
                 });
               }
+              window._ocaLastBridgeLogin = { input: u, username: String(parsedUser.username || '').trim().toLowerCase(), at: Date.now() };
               let userPerms = resolveUserPerms(parsedUser);
               const authedStaff = {
                 username: parsedUser.username,
@@ -65382,7 +65383,10 @@ if (action === 'getDashboardStats') {
         const curSess = await _supabase.auth.getSession();
         const sessUser = curSess && curSess.data && curSess.data.session && curSess.data.session.user;
         const metaU = String((sessUser && sessUser.app_metadata && sessUser.app_metadata.oca_username) || '').trim().toLowerCase();
-        if (curSess && curSess.data && curSess.data.session && curSess.data.session.access_token && metaU && metaU === String(username).trim().toLowerCase()) {
+        const cleanU = String(username).trim().toLowerCase();
+        const lastBridge = (typeof window !== 'undefined' && window._ocaLastBridgeLogin) ? window._ocaLastBridgeLogin : null;
+        const matchedEmailBridge = Boolean(lastBridge && lastBridge.input === cleanU && metaU === lastBridge.username && (Date.now() - lastBridge.at) < 15000);
+        if (curSess && curSess.data && curSess.data.session && curSess.data.session.access_token && metaU && (metaU === cleanU || matchedEmailBridge)) {
           return true;
         }
       } catch (_) {}
@@ -88377,7 +88381,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v493';
+      const swPath = basePath + 'sw.js?v=v494';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88537,7 +88541,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v493):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v494):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
