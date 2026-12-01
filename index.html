@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v469"></script>
-<script src="js/oca-student-notify.js?v=v469"></script>
+<script src="js/oca-hover-popover.js?v=v470"></script>
+<script src="js/oca-student-notify.js?v=v470"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v469"></script>
-  <script src="js/oca-offline-queue.js?v=v469"></script>
-  <script src="js/oca-rls-guard.js?v=v469"></script>
-  <script src="js/oca-backup-ops.js?v=v469"></script>
-  <script src="js/oca-i18n-inner.js?v=v469"></script>
+  <script src="js/oca-watchdog.js?v=v470"></script>
+  <script src="js/oca-offline-queue.js?v=v470"></script>
+  <script src="js/oca-rls-guard.js?v=v470"></script>
+  <script src="js/oca-backup-ops.js?v=v470"></script>
+  <script src="js/oca-i18n-inner.js?v=v470"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v469">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v470">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4818,7 +4818,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v469">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v470">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10903,7 +10903,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v469';
+      var LATEST_VERSION = 'v470';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -29700,11 +29700,12 @@ if (action === 'getDashboardStats') {
             if (exactHit.length > 0) {
               stList = exactHit;
             } else {
+              const nameQ = (typeof splitStudentPrefixAndName === 'function') ? (splitStudentPrefixAndName('', safeQ).fullName || safeQ) : safeQ;
               let qBuilder = _supabase.from('students').select('*');
               if (cleanAlpha && /^[0-9A-Za-z]{4,20}$/.test(cleanAlpha)) {
-                qBuilder = qBuilder.or(`full_name.ilike.%${safeQ}%,citizen_id.ilike.%${cleanAlpha}%,smart_card_uid.ilike.%${cleanAlpha}%`);
+                qBuilder = qBuilder.or(`full_name.ilike.%${nameQ}%,citizen_id.ilike.%${cleanAlpha}%,smart_card_uid.ilike.%${cleanAlpha}%,phone_number.ilike.%${cleanAlpha}%,emergency_phone.ilike.%${cleanAlpha}%`);
               } else {
-                qBuilder = qBuilder.ilike('full_name', `%${safeQ}%`);
+                qBuilder = qBuilder.ilike('full_name', `%${nameQ}%`);
               }
               const { data: dName, error: errName } = await qBuilder
                 .order('student_id', { ascending: false })
@@ -30511,7 +30512,7 @@ if (action === 'getDashboardStats') {
                   studentDropped: true,
                   studentStatus: stRow?.status || (isDeletedSt ? 'DELETED' : 'DROPPED'),
                   itemTitle: rcpt.item_name || 'ตำราเรียน',
-                  buyerName: rcpt.buyer_name || stRow?.full_name || '',
+                  buyerName: rcpt.buyer_name || formatStudentNameWithPrefix(stRow?.prefix, stRow?.full_name) || '',
                   buyerId: rcpt.student_id,
                   receiptNo: rcpt.receipt_no,
                   message: isDeletedSt
@@ -31662,7 +31663,7 @@ if (action === 'getDashboardStats') {
           if (!sId) return { success: false, message: 'กรุณาระบุรหัสนักศึกษา' };
           const { data: st } = await _supabase.from('students').select('*').eq('student_id', sId).limit(1);
           const studentRecord = (st && st.length > 0) ? st[0] : null;
-          const studentName = studentRecord ? (studentRecord.full_name || '') : '';
+          const studentName = studentRecord ? formatStudentNameWithPrefix(studentRecord.prefix, studentRecord.full_name || '') : '';
           const studentCitizen = studentRecord ? (studentRecord.citizen_id || '') : '';
           // Alternate term formats (e.g. 6940001 <-> 69040001)
           let altSid = '';
@@ -48616,9 +48617,10 @@ if (action === 'getDashboardStats') {
         if (typeof _supabase !== 'undefined' && _supabase && safeQ) {
           try {
             const isSafeInt4Student = /^\d{1,9}$/.test(safeQ) && Number(safeQ) <= 2147483647;
-            const studentOrFilter = isSafeInt4Student ? `student_id.eq.${safeQ},full_name.ilike.%${safeQ}%` : `full_name.ilike.%${safeQ}%`;
+            const nameQTransfer = (typeof splitStudentPrefixAndName === 'function') ? (splitStudentPrefixAndName('', safeQ).fullName || safeQ) : safeQ;
+            const studentOrFilter = isSafeInt4Student ? `student_id.eq.${safeQ},full_name.ilike.%${nameQTransfer}%` : `full_name.ilike.%${nameQTransfer}%`;
             const { data } = await _supabase.from('students')
-              .select('student_id, full_name, current_course, current_schedule')
+              .select('student_id, prefix, full_name, current_course, current_schedule')
               .or(studentOrFilter)
               .limit(1);
             if (data && data.length > 0) existingStudent = data[0];
@@ -48627,7 +48629,8 @@ if (action === 'getDashboardStats') {
         if (boxNotice) {
           boxNotice.style.display = 'block';
           if (existingStudent) {
-            boxNotice.innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="font-size:26px; color:#F59E0B; margin-bottom:6px; display:block;"></i>พบข้อมูลนักศึกษา <strong>${escapeHtml(existingStudent.student_id)} - ${escapeHtml(existingStudent.full_name)}</strong> ในระบบ แต่ไม่มีประวัติการลงทะเบียนในเทอมปัจจุบัน (${curYearBE}/${curTermStr})`;
+            const dispExName = formatStudentNameWithPrefix(existingStudent.prefix, existingStudent.full_name);
+            boxNotice.innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="font-size:26px; color:#F59E0B; margin-bottom:6px; display:block;"></i>พบข้อมูลนักศึกษา <strong>${escapeHtml(existingStudent.student_id)} - ${escapeHtml(dispExName)}</strong> ในระบบ แต่ไม่มีประวัติการลงทะเบียนในเทอมปัจจุบัน (${curYearBE}/${curTermStr})`;
           } else {
             boxNotice.innerHTML = `<i class="fa-solid fa-circle-xmark" style="font-size:26px; color:#EF4444; margin-bottom:6px; display:block;"></i>ไม่พบข้อมูลนักศึกษารหัสหรือชื่อ "${escapeHtml(q)}" ในระบบเทอมปัจจุบัน (${curYearBE}/${curTermStr})`;
           }
@@ -87940,7 +87943,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v469';
+      const swPath = basePath + 'sw.js?v=v470';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88070,7 +88073,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v469):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v470):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
