@@ -123,6 +123,7 @@
   let _customFees = [];
   let _courseDiscounts = {};
   let _courseLatePenalties = {};
+  let _customLatePenaltyRules = [];
   let _courseAudiences = {};
   let _enrollWindow = null;
   let _lockedCategories = new Set();
@@ -2613,14 +2614,40 @@
       return detectCategory(c) === 'KIDS';
     };
     const hasKids = items.some(isCourseKids);
-    const customCourseLate = items.reduce((acc, c) => {
-      const lp = _courseLatePenalties['course_late_penalty_' + c.id] || _courseLatePenalties['course_late_penalty_' + c.code];
-      return acc + (lp && isFeeRuleActive(lp) ? Number(lp.amount) : 0);
-    }, 0);
-    const lateRule = (hasKids && Object.prototype.hasOwnProperty.call(_feeRules, 'lateRegPenaltyKids'))
+    const lateRuleKids = Object.prototype.hasOwnProperty.call(_feeRules, 'lateRegPenaltyKids')
       ? _feeRules.lateRegPenaltyKids
       : _feeRules.lateRegPenalty;
-    const latePenalty = !isNonTuitionOnly ? (customCourseLate > 0 ? customCourseLate : (isFeeRuleActive(lateRule) ? Number(lateRule.amount) : 0)) : 0;
+    const lateRuleAdult = _feeRules.lateRegPenalty;
+    let baseKidsLate = isFeeRuleActive(lateRuleKids) ? Number(lateRuleKids.amount) : 0;
+    let baseAdultLate = isFeeRuleActive(lateRuleAdult) ? Number(lateRuleAdult.amount) : 0;
+    if (Array.isArray(_customLatePenaltyRules) && _customLatePenaltyRules.length > 0) {
+      for (const cr of _customLatePenaltyRules) {
+        if (!cr || String(cr.mode || 'always').toLowerCase() === 'disabled') continue;
+        const parts = String(cr.name || '').split('|');
+        const kAmt = Math.max(0, Number(parts[1] || 0));
+        const aAmt = Math.max(0, Number(parts[2] ?? cr.amount ?? 0));
+        const activeKids = kAmt > 0 && isFeeRuleActive({ mode: cr.mode, start_date: cr.start_date, end_date: cr.end_date, amount: kAmt });
+        const activeAdult = aAmt > 0 && isFeeRuleActive({ mode: cr.mode, start_date: cr.start_date, end_date: cr.end_date, amount: aAmt });
+        if (activeKids || activeAdult) {
+          if (activeKids) baseKidsLate = kAmt;
+          if (activeAdult) baseAdultLate = aAmt;
+          break;
+        }
+      }
+    }
+    const tuitionItems = items.filter(c => {
+      const cat = detectCategory(c);
+      return cat !== 'BOOKS' && cat !== 'EXAM';
+    });
+    const latePenalty = !isNonTuitionOnly ? tuitionItems.reduce((acc, c) => {
+      const lp = _courseLatePenalties['course_late_penalty_' + c.id] || _courseLatePenalties['course_late_penalty_' + c.code];
+      const lpMode = String((lp && lp.name) || '').trim().toLowerCase();
+      if (lpMode === 'none') return acc;
+      if (lp && Number(lp.amount || 0) > 0 && isFeeRuleActive(lp)) return acc + Number(lp.amount);
+      if (lpMode === 'kids') return acc + baseKidsLate;
+      if (lpMode === 'adult') return acc + baseAdultLate;
+      return acc + (isCourseKids(c) ? baseKidsLate : baseAdultLate);
+    }, 0) : 0;
     const shipping = (!isExamOnly && isStudentShippingDelivery(deliveryMethod))
       ? (_feeRules.shippingFee ? (isFeeRuleActive(_feeRules.shippingFee) ? Number(_feeRules.shippingFee.amount) : 0) : _shippingFee)
       : 0;
@@ -2688,7 +2715,8 @@
       'key.like.exam_%',
       'key.like.tb:%',
       'key.like.custom_fee_%',
-      'key.like.course_late_penalty_%'
+      'key.like.course_late_penalty_%',
+      'key.like.late_penalty_rule_%'
     ].join(',');
     const res = await _sb.from('fee_settings').select('key,name,amount,mode,start_date,end_date').or(orExpr);
     if (!res.error && Array.isArray(res.data)) {
@@ -2754,6 +2782,14 @@
     const raw = String(schedStr || '').trim();
     const m = raw.match(/SCH-\d+/i);
     if (m && map[m[0].toUpperCase()]) return map[m[0].toUpperCase()];
+    const rawUpper = raw.toUpperCase();
+    if (rawUpper && map[rawUpper]) return map[rawUpper];
+    if (rawUpper) {
+      for (const [k, v] of Object.entries(map)) {
+        const kUp = String(k || '').trim().toUpperCase();
+        if (kUp && (rawUpper === kUp || rawUpper.includes(kUp))) return v;
+      }
+    }
     if (Array.isArray(_schedules) && _schedules.length > 0 && raw) {
       const idx = _schedules.findIndex((s) => {
         const nm = String((s && s.name) || '').trim();
@@ -2796,7 +2832,8 @@
     const resTextbooks = { data: allCfgRows.filter(r => String(r.key || '').startsWith('tb:')), error: resBatchCfg.error };
     const resCustomFees = { data: allCfgRows.filter(r => String(r.key || '').startsWith('custom_fee_')), error: resBatchCfg.error };
     const resLatePen = { data: allCfgRows.filter(r => String(r.key || '').startsWith('course_late_penalty_')), error: resBatchCfg.error };
-    const resFees = { data: allCfgRows.filter(r => !String(r.key || '').startsWith('kiosk_cat_lock:') && !String(r.key || '').startsWith('course_disc_') && !String(r.key || '').startsWith('course_audience_') && !String(r.key || '').startsWith('exam_') && !String(r.key || '').startsWith('tb:') && !String(r.key || '').startsWith('custom_fee_') && !String(r.key || '').startsWith('course_late_penalty_')), error: resBatchCfg.error };
+    const resCustomLateRules = { data: allCfgRows.filter(r => String(r.key || '').startsWith('late_penalty_rule_')), error: resBatchCfg.error };
+    const resFees = { data: allCfgRows.filter(r => !String(r.key || '').startsWith('kiosk_cat_lock:') && !String(r.key || '').startsWith('course_disc_') && !String(r.key || '').startsWith('course_audience_') && !String(r.key || '').startsWith('exam_') && !String(r.key || '').startsWith('tb:') && !String(r.key || '').startsWith('custom_fee_') && !String(r.key || '').startsWith('course_late_penalty_') && !String(r.key || '').startsWith('late_penalty_rule_')), error: resBatchCfg.error };
 
     if (!resSt.error && !resSt.data) {
       logout();
@@ -2827,6 +2864,7 @@
     _enrollWindow = _feeRules.online_enroll_schedule || null;
     _courseDiscounts = {};
     _courseLatePenalties = {};
+    _customLatePenaltyRules = Array.isArray(resCustomLateRules.data) ? resCustomLateRules.data : [];
     if (Array.isArray(resCourseDisc.data)) {
       resCourseDisc.data.forEach((r) => { if (r && r.key) _courseDiscounts[r.key] = r; });
     }
@@ -3238,25 +3276,31 @@
 
   function isEnrollmentWindowOpen() {
     if (!_enrollWindow) return true;
-    const mode = String(_enrollWindow.mode || '').toUpperCase();
-    if (mode === 'OFF' || mode === 'CLOSED' || mode === 'DISABLED') return false;
+    const rawMode = String(_enrollWindow.mode || '').trim().toUpperCase();
+    const modeParts = rawMode.split('|');
+    const mode = modeParts[0] || '';
+    const sTime = (modeParts[1] || '00:00').trim();
+    const eTime = (modeParts[2] || '23:59').trim();
+    if (mode === 'OFF' || mode === 'CLOSED' || mode === 'DISABLED' || mode === 'FORCE_CLOSED') return false;
     if (mode === 'RANGE' || mode === 'DATE_RANGE' || mode === 'DATERANGE' || mode === 'PERIOD' || mode === 'SCHEDULED') {
       const nowMs = Date.now();
       const todayBkk = getBangkokTodayIso();
       const sRaw = _enrollWindow.start_date ? String(_enrollWindow.start_date).trim() : '';
       const eRaw = _enrollWindow.end_date ? String(_enrollWindow.end_date).trim() : '';
       if (sRaw) {
-        if (sRaw.includes('T') || sRaw.includes(' ')) {
-          const sMs = Date.parse(sRaw);
-          if (!isNaN(sMs) && nowMs < sMs) return false;
+        const sIso = (sRaw.includes('T') || sRaw.includes(' ')) ? sRaw : `${sRaw}T${sTime}:00+07:00`;
+        const sMs = Date.parse(sIso);
+        if (!isNaN(sMs)) {
+          if (nowMs < sMs) return false;
         } else if (todayBkk < sRaw) {
           return false;
         }
       }
       if (eRaw) {
-        if (eRaw.includes('T') || eRaw.includes(' ')) {
-          const eMs = Date.parse(eRaw);
-          if (!isNaN(eMs) && nowMs > eMs) return false;
+        const eIso = (eRaw.includes('T') || eRaw.includes(' ')) ? eRaw : `${eRaw}T${eTime}:59+07:00`;
+        const eMs = Date.parse(eIso);
+        if (!isNaN(eMs)) {
+          if (nowMs > eMs) return false;
         } else if (todayBkk > eRaw) {
           return false;
         }
@@ -3988,7 +4032,7 @@
     if (_realtimeSyncTimer) clearTimeout(_realtimeSyncTimer);
     _realtimeSyncTimer = setTimeout(async () => {
       if (!_student) return;
-      await loadStudentAppData();
+      await loadStudentAppData(true);
       if (!document.getElementById('modalStudentCheckout')?.classList.contains('st-hidden')) {
         recalcCheckout();
       }
@@ -4831,6 +4875,7 @@
     _feeRules = {};
     _courseDiscounts = {};
     _courseLatePenalties = {};
+    _customLatePenaltyRules = Array.isArray(resCustomLateRules.data) ? resCustomLateRules.data : [];
     _customFees = [];
     _courseAudiences = {};
     _enrollWindow = null;
