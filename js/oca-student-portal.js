@@ -42,6 +42,18 @@
       if (!raw) return false;
       const parsed = JSON.parse(raw);
       if (parsed && parsed.access_token && parsed.refresh_token) {
+        const expMs = Number(parsed.expires_at || 0) * 1000;
+        if (expMs > 0 && Date.now() >= (expMs - 5 * 60 * 1000) && typeof _sb.auth.refreshSession === 'function') {
+          const { data: refData, error: refErr } = await _sb.auth.refreshSession({ refresh_token: parsed.refresh_token });
+          if (!refErr && refData && refData.session && refData.session.access_token) {
+            sessionStorage.setItem(STUDENT_AUTH_KEY, JSON.stringify({
+              access_token: refData.session.access_token,
+              refresh_token: refData.session.refresh_token || parsed.refresh_token,
+              expires_at: refData.session.expires_at || 0
+            }));
+            return true;
+          }
+        }
         const { error } = await _sb.auth.setSession({
           access_token: parsed.access_token,
           refresh_token: parsed.refresh_token
@@ -83,6 +95,19 @@
   const _sb = (global.supabase && typeof global.supabase.createClient === 'function')
     ? global.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
     : null;
+  if (_sb && _sb.auth && typeof _sb.auth.onAuthStateChange === 'function') {
+    _sb.auth.onAuthStateChange((_event, session) => {
+      try {
+        if (session && session.access_token) {
+          sessionStorage.setItem(STUDENT_AUTH_KEY, JSON.stringify({
+            access_token: session.access_token,
+            refresh_token: session.refresh_token || '',
+            expires_at: session.expires_at || 0
+          }));
+        }
+      } catch (_) {}
+    });
+  }
   global._supabase = _sb;
 
   let _currentLang = localStorage.getItem(LANG_KEY) || 'th';
@@ -1916,9 +1941,9 @@
           body: JSON.stringify({ student_id: sid, secret }),
           ...(ctrl ? { signal: ctrl.signal } : {})
         }).finally(() => { if (timer) clearTimeout(timer); });
-        if (bridgeRes && bridgeRes.ok) {
+        if (bridgeRes) {
           const bridgeJson = await bridgeRes.json().catch(() => null);
-          if (bridgeJson && bridgeJson.success && bridgeJson.access_token && bridgeJson.student) {
+          if (bridgeRes.ok && bridgeJson && bridgeJson.success && bridgeJson.access_token && bridgeJson.student) {
             try {
               sessionStorage.setItem(STUDENT_AUTH_KEY, JSON.stringify({
                 access_token: bridgeJson.access_token,
@@ -1934,9 +1959,27 @@
             }
             studentRow = bridgeJson.student;
             needsSetup = Boolean(bridgeJson.needs_dob_setup);
+          } else if (!bridgeRes.ok) {
+            const msg = String((bridgeJson && (bridgeJson.message || bridgeJson.error)) || '').toLowerCase();
+            if (bridgeRes.status === 403 || /suspend|inactive|deleted/.test(msg)) {
+              throw new Error(t('errAccountSuspended'));
+            }
+            if (/legacy default|default pin/.test(msg)) {
+              throw new Error(t('errLegacyDefault'));
+            }
+            if (/birth|dob|invalid credentials|password/.test(msg)) {
+              throw new Error(t('errDobMismatch'));
+            }
+            if (/not found/.test(msg)) {
+              throw new Error(t('errSidNotFound'));
+            }
           }
         }
-      } catch (_) {}
+      } catch (bridgeErr) {
+        if (bridgeErr && (bridgeErr.message === t('errAccountSuspended') || bridgeErr.message === t('errLegacyDefault') || bridgeErr.message === t('errDobMismatch') || bridgeErr.message === t('errSidNotFound'))) {
+          throw bridgeErr;
+        }
+      }
 
       if (!studentRow) {
         const { data: rpcData, error: rpcErr } = await _sb.rpc('student_portal_login', { p_student_id: sid, p_secret: secret });
@@ -1944,24 +1987,10 @@
           studentRow = rpcData.student;
           needsSetup = Boolean(rpcData.needs_dob_setup);
         } else {
-          const { data: rows, error: qErr } = await _sb.from('students').select('*').eq('student_id', sid).limit(1);
-          if (qErr) throw qErr;
-          const st = Array.isArray(rows) ? rows[0] : null;
-          if (!st) throw new Error(t('errSidNotFound'));
-          const stStatus = String(st.status || 'ACTIVE').toUpperCase();
-          if (stStatus === 'SUSPENDED' || stStatus === 'DELETED' || stStatus === 'INACTIVE') {
-            throw new Error(t('errAccountSuspended'));
-          }
-          const dbDob = normalizeDobIso(st.birth_date || '');
-          const inDob = normalizeDobIso(secret);
-          if (dbDob) {
-            if (!inDob || inDob !== dbDob) throw new Error(t('errDobMismatch'));
-          } else if (secret !== '123456') {
-            throw new Error(t('errLegacyDefault'));
-          } else {
-            needsSetup = true;
-          }
-          studentRow = st;
+          const rpcMsg = String((rpcData && (rpcData.error || rpcData.message)) || (rpcErr && rpcErr.message) || '').toLowerCase();
+          if (/suspend|inactive|deleted/.test(rpcMsg)) throw new Error(t('errAccountSuspended'));
+          if (/birth|dob/.test(rpcMsg)) throw new Error(t('errDobMismatch'));
+          throw new Error(t('errSidNotFound'));
         }
       }
 
@@ -2745,6 +2774,7 @@
 
   async function loadStudentAppData(forceRefresh = false) {
     if (!_sb || !_student) return;
+    await hydrateStudentJwtSession().catch(() => {});
     const sid = String(_student.student_id || '').trim();
     const cachedCourses = !forceRefresh ? readLsSwr('courses_v1', LS_SWR_TTL_MS) : null;
     const cachedScheds = !forceRefresh ? readLsSwr('schedules_v1', LS_SWR_TTL_MS) : null;
@@ -2756,7 +2786,7 @@
       Array.isArray(cachedScheds)
         ? Promise.resolve({ data: cachedScheds, error: null })
         : _sb.from('schedules').select('id,name,day_time,is_active').eq('is_active', true).order('id', { ascending: true }).then((r) => { if (!r.error && Array.isArray(r.data)) writeLsSwr('schedules_v1', r.data); return r; }),
-      _sb.from('receipts').select('*').eq('student_id', sid).order('created_at', { ascending: false }),
+      _sb.from('receipts').select('id,receipt_no,student_id,buyer_name,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,card_fee,other_reg_fee,discount_normal,discount_other,grand_total,payment_method,payment_ref,claim_status,edit_notes,created_at').eq('student_id', sid).order('created_at', { ascending: false }).limit(100),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').like('key', 'pending_slip%:' + sid),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').eq('key', 'student_notif:' + sid).maybeSingle(),
       fetchBatchedConfigFeeSettings(forceRefresh),
@@ -2928,9 +2958,7 @@
     const bankEl = document.getElementById('lblCheckoutBankAccount');
     if (bankEl) bankEl.textContent = _bankAccountInfo;
     const shipRow = _feeRules.shippingFee || _feeRules.shipping_fee || _feeRules.textbook_shipping;
-    if (shipRow && isFeeRuleActive(shipRow)) {
-      _shippingFee = Number(shipRow.amount);
-    }
+    _shippingFee = (shipRow && isFeeRuleActive(shipRow)) ? Number(shipRow.amount) : 0;
 
     const activeTerm = await resolveActiveYearTerm();
     _activeYearTerm = { yearBE: Number(activeTerm && activeTerm.yearBE) || 0, term: Number(activeTerm && activeTerm.term) || 0 };
@@ -3432,17 +3460,20 @@
         q: 1,
         p: Math.max(0, Number(bk.price) || 0)
       }));
-      const examItemsList = items.filter(c => detectCategory(c) === 'EXAM').map(ex => ({
-        i: ex.id || ex.code || '',
-        lv: ex.name || ex.code || '',
-        fm: ex.format || 'Paper',
-        q: 1,
-        p: Math.max(0, Number(ex.price) || 0),
-        ed: ex.examDate || '',
-        tm: ex.time || '',
-        rm: ex.room || '',
-        ac: ex.admitCardDate || ''
-      }));
+      const examItemsList = items.filter(c => detectCategory(c) === 'EXAM').map(ex => {
+        const em = (ex && ex._examMeta && typeof ex._examMeta === 'object') ? ex._examMeta : {};
+        return {
+          i: ex.id || ex.code || '',
+          lv: ex.name || ex.code || '',
+          fm: ex.format || em.format || 'Paper',
+          q: 1,
+          p: Math.max(0, Number(ex.price) || 0),
+          ed: em.examDate || ex.examDate || '',
+          tm: em.time || ex.time || '',
+          rm: em.room || ex.room || '',
+          ac: em.admitCardDate || ex.admitCardDate || ''
+        };
+      });
       const extraMeta = {
         fn: formatStudentDisplayName(_student),
         ph: String(_student.phone_number || '').trim(),
@@ -3882,10 +3913,6 @@
           company_address: companyAddress
         });
 
-        const { error: rpcErr } = await _sb.rpc('student_portal_update_profile', {
-          p_student_id: sid, p_birth_date: dobIso, p_phone: phone, p_line_id: lineId, p_email: email, p_address: address,
-          p_emergency_name: emergName, p_emergency_phone: emergPhone, p_emergency_relation: emergRel
-        });
         const extendedFields = {
           prefix,
           ...(fullName && fullName !== _student.full_name ? { full_name: fullName } : {}),
@@ -3906,13 +3933,15 @@
           updated_at: new Date().toISOString()
         };
         const { data: updRows, error: updErr } = await _sb.from('students').update(extendedFields).eq('student_id', sid).select('*');
-        if (updErr && rpcErr) throw updErr;
-        if (updErr || !Array.isArray(updRows) || updRows.length === 0) {
-          if (updErr) console.warn('[saveProfile extended]', updErr.message || updErr);
-          if (rpcErr) throw (updErr || rpcErr);
-          Object.assign(_student, { birth_date: dobIso, phone_number: phone, line_id: lineId, email, address, emergency_name: emergName, emergency_phone: emergPhone, emergency_relation: emergRel });
-        } else {
+        if (!updErr && Array.isArray(updRows) && updRows.length > 0) {
           _student = updRows[0];
+        } else {
+          const { error: rpcErr } = await _sb.rpc('student_portal_update_profile', {
+            p_student_id: sid, p_birth_date: dobIso, p_phone: phone, p_line_id: lineId, p_email: email, p_address: address,
+            p_emergency_name: emergName, p_emergency_phone: emergPhone, p_emergency_relation: emergRel
+          });
+          if (rpcErr) throw (updErr || rpcErr);
+          Object.assign(_student, { prefix, birth_date: dobIso, phone_number: phone, line_id: lineId, email, address, emergency_name: emergName, emergency_phone: emergPhone, emergency_relation: emergRel, notes });
         }
         _needsDobSetup = false;
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: false }));
@@ -4591,8 +4620,13 @@
     }
     ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
     stopCamera();
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
-    if (blob) await processPortraitInput(blob, m);
+    try {
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+      if (blob) await processPortraitInput(blob, m);
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
 
   async function onRegPhotoSelected(input) {
@@ -4733,7 +4767,9 @@
       if (resBox) {
         resBox.innerHTML = rows.slice(0, 5).map(r => {
           const dispName = usedMaskedRpc ? String(r.masked_name || '***') : maskDisplayName(formatStudentDisplayName(r));
-          const subLine = usedMaskedRpc ? `Status: ${String(r.status || 'ACTIVE')}` : maskPhone(r.phone_number);
+          const yLabel = _currentLang === 'en' ? 'Year' : (_currentLang === 'zh' ? '学年' : 'ปี');
+          const tLabel = _currentLang === 'en' ? 'Term' : (_currentLang === 'zh' ? '学期' : 'เทอม');
+          const subLine = usedMaskedRpc ? ((r.year_be || r.term) ? `${yLabel} ${r.year_be || '-'} · ${tLabel} ${r.term || '-'}` : `${tLabel} -`) : maskPhone(r.phone_number);
           return `
           <div class="st-receipt-item" style="padding:10px 12px;">
             <div>
@@ -5399,8 +5435,8 @@
       initIdleMonitor();
       setLang(_currentLang);
       loadNoticeBoard();
-      if (_sb && global.OcaNoticeBoard && typeof global.OcaNoticeBoard.subscribeNotices === 'function') {
-        global.OcaNoticeBoard.subscribeNotices(_sb, async () => {
+      if (_sb && global.OcaNoticeBoard && typeof global.OcaNoticeBoard.subscribeStudentNotices === 'function') {
+        global.OcaNoticeBoard.subscribeStudentNotices(_sb, async () => {
           await loadNoticeBoard();
           if (_student) showToast(t('noticeBoardTitle'));
         });
