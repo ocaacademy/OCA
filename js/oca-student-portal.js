@@ -4734,15 +4734,19 @@
     try {
       let rows = [];
       let usedMaskedRpc = false;
-      try {
-        const bRes = await callStudentAuthBridge({ action: 'lookup_sid', query: safeRaw }, 6000);
-        if (bRes && bRes.ok && bRes.data && bRes.data.success && Array.isArray(bRes.data.matches)) {
-          usedMaskedRpc = true;
-          rows = bRes.data.matches;
-        }
-      } catch (_) {}
+      const bRes = await callStudentAuthBridge({ action: 'lookup_sid', query: safeRaw }, 6000);
+      if (bRes && bRes.status === 429) {
+        showToast(t('errRateLimited') || 'คุณทำรายการถี่เกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง', 'warning');
+        return;
+      }
+      if (bRes && bRes.ok && bRes.data && bRes.data.success && Array.isArray(bRes.data.matches)) {
+        usedMaskedRpc = true;
+        rows = bRes.data.matches;
+      } else if (!window._ocaAllowLegacyLookupFallback) {
+        throw new Error((bRes && bRes.data && bRes.data.message) || 'Lookup service unavailable');
+      }
 
-      if (!usedMaskedRpc) {
+      if (!usedMaskedRpc && window._ocaAllowLegacyLookupFallback) {
         const rpcRes = await _sb.rpc('student_lookup_masked', { p_query: nameQuery });
         const rpcCode = String((rpcRes && rpcRes.error && rpcRes.error.code) || '');
         const rpcMsg = String((rpcRes && rpcRes.error && rpcRes.error.message) || '');
@@ -4754,7 +4758,7 @@
         }
       }
 
-      if (!usedMaskedRpc) {
+      if (!usedMaskedRpc && window._ocaAllowLegacyLookupFallback) {
         let query = _sb
           .from('students')
           .select('student_id, prefix, full_name, phone_number, emergency_phone, status')
@@ -4765,21 +4769,9 @@
         } else {
           query = query.ilike('full_name', `%${nameQuery}%`);
         }
-
         const { data, error } = await query;
         if (error) throw error;
-        const qLow = nameQuery.toLowerCase();
-        const normLow = norm.toLowerCase();
-        rows = (Array.isArray(data) ? data : []).filter((r) => {
-          const sidClean = String(r.student_id || '').trim().toLowerCase();
-          const phoneClean = String(r.phone_number || '').replace(/[\s-]/g, '').toLowerCase();
-          const emergClean = String(r.emergency_phone || '').replace(/[\s-]/g, '').toLowerCase();
-          const nameLow = String(r.full_name || '').toLowerCase();
-          if (isDigits) {
-            return sidClean === normLow || phoneClean === normLow || emergClean === normLow;
-          }
-          return nameLow.includes(qLow);
-        });
+        rows = Array.isArray(data) ? data : [];
       }
 
       if (!rows.length) {
