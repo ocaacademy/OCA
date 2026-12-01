@@ -5331,14 +5331,15 @@
       if (saved && saved.student && saved.student.student_id) {
         _student = saved.student;
         _needsDobSetup = Boolean(saved.needsDobSetup);
-        await hydrateStudentJwtSession();
         const urlTab = new URLSearchParams(global.location.search || '').get('tab');
         const savedTab = sessionStorage.getItem(ACTIVE_TAB_KEY) || '';
         const tabParam = urlTab || savedTab || 'home';
-        enterApp(tabParam).catch((err) => {
-          console.error('[boot enterApp]', err);
-          try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
-          showOnlyView('viewStudentAuth');
+        hydrateStudentJwtSession().catch(() => {}).finally(() => {
+          enterApp(tabParam).catch((err) => {
+            console.error('[boot enterApp]', err);
+            try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+            showOnlyView('viewStudentAuth');
+          });
         });
       } else {
         const preView = sessionStorage.getItem(PREAUTH_VIEW_KEY);
