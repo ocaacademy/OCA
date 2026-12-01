@@ -2345,7 +2345,8 @@
     const issueEl = document.getElementById('lblCardIssueDate');
     if (issueEl) {
       const dt = _student.created_at ? new Date(_student.created_at) : new Date();
-      issueEl.textContent = dt.toLocaleDateString('th-TH', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const loc = _currentLang === 'en' ? 'en-GB' : (_currentLang === 'zh' ? 'zh-CN' : 'th-TH');
+      issueEl.textContent = dt.toLocaleDateString(loc, { day: '2-digit', month: '2-digit', year: 'numeric' });
     }
 
     initThaiAddressDropdowns('prof');
@@ -3332,7 +3333,6 @@
 
   function openCheckoutList(items) {
     if (!items || !items.length) return;
-    pushStudentHistoryGuard('modal:checkout');
     if (!isEnrollmentWindowOpen()) {
       showToast(t('errEnrollClosed'));
       return;
@@ -3352,6 +3352,7 @@
       showToast(`${t('errAlreadyEnrolledTerm')} (${dupCourse.code})`);
       return;
     }
+    pushStudentHistoryGuard('modal:checkout');
     _checkoutItems = items;
     _checkoutCourse = items[0];
     document.getElementById('lblCheckoutCourseTitle').textContent = items.length === 1
@@ -3422,6 +3423,20 @@
     const schedVal = (document.getElementById('selCheckoutSched')?.value || '').trim();
     const b = computeCheckoutBreakdown(items, deliv, schedVal);
     const box = document.getElementById('boxCheckoutFeeBreakdown');
+    const roundBox = document.getElementById('boxCheckoutRoundOpenDate');
+    if (roundBox) {
+      const isBookOnly = items.every((c) => detectCategory(c) === 'BOOKS');
+      const isExamOnly = items.every((c) => detectCategory(c) === 'EXAM');
+      const openDt = (!isBookOnly && !isExamOnly && schedVal) ? resolveRoundOpenDate(schedVal) : '';
+      if (openDt) {
+        const lbl = _currentLang === 'en' ? 'Class Start Date' : (_currentLang === 'zh' ? '开课日期' : 'วันเปิดเรียนรอบนี้');
+        roundBox.innerHTML = `<i class="fa-regular fa-calendar-check"></i> <span>${esc(lbl)}: <strong>${esc(openDt)}</strong></span>`;
+        roundBox.classList.remove('st-hidden');
+      } else {
+        roundBox.innerHTML = '';
+        roundBox.classList.add('st-hidden');
+      }
+    }
     if (box) {
       const codeLabel = items.map(c => c.code).join(', ');
       const isBookOnly = items.every((c) => detectCategory(c) === 'BOOKS');
@@ -3716,7 +3731,7 @@
             ${latestRc.receipt_no ? `<span style="background:#DCFCE7;color:#166534;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;">#${esc(latestRc.receipt_no)}</span>` : ''}
           </div>
           <div data-i18n-locked="true" style="font-size:16.5px;font-weight:800;">${esc(displayCourse)}</div>
-          <div data-i18n-locked="true" class="st-accent-text" style="font-size:13.5px;font-weight:700;"><i class="fa-regular fa-clock"></i> ${esc(displaySched)} • ${esc(displayMode)}${roomName ? ` • ห้อง ${esc(roomName)}` : ''}</div>
+          <div data-i18n-locked="true" class="st-accent-text" style="font-size:13.5px;font-weight:700;"><i class="fa-regular fa-clock"></i> ${esc(displaySched)} • ${esc(displayMode)}${roomName ? ` • ${esc(_currentLang === 'en' ? 'Room' : (_currentLang === 'zh' ? '教室' : 'ห้อง'))} ${esc(roomName)}` : ''}</div>
           ${lecturerName ? `<div class="st-muted-text" style="font-size:13px;"><i class="fa-solid fa-chalkboard-user"></i> <strong>${esc(t('lecturerLbl'))}:</strong> ${esc(lecturerName)}</div>` : ''}
           ${cardDates ? `<div class="st-muted-text" style="font-size:12.5px;"><i class="fa-solid fa-calendar-check"></i> <strong>${esc(t('termPeriodLbl'))}:</strong> ${esc(cardDates)}</div>` : ''}
         </div>
@@ -4062,8 +4077,8 @@
     if (existing && _activeStudentNotifSid === sid && (existing.state === 'joined' || existing.state === 'joining')) {
       return;
     }
-    if (existing && existing.state === 'joined' && typeof _sb.removeChannel === 'function') {
-      _sb.removeChannel(existing);
+    if (existing && typeof _sb.removeChannel === 'function') {
+      try { _sb.removeChannel(existing); } catch (_) {}
     }
     global._activeStudentNotifChannel = null;
     _activeStudentNotifSid = sid;
@@ -4155,6 +4170,7 @@
     if (!('Notification' in global)) { showToast(t('notifUnsupported')); return; }
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') { showToast(t('notifDenied')); return; }
+    let pushPersisted = false;
     if ('serviceWorker' in navigator) {
       try {
         const reg = await navigator.serviceWorker.ready;
@@ -4186,7 +4202,11 @@
               updated_at: nowIso
             }));
             const { error: subErr } = await _sb.from('fee_settings').upsert(upsertRows, { onConflict: 'key' });
-            if (subErr) console.warn('[push_sub]', subErr.message || subErr);
+            if (subErr) {
+              console.warn('[push_sub]', subErr.message || subErr);
+            } else {
+              pushPersisted = true;
+            }
             const { data: oldRows, error: oldErr } = await _sb.from('fee_settings').select('key').like('key', `student_push_sub:${sid}%`);
             if (!oldErr && Array.isArray(oldRows)) {
               const keep = new Set(upsertRows.map(r => r.key));
@@ -4202,7 +4222,12 @@
         console.warn('[enableNotifications]', pushEx && pushEx.message ? pushEx.message : pushEx);
       }
     }
-    showToast(t('notifEnabledToast'));
+    if (pushPersisted) {
+      showToast(t('notifEnabledToast'));
+    } else {
+      const warnMsg = _currentLang === 'en' ? 'Browser notifications enabled, but push server sync failed.' : (_currentLang === 'zh' ? '已开启浏览器通知，但推送同步失败' : 'เปิดแจ้งเตือนบนเบราว์เซอร์แล้ว แต่ซิงก์เซิร์ฟเวอร์ไม่สำเร็จ');
+      showToast(warnMsg);
+    }
   }
 
   function renderNotifModalList() {
@@ -4875,7 +4900,7 @@
     _feeRules = {};
     _courseDiscounts = {};
     _courseLatePenalties = {};
-    _customLatePenaltyRules = Array.isArray(resCustomLateRules.data) ? resCustomLateRules.data : [];
+    _customLatePenaltyRules = [];
     _customFees = [];
     _courseAudiences = {};
     _enrollWindow = null;
@@ -5342,7 +5367,7 @@
         }
         global._activeStudentNotifChannel = null;
         _activeStudentNotifSid = '';
-      } else if (Array.isArray(_pendingSlips) && _pendingSlips.length > 0) {
+      } else if (_student) {
         subscribeStudentNotifications(true);
       }
     });
@@ -5363,9 +5388,9 @@
     global.addEventListener('load', () => {
       syncStudentOfflineBar();
       const inStudentDir = /\/student(\/|$)/i.test(global.location.pathname || '');
-      const swPath = inStudentDir ? (global.location.pathname.endsWith('/') ? new URL('./sw.js', global.location.href).href : (global.location.origin + global.location.pathname + '/sw.js')) : './sw.js';
+      const swPath = inStudentDir ? new URL('./sw.js', global.location.href).href : './sw.js';
       const swOpts = inStudentDir
-        ? { scope: global.location.pathname.endsWith('/') ? new URL('./', global.location.href).href : (global.location.origin + global.location.pathname + '/'), updateViaCache: 'none' }
+        ? { scope: new URL('./', global.location.href).href, updateViaCache: 'none' }
         : { updateViaCache: 'none' };
       const hadStudentSwController = Boolean(navigator.serviceWorker.controller);
       let _studentSwRefreshing = false;
