@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v490"></script>
-<script src="js/oca-student-notify.js?v=v490"></script>
+<script src="js/oca-hover-popover.js?v=v491"></script>
+<script src="js/oca-student-notify.js?v=v491"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v490"></script>
-  <script src="js/oca-offline-queue.js?v=v490"></script>
-  <script src="js/oca-rls-guard.js?v=v490"></script>
-  <script src="js/oca-backup-ops.js?v=v490"></script>
-  <script src="js/oca-i18n-inner.js?v=v490"></script>
+  <script src="js/oca-watchdog.js?v=v491"></script>
+  <script src="js/oca-offline-queue.js?v=v491"></script>
+  <script src="js/oca-rls-guard.js?v=v491"></script>
+  <script src="js/oca-backup-ops.js?v=v491"></script>
+  <script src="js/oca-i18n-inner.js?v=v491"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v490">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v491">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4813,7 +4813,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v490">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v491">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10899,7 +10899,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v490';
+      var LATEST_VERSION = 'v491';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -28376,7 +28376,7 @@ if (action === 'getDashboardStats') {
           const yrPrefix = targetYearBE.slice(-2);
           const nextYrPrefix = String(Number(yrPrefix) + 1).padStart(2, '0');
           const minYrId = yrPrefix + '00000', maxYrId = nextYrPrefix + '00000';
-          const [resC, resSc, resFee, resStaff, resT1, resT2, resT3, resT4, resT5, resDelYear, resAllStudents, resAllReceipts] = await Promise.all([
+          const [resC, resSc, resFee, resStaff, resT1, resT2, resT3, resT4, resT5, resDelYear, resAllStudents, resAllReceipts, resExactCounts] = await Promise.all([
             _supabase.from('courses').select('id, is_active').eq('is_active', true).then(r => ({ ...r, data: Array.isArray(r.data) ? r.data.filter(c => c && c.is_active === true) : [] })),
             _supabase.from('schedules').select('id', { count: 'exact', head: true }),
             _supabase.from('fee_settings').select('key', { count: 'exact', head: true }),
@@ -28388,8 +28388,10 @@ if (action === 'getDashboardStats') {
             _supabase.from('students').select('student_id', { count: 'exact', head: true }).gte('student_id', yrPrefix + '50000').lt('student_id', yrPrefix + '60000'),
             _supabase.from('students').select('student_id').gte('student_id', minYrId).lt('student_id', maxYrId).in('status', ['DELETED', 'CANCELLED', 'PENDING_PAYMENT_VERIFICATION', 'SLIP_REJECTED']),
             _supabase.from('students').select('student_id', { count: 'estimated', head: true }),
-            _supabase.from('receipts').select('receipt_no', { count: 'estimated', head: true })
+            _supabase.from('receipts').select('receipt_no', { count: 'estimated', head: true }),
+            (sessionStorage.getItem('oca_staff_sb_auth') ? _supabase.rpc('get_oca_exact_table_counts') : Promise.resolve({ data: null, error: null }))
           ]);
+          const exactCounts = (!resExactCounts?.error && resExactCounts?.data && resExactCounts.data.success) ? resExactCounts.data : null;
           const delByTerm = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
           if (!resDelYear?.error && Array.isArray(resDelYear?.data)) {
             resDelYear.data.forEach(r => {
@@ -28420,12 +28422,16 @@ if (action === 'getDashboardStats') {
                 '5': Number(regEntry.terms && regEntry.terms['5'] || 0)
               };
           const totalYearStudents = (termCounts['1'] + termCounts['2'] + termCounts['3'] + termCounts['4'] + termCounts['5']) || Number(regEntry.total || 0) || 0;
-          const stCount = (!resAllStudents?.error && typeof resAllStudents?.count === 'number')
-            ? resAllStudents.count
-            : totalYearStudents;
-          const rcCount = (!resAllReceipts?.error && typeof resAllReceipts?.count === 'number')
-            ? resAllReceipts.count
-            : 0;
+          const stCount = (exactCounts && Number(exactCounts.students_all) > 0)
+            ? Math.max(totalYearStudents, Number(exactCounts.students_all))
+            : ((!resAllStudents?.error && typeof resAllStudents?.count === 'number')
+              ? Math.max(totalYearStudents, resAllStudents.count)
+              : totalYearStudents);
+          const rcCount = (exactCounts && Number(exactCounts.receipts_all) > 0)
+            ? Number(exactCounts.receipts_all)
+            : ((!resAllReceipts?.error && typeof resAllReceipts?.count === 'number')
+              ? resAllReceipts.count
+              : 0);
           // Build sorted yearlyDistribution for dashboard dropdown (2570 -> 2536)
           const yearlyDistribution = Object.keys(reg).sort((a, b) => parseInt(b, 10) - parseInt(a, 10)).map(y => ({
             year: y,
@@ -29634,14 +29640,17 @@ if (action === 'getDashboardStats') {
             .select('*')
             .order('created_at', { ascending: false })
             .limit(300);
-          let [rcRes, cntRes] = await Promise.all([
+          let [rcRes, cntRes, exactRcRes] = await Promise.all([
             rcQuery,
             _supabase.from('receipts')
               .select('receipt_no', { count: 'estimated', head: true })
-              .gte('year_be', 2568)
+              .gte('year_be', 2568),
+            (sessionStorage.getItem('oca_staff_sb_auth') ? _supabase.rpc('get_oca_exact_table_counts') : Promise.resolve({ data: null, error: null }))
           ]);
           let { data, error } = rcRes;
-          const exactTotalCount = (!cntRes.error && typeof cntRes.count === 'number') ? cntRes.count : null;
+          const exactTotalCount = (!exactRcRes?.error && exactRcRes?.data?.receipts_all)
+            ? Number(exactRcRes.data.receipts_all)
+            : ((!cntRes.error && typeof cntRes.count === 'number') ? cntRes.count : null);
           if (error || !data || data.length === 0) {
             // High-speed fallback: fetch latest records chronologically with strict limit of 100
             const fallback = await _supabase.from('receipts')
@@ -30210,7 +30219,10 @@ if (action === 'getDashboardStats') {
             stList = (qData || []).filter(s => !isStudentDeleted(s));
             totalCount = stList.length;
           } else if (reqYear === 'ALL') {
-            let totRes = await _supabase.from('students').select('student_id', { count: 'estimated', head: true });
+            let [totRes, exactAllRes] = await Promise.all([
+              _supabase.from('students').select('student_id', { count: 'estimated', head: true }),
+              (sessionStorage.getItem('oca_staff_sb_auth') ? _supabase.rpc('get_oca_exact_table_counts') : Promise.resolve({ data: null, error: null }))
+            ]);
             const delRes = await _supabase.from('students').select('student_id', { count: 'exact', head: true }).gte('student_id', '6800000').eq('status', 'DELETED');
             const { data: allData, error: allErr } = await _supabase.from('students')
               .select(REPORT_STUDENT_COLS)
@@ -30219,7 +30231,9 @@ if (action === 'getDashboardStats') {
               .limit(300);
             if (allErr) console.warn('[getStudentsList ALL] error:', allErr.message);
             stList = (allData || []).filter(s => !isStudentDeleted(s));
-            if (!totRes.error && typeof totRes.count === 'number') {
+            if (!exactAllRes?.error && exactAllRes?.data?.students_all) {
+              totalCount = Number(exactAllRes.data.students_all);
+            } else if (!totRes.error && typeof totRes.count === 'number') {
               totalCount = Math.max(0, totRes.count - ((!delRes.error && typeof delRes.count === 'number') ? delRes.count : 0));
             } else {
               const liveModernRes = await _supabase.from('students').select('student_id', { count: 'exact', head: true }).gte('student_id', '6900000').lt('student_id', '9999999');
@@ -40952,15 +40966,17 @@ if (action === 'getDashboardStats') {
               hasStaffJwt = Boolean(sessData && sessData.session && sessData.session.access_token);
             }
           } catch (_) {}
-          const [resC, resTier, resStAll, resRcAll, resCloudRpc] = await Promise.allSettled([
+          const [resC, resTier, resStAll, resRcAll, resCloudRpc, resExactCounts] = await Promise.allSettled([
             _supabase.from('courses').select('*', { count: 'exact', head: true }),
             _supabase.from('fee_settings').select('*').eq('key', 'cloud_infra_tier').maybeSingle(),
             _supabase.from('students').select('student_id', { count: 'estimated', head: true }),
             _supabase.from('receipts').select('id', { count: 'estimated', head: true }),
-            hasStaffJwt ? _supabase.rpc('get_oca_cloud_storage_metrics') : Promise.resolve({ data: null, error: null })
+            hasStaffJwt ? _supabase.rpc('get_oca_cloud_storage_metrics') : Promise.resolve({ data: null, error: null }),
+            hasStaffJwt ? _supabase.rpc('get_oca_exact_table_counts') : Promise.resolve({ data: null, error: null })
           ]);
-          const stCount = (resStAll.status === 'fulfilled' && resStAll.value && typeof resStAll.value.count === 'number') ? resStAll.value.count : 0;
-          const rcCount = (resRcAll.status === 'fulfilled' && resRcAll.value && typeof resRcAll.value.count === 'number') ? resRcAll.value.count : 0;
+          const exactCfg = (resExactCounts.status === 'fulfilled' && resExactCounts.value && !resExactCounts.value.error && resExactCounts.value.data) ? resExactCounts.value.data : null;
+          const stCount = (exactCfg && Number(exactCfg.students_all) > 0) ? Number(exactCfg.students_all) : ((resStAll.status === 'fulfilled' && resStAll.value && typeof resStAll.value.count === 'number') ? resStAll.value.count : 0);
+          const rcCount = (exactCfg && Number(exactCfg.receipts_all) > 0) ? Number(exactCfg.receipts_all) : ((resRcAll.status === 'fulfilled' && resRcAll.value && typeof resRcAll.value.count === 'number') ? resRcAll.value.count : 0);
           const cCount = (resC.status === 'fulfilled' && resC.value && resC.value.count) || 28;
           const rpcMetrics = (resCloudRpc.status === 'fulfilled' && resCloudRpc.value && !resCloudRpc.value.error && resCloudRpc.value.data) ? resCloudRpc.value.data : null;
           let isPro = true;
@@ -61490,6 +61506,18 @@ if (action === 'getDashboardStats') {
      * @param {string|number} yearVal
      * @param {boolean} isSilent
      */
+    function _updateFinancialCatCards(res) {
+      const kpiTerm = (res && res.kpis) || {};
+      const bkTerm = (res && res.breakdown) || {};
+      const elTu = document.getElementById('kpiFinCatTuition');
+      const elBk = document.getElementById('kpiFinCatBooks');
+      const elEx = document.getElementById('kpiFinCatExams');
+      const elOt = document.getElementById('kpiFinCatOther');
+      if (elTu) elTu.textContent = '฿' + toArabicDigits(Number(kpiTerm.tuitionTotal ?? bkTerm.tuition ?? 0).toLocaleString());
+      if (elBk) elBk.textContent = '฿' + toArabicDigits(Number(kpiTerm.booksTotal ?? bkTerm.books ?? 0).toLocaleString());
+      if (elEx) elEx.textContent = '฿' + toArabicDigits(Number(kpiTerm.examsTotal ?? bkTerm.exams ?? 0).toLocaleString());
+      if (elOt) elOt.textContent = '฿' + toArabicDigits(Number(kpiTerm.otherFeesTotal ?? bkTerm.otherFees ?? 0).toLocaleString());
+    }
     function loadFinancialTermReport(yearVal, isSilent = false) {
       if (isFinanceTermLoading) return;
       isFinanceTermLoading = true;
@@ -61517,6 +61545,7 @@ if (action === 'getDashboardStats') {
             return;
           }
           renderFinancialTermTable(res.termSummary, res.kpis?.totalRevenue);
+          _updateFinancialCatCards(res);
         })
         .catch(err => {
           const errMsg = (err && err.message) ? err.message : 'เกิดข้อผิดพลาดในการโหลดรายงานรายเทอม';
@@ -61770,16 +61799,20 @@ if (action === 'getDashboardStats') {
           if (elPeak) elPeak.textContent = 'ปี พ.ศ. ' + toArabicDigits(peakItem.yearBE) + ' (฿' + toArabicDigits((peakItem.grandTotal / 1e6).toFixed(2)) + 'M)';
           if (elAvg) elAvg.textContent = '฿' + toArabicDigits(Math.round(avgRev).toLocaleString());
           if (elTotalSum) elTotalSum.textContent = '฿' + toArabicDigits(Math.round(totalGrand).toLocaleString());
-          if (chronYearly.length >= 2) {
-            const last = chronYearly[chronYearly.length - 1];
-            const prev = chronYearly[chronYearly.length - 2];
+          const activeYBeTrend = Number(kpis.currentYearBE || (typeof getResolvedActiveYearTerm === 'function' ? getResolvedActiveYearTerm().yearBE : currentThaiYear + 1));
+          const completedChron = chronYearly.filter(y => Number(y.yearBE) < activeYBeTrend);
+          const trendSource = completedChron.length >= 2 ? completedChron : chronYearly;
+          if (trendSource.length >= 2) {
+            const last = trendSource[trendSource.length - 1];
+            const prev = trendSource[trendSource.length - 2];
             const diff = last.grandTotal - prev.grandTotal;
             const rate = prev.grandTotal > 0 ? ((diff / prev.grandTotal) * 100).toFixed(1) : '0.0';
             if (elTrend) {
+              const yrPair = ` (${toArabicDigits(last.yearBE)} เทียบ ${toArabicDigits(prev.yearBE)})`;
               if (diff >= 0) {
-                elTrend.innerHTML = '<span style="color:var(--accent-emerald);">+' + toArabicDigits(rate) + '%</span> เติบโตขึ้น <i class="fas fa-arrow-trend-up"></i>';
+                elTrend.innerHTML = '<span style="color:var(--accent-emerald);">+' + toArabicDigits(rate) + '%</span> เติบโตขึ้น' + yrPair + ' <i class="fas fa-arrow-trend-up"></i>';
               } else {
-                elTrend.innerHTML = '<span style="color:#f87171;">' + toArabicDigits(rate) + '%</span> ชะลอตัว <i class="fas fa-arrow-trend-down"></i>';
+                elTrend.innerHTML = '<span style="color:#f87171;">' + toArabicDigits(rate) + '%</span> ชะลอตัว' + yrPair + ' <i class="fas fa-arrow-trend-down"></i>';
               }
             }
           } else if (elTrend) {
@@ -88291,7 +88324,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v490';
+      const swPath = basePath + 'sw.js?v=v491';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88451,7 +88484,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v490):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v491):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
