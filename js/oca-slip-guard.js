@@ -708,7 +708,7 @@
           im.onerror = reject;
           im.src = imgUrl;
         });
-        result.dhash = await computeSlipDHash(img) || '';
+        result.dhash = await computeSlipDHash(imgUrl) || '';
         if (typeof global.jsQR === 'function') {
           const cv = document.createElement('canvas');
           try {
@@ -741,11 +741,12 @@
 
     if (sb) {
       try {
-        const lockKeys = normalizeSlipLockKeys({ sha256: result.sha256, dhash: result.dhash, transRef: result.transRef });
-        if (lockKeys.length > 0 && cfg.enableStrictDuplicate !== false) {
+        const lockInfo = normalizeSlipLockKeys(result.transRef, result.sha256, result.dhash);
+        const lockKeys = (lockInfo && Array.isArray(lockInfo.allLookupKeys)) ? lockInfo.allLookupKeys : [];
+        if (lockKeys.length > 0) {
           const { data: lockRows, error: lockErr } = await sb.from('fee_settings').select('key, name, mode').in('key', lockKeys).limit(3);
           if (!lockErr && Array.isArray(lockRows) && lockRows.length > 0) {
-            const blHit = lockRows.find((r) => String(r.mode || '').toUpperCase().includes('BLACKLIST'));
+            const blHit = lockRows.find((r) => String(r.key || '').startsWith('blacklist_slip:') || String(r.mode || '').toUpperCase().includes('BLACKLIST'));
             if (blHit || cfg.enableStrictDuplicate !== false) {
               return { ...result, blocked: true, reason: blHit ? 'สลิปนี้ถูกระงับการใช้งานในระบบ (Blacklist)' : 'สลิปนี้ถูกใช้งานในระบบแล้ว กรุณาใช้สลิปการโอนเงินใหม่' };
             }
