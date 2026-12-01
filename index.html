@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v480"></script>
-<script src="js/oca-student-notify.js?v=v480"></script>
+<script src="js/oca-hover-popover.js?v=v481"></script>
+<script src="js/oca-student-notify.js?v=v481"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v480"></script>
-  <script src="js/oca-offline-queue.js?v=v480"></script>
-  <script src="js/oca-rls-guard.js?v=v480"></script>
-  <script src="js/oca-backup-ops.js?v=v480"></script>
-  <script src="js/oca-i18n-inner.js?v=v480"></script>
+  <script src="js/oca-watchdog.js?v=v481"></script>
+  <script src="js/oca-offline-queue.js?v=v481"></script>
+  <script src="js/oca-rls-guard.js?v=v481"></script>
+  <script src="js/oca-backup-ops.js?v=v481"></script>
+  <script src="js/oca-i18n-inner.js?v=v481"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v480">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v481">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4813,7 +4813,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v480">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v481">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10898,7 +10898,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v480';
+      var LATEST_VERSION = 'v481';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -59901,21 +59901,23 @@ if (action === 'getDashboardStats') {
               }));
               renderProgress(students.length, totalStudents, `กำลังโหลดประวัติวิชาการย้อนหลัง (${Math.min(i + batchSize, shardYears.length)}/${shardYears.length})...`);
             }
-            let rcOffset = 0;
+            let lastRcNo = null;
             let rcPageCount = 0;
             while (rcPageCount < maxMinistryPages) {
               if (thisLoadSeq !== _ministryLoadSeq) return;
-              const { data: rcChunk, error: rcErr } = await _supabase.from('receipts')
+              let rcQ = _supabase.from('receipts')
                 .select('student_id, item_name, receipt_no, created_at, claim_status, edit_notes, receipt_type')
                 .gte('receipt_no', '6800000')
                 .order('receipt_no', { ascending: false })
-                .range(rcOffset, rcOffset + 999);
+                .limit(1000);
+              if (lastRcNo) rcQ = rcQ.lt('receipt_no', lastRcNo);
+              const { data: rcChunk, error: rcErr } = await rcQ;
               if (rcErr) { console.warn('[Ministry Report] recent chunk error:', rcErr); break; }
               if (!rcChunk || rcChunk.length === 0) break;
               receipts.push(...rcChunk.filter(r => !isReceiptVoided(r)));
-              rcOffset += rcChunk.length;
+              lastRcNo = rcChunk[rcChunk.length - 1].receipt_no;
               rcPageCount += 1;
-              if (rcChunk.length < 1000) break;
+              if (rcChunk.length < 1000 || !lastRcNo) break;
             }
           }
         }
@@ -88097,7 +88099,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v480';
+      const swPath = basePath + 'sw.js?v=v481';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88257,7 +88259,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v480):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v481):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
