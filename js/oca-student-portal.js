@@ -43,10 +43,11 @@
   let _feeRules = {};
   let _customFees = [];
   let _courseDiscounts = {};
+  let _courseLatePenalties = {};
   let _courseAudiences = {};
   let _enrollWindow = null;
   let _lockedCategories = new Set();
-  let _bankAccountInfo = 'ธนาคารกสิกรไทย • โรงเรียนวิทยสถานแห่งวัฒนธรรมตะวันออก';
+  let _bankAccountInfo = 'โรงเรียนวิทยสถานแห่งวัฒนธรรมตะวันออก (OCA)';
   let _activeCat = 'ALL';
   let _activeTermCache = null;
   let _cart = [];
@@ -372,7 +373,8 @@
       qrVoidedStamp: 'ใบเสร็จถูกยกเลิก (VOIDED)',
       qrShippingNoCounter: 'จัดส่งพัสดุตามที่อยู่ (งดใช้ QR รับหน้าร้านเพื่อป้องกันการรับซ้ำ)',
       qrNoBookRequired: 'รายการนี้ไม่มีการเบิกตำราเรียนที่เคาน์เตอร์',
-      qrNoTokenBlocked: 'ไม่พบรหัส Token ยืนยันตัวตน (กรุณาติดต่อเจ้าหน้าที่)'
+      qrNoTokenBlocked: 'ไม่พบรหัส Token ยืนยันตัวตน (กรุณาติดต่อเจ้าหน้าที่)',
+      profUploadPhotoHint: 'คลิกเพื่ออัปโหลดรูปโปรไฟล์'
     },
     en: {
       hdrSub: 'Student Self-Service Portal (Enroll • Schedule • Digital ID)',
@@ -669,7 +671,8 @@
       qrVoidedStamp: 'RECEIPT VOIDED',
       qrShippingNoCounter: 'Parcel Delivery Order (Counter QR disabled to prevent duplicate claim)',
       qrNoBookRequired: 'No counter textbook pickup required for this receipt',
-      qrNoTokenBlocked: 'Verification token unavailable (Please contact Academy staff)'
+      qrNoTokenBlocked: 'Verification token unavailable (Please contact Academy staff)',
+      profUploadPhotoHint: 'Click to upload profile photo'
     },
     zh: {
       hdrSub: '東方文化書院学员在线门户（在线报名 • 课表 • 电子学生证）',
@@ -966,7 +969,8 @@
       qrVoidedStamp: '收据已作废 (VOIDED)',
       qrShippingNoCounter: '快递邮寄订单（已关闭现场核销码以防重复领取）',
       qrNoBookRequired: '此收据无需现场领取教材',
-      qrNoTokenBlocked: '未检测到有效核销令牌（请联系教务人员）'
+      qrNoTokenBlocked: '未检测到有效核销令牌（请联系教务人员）',
+      profUploadPhotoHint: '点击上传个人证件照'
     }
   };
 
@@ -1466,6 +1470,13 @@
     );
   }
 
+  function formatDeliveryMethodLabel(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s === 'รับเอง') return t('delivPickupShort');
+    if (/จัดส่ง|ship|parcel|ems|flash|kerry/i.test(s)) return t('delivShip');
+    return s;
+  }
+
   function hoverReceipt(rcNo, el) {
     const r = _receipts.find(x => String(x.receipt_no) === String(rcNo));
     if (!r) return;
@@ -1473,7 +1484,7 @@
       `<div class="st-accent-text" style="font-size:12px;font-weight:800;">#${esc(r.receipt_no)}</div>` +
       `<div style="font-size:14px;font-weight:800;margin:3px 0;">${esc(r.item_name || r.item_code || '-')}</div>` +
       `<div class="st-muted-text" style="font-size:12.5px;">${esc(r.schedule_info || '-')} • ${esc(r.learning_mode || 'Onsite')}</div>` +
-      `<div class="st-muted-text" style="font-size:12.5px;margin-top:4px;">฿${Number(r.grand_total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} • ${esc(r.delivery_method || t('delivPickupShort'))} (${esc(r.claim_status || 'PENDING')})</div>` +
+      `<div class="st-muted-text" style="font-size:12.5px;margin-top:4px;">฿${Number(r.grand_total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} • ${esc(formatDeliveryMethodLabel(r.delivery_method))} (${esc(r.claim_status || 'PENDING')})</div>` +
       (r.tracking_number ? `<div class="st-link-accent" style="font-size:12px;font-weight:700;margin-top:3px;">Tracking: ${esc(r.tracking_number)}</div>` : '')
     );
   }
@@ -2142,7 +2153,7 @@
       if (!el) return;
       el.referrerPolicy = 'no-referrer';
       if (photo === DEFAULT_STUDENT_AVATAR && (id === 'imgAppAvatar' || id === 'imgAppAvatarMob')) {
-        el.title = 'คลิกเพื่ออัปโหลดรูปโปรไฟล์';
+        el.title = t('profUploadPhotoHint');
         el.style.cursor = 'pointer';
         el.onclick = () => switchTab('profile');
       } else if (id === 'imgAppAvatar' || id === 'imgAppAvatarMob') {
@@ -2459,12 +2470,16 @@
       return detectCategory(c) === 'KIDS';
     };
     const hasKids = items.some(isCourseKids);
+    const customCourseLate = items.reduce((acc, c) => {
+      const lp = _courseLatePenalties['course_late_penalty_' + c.id] || _courseLatePenalties['course_late_penalty_' + c.code];
+      return acc + (lp && isFeeRuleActive(lp) ? Number(lp.amount) : 0);
+    }, 0);
     const lateRule = (hasKids && Object.prototype.hasOwnProperty.call(_feeRules, 'lateRegPenaltyKids'))
       ? _feeRules.lateRegPenaltyKids
       : _feeRules.lateRegPenalty;
-    const latePenalty = (!isNonTuitionOnly && isFeeRuleActive(lateRule)) ? Number(lateRule.amount) : 0;
+    const latePenalty = !isNonTuitionOnly ? (customCourseLate > 0 ? customCourseLate : (isFeeRuleActive(lateRule) ? Number(lateRule.amount) : 0)) : 0;
     const shipping = (!isExamOnly && isStudentShippingDelivery(deliveryMethod))
-      ? (isFeeRuleActive(_feeRules.shippingFee) ? Number(_feeRules.shippingFee.amount) : _shippingFee)
+      ? (_feeRules.shippingFee ? (isFeeRuleActive(_feeRules.shippingFee) ? Number(_feeRules.shippingFee.amount) : 0) : _shippingFee)
       : 0;
     const kidsRow = _feeRules.disc_rule_kids || _feeRules.discountKids || _feeRules.discount_kids;
     const artRow = _feeRules.disc_rule_art;
@@ -2521,7 +2536,8 @@
       'key.like.course_audience_%',
       'key.like.exam_%',
       'key.like.tb:%',
-      'key.like.custom_fee_%'
+      'key.like.custom_fee_%',
+      'key.like.course_late_penalty_%'
     ].join(',');
     const res = await _sb.from('fee_settings').select('key,name,amount,mode,start_date,end_date').or(orExpr);
     if (!res.error && Array.isArray(res.data)) {
@@ -2611,7 +2627,8 @@
     const resExams = { data: allCfgRows.filter(r => String(r.key || '').startsWith('exam_')), error: resBatchCfg.error };
     const resTextbooks = { data: allCfgRows.filter(r => String(r.key || '').startsWith('tb:')), error: resBatchCfg.error };
     const resCustomFees = { data: allCfgRows.filter(r => String(r.key || '').startsWith('custom_fee_')), error: resBatchCfg.error };
-    const resFees = { data: allCfgRows.filter(r => !String(r.key || '').startsWith('kiosk_cat_lock:') && !String(r.key || '').startsWith('course_disc_') && !String(r.key || '').startsWith('course_audience_') && !String(r.key || '').startsWith('exam_') && !String(r.key || '').startsWith('tb:') && !String(r.key || '').startsWith('custom_fee_')), error: resBatchCfg.error };
+    const resLatePen = { data: allCfgRows.filter(r => String(r.key || '').startsWith('course_late_penalty_')), error: resBatchCfg.error };
+    const resFees = { data: allCfgRows.filter(r => !String(r.key || '').startsWith('kiosk_cat_lock:') && !String(r.key || '').startsWith('course_disc_') && !String(r.key || '').startsWith('course_audience_') && !String(r.key || '').startsWith('exam_') && !String(r.key || '').startsWith('tb:') && !String(r.key || '').startsWith('custom_fee_') && !String(r.key || '').startsWith('course_late_penalty_')), error: resBatchCfg.error };
 
     if (!resSt.error && !resSt.data) {
       logout();
@@ -2641,8 +2658,12 @@
     _customFees = Array.isArray(resCustomFees.data) ? resCustomFees.data : [];
     _enrollWindow = _feeRules.online_enroll_schedule || null;
     _courseDiscounts = {};
+    _courseLatePenalties = {};
     if (Array.isArray(resCourseDisc.data)) {
       resCourseDisc.data.forEach((r) => { if (r && r.key) _courseDiscounts[r.key] = r; });
+    }
+    if (Array.isArray(resLatePen.data)) {
+      resLatePen.data.forEach((r) => { if (r && r.key) _courseLatePenalties[r.key] = r; });
     }
     _courseAudiences = {};
     if (Array.isArray(resAud.data)) {
@@ -3516,7 +3537,7 @@
         <div>
           <div data-i18n-locked="true" style="font-size:14px;font-weight:800;">#${esc(r.receipt_no)} • ${esc(r.item_name || r.item_code || '-')}</div>
           <div class="st-muted-text" style="font-size:12px;margin-top:2px;">
-            ฿${Number(r.grand_total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} • ${esc(r.delivery_method || t('delivPickupShort'))}
+            ฿${Number(r.grand_total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} • ${esc(formatDeliveryMethodLabel(r.delivery_method))}
             ${r.tracking_number ? ` • <strong class="st-link-accent">Tracking: ${esc(r.tracking_number)}</strong>` : ''}
           </div>
         </div>
@@ -4594,6 +4615,7 @@
     _checkoutCourse = null;
     _feeRules = {};
     _courseDiscounts = {};
+    _courseLatePenalties = {};
     _customFees = [];
     _courseAudiences = {};
     _enrollWindow = null;
@@ -4657,7 +4679,12 @@
       navigator.clipboard.writeText(url).catch(() => {});
     }
     const btn = document.getElementById('btnOpenAndroidChromePwa');
-    if (btn) btn.innerHTML = '<i class="fa-solid fa-check"></i><span>คัดลอกลิงก์แล้ว — เปิดใน Chrome เพื่อติดตั้ง</span>';
+    if (btn) {
+      const copiedLbl = _currentLang === 'zh'
+        ? '已复制链接 — 请在 Chrome 中打开安装'
+        : (_currentLang === 'en' ? 'Link copied — open in Chrome to install' : 'คัดลอกลิงก์แล้ว — เปิดใน Chrome เพื่อติดตั้ง');
+      btn.innerHTML = `<i class="fa-solid fa-check"></i><span>${copiedLbl}</span>`;
+    }
   }
 
   function renderPwaGuideModal() {
@@ -4667,46 +4694,148 @@
     const isIos = isIosNonStandalone();
     const isInApp = /line\/|fban|fbav|instagram|micromessenger/i.test(ua);
     const kind = isIos ? 'ios' : (isInApp ? 'inapp' : (/android/i.test(ua) ? 'android' : 'pc'));
-    const content = {
-      ios: {
-        title: 'ติดตั้งแอป OCA Student บน iPhone / iPad',
-        sub: 'เลือกติดตั้งได้ 2 วิธี (ฟรี 100% ไม่ต้องผ่าน App Store)',
-        steps: [
-          '<b>วิธีที่ 1 (Safari — แนะนำ):</b> เปิดหน้านี้ผ่าน <b>Safari</b> (หากเปิดจาก LINE ให้กด <b>เปิดใน Safari</b> ก่อน) &rarr; แตะปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรชี้ขึ้น) ด้านล่าง',
-          'เลื่อนลงเลือก <b>เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)</b> แล้วแตะ <b>เพิ่ม</b>',
-          '<b>วิธีที่ 2 (โปรไฟล์แอป iOS):</b> กดปุ่ม <b>ติดตั้งโปรไฟล์แอป iOS</b> ด้านล่าง &rarr; แตะ <b>อนุญาต (Allow)</b> &rarr; เปิดแอป <b>การตั้งค่า (Settings)</b> &rarr; แตะ <b>โปรไฟล์ที่ดาวน์โหลดแล้ว</b> &rarr; กด <b>ติดตั้ง</b>'
-        ],
-        note: 'หากขึ้นว่า "ไม่ได้เซ็นชื่อ (Unsigned)" ใน Settings เป็นเรื่องปกติของโปรไฟล์เว็บแอปฟรี ปลอดภัย 100% หรือใช้วิธีที่ 1 ผ่าน Safari ได้ทันที'
+    const lang = (_currentLang === 'en' || _currentLang === 'zh') ? _currentLang : 'th';
+    const guideByLang = {
+      th: {
+        ios: {
+          title: 'ติดตั้งแอป OCA Student บน iPhone / iPad',
+          sub: 'เลือกติดตั้งได้ 2 วิธี (ฟรี 100% ไม่ต้องผ่าน App Store)',
+          steps: [
+            '<b>วิธีที่ 1 (Safari — แนะนำ):</b> เปิดหน้านี้ผ่าน <b>Safari</b> (หากเปิดจาก LINE ให้กด <b>เปิดใน Safari</b> ก่อน) &rarr; แตะปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรชี้ขึ้น) ด้านล่าง',
+            'เลื่อนลงเลือก <b>เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)</b> แล้วแตะ <b>เพิ่ม</b>',
+            '<b>วิธีที่ 2 (โปรไฟล์แอป iOS):</b> กดปุ่ม <b>ติดตั้งโปรไฟล์แอป iOS</b> ด้านล่าง &rarr; แตะ <b>อนุญาต (Allow)</b> &rarr; เปิดแอป <b>การตั้งค่า (Settings)</b> &rarr; แตะ <b>โปรไฟล์ที่ดาวน์โหลดแล้ว</b> &rarr; กด <b>ติดตั้ง</b>'
+          ],
+          note: 'หากขึ้นว่า "ไม่ได้เซ็นชื่อ (Unsigned)" ใน Settings เป็นเรื่องปกติของโปรไฟล์เว็บแอปฟรี ปลอดภัย 100% หรือใช้วิธีที่ 1 ผ่าน Safari ได้ทันที'
+        },
+        android: {
+          title: 'ติดตั้งแอป OCA Student บน Android',
+          sub: 'เลือกติดตั้งผ่าน Google Chrome หรือดาวน์โหลดไฟล์แอป (.apk)',
+          steps: [
+            'เปิดใน Google Chrome แตะเมนู <b>⋮</b> มุมขวาบน &rarr; เลือก <b>ติดตั้งแอป</b> (หรือกดปุ่ม <b>ดาวน์โหลดแอป Android (.apk)</b> ด้านล่าง)',
+            'หากเครื่องขึ้นหน้าต่างถามให้สแกนความปลอดภัย ให้เลือก <b>ไม่สแกน</b> หรือ <b>ติดตั้งต่อไป</b>',
+            'หาก Android ถามสิทธิ์ครั้งแรก ให้กดอนุญาต <b>ติดตั้งแอปที่ไม่รู้จัก</b>'
+          ],
+          note: 'สำคัญ: หากระบบมือถือถามให้สแกนแอป ให้กด "ไม่สแกน / ติดตั้งต่อไป" เพื่อให้ติดตั้งสำเร็จ (หากเปิดจาก LINE ให้กด "เปิดใน Google Chrome")'
+        },
+        inapp: {
+          title: 'กรุณาเปิดด้วยเบราว์เซอร์',
+          sub: 'การติดตั้งแอปอัตโนมัติทำไม่ได้ในเบราว์เซอร์ของ LINE / Facebook',
+          steps: [
+            'แตะเมนู <b>⋮</b> หรือ <b>แชร์</b> ของแอปนี้แล้วเลือก <b>เปิดในเบราว์เซอร์</b>',
+            'หรือกดปุ่มดาวน์โหลด/ติดตั้งโปรไฟล์ด้านล่างได้ทันที'
+          ],
+          note: 'หรือกดคัดลอกลิงก์ด้านล่างแล้วไปวางใน Chrome / Safari'
+        },
+        pc: {
+          title: 'ติดตั้งแอป OCA Student บนคอมพิวเตอร์',
+          sub: 'ติดตั้งผ่านเบราว์เซอร์ Google Chrome หรือ Microsoft Edge',
+          steps: [
+            'คลิกไอคอนติดตั้ง (รูปคอมพิวเตอร์/ลูกศรลง) ที่มุมขวาของแถบที่อยู่ (Address Bar)',
+            'คลิกปุ่ม <b>ติดตั้ง (Install)</b> เพื่อสร้างไอคอนแอปบนหน้าจอ'
+          ],
+          note: ''
+        },
+        btnApk: 'ดาวน์โหลดแอป Android (.apk)',
+        btnChrome: 'เปิดใน Google Chrome เพื่อติดตั้ง',
+        btnIos: 'ติดตั้งโปรไฟล์แอป iOS (.mobileconfig)',
+        btnCopy: 'คัดลอกลิงก์',
+        btnCopied: 'คัดลอกแล้ว',
+        btnOk: 'เข้าใจแล้ว'
       },
-      android: {
-        title: 'ติดตั้งแอป OCA Student บน Android',
-        sub: 'เลือกติดตั้งผ่าน Google Chrome หรือดาวน์โหลดไฟล์แอป (.apk)',
-        steps: [
-          'เปิดใน Google Chrome แตะเมนู <b>⋮</b> มุมขวาบน &rarr; เลือก <b>ติดตั้งแอป</b> (หรือกดปุ่ม <b>ดาวน์โหลดแอป Android (.apk)</b> ด้านล่าง)',
-          'หากเครื่องขึ้นหน้าต่างถามให้สแกนความปลอดภัย ให้เลือก <b>ไม่สแกน</b> หรือ <b>ติดตั้งต่อไป</b>',
-          'หาก Android ถามสิทธิ์ครั้งแรก ให้กดอนุญาต <b>ติดตั้งแอปที่ไม่รู้จัก</b>'
-        ],
-        note: 'สำคัญ: หากระบบมือถือถามให้สแกนแอป ให้กด "ไม่สแกน / ติดตั้งต่อไป" เพื่อให้ติดตั้งสำเร็จ (หากเปิดจาก LINE ให้กด "เปิดใน Google Chrome")'
+      en: {
+        ios: {
+          title: 'Install OCA Student on iPhone / iPad',
+          sub: 'Choose 1 of 2 free installation methods (no App Store required)',
+          steps: [
+            '<b>Method 1 (Safari — Recommended):</b> Open this page in <b>Safari</b> (from LINE, tap <b>Open in Safari</b> first) &rarr; tap the <b>Share</b> button.',
+            'Scroll down and choose <b>Add to Home Screen</b>, then tap <b>Add</b>.',
+            '<b>Method 2 (iOS App Profile):</b> Tap <b>Install iOS App Profile</b> below &rarr; tap <b>Allow</b> &rarr; open <b>Settings</b> &rarr; tap <b>Profile Downloaded</b> &rarr; tap <b>Install</b>.'
+          ],
+          note: 'Seeing "Unsigned" in iOS Settings is normal for free Web App profiles and 100% safe, or use Method 1 directly via Safari.'
+        },
+        android: {
+          title: 'Install OCA Student on Android',
+          sub: 'Install via Google Chrome or download the Android app (.apk)',
+          steps: [
+            'Open in Google Chrome, tap menu <b>⋮</b> at top-right &rarr; choose <b>Install app</b> (or tap <b>Download Android App (.apk)</b> below).',
+            'If prompted for a security scan, choose <b>Install anyway</b>.',
+            'If asked on first install, allow <b>Install unknown apps</b>.'
+          ],
+          note: 'Important: If opened from LINE, tap "Open in Google Chrome" first.'
+        },
+        inapp: {
+          title: 'Please Open in External Browser',
+          sub: 'Automatic app installation is blocked inside LINE / Facebook browsers',
+          steps: [
+            'Tap the <b>⋮</b> or <b>Share</b> menu and choose <b>Open in Browser</b>.',
+            'Or use the direct download/profile buttons below.'
+          ],
+          note: 'You can also copy the link below and paste it into Chrome or Safari.'
+        },
+        pc: {
+          title: 'Install OCA Student on Desktop',
+          sub: 'Install via Google Chrome or Microsoft Edge',
+          steps: [
+            'Click the Install icon at the right side of the browser Address Bar.',
+            'Click <b>Install</b> to add the app shortcut to your desktop.'
+          ],
+          note: ''
+        },
+        btnApk: 'Download Android App (.apk)',
+        btnChrome: 'Open in Google Chrome to Install',
+        btnIos: 'Install iOS App Profile (.mobileconfig)',
+        btnCopy: 'Copy Link',
+        btnCopied: 'Copied',
+        btnOk: 'Got it'
       },
-      inapp: {
-        title: 'กรุณาเปิดด้วยเบราว์เซอร์',
-        sub: 'การติดตั้งแอปอัตโนมัติทำไม่ได้ในเบราว์เซอร์ของ LINE / Facebook',
-        steps: [
-          'แตะเมนู <b>⋮</b> หรือ <b>แชร์</b> ของแอปนี้แล้วเลือก <b>เปิดในเบราว์เซอร์</b>',
-          'หรือกดปุ่มดาวน์โหลด/ติดตั้งโปรไฟล์ด้านล่างได้ทันที'
-        ],
-        note: 'หรือกดคัดลอกลิงก์ด้านล่างแล้วไปวางใน Chrome / Safari'
-      },
-      pc: {
-        title: 'ติดตั้งแอป OCA Student บนคอมพิวเตอร์',
-        sub: 'ติดตั้งผ่านเบราว์เซอร์ Google Chrome หรือ Microsoft Edge',
-        steps: [
-          'คลิกไอคอนติดตั้ง (รูปคอมพิวเตอร์/ลูกศรลง) ที่มุมขวาของแถบที่อยู่ (Address Bar)',
-          'คลิกปุ่ม <b>ติดตั้ง (Install)</b> เพื่อสร้างไอคอนแอปบนหน้าจอ'
-        ],
-        note: ''
+      zh: {
+        ios: {
+          title: '在 iPhone / iPad 安装 OCA Student 应用',
+          sub: '支持 2 种免费安装方式（无需通过 App Store）',
+          steps: [
+            '<b>方式 1（Safari — 推荐）：</b>请使用 <b>Safari</b> 打开本页（若在微信/LINE 中请先选择<b>在 Safari 中打开</b>）&rarr; 点击底部的<b>分享</b>按钮。',
+            '向下滑动选择<b>添加到主屏幕</b>，然后点击<b>添加</b>。',
+            '<b>方式 2（iOS 描述文件）：</b>点击下方<b>安装 iOS 描述文件</b> &rarr; 点击<b>允许</b> &rarr; 打开手机<b>设置</b> &rarr; 点击<b>已下载描述文件</b> &rarr; 点击<b>安装</b>。'
+          ],
+          note: '若系统提示“未签名”，属免费 Web App 描述文件正常现象，可放心使用，或直接使用方式 1。'
+        },
+        android: {
+          title: '在 Android 安装 OCA Student 应用',
+          sub: '通过 Google Chrome 安装或下载安装包 (.apk)',
+          steps: [
+            '在 Google Chrome 中点击右上角菜单 <b>⋮</b> &rarr; 选择<b>安装应用</b>（或点击下方<b>下载 Android 应用 (.apk)</b>）。',
+            '若系统提示安全扫描，请选择<b>继续安装</b>。',
+            '首次安装时如弹出权限提示，请允许<b>安装未知应用</b>。'
+          ],
+          note: '提示：若从微信或 LINE 打开，请先选择“在 Google Chrome 中打开”。'
+        },
+        inapp: {
+          title: '请使用外部浏览器打开',
+          sub: 'LINE / Facebook 内置浏览器不支持直接安装应用',
+          steps: [
+            '点击右上角菜单 <b>⋮</b> 或<b>分享</b>，选择<b>在浏览器中打开</b>。',
+            '或直接点击下方下载/安装描述文件按钮。'
+          ],
+          note: '也可复制下方链接后粘贴至 Chrome 或 Safari 打开。'
+        },
+        pc: {
+          title: '在电脑安装 OCA Student 桌面应用',
+          sub: '支持 Google Chrome 或 Microsoft Edge 浏览器',
+          steps: [
+            '点击浏览器地址栏右侧的安装图标。',
+            '点击<b>安装 (Install)</b> 即可创建桌面快捷方式。'
+          ],
+          note: ''
+        },
+        btnApk: '下载 Android 应用 (.apk)',
+        btnChrome: '在 Google Chrome 中打开安装',
+        btnIos: '安装 iOS 应用描述文件 (.mobileconfig)',
+        btnCopy: '复制链接',
+        btnCopied: '已复制',
+        btnOk: '知道了'
       }
-    }[kind];
+    }[lang];
+    const content = guideByLang[kind];
     const isAndroidGuide = kind === 'android' || (kind === 'inapp' && !isIos);
     const isIosGuide = kind === 'ios' || (kind === 'inapp' && isIos);
     box.innerHTML =
@@ -4715,11 +4844,11 @@
       '<ol>' + content.steps.map((s) => '<li>' + s + '</li>').join('') + '</ol>' +
       (content.note ? '<div class="note">' + content.note + '</div>' : '') +
       '<div class="row">' +
-        (isAndroidGuide ? '<a id="btnDownloadAndroidApkStudent" href="https://github.com/ocaacademy/OCA/releases/latest/download/OCA-Student.apk" class="oca-pwa-action-btn primary" style="flex: 1 1 100%;"><i class="fa-brands fa-android"></i><span>ดาวน์โหลดแอป Android (.apk)</span></a>' : '') +
-        (isAndroidGuide ? '<a id="btnOpenAndroidChromePwa" href="https://ocaacademy.github.io/OCA/student/" onclick="OcaStudentPortal.openAndroidChromeIntent(event)" class="oca-pwa-action-btn ghost" style="flex: 1 1 100%;"><i class="fa-brands fa-chrome"></i><span>เปิดใน Google Chrome เพื่อติดตั้ง</span></a>' : '') +
-        (isIosGuide ? '<a id="btnInstallIosProfileStudent" href="./downloads/OCA-Student.mobileconfig" download="OCA-Student.mobileconfig" class="oca-pwa-action-btn primary" style="flex: 1 1 100%;"><i class="fa-brands fa-apple"></i><span>ติดตั้งโปรไฟล์แอป iOS (.mobileconfig)</span></a>' : '') +
-        (kind === 'inapp' ? '<button type="button" class="ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText(location.href).catch(()=>{});this.textContent=\'คัดลอกแล้ว\'">คัดลอกลิงก์</button>' : '') +
-        '<button type="button" class="' + ((isAndroidGuide || isIosGuide) ? 'ghost' : 'primary') + '" onclick="OcaStudentPortal.closePwaGuide()">เข้าใจแล้ว</button>' +
+        (isAndroidGuide ? '<a id="btnDownloadAndroidApkStudent" href="https://github.com/ocaacademy/OCA/releases/latest/download/OCA-Student.apk" class="oca-pwa-action-btn primary" style="flex: 1 1 100%;"><i class="fa-brands fa-android"></i><span>' + guideByLang.btnApk + '</span></a>' : '') +
+        (isAndroidGuide ? '<a id="btnOpenAndroidChromePwa" href="https://ocaacademy.github.io/OCA/student/" onclick="OcaStudentPortal.openAndroidChromeIntent(event)" class="oca-pwa-action-btn ghost" style="flex: 1 1 100%;"><i class="fa-brands fa-chrome"></i><span>' + guideByLang.btnChrome + '</span></a>' : '') +
+        (isIosGuide ? '<a id="btnInstallIosProfileStudent" href="./downloads/OCA-Student.mobileconfig" download="OCA-Student.mobileconfig" class="oca-pwa-action-btn primary" style="flex: 1 1 100%;"><i class="fa-brands fa-apple"></i><span>' + guideByLang.btnIos + '</span></a>' : '') +
+        (kind === 'inapp' ? '<button type="button" class="ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText(location.href).catch(()=>{});this.textContent=\'' + guideByLang.btnCopied + '\'">' + guideByLang.btnCopy + '</button>' : '') +
+        '<button type="button" class="' + ((isAndroidGuide || isIosGuide) ? 'ghost' : 'primary') + '" onclick="OcaStudentPortal.closePwaGuide()">' + guideByLang.btnOk + '</button>' +
       '</div>';
   }
 
