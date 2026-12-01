@@ -361,6 +361,7 @@
 
   function subscribeNotices(sb, onUpdate) {
     if (!sb || typeof sb.channel !== 'function' || typeof onUpdate !== 'function') return null;
+    if (!getActiveStaffSession()) return null;
     _onNoticeUpdateCb = onUpdate;
     const existing = global._activeOcaNoticeChannel;
     if (existing && (existing.state === 'joined' || existing.state === 'joining')) {
