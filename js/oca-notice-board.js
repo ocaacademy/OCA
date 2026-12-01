@@ -654,7 +654,7 @@
   }
 
   async function uploadNoticeAttachment(sb, upPath, fileOrBlob, contentType) {
-    const opts = { contentType: contentType || fileOrBlob?.type || 'image/jpeg', upsert: true };
+    const opts = { contentType: contentType || fileOrBlob?.type || 'image/jpeg', cacheControl: '31536000', upsert: true };
     const { error: mainErr } = await sb.storage.from('student-photos').upload(upPath, fileOrBlob, opts);
     if (!mainErr) return 'student-photos/' + upPath;
     const msg = String(mainErr.message || mainErr.error || '');
