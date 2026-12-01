@@ -688,11 +688,80 @@
     }
   }
 
+  async function verifySlipBeforeUpload(file, sb) {
+    if (!file || !(file instanceof Blob)) return { blocked: false };
+    const cfg = await loadSlipGuardConfig(sb).catch(() => ({ ...DEFAULT_SLIP_GUARD_CONFIG }));
+    const result = { blocked: false, reason: '', sha256: '', dhash: '', transRef: '', qrRaw: '' };
+    try {
+      if (global.crypto && global.crypto.subtle && typeof file.arrayBuffer === 'function') {
+        const buf = await file.arrayBuffer();
+        const digest = await global.crypto.subtle.digest('SHA-256', buf);
+        result.sha256 = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+    } catch (_) {}
+    try {
+      const imgUrl = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = reject;
+          im.src = imgUrl;
+        });
+        result.dhash = await computeSlipDHash(img) || '';
+        if (typeof global.jsQR === 'function') {
+          const cv = document.createElement('canvas');
+          try {
+            const maxDim = 960;
+            const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+            cv.width = Math.max(1, Math.round((img.width || 1) * scale));
+            cv.height = Math.max(1, Math.round((img.height || 1) * scale));
+            const ctx = cv.getContext('2d');
+            if (ctx) {
+              ctx.drawImage(img, 0, 0, cv.width, cv.height);
+              const imgData = ctx.getImageData(0, 0, cv.width, cv.height);
+              const qr = global.jsQR(imgData.data, cv.width, cv.height);
+              if (qr && qr.data) {
+                result.qrRaw = qr.data;
+                const parsed = parseThaiBankSlipQrStrict(qr.data);
+                if (parsed && parsed.valid && parsed.transRef) {
+                  result.transRef = parsed.transRef;
+                }
+              }
+            }
+          } finally {
+            cv.width = 0;
+            cv.height = 0;
+          }
+        }
+      } finally {
+        URL.revokeObjectURL(imgUrl);
+      }
+    } catch (_) {}
+
+    if (sb) {
+      try {
+        const lockKeys = normalizeSlipLockKeys({ sha256: result.sha256, dhash: result.dhash, transRef: result.transRef });
+        if (lockKeys.length > 0 && cfg.enableStrictDuplicate !== false) {
+          const { data: lockRows, error: lockErr } = await sb.from('fee_settings').select('key, name, mode').in('key', lockKeys).limit(3);
+          if (!lockErr && Array.isArray(lockRows) && lockRows.length > 0) {
+            const blHit = lockRows.find((r) => String(r.mode || '').toUpperCase().includes('BLACKLIST'));
+            if (blHit || cfg.enableStrictDuplicate !== false) {
+              return { ...result, blocked: true, reason: blHit ? 'สลิปนี้ถูกระงับการใช้งานในระบบ (Blacklist)' : 'สลิปนี้ถูกใช้งานในระบบแล้ว กรุณาใช้สลิปการโอนเงินใหม่' };
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    return result;
+  }
+
   global.OcaSlipGuard = {
     DEFAULT_CONFIG: DEFAULT_SLIP_GUARD_CONFIG,
     getConfigSync: () => ({ ..._cachedSlipGuardConfig }),
     loadConfig: loadSlipGuardConfig,
     saveConfig: saveSlipGuardConfig,
+    verifySlipBeforeUpload,
     computeEmvCoCrc16,
     verifyEmvCoCrc16,
     parseThaiBankSlipQrStrict,
