@@ -269,8 +269,9 @@
 
     let sent = false;
     let errMsg = '';
+    let rejTimer = null;
     try {
-      const { data: fnData, error: fnErr } = await sb.functions.invoke('send-email', {
+      const invokePromise = sb.functions.invoke('send-email', {
         body: {
           action: 'sendEmail',
           staffUsername,
@@ -281,6 +282,10 @@
           htmlContent
         }
       });
+      const timeoutPromise = new Promise((_, rej) => {
+        rejTimer = setTimeout(() => rej(new Error('Edge Function send-email timeout (15s)')), 15000);
+      });
+      const { data: fnData, error: fnErr } = await Promise.race([invokePromise, timeoutPromise]);
       if (!fnErr && fnData && fnData.success) {
         sent = true;
       } else {
@@ -288,6 +293,8 @@
       }
     } catch (err) {
       errMsg = err.message || String(err);
+    } finally {
+      if (rejTimer) clearTimeout(rejTimer);
     }
 
     if (!sent) {
@@ -399,8 +406,9 @@
     if (!sb) return { success: false, error: 'Supabase client not ready' };
     const curUser = (typeof global.getSavedCurrentUser === 'function') ? global.getSavedCurrentUser() : null;
     const staffUsername = (curUser && curUser.username) ? String(curUser.username).trim() : '';
+    let testTimer = null;
     try {
-      const { data: fnData, error: fnErr } = await sb.functions.invoke('send-email', {
+      const invokePromise = sb.functions.invoke('send-email', {
         body: {
           action: 'sendEmail',
           staffUsername,
@@ -411,12 +419,18 @@
           htmlContent: `<div style="font-family:Tahoma,Arial,sans-serif;padding:16px;"><h3>ทดสอบการส่งอีเมล OCA สำเร็จ</h3><p>เวลาทดสอบ: ${new Date().toLocaleString('th-TH')}</p><p style="font-size:12px;color:#64748B;">ข้อความทดสอบระบบเท่านั้น ไม่ใช่ใบเสร็จรับเงิน</p></div>`
         }
       });
+      const timeoutPromise = new Promise((_, rej) => {
+        testTimer = setTimeout(() => rej(new Error('Edge Function send-email หมดเวลา (15 วินาที)')), 15000);
+      });
+      const { data: fnData, error: fnErr } = await Promise.race([invokePromise, timeoutPromise]);
       if (!fnErr && fnData && fnData.success) {
         return { success: true, message: 'ส่งอีเมลทดสอบสำเร็จไปยัง ' + target };
       }
       return { success: false, error: (fnErr && fnErr.message) || (fnData && (fnData.error || fnData.message)) || 'Edge Function send-email ไม่ตอบสนอง' };
     } catch (err) {
       return { success: false, error: err.message || String(err) };
+    } finally {
+      if (testTimer) clearTimeout(testTimer);
     }
   }
 
