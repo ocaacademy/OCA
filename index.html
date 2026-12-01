@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v487"></script>
-<script src="js/oca-student-notify.js?v=v487"></script>
+<script src="js/oca-hover-popover.js?v=v488"></script>
+<script src="js/oca-student-notify.js?v=v488"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v487"></script>
-  <script src="js/oca-offline-queue.js?v=v487"></script>
-  <script src="js/oca-rls-guard.js?v=v487"></script>
-  <script src="js/oca-backup-ops.js?v=v487"></script>
-  <script src="js/oca-i18n-inner.js?v=v487"></script>
+  <script src="js/oca-watchdog.js?v=v488"></script>
+  <script src="js/oca-offline-queue.js?v=v488"></script>
+  <script src="js/oca-rls-guard.js?v=v488"></script>
+  <script src="js/oca-backup-ops.js?v=v488"></script>
+  <script src="js/oca-i18n-inner.js?v=v488"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v487">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v488">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4813,7 +4813,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v487">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v488">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10898,7 +10898,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v487';
+      var LATEST_VERSION = 'v488';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -31985,6 +31985,9 @@ if (action === 'getDashboardStats') {
             }
             // B. Handle saveTextbook
             if (action === 'saveTextbook') {
+              if (typeof isCurrentStaffAdmin === 'function' && !isCurrentStaffAdmin() && (typeof hasUserPermission !== 'function' || (!hasUserPermission('textbooks') && !hasUserPermission('courses')))) {
+                return { success: false, textbooks: [], message: 'ไม่มีสิทธิ์บันทึกตำราเรียน' };
+              }
               const bId = (params && (params.id || params.code || ''))?.toString().trim();
               if (bId) {
                 const fullKey = (bId.startsWith('tb:') ? bId : ('tb:' + bId)).slice(0, 60);
@@ -32629,6 +32632,9 @@ if (action === 'getDashboardStats') {
         }
         // --- 18. UPDATE RECEIPT (COURSE CHANGE & EDIT INTEGRITY & SNAPSHOT BACKUP) ---
         if (action === 'updateReceipt') {
+          if (typeof isCurrentStaffAdmin === 'function' && !isCurrentStaffAdmin() && (typeof hasUserPermission !== 'function' || (!hasUserPermission('receipts') && !hasUserPermission('financial')))) {
+            return { success: false, message: 'ไม่มีสิทธิ์แก้ไขข้อมูลใบเสร็จ' };
+          }
           const rcNo = extractCleanId(params.receiptNo);
           if (!rcNo) return { success: false, message: 'ไม่พบเลขที่ใบเสร็จ' };
           const { data: existing, error: existingErr } = await _supabase.from('receipts').select('*').eq('receipt_no', rcNo).limit(1);
@@ -32735,9 +32741,6 @@ if (action === 'getDashboardStats') {
           }
           if (typeof invalidateOcaReportCaches === 'function') {
             invalidateOcaReportCaches('receipts');
-          }
-          if (typeof broadcastOcaDataSync === 'function') {
-            broadcastOcaDataSync('receipts', 'UPDATE', { receipt_no: rcNo });
           }
           return { success: true, message: 'แก้ไขใบเสร็จและบันทึกประวัติสำเร็จ' };
         }
@@ -40614,6 +40617,8 @@ if (action === 'getDashboardStats') {
     // Automatic Background Sync (every 60s when viewing Dashboard)
     if (!window._dashAutoSyncInterval) {
       window._dashAutoSyncInterval = setInterval(() => {
+        if (typeof getSavedCurrentUser === 'function' && !getSavedCurrentUser()) return;
+        if (!document.body.classList.contains('portal-active')) return;
         const tab = document.getElementById('tabDashboard');
         if (tab && tab.classList.contains('active') && !document.hidden) {
           loadDashData();
@@ -40939,12 +40944,19 @@ if (action === 'getDashboardStats') {
         }
         // 2. Refresh live Database Records and Real Physical Storage (Database + Storage Objects)
         if (typeof _supabase !== 'undefined' && _supabase) {
+          let hasStaffJwt = false;
+          try {
+            if (_supabase.auth && typeof _supabase.auth.getSession === 'function') {
+              const { data: sessData } = await _supabase.auth.getSession();
+              hasStaffJwt = Boolean(sessData && sessData.session && sessData.session.access_token);
+            }
+          } catch (_) {}
           const [resC, resTier, resStAll, resRcAll, resCloudRpc] = await Promise.allSettled([
             _supabase.from('courses').select('*', { count: 'exact', head: true }),
             _supabase.from('fee_settings').select('*').eq('key', 'cloud_infra_tier').maybeSingle(),
             _supabase.from('students').select('student_id', { count: 'estimated', head: true }),
             _supabase.from('receipts').select('id', { count: 'estimated', head: true }),
-            _supabase.rpc('get_oca_cloud_storage_metrics')
+            hasStaffJwt ? _supabase.rpc('get_oca_cloud_storage_metrics') : Promise.resolve({ data: null, error: null })
           ]);
           const stCount = (resStAll.status === 'fulfilled' && resStAll.value && typeof resStAll.value.count === 'number') ? resStAll.value.count : 0;
           const rcCount = (resRcAll.status === 'fulfilled' && resRcAll.value && typeof resRcAll.value.count === 'number') ? resRcAll.value.count : 0;
@@ -82641,11 +82653,20 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         return ok === true;
       });
     }
-    async function revokeTeacherFingerprint(username) {
-      if (!username) return;
-      if (!(await showConfirmModal(`ยืนยันการลบลายนิ้วมือของครู "${username}" หรือไม่? (หลังจากลบ ครูจะสามารถลงทะเบียนลายนิ้วมือใหม่ได้อีกครั้ง)`))) {
-        return;
+    async function _guardRevokeBiometric(u) {
+      const isAdm = typeof window.isCurrentStaffAdmin === 'function' && window.isCurrentStaffAdmin();
+      if (!isAdm && (typeof hasUserPermission !== 'function' || !hasUserPermission('settings'))) {
+        if (typeof showToast === 'function') showToast('ไม่มีสิทธิ์เข้าถึง', 'เฉพาะผู้ดูแลระบบหรือผู้มีสิทธิ์ตั้งค่าเท่านั้นที่เพิกถอนลายนิ้วมือได้', '⛔');
+        return false;
       }
+      if (!(await showConfirmModal(`ยืนยันการลบลายนิ้วมือของครู "${u}" หรือไม่? (หลังจากลบ ครูจะสามารถลงทะเบียนลายนิ้วมือใหม่ได้อีกครั้ง)`))) return false;
+      if (typeof window.requireSecurityPinVerification === 'function') {
+        return Boolean(await window.requireSecurityPinVerification('ยืนยัน PIN เพิกถอนลายนิ้วมือ', `ลบลายนิ้วมือของครู "${u}"`));
+      }
+      return true;
+    }
+    async function revokeTeacherFingerprint(username) {
+      if (!username || !(await _guardRevokeBiometric(username))) return;
       if (typeof _supabase !== 'undefined' && _supabase) {
         try {
           let rpcHandled = false;
@@ -88224,7 +88245,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v487';
+      const swPath = basePath + 'sw.js?v=v488';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88384,7 +88405,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v487):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v488):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
