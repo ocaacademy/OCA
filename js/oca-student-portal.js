@@ -14,6 +14,43 @@
   const SUPABASE_URL = 'https://bapsvgjgexjhqnykilse.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_LLxdgD2RTMYpl8ygAK3v9w_vRAbqpWQ';
   const SESSION_KEY = 'oca_student_session';
+  const STUDENT_AUTH_KEY = 'oca_student_sb_auth';
+  const LS_SWR_TTL_MS = 5 * 60 * 1000;
+
+  function readLsSwr(key, ttlMs = LS_SWR_TTL_MS) {
+    try {
+      const raw = localStorage.getItem('oca_st_swr_' + key);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.ts || (Date.now() - Number(parsed.ts)) > ttlMs) return null;
+      return parsed.data;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeLsSwr(key, data) {
+    try {
+      localStorage.setItem('oca_st_swr_' + key, JSON.stringify({ ts: Date.now(), data }));
+    } catch (_) {}
+  }
+
+  async function hydrateStudentJwtSession() {
+    if (!_sb || !_sb.auth || typeof _sb.auth.setSession !== 'function') return false;
+    try {
+      const raw = sessionStorage.getItem(STUDENT_AUTH_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.access_token && parsed.refresh_token) {
+        const { error } = await _sb.auth.setSession({
+          access_token: parsed.access_token,
+          refresh_token: parsed.refresh_token
+        });
+        return !error;
+      }
+    } catch (_) {}
+    return false;
+  }
   const PREAUTH_VIEW_KEY = 'oca_student_preauth_view';
   const ACTIVE_TAB_KEY = 'oca_student_active_tab';
   const CART_KEY = 'oca_student_cart_ids';
@@ -1852,29 +1889,63 @@
       let studentRow = null;
       let needsSetup = false;
 
-      const { data: rpcData, error: rpcErr } = await _sb.rpc('student_portal_login', { p_student_id: sid, p_secret: secret });
-      if (!rpcErr && rpcData && rpcData.ok && rpcData.student) {
-        studentRow = rpcData.student;
-        needsSetup = Boolean(rpcData.needs_dob_setup);
-      } else {
-        const { data: rows, error: qErr } = await _sb.from('students').select('*').eq('student_id', sid).limit(1);
-        if (qErr) throw qErr;
-        const st = Array.isArray(rows) ? rows[0] : null;
-        if (!st) throw new Error(t('errSidNotFound'));
-        const stStatus = String(st.status || 'ACTIVE').toUpperCase();
-        if (stStatus === 'SUSPENDED' || stStatus === 'DELETED' || stStatus === 'INACTIVE') {
-          throw new Error(t('errAccountSuspended'));
+      // Phase 4 Student JWT Bridge (with 8s timeout; falls back cleanly to RPC if unavailable)
+      try {
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 8000) : null;
+        const bridgeRes = await fetch(SUPABASE_URL + '/functions/v1/student-auth-bridge', {
+          method: 'POST',
+          headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ student_id: sid, secret }),
+          ...(ctrl ? { signal: ctrl.signal } : {})
+        }).finally(() => { if (timer) clearTimeout(timer); });
+        if (bridgeRes && bridgeRes.ok) {
+          const bridgeJson = await bridgeRes.json().catch(() => null);
+          if (bridgeJson && bridgeJson.success && bridgeJson.access_token && bridgeJson.student) {
+            try {
+              sessionStorage.setItem(STUDENT_AUTH_KEY, JSON.stringify({
+                access_token: bridgeJson.access_token,
+                refresh_token: bridgeJson.refresh_token || '',
+                expires_at: bridgeJson.expires_at || 0
+              }));
+            } catch (_) {}
+            if (_sb && _sb.auth && typeof _sb.auth.setSession === 'function') {
+              await _sb.auth.setSession({
+                access_token: bridgeJson.access_token,
+                refresh_token: bridgeJson.refresh_token || ''
+              }).catch(() => {});
+            }
+            studentRow = bridgeJson.student;
+            needsSetup = Boolean(bridgeJson.needs_dob_setup);
+          }
         }
-        const dbDob = normalizeDobIso(st.birth_date || '');
-        const inDob = normalizeDobIso(secret);
-        if (dbDob) {
-          if (!inDob || inDob !== dbDob) throw new Error(t('errDobMismatch'));
-        } else if (secret !== '123456') {
-          throw new Error(t('errLegacyDefault'));
+      } catch (_) {}
+
+      if (!studentRow) {
+        const { data: rpcData, error: rpcErr } = await _sb.rpc('student_portal_login', { p_student_id: sid, p_secret: secret });
+        if (!rpcErr && rpcData && rpcData.ok && rpcData.student) {
+          studentRow = rpcData.student;
+          needsSetup = Boolean(rpcData.needs_dob_setup);
         } else {
-          needsSetup = true;
+          const { data: rows, error: qErr } = await _sb.from('students').select('*').eq('student_id', sid).limit(1);
+          if (qErr) throw qErr;
+          const st = Array.isArray(rows) ? rows[0] : null;
+          if (!st) throw new Error(t('errSidNotFound'));
+          const stStatus = String(st.status || 'ACTIVE').toUpperCase();
+          if (stStatus === 'SUSPENDED' || stStatus === 'DELETED' || stStatus === 'INACTIVE') {
+            throw new Error(t('errAccountSuspended'));
+          }
+          const dbDob = normalizeDobIso(st.birth_date || '');
+          const inDob = normalizeDobIso(secret);
+          if (dbDob) {
+            if (!inDob || inDob !== dbDob) throw new Error(t('errDobMismatch'));
+          } else if (secret !== '123456') {
+            throw new Error(t('errLegacyDefault'));
+          } else {
+            needsSetup = true;
+          }
+          studentRow = st;
         }
-        studentRow = st;
       }
 
       setLoginGuard({ fails: 0, lockedUntil: 0 });
@@ -2523,6 +2594,14 @@
     if (!forceRefresh && _feeConfigSwr.rows && (now - _feeConfigSwr.ts) < 60000) {
       return { data: _feeConfigSwr.rows, error: null };
     }
+    if (!forceRefresh) {
+      const lsCached = readLsSwr('fee_cfg_v1', LS_SWR_TTL_MS);
+      if (Array.isArray(lsCached)) {
+        _feeConfigSwr.ts = now;
+        _feeConfigSwr.rows = lsCached;
+        return { data: lsCached, error: null };
+      }
+    }
     const staticKeys = [
       'regFee', 'otherRegFee', 'shippingFee', 'discountNormal', 'discountKids', 'discount_kids',
       'discountOther', 'lateRegPenalty', 'lateRegPenaltyKids', 'shipping_fee', 'textbook_shipping',
@@ -2543,6 +2622,7 @@
     if (!res.error && Array.isArray(res.data)) {
       _feeConfigSwr.ts = now;
       _feeConfigSwr.rows = res.data;
+      writeLsSwr('fee_cfg_v1', res.data);
     }
     return res;
   }
@@ -2553,11 +2633,20 @@
     if (!forceRefresh && _appConfigSwr.rows && (now - _appConfigSwr.ts) < 60000) {
       return { data: _appConfigSwr.rows, error: null };
     }
+    if (!forceRefresh) {
+      const lsCached = readLsSwr('app_cfg_v1', LS_SWR_TTL_MS);
+      if (Array.isArray(lsCached)) {
+        _appConfigSwr.ts = now;
+        _appConfigSwr.rows = lsCached;
+        return { data: lsCached, error: null };
+      }
+    }
     try {
       const res = await _sb.from('app_settings').select('key,value').in('key', ['idle_timeout_minutes', 'slip_guard_config', 'pwa_force_reload_ts']);
       if (!res.error && Array.isArray(res.data)) {
         _appConfigSwr.ts = now;
         _appConfigSwr.rows = res.data;
+        writeLsSwr('app_cfg_v1', res.data);
       }
       return res;
     } catch (err) {
@@ -2610,10 +2699,16 @@
   async function loadStudentAppData(forceRefresh = false) {
     if (!_sb || !_student) return;
     const sid = String(_student.student_id || '').trim();
+    const cachedCourses = !forceRefresh ? readLsSwr('courses_v1', LS_SWR_TTL_MS) : null;
+    const cachedScheds = !forceRefresh ? readLsSwr('schedules_v1', LS_SWR_TTL_MS) : null;
     const [resSt, resC, resSc, resRc, resPend, resNotif, resBatchCfg, resAppCfg] = await Promise.all([
       _sb.from('students').select('*').eq('student_id', sid).maybeSingle(),
-      _sb.from('courses').select('id,code,name,price,linked_book,is_active').eq('is_active', true).order('code', { ascending: true }),
-      _sb.from('schedules').select('id,name,day_time,is_active').eq('is_active', true).order('id', { ascending: true }),
+      Array.isArray(cachedCourses)
+        ? Promise.resolve({ data: cachedCourses, error: null })
+        : _sb.from('courses').select('id,code,name,price,linked_book,is_active').eq('is_active', true).order('code', { ascending: true }).then((r) => { if (!r.error && Array.isArray(r.data)) writeLsSwr('courses_v1', r.data); return r; }),
+      Array.isArray(cachedScheds)
+        ? Promise.resolve({ data: cachedScheds, error: null })
+        : _sb.from('schedules').select('id,name,day_time,is_active').eq('is_active', true).order('id', { ascending: true }).then((r) => { if (!r.error && Array.isArray(r.data)) writeLsSwr('schedules_v1', r.data); return r; }),
       _sb.from('receipts').select('*').eq('student_id', sid).order('created_at', { ascending: false }),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').like('key', 'pending_slip%:' + sid),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').eq('key', 'student_notif:' + sid).maybeSingle(),
@@ -3378,7 +3473,8 @@
         renderCartBar();
       }
       closeCheckout();
-      await loadStudentAppData();
+      await loadStudentAppData(true);
+      subscribeStudentNotifications(true);
       switchTab('finance');
       logStudentAudit('STUDENT_ENROLL_SLIP', `Submitted slip for ${codesStr} (${deliv}) ฿${total}`, 'SUCCESS');
       showStudentDialog({
@@ -3813,10 +3909,19 @@
     }, 600);
   }
 
-  function subscribeStudentNotifications() {
+  function subscribeStudentNotifications(forceOpen = false) {
     if (!_sb || !_student || typeof _sb.channel !== 'function') return;
-    const sid = String(_student.student_id || '').trim();
+    const hasPending = Array.isArray(_pendingSlips) && _pendingSlips.length > 0;
     const existing = global._activeStudentNotifChannel;
+    if (!forceOpen && !hasPending) {
+      if (existing && typeof _sb.removeChannel === 'function') {
+        try { _sb.removeChannel(existing); } catch (_) {}
+      }
+      global._activeStudentNotifChannel = null;
+      _activeStudentNotifSid = '';
+      return;
+    }
+    const sid = String(_student.student_id || '').trim();
     if (existing && _activeStudentNotifSid === sid && (existing.state === 'joined' || existing.state === 'joining')) {
       return;
     }
@@ -4621,6 +4726,10 @@
     _enrollWindow = null;
     _lockedCategories.clear();
     sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(STUDENT_AUTH_KEY);
+    if (_sb && _sb.auth && typeof _sb.auth.signOut === 'function') {
+      _sb.auth.signOut().catch(() => {});
+    }
     try {
       sessionStorage.removeItem(ACTIVE_TAB_KEY);
       sessionStorage.removeItem(CART_KEY);
@@ -5068,6 +5177,21 @@
   }
 
   global.addEventListener('offline', syncStudentOfflineBar);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (!_sb || !_student) return;
+      if (document.hidden) {
+        const ch = global._activeStudentNotifChannel;
+        if (ch && typeof _sb.removeChannel === 'function') {
+          try { _sb.removeChannel(ch); } catch (_) {}
+        }
+        global._activeStudentNotifChannel = null;
+        _activeStudentNotifSid = '';
+      } else if (Array.isArray(_pendingSlips) && _pendingSlips.length > 0) {
+        subscribeStudentNotifications(true);
+      }
+    });
+  }
   global.addEventListener('online', () => {
     syncStudentOfflineBar();
     const now = Date.now();
@@ -5207,6 +5331,7 @@
       if (saved && saved.student && saved.student.student_id) {
         _student = saved.student;
         _needsDobSetup = Boolean(saved.needsDobSetup);
+        await hydrateStudentJwtSession();
         const urlTab = new URLSearchParams(global.location.search || '').get('tab');
         const savedTab = sessionStorage.getItem(ACTIVE_TAB_KEY) || '';
         const tabParam = urlTab || savedTab || 'home';
