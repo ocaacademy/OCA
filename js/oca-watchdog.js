@@ -122,8 +122,8 @@
         alerts.push({
           id: `watchdog_void_${yyyymmdd}_${voidRows.length}`,
           action: 'ACCOUNTING_WATCHDOG_VOID',
-          teacher_name: 'Watchdog บัญชี',
-          details: `มีการยกเลิกใบเสร็จ (VOID) วันนี้แล้ว ${voidRows.length} ฉบับ โปรดตรวจสอบรายการ`,
+          teacher_name: _t('Watchdog บัญชี', 'Accounting Watchdog', '财务监管系统'),
+          details: _t(`มีการยกเลิกใบเสร็จ (VOID) วันนี้แล้ว ${voidRows.length} ฉบับ โปรดตรวจสอบรายการ`, `${voidRows.length} receipt(s) voided today — please review`, `今日已有 ${voidRows.length} 张收据被作废 (VOID)，请核查`),
           created_at: new Date().toISOString(),
           read: false
         });
@@ -143,8 +143,8 @@
         alerts.push({
           id: `watchdog_slip_${yyyymmdd}`,
           action: 'ACCOUNTING_WATCHDOG_SLIP',
-          teacher_name: 'Watchdog บัญชี',
-          details: `พบสลิปรอตรวจสอบค้างเกิน 24 ชั่วโมง จำนวน ${staleSlips.length} รายการ`,
+          teacher_name: _t('Watchdog บัญชี', 'Accounting Watchdog', '财务监管系统'),
+          details: _t(`พบสลิปรอตรวจสอบค้างเกิน 24 ชั่วโมง จำนวน ${staleSlips.length} รายการ`, `${staleSlips.length} pending slip(s) waiting over 24 hours`, `发现 ${staleSlips.length} 条待审核凭证超时 24 小时未处理`),
           created_at: new Date().toISOString(),
           read: false
         });
