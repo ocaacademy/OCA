@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oca-student-477';
+const CACHE_NAME = 'oca-student-478';
 const ASSETS_TO_CACHE = [
   './',
   './manifest.json',
@@ -15,7 +15,8 @@ const ASSETS_TO_CACHE = [
   '../assets/images/oca_mob_scene.jpg',
   '../assets/images/oca_student_card_front.jpg',
   '../assets/images/oca_student_card_back.jpg',
-  '../assets/images/oca_bank_payment_qr.png'
+  '../assets/images/oca_bank_payment_qr.png',
+  '../assets/images/oca_modal_fuyou.jpg'
 ];
 
 self.addEventListener('message', (event) => {
