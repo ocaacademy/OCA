@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v479"></script>
-<script src="js/oca-student-notify.js?v=v479"></script>
+<script src="js/oca-hover-popover.js?v=v480"></script>
+<script src="js/oca-student-notify.js?v=v480"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v479"></script>
-  <script src="js/oca-offline-queue.js?v=v479"></script>
-  <script src="js/oca-rls-guard.js?v=v479"></script>
-  <script src="js/oca-backup-ops.js?v=v479"></script>
-  <script src="js/oca-i18n-inner.js?v=v479"></script>
+  <script src="js/oca-watchdog.js?v=v480"></script>
+  <script src="js/oca-offline-queue.js?v=v480"></script>
+  <script src="js/oca-rls-guard.js?v=v480"></script>
+  <script src="js/oca-backup-ops.js?v=v480"></script>
+  <script src="js/oca-i18n-inner.js?v=v480"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v479">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v480">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4813,7 +4813,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v479">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v480">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10898,7 +10898,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v479';
+      var LATEST_VERSION = 'v480';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -24749,7 +24749,7 @@ body.printing-report #printReportContainer {
       const storagePath = 'avatars/staff_' + uK + '.jpg';
       const { error: upErr } = await _supabase.storage
         .from('student-photos')
-        .upload(storagePath, blob, { contentType: 'image/jpeg', upsert: true });
+        .upload(storagePath, blob, { contentType: 'image/jpeg', cacheControl: '3600', upsert: true });
       if (upErr) {
         console.error('Staff avatar upload error:', upErr);
         throw new Error(`อัปโหลดรูปประจำตัวไม่สำเร็จ: ${upErr.message || 'Storage error'}`);
@@ -25344,7 +25344,9 @@ body.printing-report #printReportContainer {
                     const keys = await window.caches.keys();
                     await Promise.all(keys.map(k => window.caches.delete(k)));
                   }
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                 window.location.reload(true);
               }, 3000);
             } catch (_) {}
@@ -25505,7 +25507,9 @@ body.printing-report #printReportContainer {
                       _isCleaningRealtimeChannel = true;
                       try {
                         await _supabase.removeChannel(ch);
-                      } catch (_) {} finally {
+                      } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                } finally {
                         _isCleaningRealtimeChannel = false;
                       }
                     }
@@ -26815,7 +26819,9 @@ body.printing-report #printReportContainer {
                     ], { onConflict: 'key' });
                     if (wErr) throw wErr;
                   }
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                 { const { error: wErr } = await _supabase.from('security_audit_logs').insert([{
                     action: 'LOGIN_SUCCESS',
                     username: authedStaff.username,
@@ -26828,7 +26834,9 @@ body.printing-report #printReportContainer {
                     records: 1,
                     status: 'SUCCESS'
                   }]); if (wErr) console.warn('[Supabase write failed] security_audit_logs:', wErr.message); }
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                 return { success: true, user: authedStaff };
               }
             }
@@ -26968,12 +26976,16 @@ body.printing-report #printReportContainer {
                       const { error: migUsrErr } = await _supabase.rpc('set_security_pin', { p_username: curPinUser, p_new_pin: pin });
                       if (migUsrErr) console.warn('[PIN auto-migrate user]', migUsrErr.message);
                     }
-                  } catch (_) {}
+                  } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                   try {
                     localStorage.removeItem('oca_custom_pin');
                     localStorage.setItem('oca_custom_pin_hash', hashHex);
                     sessionStorage.setItem('oca_session_pin_display', pin);
-                  } catch (_) {}
+                  } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                   return { success: true };
                 }
               }
@@ -27797,7 +27809,9 @@ body { margin:0; padding:0; background-color:#e2e8f0; font-family:'Noto Sans Tha
                   try {
                     const parsed = JSON.parse(rawJson);
                     if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-                  } catch (_) {}
+                  } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                 }
               }
               return null;
@@ -27807,7 +27821,9 @@ body { margin:0; padding:0; background-color:#e2e8f0; font-family:'Noto Sans Tha
               if (mapSetting && mapSetting.name) {
                 try {
                   return JSON.parse(mapSetting.name);
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
               }
               return null;
             })(),
@@ -27820,7 +27836,9 @@ body { margin:0; padding:0; background-color:#e2e8f0; font-family:'Noto Sans Tha
               if (byTermSetting && byTermSetting.name && byTermSetting.name.trim().startsWith('{')) {
                 try {
                   return JSON.parse(byTermSetting.name);
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
               }
               return null;
             })(),
@@ -27833,7 +27851,9 @@ body { margin:0; padding:0; background-color:#e2e8f0; font-family:'Noto Sans Tha
               if (cgSetting && cgSetting.name && cgSetting.name.trim().startsWith('{')) {
                 try {
                   return JSON.parse(cgSetting.name);
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
               }
               return null;
             })(),
@@ -27848,7 +27868,9 @@ body { margin:0; padding:0; background-color:#e2e8f0; font-family:'Noto Sans Tha
                       window._ocaServerTimeOffsetMs = diff;
                     }
                   }
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
               }
               if (schedSetting) {
                 const rawMode = schedSetting.mode || schedSetting.name || 'SCHEDULED';
@@ -28921,7 +28943,9 @@ if (action === 'getDashboardStats') {
                   } else if (rawReusePhoto.startsWith('data:image/')) {
                     try {
                       reusePhotoUrl = await uploadStudentPhotoToStorage(rawReusePhoto, existing.student_id);
-                    } catch (_) {}
+                    } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                   }
                 }
                 const reusePayload = {
@@ -29128,7 +29152,9 @@ if (action === 'getDashboardStats') {
                       }
                     }
                   }
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
               break;
             }
             if (insErr.code === '23505') {
@@ -29911,7 +29937,9 @@ if (action === 'getDashboardStats') {
                       if (!tGrp && mg.section) tGrp = mg.section;
                       if (!tTeacher && mg.lecturerName) tTeacher = mg.lecturerName;
                     }
-                  } catch (_) {}
+                  } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                 }
                 const rcUpdatePayload = {
                   item_code: newCourse,
@@ -30935,7 +30963,7 @@ if (action === 'getDashboardStats') {
             updateObj.claimed_by = null;
             if (targetIds.length > 0) {
               try {
-                const { data: curShipRows, error: curShipErr } = await _supabase.from('receipts').select('receipt_no, claim_status, edit_notes').in('receipt_no', targetIds);
+                const { data: curShipRows, error: curShipErr } = await _supabase.from('receipts').select('*').in('receipt_no', targetIds);
                 if (!curShipErr && Array.isArray(curShipRows)) {
                   for (const sr of curShipRows) {
                     if (String(sr.claim_status || '').toUpperCase() === 'CLAIMED' && sr.edit_notes) {
@@ -30946,35 +30974,37 @@ if (action === 'getDashboardStats') {
                 if (!curShipErr && Array.isArray(curShipRows) && targetIds.length === 1 && curShipRows[0] && curShipRows[0].edit_notes) {
                   updateObj.edit_notes = String(curShipRows[0].edit_notes).replace(/\s*\|\s*สถานะ:\s*พิมพ์ใบปะหน้าแล้ว/g, '').replace(/สถานะ:\s*พิมพ์ใบปะหน้าแล้ว\s*\|?\s*/g, '').replace(/พิมพ์ใบปะหน้าแล้ว/g, '').trim();
                 } else if (!curShipErr && Array.isArray(curShipRows) && curShipRows.length > 1) {
-                  for (const sr of curShipRows) {
+                  const upsertRows = curShipRows.map(sr => {
                     const cleanedNote = sr.edit_notes ? String(sr.edit_notes).replace(/\s*\|\s*สถานะ:\s*พิมพ์ใบปะหน้าแล้ว/g, '').replace(/สถานะ:\s*พิมพ์ใบปะหน้าแล้ว\s*\|?\s*/g, '').replace(/พิมพ์ใบปะหน้าแล้ว/g, '').trim() : null;
-                    const { error: srErr } = await _supabase.from('receipts').update({ ...updateObj, edit_notes: cleanedNote }).eq('receipt_no', sr.receipt_no);
-                    if (srErr) console.warn('[PENDING_PRINT batch row error]', srErr.message);
-                  }
+                    return { ...sr, ...updateObj, edit_notes: cleanedNote };
+                  });
+                  const { error: batchUpdErr } = await _supabase.from('receipts').upsert(upsertRows, { onConflict: 'receipt_no' });
+                  if (batchUpdErr) console.warn('[PENDING_PRINT batch upsert error]', batchUpdErr.message);
                   if (typeof invalidateOcaReportCaches === 'function') invalidateOcaReportCaches('receipts');
-                  return { success: true, updatedCount: curShipRows.length, status: params.status };
+                  return { success: !batchUpdErr, updatedCount: curShipRows.length, status: params.status };
                 }
               } catch (_) {}
             }
           } else if (params.status === 'PRINTED' && targetIds.length > 0) {
             try {
               const { data: existingNotesRows, error: exNoteErr } = await _supabase.from('receipts')
-                .select('receipt_no, edit_notes')
+                .select('*')
                 .in('receipt_no', targetIds);
               const printTag = 'สถานะ: พิมพ์ใบปะหน้าแล้ว';
               if (!exNoteErr && Array.isArray(existingNotesRows) && existingNotesRows.length > 1) {
                 let batchErr = null;
-                for (const rowNote of existingNotesRows) {
-                  const curNote = String(rowNote.edit_notes || '').trim();
-                  if (!curNote.includes('พิมพ์ใบปะหน้าแล้ว')) {
+                const upsertRows = existingNotesRows
+                  .filter(rn => !String(rn.edit_notes || '').includes('พิมพ์ใบปะหน้าแล้ว'))
+                  .map(rowNote => {
+                    const curNote = String(rowNote.edit_notes || '').trim();
                     const nextNote = curNote ? `${curNote} | ${printTag}` : printTag;
-                    const { error: rowUpdErr } = await _supabase.from('receipts')
-                      .update({ ...updateObj, edit_notes: nextNote })
-                      .eq('receipt_no', rowNote.receipt_no);
-                    if (rowUpdErr) {
-                      console.warn('[updateShippingStatus batch PRINTED row error]', rowUpdErr);
-                      if (!batchErr) batchErr = rowUpdErr;
-                    }
+                    return { ...rowNote, ...updateObj, edit_notes: nextNote };
+                  });
+                if (upsertRows.length > 0) {
+                  const { error: upErr } = await _supabase.from('receipts').upsert(upsertRows, { onConflict: 'receipt_no' });
+                  if (upErr) {
+                    console.warn('[updateShippingStatus batch PRINTED upsert error]', upErr);
+                    batchErr = upErr;
                   }
                 }
                 if (!batchErr) {
@@ -31071,6 +31101,9 @@ if (action === 'getDashboardStats') {
         }
         // --- 15. COURSES, SCHEDULES & FEES MANAGEMENT ---
         if (action === 'saveCourse') {
+          if (typeof isCurrentStaffAdmin === 'function' && !isCurrentStaffAdmin() && (typeof hasUserPermission !== 'function' || !hasUserPermission('courses'))) {
+            return { success: false, message: 'ไม่มีสิทธิ์จัดการข้อมูลหลักสูตร' };
+          }
           const courseId = String(params.id || params.courseId || `C-${Date.now()}`).replace(/[()]/g, '').trim().toUpperCase();
           const courseCode = String(params.code || courseId).replace(/[()]/g, '').trim().toUpperCase();
           const originalId = String(params.originalId || '').replace(/[()]/g, '').trim().toUpperCase();
@@ -31227,6 +31260,9 @@ if (action === 'getDashboardStats') {
           return { success: true };
         }
         if (action === 'deleteCourse') {
+          if (typeof isCurrentStaffAdmin === 'function' && !isCurrentStaffAdmin() && (typeof hasUserPermission !== 'function' || !hasUserPermission('courses'))) {
+            return { success: false, message: 'ไม่มีสิทธิ์ลบข้อมูลหลักสูตร' };
+          }
           const delCourseId = String(params.courseId || params.id || '').trim();
           { const { error: wErr } = await _supabase.from('courses').update({ is_active: false }).eq('id', delCourseId); if (wErr) throw wErr; }
           try {
@@ -31258,6 +31294,9 @@ if (action === 'getDashboardStats') {
           const origId = String(params.originalId || '').trim().toUpperCase();
           if (origId && origId !== schedId && /^SCH-0[1-8]$/i.test(origId)) {
             return { success: false, message: 'ไม่อนุญาตให้เปลี่ยนรหัสหรือลบรอบเวลาหลักของสถาบัน (SCH-01 ถึง SCH-08)' };
+          }
+          if (typeof isCurrentStaffAdmin === 'function' && !isCurrentStaffAdmin() && (typeof hasUserPermission !== 'function' || !hasUserPermission('courses'))) {
+            return { success: false, message: 'ไม่มีสิทธิ์จัดการรอบเวลาเรียน' };
           }
           const { error } = await _supabase.from('schedules').upsert([{
             id: schedId,
@@ -31310,6 +31349,9 @@ if (action === 'getDashboardStats') {
           return { success: true };
         }
         if (action === 'deleteSchedule') {
+          if (typeof isCurrentStaffAdmin === 'function' && !isCurrentStaffAdmin() && (typeof hasUserPermission !== 'function' || !hasUserPermission('courses'))) {
+            return { success: false, message: 'ไม่มีสิทธิ์ลบรอบเวลาเรียน' };
+          }
           const delSchedId = String(params.scheduleId || params.id || '').trim().toUpperCase();
           if (/^SCH-0[1-8]$/.test(delSchedId)) {
             return { success: false, message: `ไม่สามารถลบรอบเวลาเรียนหลักของสถาบัน (${delSchedId}) ได้` };
@@ -31367,6 +31409,11 @@ if (action === 'getDashboardStats') {
           return { success: true };
         }
         if (action === 'saveFeeSettings') {
+          if (!(params && typeof params.key === 'string' && params.key.startsWith('staff_avatar:'))) {
+            if (typeof isCurrentStaffAdmin === 'function' && !isCurrentStaffAdmin() && (typeof hasUserPermission !== 'function' || (!hasUserPermission('courses') && !hasUserPermission('settings')))) {
+              return { success: false, message: 'ไม่มีสิทธิ์บันทึกการตั้งค่าค่าธรรมเนียม' };
+            }
+          }
           if (params.key && typeof params.key === 'string' && params.key.startsWith('staff_avatar:')) {
             const rawAvFeeKey = params.key.replace('staff_avatar:', '').toLowerCase().trim();
             const uK = (typeof getSafeStaffAvatarKey === 'function') ? getSafeStaffAvatarKey(rawAvFeeKey) : rawAvFeeKey;
@@ -31664,6 +31711,9 @@ if (action === 'getDashboardStats') {
         }
         // --- 15.5 DELETE STUDENT (COMPREHENSIVE CASCADE DELETES ALL LINKED & ORPHANED RECEIPTS) ---
         if (action === 'deleteStudent') {
+          if (typeof isCurrentStaffAdmin === 'function' && !isCurrentStaffAdmin() && (typeof hasUserPermission !== 'function' || (!hasUserPermission('search') && !hasUserPermission('settings')))) {
+            return { success: false, message: 'ไม่มีสิทธิ์ลบข้อมูลนักศึกษา' };
+          }
           const sId = extractCleanId(params.studentId);
           if (!sId) return { success: false, message: 'กรุณาระบุรหัสนักศึกษา' };
           const { data: st } = await _supabase.from('students').select('*').eq('student_id', sId).limit(1);
@@ -31751,10 +31801,30 @@ if (action === 'getDashboardStats') {
               }
             }
           }
-          // 3. Unlink references in fee_settings
+          // 3. Unlink references in fee_settings & Storage
           try {
-            const { error: unlinkFeeErr } = await _supabase.from('fee_settings').delete().or(`key.eq.student_slip:${sId},key.eq.pending_slip:${sId},key.eq.pending_slip_url:${sId}`);
+            const purgeKeys = [
+              `student_slip:${sId}`,
+              `pending_slip:${sId}`,
+              `pending_slip_url:${sId}`,
+              `pending_slip_var:${sId}`,
+              `crm_note_${sId}`,
+              `student_credit_${sId}`,
+              `student_notif:${sId}`
+            ];
+            if (Array.isArray(linkedReceipts)) {
+              linkedReceipts.forEach(r => {
+                if (r && r.receipt_no) purgeKeys.push(`receipt_slip:${String(r.receipt_no).trim()}`);
+              });
+            }
+            const { error: unlinkFeeErr } = await _supabase.from('fee_settings').delete().in('key', purgeKeys);
             if (unlinkFeeErr) throw unlinkFeeErr;
+            const { error: unlinkChunksErr } = await _supabase.from('fee_settings').delete().like('key', `pending_slip_c%:${sId}`);
+            if (unlinkChunksErr) console.warn('deleteStudent unlink chunks warning:', unlinkChunksErr);
+            if (_supabase.storage && studentRecord && studentRecord.photo_url && String(studentRecord.photo_url).includes('/student-photos/')) {
+              const pPath = decodeURIComponent(String(studentRecord.photo_url).split('/student-photos/')[1].split('?')[0] || '');
+              if (pPath) await _supabase.storage.from('student-photos').remove([pPath]).catch(() => {});
+            }
           } catch (unlinkErr) {
             console.warn('deleteStudent unlink fee_settings warning:', unlinkErr);
           }
@@ -31878,6 +31948,9 @@ if (action === 'getDashboardStats') {
           try {
             // A. Handle deleteTextbook
             if (action === 'deleteTextbook') {
+              if (typeof isCurrentStaffAdmin === 'function' && !isCurrentStaffAdmin() && (typeof hasUserPermission !== 'function' || (!hasUserPermission('textbooks') && !hasUserPermission('courses')))) {
+                return { success: false, textbooks: [], message: 'ไม่มีสิทธิ์ลบตำราเรียน' };
+              }
               const delId = (params && (params.id || params.bookId || ''))?.toString().trim();
               if (delId) {
                 const fullKey = delId.startsWith('tb:') ? delId : ('tb:' + delId);
@@ -31985,6 +32058,9 @@ if (action === 'getDashboardStats') {
         }
         // --- 18. STAFF USERS & SECURITY ---
         if (action === 'getUsersList') {
+          if (typeof isCurrentStaffAdmin === 'function' && !isCurrentStaffAdmin() && (typeof hasUserPermission !== 'function' || (!hasUserPermission('settings') && !hasUserPermission('teacher')))) {
+            return { success: false, users: [], message: 'ไม่มีสิทธิ์ดูรายชื่อผู้ใช้งาน' };
+          }
           try {
             let rawData = null;
             // 1. Prioritize secure RPC (returns staff without exposing plaintext passwords)
@@ -31994,11 +32070,11 @@ if (action === 'getDashboardStats') {
                 rawData = rpcUsers;
               }
             } catch (_) {}
-            // 2. Fallback to direct query if RPC not yet created
+            // 2. Fallback to direct query if RPC not yet created (strictly non-sensitive columns)
             if (!rawData) {
               try {
                 const { data: dbData } = await _supabase.from('staff_users')
-                  .select('*')
+                  .select('id, username, full_name, email, role, is_active, permissions, created_at')
                   .order('created_at', { ascending: true });
                 rawData = dbData;
               } catch (_) {}
@@ -32069,7 +32145,9 @@ if (action === 'getDashboardStats') {
                     perms = p;
                     hasDbPerms = true;
                   }
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
               }
               if (!hasDbPerms) {
                 try {
@@ -32078,7 +32156,9 @@ if (action === 'getDashboardStats') {
                     const parsed = JSON.parse(saved);
                     if (Array.isArray(parsed)) perms = parsed;
                   }
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
               }
               const lastLogin = lastLoginMap[uLower] || u.lastLogin || u.last_login || null;
               const deviceId = deviceIdMap[uLower] || u.deviceId || u.device_id || '';
@@ -32246,11 +32326,27 @@ if (action === 'getDashboardStats') {
               if (delTsErr) throw delTsErr;
               const extraKeysToPurge = Array.from(new Set([
                 'session:' + cleanDelUser,
+                'staff_last_login:' + cleanDelUser,
                 'staff_avatar:' + safeDelAvatarKey,
                 'staff_avatar:' + cleanDelUser
               ]));
               const { error: delExtraErr } = await _supabase.from('fee_settings').delete().in('key', extraKeysToPurge);
               if (delExtraErr) console.warn('[deleteUser] cleanup extra fee_settings warning:', delExtraErr);
+              try {
+                if (_supabase.storage) {
+                  await _supabase.storage.from('student-photos').remove(['avatars/staff_' + safeDelAvatarKey + '.jpg']);
+                }
+              } catch (_) {}
+              try {
+                if (window.OCA_ENABLE_DB_TIMESHEET_TABLE) {
+                  { const { error: wErr } = await _supabase.from('teacher_attendance').delete().eq('created_by', uname); if (wErr) console.warn('[Supabase write failed] teacher_attendance:', wErr.message); }
+                  { const { error: wErr } = await _supabase.from('teacher_checkins').delete().eq('username', uname); if (wErr) console.warn('[Supabase write failed] teacher_checkins:', wErr.message); }
+                }
+                localStorage.removeItem(`oca_checkins_${uname}`);
+                localStorage.removeItem(`oca_bio_${uname}`);
+              } catch (cascadeErr) {
+                console.warn('[Cascade Purge Warning]:', cascadeErr);
+              }
               if (window._ocaTeacherScheduleMap) delete window._ocaTeacherScheduleMap[cleanDelUser];
               if (typeof _ocaStaffAvatars !== 'undefined' && _ocaStaffAvatars) {
                 delete _ocaStaffAvatars[cleanDelUser];
@@ -32302,18 +32398,7 @@ if (action === 'getDashboardStats') {
               return { success: false, message: err.message || 'เกิดข้อผิดพลาดในการลบผู้ใช้งาน' };
             }
             // 2. Fallback to direct query
-            // Cascade purge teacher attendance and check-ins
-      try {
-        if (window.OCA_ENABLE_DB_TIMESHEET_TABLE) {
-          { const { error: wErr } = await _supabase.from('teacher_attendance').delete().eq('created_by', uname); if (wErr) console.warn('[Supabase write failed] teacher_attendance:', wErr.message); }
-          { const { error: wErr } = await _supabase.from('teacher_checkins').delete().eq('username', uname); if (wErr) console.warn('[Supabase write failed] teacher_checkins:', wErr.message); }
-        }
-        localStorage.removeItem(`oca_checkins_${uname}`);
-        localStorage.removeItem(`oca_bio_${uname}`);
-      } catch (cascadeErr) {
-        console.warn('[Cascade Purge Warning]:', cascadeErr);
-      }
-      const { error: delErr } = await _supabase.from('staff_users').delete().eq('username', uname);
+            const { error: delErr } = await _supabase.from('staff_users').delete().eq('username', uname);
             if (delErr) {
               return { success: false, message: delErr.message || `ไม่สามารถลบผู้ใช้งาน ${uname} ได้` };
             }
@@ -32362,6 +32447,9 @@ if (action === 'getDashboardStats') {
           }
         }
         if (action === 'getSecurityAuditLogs') {
+          if (typeof isCurrentStaffAdmin === 'function' && !isCurrentStaffAdmin() && (typeof hasUserPermission !== 'function' || (!hasUserPermission('settings') && !hasUserPermission('financial')))) {
+            return { success: false, logs: [], message: 'ไม่มีสิทธิ์ดูประวัติความปลอดภัย' };
+          }
           let query = _supabase.from('security_audit_logs').select('*');
           // กรองกิจกรรม (Action Filter)
           if (params.action && params.action.trim() !== '') {
@@ -32482,10 +32570,11 @@ if (action === 'getDashboardStats') {
           try {
             const { data, error } = await _supabase
               .from('security_audit_logs')
-              .select('*')
+              .select('id, action, username, full_name, role, device_id, created_at, records, details')
               .eq('action', 'RECEIPT_VERSION_BACKUP')
               .ilike('details', `%"receiptNo":"${rcNo}"%`)
-              .order('created_at', { ascending: false });
+              .order('created_at', { ascending: false })
+              .limit(50);
             if (error) {
               console.warn('getReceiptRevisions query error:', error.message);
               return { success: false, revisions: [], message: error.message };
@@ -35694,11 +35783,15 @@ if (action === 'getDashboardStats') {
                   if (row.key === 'schedule_courses_by_term_map' && row.name && row.name.trim().startsWith('{')) {
                     try {
                       window._ocaScheduleCoursesByTermMap = Object.assign(JSON.parse(row.name), window._ocaScheduleCoursesByTermMap || {});
-                    } catch (_) {}
+                    } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                   } else if (row.key === 'schedule_courses_map' && row.name && row.name.trim().startsWith('{')) {
                     try {
                       window._ocaScheduleCoursesMap = JSON.parse(row.name);
-                    } catch (_) {}
+                    } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                   }
                 });
               }
@@ -35789,7 +35882,9 @@ if (action === 'getDashboardStats') {
                       aMap[k] = String(localMatrix[k] || '').trim().toLowerCase();
                     });
                   }
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                 const aRows = await fetchAllPaginatedSupabaseRows(() =>
                   _supabase.from('fee_settings').select('key, name').like('key', 'course_audience_%').order('key', { ascending: true })
                 );
@@ -36003,6 +36098,9 @@ if (action === 'getDashboardStats') {
           ocaFetchWithTimeout(CDN_BASE + 'district.json', {}, 8000),
           ocaFetchWithTimeout(CDN_BASE + 'sub_district.json', {}, 8000)
         ]);
+        if (!pRes.ok || !dRes.ok || !sRes.ok) {
+          throw new Error(`Thai address CDN HTTP error: ${pRes.status}/${dRes.status}/${sRes.status}`);
+        }
         const provinces = await pRes.json();
         const districts = await dRes.json();
         const subdistricts = await sRes.json();
@@ -36857,7 +36955,9 @@ if (action === 'getDashboardStats') {
                           enrollTeacher = String(grpList[0].lecturerName || '').trim();
                           enrollRoom = String(grpList[0].room || '').trim();
                         }
-                      } catch (_) {}
+                      } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                     }
                     const pendingRecord = {
                       studentId: savedStudentId,
@@ -44760,7 +44860,9 @@ if (action === 'getDashboardStats') {
       let countdown = schedStatus.countdownText || '';
       if (schedStatus.startDate) {
         const now = Date.now() + (window._ocaServerTimeOffsetMs || 0);
-        const start = new Date(schedStatus.startDate).getTime();
+        const rawStart = String(schedStatus.startDate).trim();
+        const normStart = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(rawStart) ? (rawStart + '+07:00') : rawStart;
+        const start = new Date(normStart).getTime();
         if (start > now) {
           const diffMs = start - now;
           const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
@@ -48525,15 +48627,16 @@ if (action === 'getDashboardStats') {
           if (error) throw error;
           if (selectedStudentIds.length > 0) {
             try {
-              const { data: stRows, error: stFetchErr } = await _supabase.from('students').select('student_id, notes').in('student_id', selectedStudentIds);
-              if (!stFetchErr && Array.isArray(stRows)) {
+              const { data: stRows, error: stFetchErr } = await _supabase.from('students').select('*').in('student_id', selectedStudentIds);
+              if (!stFetchErr && Array.isArray(stRows) && stRows.length > 0) {
                 const groupTag = `[กลุ่ม: ${targetSec} (${targetRoom})]`;
-                for (const sr of stRows) {
+                const upsertStudents = stRows.map(sr => {
                   const curNotes = String(sr.notes || '').replace(/\s*\|?\s*\[กลุ่ม:[^\]]*\]/g, '').trim();
                   const nextNotes = [curNotes, groupTag].filter(Boolean).join(' | ');
-                  const { error: stUpdErr } = await _supabase.from('students').update({ notes: nextNotes }).eq('student_id', sr.student_id);
-                  if (stUpdErr) console.warn('[BatchGroupTransfer] students notes warn:', stUpdErr.message);
-                }
+                  return { ...sr, notes: nextNotes };
+                });
+                const { error: stUpdErr } = await _supabase.from('students').upsert(upsertStudents, { onConflict: 'student_id' });
+                if (stUpdErr) console.warn('[BatchGroupTransfer] students notes warn:', stUpdErr.message);
               }
             } catch (errBatchNotes) {
               console.warn('[BatchGroupTransfer] notes sync warn:', errBatchNotes);
@@ -50075,6 +50178,7 @@ if (action === 'getDashboardStats') {
         .from('student-photos')
         .upload(fileName, blob, {
           contentType: 'image/jpeg',
+          cacheControl: '31536000',
           upsert: true
         });
       if (upErr) {
@@ -59149,12 +59253,21 @@ if (action === 'getDashboardStats') {
         let yearTotal = 0;
         const yearMinR = isAllYears ? '3600000' : (yy + '00000');
         const yearMaxR = isAllYears ? '9999999' : (String(Number(yy) + 1).padStart(2, '0') + '00000');
+        let restBearerToken = SUPABASE_ANON_KEY;
+        try {
+          if (_supabase && _supabase.auth && typeof _supabase.auth.getSession === 'function') {
+            const sessRes = await _supabase.auth.getSession();
+            if (sessRes && sessRes.data && sessRes.data.session && sessRes.data.session.access_token) {
+              restBearerToken = sessRes.data.session.access_token;
+            }
+          }
+        } catch (_) {}
         try {
           const countUrl = `${SUPABASE_URL}/rest/v1/receipts?select=receipt_no&receipt_no=gte.${yearMinR}&receipt_no=lt.${yearMaxR}&receipt_type=eq.tuition&or=(claim_status.is.null,claim_status.neq.VOIDED)`;
           const countResp = await ocaFetchWithTimeout(countUrl, {
             headers: {
               'apikey': SUPABASE_ANON_KEY,
-              'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+              'Authorization': `Bearer ${restBearerToken}`,
               'Prefer': isAllYears ? 'count=estimated' : 'count=exact',
               'Range': '0-0'
             }
@@ -59175,7 +59288,7 @@ if (action === 'getDashboardStats') {
           const resp = await ocaFetchWithTimeout(fetchUrl, {
             headers: {
               'apikey': SUPABASE_ANON_KEY,
-              'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+              'Authorization': `Bearer ${restBearerToken}`
             }
           }, 10000);
           if (!resp.ok) break;
@@ -67047,7 +67160,9 @@ if (action === 'getDashboardStats') {
                     event: 'staff_avatar_updated',
                     payload: { username: uK, avatarUrl: '', updatedAt: new Date().toISOString() }
                   });
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
               }
             } else if (avVal && avVal.startsWith('data:image')) {
               try {
@@ -67071,7 +67186,9 @@ if (action === 'getDashboardStats') {
                     event: 'staff_avatar_updated',
                     payload: { username: uK, avatarUrl: finalAvatarUrl, updatedAt: new Date().toISOString() }
                   });
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
               }
             } else if (avVal && (avVal.startsWith('http://') || avVal.startsWith('https://'))) {
               finalAvatarUrl = avVal;
@@ -67198,7 +67315,9 @@ if (action === 'getDashboardStats') {
                       event: 'staff_user_deleted',
                       payload: { username: username }
                     });
-                  } catch (_) {}
+                  } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                 }
                 if (typeof populateClassroomInstructors === 'function') populateClassroomInstructors();
                 if (typeof populateGlobalLecturerAndRoomDatalists === 'function') populateGlobalLecturerAndRoomDatalists();
@@ -69774,7 +69893,7 @@ if (action === 'getDashboardStats') {
     const activeSchedStatus = (typeof getOnlineEnrollScheduleStatus === 'function')
       ? getOnlineEnrollScheduleStatus()
       : (window.CACHED_ONLINE_ENROLL_SCHEDULE ? {
-          status: (new Date() < new Date(window.CACHED_ONLINE_ENROLL_SCHEDULE.startDate)) ? 'UPCOMING' : 'CLOSED',
+          status: (new Date() < new Date(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(String(window.CACHED_ONLINE_ENROLL_SCHEDULE.startDate || '').trim()) ? (String(window.CACHED_ONLINE_ENROLL_SCHEDULE.startDate).trim() + '+07:00') : window.CACHED_ONLINE_ENROLL_SCHEDULE.startDate)) ? 'UPCOMING' : 'CLOSED',
           startDate: window.CACHED_ONLINE_ENROLL_SCHEDULE.startDate,
           endDate: window.CACHED_ONLINE_ENROLL_SCHEDULE.endDate,
           noticeMsg: window.CACHED_ONLINE_ENROLL_SCHEDULE.noticeMsg
@@ -71068,11 +71187,15 @@ function openPublicRegisterView() {
                 if (row.key === 'schedule_courses_by_term_map' && row.name && row.name.trim().startsWith('{')) {
                   try {
                     window._ocaScheduleCoursesByTermMap = Object.assign(JSON.parse(row.name), window._ocaScheduleCoursesByTermMap || {});
-                  } catch (_) {}
+                  } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                 } else if (row.key === 'schedule_courses_map' && row.name && row.name.trim().startsWith('{')) {
                   try {
                     window._ocaScheduleCoursesMap = JSON.parse(row.name);
-                  } catch (_) {}
+                  } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                 }
               });
             }
@@ -71165,7 +71288,9 @@ function openPublicRegisterView() {
                       aMap[k] = String(localMatrix[k] || '').trim().toLowerCase();
                     });
                   }
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
                 const aRows = await fetchAllPaginatedSupabaseRows(() =>
                   _supabase.from('fee_settings').select('key, name').like('key', 'course_audience_%').order('key', { ascending: true })
                 );
@@ -72373,7 +72498,9 @@ function openPublicRegisterView() {
                     if (hErr) console.warn('[searchKioskReturningStudent] smart_card_uid hex query error:', hErr);
                     else matches = filterValidRows(hData);
                   }
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
               }
             }
           } else {
@@ -82063,7 +82190,9 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
                       if (r.student_id && !savedAttMap[r.student_id]) savedAttMap[r.student_id] = r;
                     });
                   }
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
               }
             }
           }
@@ -84821,7 +84950,9 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
                       }
                     });
                   }
-                } catch (_) {}
+                } catch (sessSyncErr) {
+                  console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
+                }
               }
             }
           }
@@ -86253,7 +86384,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       const fileName = `slips/slip_${cleanSid}_${Date.now()}.jpg`;
       const { data, error } = await _supabase.storage
         .from('student-photos')
-        .upload(fileName, blob, { contentType: 'image/jpeg', upsert: true });
+        .upload(fileName, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: true });
       if (error) {
         console.warn('[Storage] Slip upload error:', error);
         return '';
@@ -87966,7 +88097,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v479';
+      const swPath = basePath + 'sw.js?v=v480';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88088,15 +88219,45 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         bar = document.createElement('div');
         bar.id = 'ocaOfflineStatusBar';
         bar.className = 'oca-offline-status-bar';
-        bar.innerHTML = `<span>${msg}</span><button type="button" id="btnOcaOfflineRetry" class="oca-offline-retry-btn">${retryTxt}</button>`;
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = msg;
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.id = 'btnOcaOfflineRetry';
+        retryBtn.className = 'oca-offline-retry-btn';
+        retryBtn.textContent = retryTxt;
+        bar.appendChild(msgSpan);
+        bar.appendChild(retryBtn);
         document.body.appendChild(bar);
-        document.getElementById('btnOcaOfflineRetry')?.addEventListener('click', () => { syncOcaOfflineBar(); });
+        retryBtn.addEventListener('click', () => { syncOcaOfflineBar(); });
       }
       window.addEventListener('offline', syncOcaOfflineBar);
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
+      // Unified top-most modal Escape close handler (skips active PIN/confirm locks)
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Escape') return;
+        const protectedIds = new Set(['modalGlobalConfirm', 'modalSecurityPin', 'modalPinVerify', 'modalOcaAuthGate']);
+        const openModals = Array.from(document.querySelectorAll('.oca-custom-modal-backdrop, .oca-formal-modal, [id^="modal"]'))
+          .filter(el => {
+            if (!el || !el.id || protectedIds.has(el.id)) return false;
+            if (el.classList.contains('hidden')) return false;
+            const cs = window.getComputedStyle(el);
+            return cs && cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity || 1) > 0;
+          });
+        if (openModals.length > 0) {
+          const topModal = openModals[openModals.length - 1];
+          const closeBtn = topModal.querySelector('[data-close-modal], .oca-modal-close, button[onclick*="close"], button[onclick*="hide"], button[aria-label*="Close"], button[aria-label*="ปิด"]');
+          if (closeBtn && typeof closeBtn.click === 'function') {
+            closeBtn.click();
+          } else {
+            topModal.classList.add('hidden');
+            topModal.style.display = 'none';
+          }
+        }
+      });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v479):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v480):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
