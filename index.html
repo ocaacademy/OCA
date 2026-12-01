@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v471"></script>
-<script src="js/oca-student-notify.js?v=v471"></script>
+<script src="js/oca-hover-popover.js?v=v472"></script>
+<script src="js/oca-student-notify.js?v=v472"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v471"></script>
-  <script src="js/oca-offline-queue.js?v=v471"></script>
-  <script src="js/oca-rls-guard.js?v=v471"></script>
-  <script src="js/oca-backup-ops.js?v=v471"></script>
-  <script src="js/oca-i18n-inner.js?v=v471"></script>
+  <script src="js/oca-watchdog.js?v=v472"></script>
+  <script src="js/oca-offline-queue.js?v=v472"></script>
+  <script src="js/oca-rls-guard.js?v=v472"></script>
+  <script src="js/oca-backup-ops.js?v=v472"></script>
+  <script src="js/oca-i18n-inner.js?v=v472"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v471">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v472">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4818,7 +4818,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v471">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v472">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10903,7 +10903,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v471';
+      var LATEST_VERSION = 'v472';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -24452,10 +24452,10 @@ body.printing-report #printReportContainer {
         { re: /^(?:เด็กชาย|ด\.ช\.|ด\.ช)\s*/i, val: 'ด.ช.' },
         { re: /^(?:เด็กหญิง|ด\.ญ\.|ด\.ญ)\s*/i, val: 'ด.ญ.' },
         { re: /^(?:น\.ส\.|น\.ส)\s*/i, val: 'นางสาว' },
-        { re: /^Mrs\.\s*/i, val: 'Mrs.' },
+        { re: /^(?:Mrs\.|Mrs(?=\s))\s*/i, val: 'Mrs.' },
         { re: /^Miss\s+/i, val: 'Miss' },
-        { re: /^Mr\.\s*/i, val: 'Mr.' },
-        { re: /^Ms\.\s*/i, val: 'Ms.' },
+        { re: /^(?:Mr\.|Mr(?=\s))\s*/i, val: 'Mr.' },
+        { re: /^(?:Ms\.|Ms(?=\s))\s*/i, val: 'Ms.' },
         { re: /^นาย\s+/i, val: 'นาย' },
         { re: /^นาง\s+/i, val: 'นาง' },
         { re: /^ดร\.\s*/i, val: 'ดร.' },
@@ -29187,11 +29187,12 @@ if (action === 'getDashboardStats') {
           if (isDigits && !isPassport) {
             if (cleanId.length <= 7 && Number(cleanId) <= 2147483647) orList.push(`student_id.eq.${cleanId}`);
             if (cleanId.length === 13) orList.push(`citizen_id.eq.${cleanId}`);
-            if (cleanId.length >= 9) orList.push(`phone_number.eq.${cleanId}`);
+            if (cleanId.length >= 8) { orList.push(`phone_number.eq.${cleanId}`); orList.push(`emergency_phone.eq.${cleanId}`); }
             if (action !== 'checkStudentDuplicate' && cleanId.length >= 7) orList.push(`smart_card_uid.eq.${cleanId}`);
           } else {
             if (isPassport && cleanId.length >= 6 && /^[A-Z0-9]{6,20}$/.test(cleanId)) {
               orList.push(`citizen_id.ilike.${cleanId}`);
+              orList.push(`passport_no.ilike.${cleanId}`);
             }
             // Guard against unindexed wildcard ILIKE scans across 94k+ rows (prevents PG 57014 timeout)
             if (action !== 'checkStudentDuplicate' && q.length >= 4) {
@@ -29967,7 +29968,7 @@ if (action === 'getDashboardStats') {
               const transferRcData = {
                 receipt_type: 'OTHER',
                 student_id: sid,
-                buyer_name: (stData.prefix ? (stData.prefix + ' ' + stData.full_name) : stData.full_name) || params.buyerName || 'นักศึกษา',
+                buyer_name: formatStudentNameWithPrefix(stData.prefix, stData.full_name) || params.buyerName || 'นักศึกษา',
                 citizen_id: (stData.citizen_id || '').toString().replace(/[^0-9A-Za-z]/g, '').slice(0, 20),
                 address: stData.address || '',
                 year_be: rcYear,
@@ -30157,18 +30158,19 @@ if (action === 'getDashboardStats') {
                 qb = qb.gte('student_id', minId).lt('student_id', maxId);
               } else if (cleanQ.length === 13) {
                 qb = qb.eq('citizen_id', cleanQ);
-              } else if (cleanQ.length >= 9 && cleanQ.length <= 10) {
-                qb = qb.or(`phone_number.eq.${cleanQ},smart_card_uid.eq.${cleanQ}`);
+              } else if (cleanQ.length >= 8 && cleanQ.length <= 10) {
+                qb = qb.or(`phone_number.eq.${cleanQ},emergency_phone.eq.${cleanQ},smart_card_uid.eq.${cleanQ}`);
               } else if (Number(cleanQ) <= 2147483647) {
                 qb = qb.eq('student_id', cleanQ);
               } else {
-                qb = qb.or(`citizen_id.eq.${cleanQ},phone_number.eq.${cleanQ},smart_card_uid.eq.${cleanQ}`);
+                qb = qb.or(`citizen_id.eq.${cleanQ},phone_number.eq.${cleanQ},emergency_phone.eq.${cleanQ},smart_card_uid.eq.${cleanQ}`);
               }
             } else {
               if (/^[A-Za-z0-9]{5,20}$/.test(safeQ) && /[A-Za-z]/.test(safeQ) && /\d/.test(safeQ)) {
                 qb = qb.eq('citizen_id', safeQ.toUpperCase());
               } else {
-                qb = qb.ilike('full_name', `%${safeQ}%`);
+                const reportNameQ = (typeof splitStudentPrefixAndName === 'function') ? (splitStudentPrefixAndName('', safeQ).fullName || safeQ) : safeQ;
+                qb = qb.ilike('full_name', `%${reportNameQ}%`);
               }
               if (reqYear && reqYear !== 'ALL' && /^\d{4}$/.test(reqYear)) {
                 const yrPrefix = reqYear.slice(-2);
@@ -41043,7 +41045,13 @@ if (action === 'getDashboardStats') {
         .then(s => {
           if (!s) return;
           window._cachedDashData = s;
-          if (s.targetYearBE) currentDashboardYear = s.targetYearBE;
+          if (s.targetYearBE) {
+            currentDashboardYear = s.targetYearBE;
+            const selDashYr = document.getElementById('dashYearSelect');
+            if (selDashYr && Array.from(selDashYr.options).some(o => o.value === String(s.targetYearBE))) {
+              selDashYr.value = String(s.targetYearBE);
+            }
+          }
           // Students per Year & Term (นักศึกษาต่อปี ต่อเทอม)
           if (s.totalStudents !== undefined) {
             document.getElementById('kpiTotal').textContent = toArabicDigits(Number(s.totalStudents).toLocaleString('en-US'));
@@ -55661,7 +55669,7 @@ if (action === 'getDashboardStats') {
           try {
             const { data: stRow, error: stErr } = await _supabase.from('students').select('prefix, full_name').eq('student_id', targetSid).maybeSingle();
             if (!stErr && stRow && stRow.full_name) {
-              const realName = ((stRow.prefix || '') + ' ' + stRow.full_name).trim();
+              const realName = formatStudentNameWithPrefix(stRow.prefix, stRow.full_name);
               if (realName) {
                 item.buyerName = realName;
                 item.buyer_name = realName;
@@ -77362,13 +77370,14 @@ function openPublicRegisterView() {
               if (Number(maxId) <= 2147483647) {
                 stQb = stQb.gte('student_id', minId).lt('student_id', maxId);
               } else {
-                stQb = stQb.or(`citizen_id.eq.${query},phone_number.eq.${query}`);
+                stQb = stQb.or(`citizen_id.eq.${query},phone_number.eq.${query},emergency_phone.eq.${query}`);
               }
             } else {
-              stQb = stQb.or(`citizen_id.eq.${query},phone_number.eq.${query},smart_card_uid.eq.${query}`);
+              stQb = stQb.or(`citizen_id.eq.${query},phone_number.eq.${query},emergency_phone.eq.${query},smart_card_uid.eq.${query}`);
             }
           } else {
-            const cleanNameQ = sanitizePostgrestSearchToken(query);
+            const rawNameQ = sanitizePostgrestSearchToken(query);
+            const cleanNameQ = (typeof splitStudentPrefixAndName === 'function') ? (splitStudentPrefixAndName('', rawNameQ).fullName || rawNameQ) : rawNameQ;
             if (cleanNameQ) {
               stQb = stQb.ilike('full_name', `%${cleanNameQ}%`);
             }
@@ -87951,7 +87960,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v471';
+      const swPath = basePath + 'sw.js?v=v472';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88081,7 +88090,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v471):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v472):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
