@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v488"></script>
-<script src="js/oca-student-notify.js?v=v488"></script>
+<script src="js/oca-hover-popover.js?v=v489"></script>
+<script src="js/oca-student-notify.js?v=v489"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v488"></script>
-  <script src="js/oca-offline-queue.js?v=v488"></script>
-  <script src="js/oca-rls-guard.js?v=v488"></script>
-  <script src="js/oca-backup-ops.js?v=v488"></script>
-  <script src="js/oca-i18n-inner.js?v=v488"></script>
+  <script src="js/oca-watchdog.js?v=v489"></script>
+  <script src="js/oca-offline-queue.js?v=v489"></script>
+  <script src="js/oca-rls-guard.js?v=v489"></script>
+  <script src="js/oca-backup-ops.js?v=v489"></script>
+  <script src="js/oca-i18n-inner.js?v=v489"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v488">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v489">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4813,7 +4813,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v488">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v489">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -6957,6 +6957,7 @@ body.printing-report #printReportContainer {
       text-align: center !important;
     }
     #oca-app-root .oca-tp-sched-select-wrap,
+    #oca-app-root .oca-tp-course-group-select-wrap,
     #oca-app-root .oca-tp-att-date-wrap {
       flex: 1 1 100% !important;
       width: 100% !important;
@@ -10898,7 +10899,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v488';
+      var LATEST_VERSION = 'v489';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -32810,9 +32811,9 @@ if (action === 'getDashboardStats') {
             message: 'ระบบทำงานบน Supabase Cloud เรียบร้อยแล้ว (ไม่จำเป็นต้องเชื่อมต่อ Google Sheets/Forms)' 
           };
         }
-        // Final fallback: Return success mock object to prevent any UI lockup
-        console.log('Action unhandled by Supabase, returning success fallback:', action);
-        return { success: true };
+        // Final fallback: Return explicit failure for unknown actions (zero silent success)
+        console.warn('Action unhandled by Supabase:', action);
+        return { success: false, message: 'Unknown action: ' + String(action || '') };
       } catch(err) {
         console.error(`Supabase Execution Error [${action}]:`, err);
         // Network error interception for offline PWA queue
@@ -81100,6 +81101,20 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       setText('txtSaveAttendanceBtn', dict.saveAttendanceBtn);
       setText('lblSelectScheduleText', dict.selectScheduleLabel);
       setText('lblSelectDateText', dict.selectDateLabel);
+      const lblCg = document.getElementById('lblTeacherCourseGroupText');
+      if (lblCg) {
+        const cgLabelTxt = lang === 'en' ? 'Course & Section' : (lang === 'zh' ? '课程与班级分组' : 'วิชาและกลุ่มเรียน (Course & Section)');
+        lblCg.innerHTML = '<i class="fa-solid fa-chalkboard-user" style="margin-right:4px;"></i>' + escapeHtml(cgLabelTxt);
+      }
+      const selCgLang = document.getElementById('selTeacherCourseGroup');
+      if (selCgLang && selCgLang.options.length > 0) {
+        const firstOpt = selCgLang.options[0];
+        if (firstOpt.value === 'ALL') {
+          firstOpt.textContent = lang === 'en' ? '-- All Courses in This Schedule --' : (lang === 'zh' ? '-- 该时段全部课程 --' : '-- ทุกคอร์สเรียนในรอบเวลานี้ --');
+        } else if (firstOpt.value === '') {
+          firstOpt.textContent = lang === 'en' ? '-- No Assigned Course/Section Yet --' : (lang === 'zh' ? '-- 暂未分配课程/班级 --' : '-- ยังไม่ได้รับมอบหมายวิชา/กลุ่มเรียน --');
+        }
+      }
       setText('txtMarkAllPresentBtn', dict.markAllPresentBtn);
       setText('txtSummaryTotalText', dict.sumTotal);
       setText('txtSummaryPresentText', dict.sumPresent);
@@ -81700,6 +81715,44 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
     }
     window.enrollTeacherBiometric = enrollTeacherBiometric;
     let _teacherCheckInBusy = false;
+    async function _guardTeacherCheckInCooldown(user, checkType, localHistory, todayStr, toLocalDay) {
+      if (checkType === 'IN') {
+        const recentIn = localHistory.find(item => item.check_type === 'IN' && item.thai_time_stamp && (Date.now() - new Date(item.thai_time_stamp).getTime() < 5 * 60 * 1000));
+        if (recentIn) {
+          if (typeof showModal === 'function') showModal('ลงเวลาเข้างานซ้ำเร็วเกินไป', 'คุณเพิ่งลงเวลาเข้างานไปแล้ว กรุณารออย่างน้อย 5 นาทีก่อนลงเวลาใหม่อีกครั้ง', '⏳');
+          return true;
+        }
+      } else if (checkType === 'OUT') {
+        const hasInToday = localHistory.some(item => item.check_type === 'IN' && item.thai_time_stamp && toLocalDay(item.thai_time_stamp) === todayStr);
+        if (!hasInToday) {
+          if (typeof showModal === 'function') showModal('ไม่พบประวัติเข้างานวันนี้', 'กรุณาลงเวลาเข้างาน (Clock In) ก่อนลงเวลาออกงาน (Clock Out)', '⚠️');
+          return true;
+        }
+        const recentOut = localHistory.find(item => item.check_type === 'OUT' && item.thai_time_stamp && (Date.now() - new Date(item.thai_time_stamp).getTime() < 5 * 60 * 1000));
+        if (recentOut) {
+          if (typeof showModal === 'function') showModal('ลงเวลาออกงานซ้ำเร็วเกินไป', 'คุณเพิ่งลงเวลาออกงานไปแล้ว กรุณารออย่างน้อย 5 นาทีก่อนลงเวลาใหม่อีกครั้ง', '⏳');
+          return true;
+        }
+      }
+      if (typeof _supabase !== 'undefined' && _supabase && user && user.username) {
+        try {
+          const fiveMinAgoIso = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+          const targetDbAction = checkType === 'IN' ? 'TEACHER_CHECKIN_IN' : 'TEACHER_CHECKIN_OUT';
+          const { data: recentDbRows } = await _supabase
+            .from('security_audit_logs')
+            .select('id, created_at')
+            .eq('username', user.username)
+            .eq('action', targetDbAction)
+            .gte('created_at', fiveMinAgoIso)
+            .limit(1);
+          if (Array.isArray(recentDbRows) && recentDbRows.length > 0) {
+            if (typeof showModal === 'function') showModal('ลงเวลาซ้ำเร็วเกินไป', 'ระบบตรวจพบการลงเวลาจากฐานข้อมูลภายใน 5 นาทีที่ผ่านมา กรุณารอสักครู่', '⏳');
+            return true;
+          }
+        } catch (_) {}
+      }
+      return false;
+    }
     async function performTeacherCheckInWithType(checkType) {
       if (_teacherCheckInBusy) return;
       const user = getSavedCurrentUser();
@@ -81744,23 +81797,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           const dt = new Date(ts);
           return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
         };
-        if (checkType === 'IN') {
-          const recentIn = localHistory.find(item => item.check_type === 'IN' && item.thai_time_stamp && (Date.now() - new Date(item.thai_time_stamp).getTime() < 5 * 60 * 1000));
-          if (recentIn) {
-            if (typeof showModal === 'function') {
-              showModal('ลงเวลาเข้างานซ้ำเร็วเกินไป', 'คุณเพิ่งลงเวลาเข้างานไปแล้ว กรุณารออย่างน้อย 5 นาทีก่อนลงเวลาใหม่อีกครั้ง', '⏳');
-            }
-            return;
-          }
-        } else if (checkType === 'OUT') {
-          const hasInToday = localHistory.some(item => item.check_type === 'IN' && item.thai_time_stamp && toLocalDay(item.thai_time_stamp) === todayStr);
-          if (!hasInToday) {
-            if (typeof showModal === 'function') {
-              showModal('ไม่พบประวัติเข้างานวันนี้', 'กรุณาลงเวลาเข้างาน (Clock In) ก่อนลงเวลาออกงาน (Clock Out)', '⚠️');
-            }
-            return;
-          }
-        }
+        if (await _guardTeacherCheckInCooldown(user, checkType, localHistory, todayStr, toLocalDay)) return;
         const isEnrolled = await checkTeacherBiometricEnrollment();
         if (!isEnrolled) {
           if (typeof showModal === 'function') {
@@ -82893,35 +82930,44 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           });
           if (Array.isArray(data) && data.length > 0) {
             const activeCanonSched = (typeof resolveCanonicalScheduleId === 'function' && activeSched) ? resolveCanonicalScheduleId(activeSched) : activeSched;
-            students = data.filter(s => {
-              const cs = (s.current_schedule || '').trim();
-              const csCanon = (typeof resolveCanonicalScheduleId === 'function' && cs) ? resolveCanonicalScheduleId(cs) : cs;
-              const cc = (s.current_course || '').trim();
-              const matchSched = !activeSched || cs === schedThaiName || cs === activeSched || cs.includes(schedThaiName) || cs.includes(activeSched) || (activeCanonSched && csCanon === activeCanonSched);
-              const selCG = document.getElementById('selTeacherCourseGroup');
-              const cgVal = selCG ? selCG.value : 'ALL';
-              let targetC = teacherCourse;
-              if (cgVal && cgVal !== 'ALL') {
-                targetC = cgVal.split('::')[0].toUpperCase();
-              }
-              const matchCourse = Boolean(targetC && (cc.toUpperCase() === targetC || cc.toUpperCase().includes(targetC)));
-              return targetC ? (matchSched && matchCourse) : (matchSched || matchCourse);
-            });
+            const selCG = document.getElementById('selTeacherCourseGroup');
+            const cgVal = selCG ? selCG.value : 'ALL';
+            const isStrictTeacherRole = String(user?.role || user?.userRole || '').trim().toLowerCase() === 'teacher';
+            if (isStrictTeacherRole && cgVal === '') {
+              students = [];
+            } else {
+              students = data.filter(s => {
+                const cs = (s.current_schedule || '').trim();
+                const csCanon = (typeof resolveCanonicalScheduleId === 'function' && cs) ? resolveCanonicalScheduleId(cs) : cs;
+                const cc = (s.current_course || '').trim();
+                const matchSched = !activeSched || cs === schedThaiName || cs === activeSched || cs.includes(schedThaiName) || cs.includes(activeSched) || (activeCanonSched && csCanon === activeCanonSched);
+                let targetC = teacherCourse;
+                if (cgVal && cgVal !== 'ALL') {
+                  targetC = cgVal.split('::')[0].toUpperCase();
+                }
+                const matchCourse = Boolean(targetC && (cc.toUpperCase() === targetC || cc.toUpperCase().includes(targetC)));
+                return targetC ? (matchSched && matchCourse) : (matchSched || matchCourse);
+              });
+            }
           }
         } catch (e) {
           console.warn('[Teacher CRM] students query error:', e);
         }
       }
-      // 4. Fallback to cached master data if still empty
-      if (students.length === 0 && window.dbMasterData && Array.isArray(window.dbMasterData.students)) {
+      // 4. Fallback to cached master data if still empty (skip for unassigned TEACHER role)
+      const selCgFb = document.getElementById('selTeacherCourseGroup');
+      const cgValFb = selCgFb ? selCgFb.value : 'ALL';
+      const isStrictTeacherFb = String(user?.role || user?.userRole || '').trim().toLowerCase() === 'teacher';
+      if (students.length === 0 && !(isStrictTeacherFb && cgValFb === '') && window.dbMasterData && Array.isArray(window.dbMasterData.students)) {
         const activeCanonFallback = (typeof resolveCanonicalScheduleId === 'function' && activeSched) ? resolveCanonicalScheduleId(activeSched) : activeSched;
+        const targetCFb = (cgValFb && cgValFb !== 'ALL') ? cgValFb.split('::')[0].toUpperCase() : teacherCourse;
         students = window.dbMasterData.students.filter(s => {
           const cs = (s.current_schedule || s.schedule || '').trim();
           const csCanon = (typeof resolveCanonicalScheduleId === 'function' && cs) ? resolveCanonicalScheduleId(cs) : cs;
           const cc = (s.current_course || s.course || '').trim();
           const matchSched = cs === schedThaiName || cs === activeSched || cs.includes(schedThaiName) || cs.includes(activeSched) || (activeCanonFallback && csCanon === activeCanonFallback);
-          const matchCourse = Boolean(teacherCourse && (cc === teacherCourse || cc.includes(teacherCourse)));
-          return matchSched || matchCourse;
+          const matchCourse = Boolean(targetCFb && (cc.toUpperCase() === targetCFb || cc.toUpperCase().includes(targetCFb)));
+          return targetCFb ? (matchSched && matchCourse) : (matchSched || matchCourse);
         });
       }
       // 5. Merge contacted statuses from CRM notes cache + Supabase fee_settings cloud sync
@@ -88245,7 +88291,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v488';
+      const swPath = basePath + 'sw.js?v=v489';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88405,7 +88451,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v488):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v489):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
