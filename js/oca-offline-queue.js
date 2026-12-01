@@ -223,7 +223,11 @@
         .map(q => (q && q.id && retryUpdates[q.id] !== undefined) ? { ...q, retries: retryUpdates[q.id] } : q);
       writeQueue(mergedRemaining);
       if (dropped > 0 && typeof global.showToast === 'function') {
-        global.showToast('รายการซิงก์ไม่สำเร็จ', `ย้าย ${dropped} รายการที่ซิงก์ไม่สำเร็จเกิน ${MAX_RETRIES} ครั้งไปยังรายการรอตรวจสอบ`, '⚠️');
+        global.showToast(
+          _t('รายการซิงก์ไม่สำเร็จ', 'Sync Failed Items', '同步失败项目'),
+          _t(`ย้าย ${dropped} รายการที่ซิงก์ไม่สำเร็จเกิน ${MAX_RETRIES} ครั้งไปยังรายการรอตรวจสอบ`, `Moved ${dropped} failed item(s) (>${MAX_RETRIES} retries) to review queue`, `已将 ${dropped} 条重试超过 ${MAX_RETRIES} 次失败的项目移至待核查列表`),
+          '⚠️'
+        );
       }
       if (typeof global.syncOfflineQueue === 'function') {
         try {
@@ -231,7 +235,11 @@
         } catch (_) {}
       }
       if (synced > 0 && typeof global.showToast === 'function') {
-        global.showToast('ซิงก์ข้อมูลออฟไลน์สำเร็จ', `ส่งข้อมูลค้างซิงก์ขึ้นฐานข้อมูลแล้ว ${synced} รายการ`, '☁️');
+        global.showToast(
+          _t('ซิงก์ข้อมูลออฟไลน์สำเร็จ', 'Offline Sync Complete', '离线数据同步成功'),
+          _t(`ส่งข้อมูลค้างซิงก์ขึ้นฐานข้อมูลแล้ว ${synced} รายการ`, `Synced ${synced} pending item(s) to database`, `已将 ${synced} 条待同步数据上传至数据库`),
+          '☁️'
+        );
       }
       return { success: failed === 0 && dropped === 0, synced, failed, dropped, remaining: mergedRemaining.length, remainingSnapshot: remainingSnapshotCount };
     } finally {
