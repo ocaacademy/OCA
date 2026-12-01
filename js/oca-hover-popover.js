@@ -267,7 +267,47 @@
       if (html) return { trigger: shCell, html };
     }
 
+    // 6. Audit Logs Stream (#tbodyAuditLogs user / details / detail button)
+    const audBtn = targetEl.closest('#tbodyAuditLogs .oca-audit-detail-btn');
+    const audCell = audBtn || targetEl.closest('#tbodyAuditLogs td:nth-child(3), #tbodyAuditLogs td:nth-child(7), #tbodyAuditLogs td:nth-child(8)');
+    if (audCell) {
+      const tr = audCell.closest('tr');
+      const btn = audBtn || (tr && tr.querySelector('.oca-audit-detail-btn'));
+      const idxAttr = btn ? btn.getAttribute('data-audit-idx') : null;
+      const idx = idxAttr !== null ? parseInt(idxAttr, 10) : -1;
+      const html = (!isNaN(idx) && idx >= 0) ? buildAuditLogPreview(idx) : null;
+      if (html) return { trigger: audBtn || audCell, html };
+    }
+
     return null;
+  }
+
+  function buildAuditLogPreview(idx) {
+    const list = Array.isArray(global._lastRenderedAuditLogs) ? global._lastRenderedAuditLogs : [];
+    const item = list[idx];
+    if (!item) return null;
+    const fullName = item.fullName || item.full_name || item.username || '-';
+    const uname = item.username || '-';
+    const role = item.role || 'Staff';
+    const ts = item.timestamp || item.created_at || '-';
+    const tsText = (typeof global.formatThaiDateTime === 'function') ? global.formatThaiDateTime(ts) : String(ts).substring(0, 19).replace('T', ' ');
+    const devId = item.deviceId || item.device_id || '-';
+    const ip = item.ip_address || item.ipAddress || '-';
+    const devInfo = item.deviceInfo || item.device_info || '-';
+    const meta = (typeof global.parseDetailedAuditMeta === 'function') ? global.parseDetailedAuditMeta(item.details) : { summary: item.details || '-', diffs: [] };
+    const statusTxt = item.status === 'SUCCESS' ? '✓ สำเร็จ (SUCCESS)' : '✕ ล้มเหลว (FAILED)';
+    const body =
+      rowKV('ผู้ใช้งาน', fullName) +
+      rowKV('Username / สิทธิ์', `@${uname} • ${role}`) +
+      rowKV('วัน-เวลา', tsText) +
+      rowKV('รหัสเครื่อง', devId) +
+      rowKV('IP Address', ip) +
+      rowKV('อุปกรณ์', devInfo) +
+      rowKV('สถานะ', statusTxt) +
+      '<div style="margin-top:8px; padding:7px 9px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; color:#0f172a; white-space:pre-wrap; word-break:break-word;">' +
+      esc(meta.summary || item.details || '-') +
+      '</div>';
+    return buildShell('บันทึกกิจกรรม: ' + esc(item.action || '-'), (meta.diffs && meta.diffs.length ? (meta.diffs.length + ' diffs') : role), body);
   }
 
   function show(triggerEl, html) {
