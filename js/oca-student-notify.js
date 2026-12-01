@@ -25,6 +25,9 @@
 
       if (typeof sb.channel === 'function') {
         const ch = sb.channel('oca_student_notif_' + sid);
+        const safetyTimer = setTimeout(() => {
+          try { if (typeof sb.removeChannel === 'function') sb.removeChannel(ch); } catch (_) {}
+        }, 8000);
         ch.subscribe((status) => {
           if (status === 'SUBSCRIBED') {
             ch.send({
@@ -38,8 +41,12 @@
                 ts: Date.now()
               }
             }).finally(() => {
+              clearTimeout(safetyTimer);
               if (typeof sb.removeChannel === 'function') sb.removeChannel(ch);
             });
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            clearTimeout(safetyTimer);
+            if (typeof sb.removeChannel === 'function') sb.removeChannel(ch);
           }
         });
       }
@@ -112,6 +119,9 @@
       if (upErr) console.warn('[OcaStudentNotify.notifySlipRejected] upsert warning:', upErr.message || upErr);
       try {
         const ch = sb.channel('oca_student_notif_' + sid);
+        const safetyTimer = setTimeout(() => {
+          try { sb.removeChannel(ch); } catch (_) {}
+        }, 8000);
         ch.subscribe((status) => {
           if (status === 'SUBSCRIBED') {
             ch.send({
@@ -119,9 +129,12 @@
               event: 'student_notif',
               payload: { student_id: sid, mode: 'SLIP_REJECTED', reason: shortReason, course: shortCourse, ts: nowIso }
             }).then(
-              () => { try { sb.removeChannel(ch); } catch (_) {} },
-              () => { try { sb.removeChannel(ch); } catch (_) {} }
+              () => { clearTimeout(safetyTimer); try { sb.removeChannel(ch); } catch (_) {} },
+              () => { clearTimeout(safetyTimer); try { sb.removeChannel(ch); } catch (_) {} }
             );
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            clearTimeout(safetyTimer);
+            try { sb.removeChannel(ch); } catch (_) {}
           }
         });
       } catch (_) {}
