@@ -51,6 +51,23 @@
     } catch (_) {}
     return false;
   }
+
+  async function callStudentAuthBridge(payload, timeoutMs = 8000) {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, timeoutMs) : null;
+    try {
+      const res = await fetch(SUPABASE_URL + '/functions/v1/student-auth-bridge', {
+        method: 'POST',
+        headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload || {}),
+        ...(ctrl ? { signal: ctrl.signal } : {})
+      });
+      const json = await res.json().catch(() => null);
+      return { ok: res.ok, status: res.status, data: json };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
   const PREAUTH_VIEW_KEY = 'oca_student_preauth_view';
   const ACTIVE_TAB_KEY = 'oca_student_active_tab';
   const CART_KEY = 'oca_student_cart_ids';
@@ -2036,107 +2053,137 @@
       });
 
       const cleanCid = citizenId.replace(/[\s-]/g, '');
-      const cidCandidates = Array.from(new Set([citizenId, cleanCid].filter(x => x && x.length >= 6)));
-      if (cidCandidates.length > 0) {
-        const dupQ = cidCandidates.length === 1
-          ? _sb.from('students').select('student_id, full_name, status').eq('citizen_id', citizenId).limit(1)
-          : _sb.from('students').select('student_id, full_name, status').in('citizen_id', cidCandidates).limit(1);
-        const { data: dupRows, error: dupErr } = await dupQ;
-        if (!dupErr && Array.isArray(dupRows) && dupRows[0] && String(dupRows[0].status || '').toUpperCase() !== 'DELETED') {
-          throw new Error(`${t('errDupCid1')} ${dupRows[0].student_id}${t('errDupCid2')}`);
-        }
-      }
       const passCandidate = passportNo || (idType === 'passport' ? cleanCid : '');
-      if (passCandidate.length >= 6) {
-        const { data: dupPassRows, error: dupPassErr } = await _sb
-          .from('students')
-          .select('student_id, status')
-          .eq('passport_no', passCandidate)
-          .limit(1);
-        if (!dupPassErr && Array.isArray(dupPassRows) && dupPassRows[0] && String(dupPassRows[0].status || '').toUpperCase() !== 'DELETED') {
-          throw new Error(`${t('errDupPassport')} ${dupPassRows[0].student_id}${t('errDupCid2')}`);
-        }
-      }
+      const regPayload = {
+        prefix,
+        full_name: fullName,
+        birth_date: dobIso,
+        citizen_id: idType === 'passport' ? cleanCid.slice(0, 13) : citizenId,
+        passport_no: idType === 'passport' ? (passportNo || citizenId).slice(0, 20) : passportNo,
+        ethnicity,
+        phone_number: phone,
+        line_id: lineId,
+        email,
+        nationality,
+        language_level: languageLevel,
+        address,
+        emergency_name: emergName,
+        emergency_relation: emergRel,
+        emergency_phone: emergPhone,
+        notes,
+        year_be: yearBE,
+        term,
+        registration_channel: 'STUDENT_WEBAPP',
+        status: 'พร้อมเรียน',
+        created_at: new Date().toISOString()
+      };
 
       let newSid = '';
       let insRows = null;
       let insertPayload = null;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const minSid = prefixCode + '0000';
-        const maxSid = prefixCode + '9999';
-        const { data: latestRows, error: latErr } = await _sb
-          .from('students')
-          .select('student_id')
-          .gte('student_id', minSid)
-          .lte('student_id', maxSid)
-          .order('student_id', { ascending: false })
-          .limit(1);
-        if (latErr) throw latErr;
-        let realMaxSeq = 0;
-        if (Array.isArray(latestRows) && latestRows[0] && latestRows[0].student_id) {
-          const tail = Number(String(latestRows[0].student_id).slice(prefixCode.length));
-          if (Number.isFinite(tail) && tail >= 1) realMaxSeq = tail;
+      let registeredViaBridge = false;
+      try {
+        const bReg = await callStudentAuthBridge({ action: 'register', payload: regPayload, prefixCode }, 10000);
+        const bj = bReg && bReg.data;
+        if (bReg && bReg.status === 409 && bj) {
+          if (bj.code === 'DUP_PASSPORT_NO') {
+            throw new Error(`${t('errDupPassport')} ${bj.existing_student_id || ''}${t('errDupCid2')}`);
+          }
+          throw new Error(`${t('errDupCid1')} ${bj.existing_student_id || ''}${t('errDupCid2')}`);
         }
-        let candidateSid = '';
-        if (attempt === 0) {
-          try {
-            const { data: rpcSid, error: rpcSidErr } = await _sb.rpc('next_oca_sequence_id', { p_prefix: prefixCode, p_min_start: realMaxSeq + 1 });
-            if (!rpcSidErr && rpcSid && /^\d{7}$/.test(String(rpcSid).trim())) {
-              const rpcTail = Number(String(rpcSid).trim().slice(prefixCode.length));
-              if (Number.isFinite(rpcTail) && rpcTail <= realMaxSeq + 50) {
-                candidateSid = String(rpcSid).trim();
-              } else {
-                console.warn('[handleRegSubmit] RPC sequence jump guarded:', rpcSid, 'realMaxSeq=', realMaxSeq);
-              }
+        if (bReg && bReg.ok && bj && bj.success && bj.student && bj.student.student_id) {
+          registeredViaBridge = true;
+          newSid = String(bj.student.student_id).trim();
+          _student = bj.student;
+          if (bj.access_token) {
+            try {
+              sessionStorage.setItem(STUDENT_AUTH_KEY, JSON.stringify({
+                access_token: bj.access_token,
+                refresh_token: bj.refresh_token || '',
+                expires_at: bj.expires_at || 0
+              }));
+            } catch (_) {}
+            if (_sb && _sb.auth && typeof _sb.auth.setSession === 'function') {
+              await _sb.auth.setSession({ access_token: bj.access_token, refresh_token: bj.refresh_token || '' }).catch(() => {});
             }
-          } catch (_) {}
+          }
         }
-        if (candidateSid) {
-          newSid = candidateSid;
-        } else {
-          newSid = prefixCode + String(realMaxSeq + 1 + attempt).padStart(4, '0');
+      } catch (bridgeRegErr) {
+        if (bridgeRegErr && (String(bridgeRegErr.message || '').includes(t('errDupCid1')) || String(bridgeRegErr.message || '').includes(t('errDupPassport')))) {
+          throw bridgeRegErr;
         }
-        insertPayload = {
-          student_id: newSid,
-          prefix,
-          full_name: fullName,
-          birth_date: dobIso,
-          citizen_id: idType === 'passport' ? cleanCid.slice(0, 13) : citizenId,
-          passport_no: idType === 'passport' ? (passportNo || citizenId).slice(0, 20) : passportNo,
-          ethnicity,
-          phone_number: phone,
-          line_id: lineId,
-          email,
-          nationality,
-          language_level: languageLevel,
-          address,
-          emergency_name: emergName,
-          emergency_relation: emergRel,
-          emergency_phone: emergPhone,
-          notes,
-          year_be: yearBE,
-          term,
-          registration_channel: 'STUDENT_WEBAPP',
-          status: 'พร้อมเรียน',
-          created_at: new Date().toISOString()
-        };
-        const { data: attemptRows, error: insErr } = await _sb.from('students').insert([insertPayload]).select('*');
-        if (!insErr) {
-          insRows = attemptRows;
-          break;
-        }
-        const errMsg = String(insErr.message || insErr || '');
-        if ((insErr.code === '23505' || errMsg.toLowerCase().includes('duplicate')) && attempt < 2) {
-          continue;
-        }
-        throw insErr;
       }
 
-      _student = (Array.isArray(insRows) && insRows[0]) ? insRows[0] : insertPayload;
+      if (!registeredViaBridge) {
+        const cidCandidates = Array.from(new Set([citizenId, cleanCid].filter(x => x && x.length >= 6)));
+        if (cidCandidates.length > 0) {
+          const dupQ = cidCandidates.length === 1
+            ? _sb.from('students').select('student_id, full_name, status').eq('citizen_id', citizenId).limit(1)
+            : _sb.from('students').select('student_id, full_name, status').in('citizen_id', cidCandidates).limit(1);
+          const { data: dupRows, error: dupErr } = await dupQ;
+          if (!dupErr && Array.isArray(dupRows) && dupRows[0] && String(dupRows[0].status || '').toUpperCase() !== 'DELETED') {
+            throw new Error(`${t('errDupCid1')} ${dupRows[0].student_id}${t('errDupCid2')}`);
+          }
+        }
+        if (passCandidate.length >= 6) {
+          const { data: dupPassRows, error: dupPassErr } = await _sb
+            .from('students')
+            .select('student_id, status')
+            .eq('passport_no', passCandidate)
+            .limit(1);
+          if (!dupPassErr && Array.isArray(dupPassRows) && dupPassRows[0] && String(dupPassRows[0].status || '').toUpperCase() !== 'DELETED') {
+            throw new Error(`${t('errDupPassport')} ${dupPassRows[0].student_id}${t('errDupCid2')}`);
+          }
+        }
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const minSid = prefixCode + '0000';
+          const maxSid = prefixCode + '9999';
+          const { data: latestRows, error: latErr } = await _sb
+            .from('students')
+            .select('student_id')
+            .gte('student_id', minSid)
+            .lte('student_id', maxSid)
+            .order('student_id', { ascending: false })
+            .limit(1);
+          if (latErr) throw latErr;
+          let realMaxSeq = 0;
+          if (Array.isArray(latestRows) && latestRows[0] && latestRows[0].student_id) {
+            const tail = Number(String(latestRows[0].student_id).slice(prefixCode.length));
+            if (Number.isFinite(tail) && tail >= 1) realMaxSeq = tail;
+          }
+          let candidateSid = '';
+          if (attempt === 0) {
+            try {
+              const { data: rpcSid, error: rpcSidErr } = await _sb.rpc('next_oca_sequence_id', { p_prefix: prefixCode, p_min_start: realMaxSeq + 1 });
+              if (!rpcSidErr && rpcSid && /^\d{7}$/.test(String(rpcSid).trim())) {
+                const rpcTail = Number(String(rpcSid).trim().slice(prefixCode.length));
+                if (Number.isFinite(rpcTail) && rpcTail <= realMaxSeq + 50) {
+                  candidateSid = String(rpcSid).trim();
+                } else {
+                  console.warn('[handleRegSubmit] RPC sequence jump guarded:', rpcSid, 'realMaxSeq=', realMaxSeq);
+                }
+              }
+            } catch (_) {}
+          }
+          newSid = candidateSid || (prefixCode + String(realMaxSeq + 1 + attempt).padStart(4, '0'));
+          insertPayload = Object.assign({ student_id: newSid }, regPayload);
+          const { data: attemptRows, error: insErr } = await _sb.from('students').insert([insertPayload]).select('*');
+          if (!insErr) {
+            insRows = attemptRows;
+            break;
+          }
+          const errMsg = String(insErr.message || insErr || '');
+          if ((insErr.code === '23505' || errMsg.toLowerCase().includes('duplicate')) && attempt < 2) {
+            continue;
+          }
+          throw insErr;
+        }
+        _student = (Array.isArray(insRows) && insRows[0]) ? insRows[0] : insertPayload;
+      }
       if (_pendingRegPhoto && _pendingRegPhoto.blob) {
         try {
           const pPath = `student_ai_${newSid}_${Date.now()}.jpg`;
-          const { error: upErr } = await _sb.storage.from('student-photos').upload(pPath, _pendingRegPhoto.blob, { contentType: 'image/jpeg', upsert: true });
+          const { error: upErr } = await _sb.storage.from('student-photos').upload(pPath, _pendingRegPhoto.blob, { contentType: 'image/jpeg', cacheControl: '604800', upsert: true });
           if (!upErr) {
             const pubUrl = _sb.storage.from('student-photos').getPublicUrl(pPath)?.data?.publicUrl;
             if (pubUrl) {
@@ -3353,7 +3400,7 @@
       const { yearBE, term } = await resolveActiveYearTerm();
       const ext = (file.name.split('.').pop() || 'jpg').replace(/[^a-zA-Z0-9]/g, '');
       const path = `slips/student_slip_${sid}_${Date.now()}.${ext}`;
-      const upOpts = { contentType: file.type || 'image/jpeg', upsert: true };
+      const upOpts = { contentType: file.type || 'image/jpeg', cacheControl: '31536000', upsert: true };
       let storedPath = path;
       const { error: upErr } = await _sb.storage.from('student-photos').upload(path, file, upOpts);
       if (upErr) {
@@ -3680,7 +3727,7 @@
     try {
       const sid = String(_student.student_id).trim();
       const path = `student_ai_${sid}_${Date.now()}.jpg`;
-      const { error: upErr } = await _sb.storage.from('student-photos').upload(path, _pendingAiPhoto.blob, { contentType: 'image/jpeg', upsert: true });
+      const { error: upErr } = await _sb.storage.from('student-photos').upload(path, _pendingAiPhoto.blob, { contentType: 'image/jpeg', cacheControl: '604800', upsert: true });
       if (upErr) throw upErr;
       const pubUrl = _sb.storage.from('student-photos').getPublicUrl(path)?.data?.publicUrl;
       if (!pubUrl) throw new Error('Public URL failed');
@@ -3766,30 +3813,51 @@
       if (btn) btn.disabled = true;
       try {
         const sid = String(_student.student_id).trim();
-        if (!hadId && citizenId) {
-          const cleanCid = citizenId.replace(/[\s-]/g, '');
-          const cidCandidates = Array.from(new Set([citizenId, cleanCid].filter(x => x && x.length >= 6)));
-          if (cidCandidates.length > 0) {
-            const { data: dupRows, error: dupErr } = await _sb
-              .from('students')
-              .select('student_id, status')
-              .in('citizen_id', cidCandidates)
-              .neq('student_id', sid)
-              .limit(1);
-            if (!dupErr && Array.isArray(dupRows) && dupRows[0] && String(dupRows[0].status || '').toUpperCase() !== 'DELETED') {
-              throw new Error(`${t('errDupCid1')} ${dupRows[0].student_id}${t('errDupCid2')}`);
+        const checkCid = (!hadId && citizenId) ? citizenId : '';
+        const checkPass = (passportNo && passportNo !== _student.passport_no) ? passportNo : '';
+        if (checkCid || checkPass) {
+          let checkedViaBridge = false;
+          try {
+            const bDup = await callStudentAuthBridge({ action: 'check_dup_id', student_id: sid, citizen_id: checkCid, passport_no: checkPass }, 6000);
+            if (bDup && bDup.ok && bDup.data && bDup.data.success) {
+              checkedViaBridge = true;
+              if (bDup.data.duplicate) {
+                const msgPrefix = bDup.data.field === 'passport_no' ? t('errDupPassport') : t('errDupCid1');
+                throw new Error(`${msgPrefix} ${bDup.data.existing_student_id || ''}${t('errDupCid2')}`);
+              }
+            }
+          } catch (dupBridgeErr) {
+            if (dupBridgeErr && (String(dupBridgeErr.message || '').includes(t('errDupCid1')) || String(dupBridgeErr.message || '').includes(t('errDupPassport')))) {
+              throw dupBridgeErr;
             }
           }
-        }
-        if (passportNo && passportNo !== _student.passport_no) {
-          const { data: dupPassRows, error: dupPassErr } = await _sb
-            .from('students')
-            .select('student_id, status')
-            .eq('passport_no', passportNo)
-            .neq('student_id', sid)
-            .limit(1);
-          if (!dupPassErr && Array.isArray(dupPassRows) && dupPassRows[0] && String(dupPassRows[0].status || '').toUpperCase() !== 'DELETED') {
-            throw new Error(`${t('errDupPassport')} ${dupPassRows[0].student_id}${t('errDupCid2')}`);
+          if (!checkedViaBridge) {
+            if (!hadId && citizenId) {
+              const cleanCid = citizenId.replace(/[\s-]/g, '');
+              const cidCandidates = Array.from(new Set([citizenId, cleanCid].filter(x => x && x.length >= 6)));
+              if (cidCandidates.length > 0) {
+                const { data: dupRows, error: dupErr } = await _sb
+                  .from('students')
+                  .select('student_id, status')
+                  .in('citizen_id', cidCandidates)
+                  .neq('student_id', sid)
+                  .limit(1);
+                if (!dupErr && Array.isArray(dupRows) && dupRows[0] && String(dupRows[0].status || '').toUpperCase() !== 'DELETED') {
+                  throw new Error(`${t('errDupCid1')} ${dupRows[0].student_id}${t('errDupCid2')}`);
+                }
+              }
+            }
+            if (checkPass) {
+              const { data: dupPassRows, error: dupPassErr } = await _sb
+                .from('students')
+                .select('student_id, status')
+                .eq('passport_no', checkPass)
+                .neq('student_id', sid)
+                .limit(1);
+              if (!dupPassErr && Array.isArray(dupPassRows) && dupPassRows[0] && String(dupPassRows[0].status || '').toUpperCase() !== 'DELETED') {
+                throw new Error(`${t('errDupPassport')} ${dupPassRows[0].student_id}${t('errDupCid2')}`);
+              }
+            }
           }
         }
         const phone = rawPhoneInp;
@@ -3960,7 +4028,7 @@
         }
         await loadStudentAppData(true);
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings' }, async (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings', filter: 'key=eq.student_notif:' + sid }, async (payload) => {
         _feeConfigSwr.ts = 0;
         scheduleRealtimeRefresh(false);
         const ev = String(payload && payload.eventType || '').toUpperCase();
@@ -4607,14 +4675,24 @@
     try {
       let rows = [];
       let usedMaskedRpc = false;
-      const rpcRes = await _sb.rpc('student_lookup_masked', { p_query: nameQuery });
-      const rpcCode = String((rpcRes && rpcRes.error && rpcRes.error.code) || '');
-      const rpcMsg = String((rpcRes && rpcRes.error && rpcRes.error.message) || '');
-      if (!rpcRes.error && Array.isArray(rpcRes.data)) {
-        usedMaskedRpc = true;
-        rows = rpcRes.data;
-      } else if (rpcCode !== '42883' && rpcCode !== 'PGRST202' && !rpcMsg.includes('student_lookup_masked')) {
-        throw rpcRes.error;
+      try {
+        const bRes = await callStudentAuthBridge({ action: 'lookup_sid', query: safeRaw }, 6000);
+        if (bRes && bRes.ok && bRes.data && bRes.data.success && Array.isArray(bRes.data.matches)) {
+          usedMaskedRpc = true;
+          rows = bRes.data.matches;
+        }
+      } catch (_) {}
+
+      if (!usedMaskedRpc) {
+        const rpcRes = await _sb.rpc('student_lookup_masked', { p_query: nameQuery });
+        const rpcCode = String((rpcRes && rpcRes.error && rpcRes.error.code) || '');
+        const rpcMsg = String((rpcRes && rpcRes.error && rpcRes.error.message) || '');
+        if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+          usedMaskedRpc = true;
+          rows = rpcRes.data;
+        } else if (rpcCode !== '42883' && rpcCode !== 'PGRST202' && !rpcMsg.includes('student_lookup_masked')) {
+          throw rpcRes.error;
+        }
       }
 
       if (!usedMaskedRpc) {
