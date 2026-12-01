@@ -779,6 +779,18 @@
     }
     _pendingDeleteId = '';
     if (_pendingDeleteTimer) clearTimeout(_pendingDeleteTimer);
+    if (typeof global.requireSecurityPinVerification === 'function') {
+      const pinOk = await global.requireSecurityPinVerification('ยืนยัน PIN ลบประกาศ', 'ลบประกาศประชาสัมพันธ์ออกจากบอร์ด');
+      if (!pinOk) {
+        if (btnEl) {
+          btnEl.textContent = 'ลบ';
+          btnEl.style.background = '#FEF2F2';
+          btnEl.style.color = '#B91C1C';
+          btnEl.style.borderColor = '#FCA5A5';
+        }
+        return;
+      }
+    }
     if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'กำลังลบ...'; }
     try {
       await deleteNotice(global._supabase, cleanId);
