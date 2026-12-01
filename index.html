@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v492"></script>
-<script src="js/oca-student-notify.js?v=v492"></script>
+<script src="js/oca-hover-popover.js?v=v493"></script>
+<script src="js/oca-student-notify.js?v=v493"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v492"></script>
-  <script src="js/oca-offline-queue.js?v=v492"></script>
-  <script src="js/oca-rls-guard.js?v=v492"></script>
-  <script src="js/oca-backup-ops.js?v=v492"></script>
-  <script src="js/oca-i18n-inner.js?v=v492"></script>
+  <script src="js/oca-watchdog.js?v=v493"></script>
+  <script src="js/oca-offline-queue.js?v=v493"></script>
+  <script src="js/oca-rls-guard.js?v=v493"></script>
+  <script src="js/oca-backup-ops.js?v=v493"></script>
+  <script src="js/oca-i18n-inner.js?v=v493"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v492">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v493">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4813,7 +4813,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v492">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v493">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10899,7 +10899,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v492';
+      var LATEST_VERSION = 'v493';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -24772,6 +24772,7 @@ body.printing-report #printReportContainer {
     async function initStaffAvatarsCloud() {
       try {
         if (typeof _supabase === 'undefined' || !_supabase) return;
+        if (typeof sessionStorage === 'undefined' || !sessionStorage.getItem('oca_staff_sb_auth')) return;
         const { data, error } = await _supabase.from('fee_settings').select('key, name, updated_at').like('key', 'staff_avatar:%');
         if (!error && Array.isArray(data)) {
           data.forEach(r => {
@@ -24863,6 +24864,7 @@ body.printing-report #printReportContainer {
     async function hydrateTeacherSchedulesFromSupabase() {
       try {
         if (typeof _supabase === 'undefined' || !_supabase) return window._ocaTeacherScheduleMap;
+        if (typeof sessionStorage === 'undefined' || !sessionStorage.getItem('oca_staff_sb_auth')) return window._ocaTeacherScheduleMap;
         const { data, error } = await withSupabaseRetry(() => _supabase
           .from('fee_settings')
           .select('key, name, updated_at')
@@ -26791,28 +26793,41 @@ body.printing-report #printReportContainer {
         if (!u || !p) {
           return { success: false, message: 'กรุณากรอกชื่อผู้ใช้งานและรหัสผ่าน' };
         }
-        // 0. PRIORITIZE SECURE DATABASE RPC (verify_staff_login) WITH ZERO PLAINTEXT TABLE EXPOSURE
-        if (typeof _supabase !== 'undefined' && _supabase) {
+        // 0. AUTHENTICATE VIA RATE-LIMITED EDGE BRIDGE (staff-auth-bridge -> service_role verify_staff_login + JWT)
+        if (typeof _supabase !== 'undefined' && _supabase && typeof SUPABASE_URL !== 'undefined' && typeof SUPABASE_ANON_KEY !== 'undefined') {
           try {
-            const { data: rpcUser, error: rpcErr } = await _supabase.rpc('verify_staff_login', {
-              p_username: u,
-              p_password: p
-            });
-            if (!rpcErr && rpcUser) {
-              const parsedUser = typeof rpcUser === 'string' ? JSON.parse(rpcUser) : rpcUser;
-              if (parsedUser && parsedUser.username) {
-                let userPerms = resolveUserPerms(parsedUser);
-                const authedStaff = {
-                  username: parsedUser.username,
-                  fullName: parsedUser.full_name || parsedUser.username,
-                  email: parsedUser.email || `${parsedUser.username}@oca.ac.th`,
-                  role: parsedUser.role || 'Staff',
-                  permissions: userPerms,
-                  deviceId: params.deviceId || 'OCA-DEVICE-SECURE',
-                  avatarUrl: (typeof _ocaStaffAvatars !== 'undefined' && _ocaStaffAvatars[u]) ? _ocaStaffAvatars[u] : (localStorage.getItem('oca_staff_avatar_' + u) || '')
-                };
+            const bridgeResp = await ocaFetchWithTimeout(`${SUPABASE_URL}/functions/v1/staff-auth-bridge`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'apikey': SUPABASE_ANON_KEY
+              },
+              body: JSON.stringify({ username: u, password: p })
+            }, 8000);
+            if (bridgeResp.status === 429) {
+              return { success: false, message: 'พยายามเข้าสู่ระบบบ่อยเกินไป กรุณารอ 1 นาทีแล้วลองใหม่อีกครั้ง' };
+            }
+            const bridgeData = bridgeResp.ok ? await bridgeResp.json().catch(() => null) : null;
+            const parsedUser = bridgeData && bridgeData.success ? bridgeData.user : null;
+            if (parsedUser && parsedUser.username && bridgeData.access_token && bridgeData.refresh_token) {
+              if (_supabase.auth && typeof _supabase.auth.setSession === 'function') {
+                await _supabase.auth.setSession({
+                  access_token: bridgeData.access_token,
+                  refresh_token: bridgeData.refresh_token
+                });
+              }
+              let userPerms = resolveUserPerms(parsedUser);
+              const authedStaff = {
+                username: parsedUser.username,
+                fullName: parsedUser.full_name || parsedUser.username,
+                email: parsedUser.email || `${parsedUser.username}@oca.ac.th`,
+                role: parsedUser.role || 'Staff',
+                permissions: userPerms,
+                deviceId: params.deviceId || 'OCA-DEVICE-SECURE',
+                avatarUrl: (typeof _ocaStaffAvatars !== 'undefined' && _ocaStaffAvatars[u]) ? _ocaStaffAvatars[u] : (localStorage.getItem('oca_staff_avatar_' + u) || '')
+              };
+              try {
                 try {
-                  try {
                   const sessId = params.sessionId || ('sess_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9));
                   authedStaff.sessionId = sessId;
                   if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('oca_staff_sb_auth')) {
@@ -26826,23 +26841,21 @@ body.printing-report #printReportContainer {
                   console.warn('[loginStaff] session/last_login sync warning:', sessSyncErr && sessSyncErr.message ? sessSyncErr.message : sessSyncErr);
                 }
                 { const { error: wErr } = await _supabase.from('security_audit_logs').insert([{
-                    action: 'LOGIN_SUCCESS',
-                    username: authedStaff.username,
-                    full_name: authedStaff.fullName,
-                    role: authedStaff.role,
-                    device_id: authedStaff.deviceId,
-                    device_info: params.deviceInfo || (navigator ? navigator.userAgent : 'Browser WebApp'),
-                    ip_address: (typeof getOcaClientPublicIp === 'function' ? getOcaClientPublicIp() : '') || null,
-                    details: `เข้าสู่ระบบสำเร็จ (สิทธิ์: ${authedStaff.role}) [RPC Secure]`,
-                    records: 1,
-                    status: 'SUCCESS'
-                  }]); if (wErr) console.warn('[Supabase write failed] security_audit_logs:', wErr.message); }
-                } catch (_) {}
-                return { success: true, user: authedStaff };
-              }
+                  action: 'LOGIN_SUCCESS',
+                  username: authedStaff.username,
+                  full_name: authedStaff.fullName,
+                  role: authedStaff.role,
+                  device_id: authedStaff.deviceId,
+                  device_info: params.deviceInfo || (navigator ? navigator.userAgent : 'Browser WebApp'),
+                  ip_address: (typeof getOcaClientPublicIp === 'function' ? getOcaClientPublicIp() : '') || null,
+                  details: `เข้าสู่ระบบสำเร็จ (สิทธิ์: ${authedStaff.role}) [Edge JWT Bridge]`,
+                  records: 1,
+                  status: 'SUCCESS'
+                }]); if (wErr) console.warn('[Supabase write failed] security_audit_logs:', wErr.message); }
+              } catch (_) {}
+              return { success: true, user: authedStaff, jwtSynced: true };
             }
           } catch (_) {}
-        // Authentication relies strictly on secure verify_staff_login RPC (zero plaintext staff_users fallback)
         }
         // Authentication failed via secure database RPC
         try {
@@ -27012,15 +27025,6 @@ body.printing-report #printReportContainer {
               p_password: pin
             });
             if (rpcUser && rpcUser.username) {
-              return { success: true };
-            }
-          }
-        } catch (_) {}
-        // 3. Verify via secure server-side verify_security_pin RPC (zero hardcoded PIN fallback)
-        try {
-          if (typeof _supabase !== 'undefined' && _supabase) {
-            const { data: rpcPinOk, error: rpcPinErr } = await _supabase.rpc('verify_security_pin', { p_pin: pin });
-            if (!rpcPinErr && rpcPinOk === true) {
               return { success: true };
             }
           }
@@ -55080,8 +55084,12 @@ if (action === 'getDashboardStats') {
     }
     function createReceiptHistoryRow(row, citizenMap, lang) {
       const tr = document.createElement('tr');
-      const isDelivery = row.deliveryMethod === 'ส่งไปตามที่อยู่' || row.deliveryMethod === 'ส่งตำรา';
-      const isVoided = String(row.claimStatus || row.claim_status || '').toUpperCase() === 'VOIDED';
+      const isDelivery = (typeof isShippingDeliveryMethod === 'function')
+        ? isShippingDeliveryMethod(row.deliveryMethod)
+        : (row.deliveryMethod === 'ส่งไปตามที่อยู่' || row.deliveryMethod === 'ส่งตำรา');
+      const isVoided = (typeof isReceiptVoided === 'function')
+        ? isReceiptVoided(row)
+        : (String(row.claimStatus || row.claim_status || '').toUpperCase() === 'VOIDED');
       const isClaimed = !isVoided && row.claimStatus === 'CLAIMED';
       if (isVoided) tr.style.opacity = '0.72';
       let statusBadge = '';
@@ -59401,20 +59409,15 @@ if (action === 'getDashboardStats') {
           }
         } catch (_) {}
         try {
-          const countUrl = `${SUPABASE_URL}/rest/v1/receipts?select=receipt_no&receipt_no=gte.${yearMinR}&receipt_no=lt.${yearMaxR}&receipt_type=eq.tuition&or=(claim_status.is.null,claim_status.neq.VOIDED)`;
-          const countResp = await ocaFetchWithTimeout(countUrl, {
-            headers: {
-              'apikey': SUPABASE_ANON_KEY,
-              'Authorization': `Bearer ${restBearerToken}`,
-              'Prefer': isAllYears ? 'count=estimated' : 'count=exact',
-              'Range': '0-0'
-            }
-          }, 10000);
-          if (countResp.ok) {
-            const cr = countResp.headers.get('Content-Range');
-            if (cr && cr.includes('/')) {
-              yearTotal = parseInt(cr.split('/')[1], 10) || 0;
-            }
+          if (isAllYears && _supabase && sessionStorage.getItem('oca_staff_sb_auth')) {
+            const { data: cD, error: cE } = await _supabase.rpc('get_oca_exact_table_counts');
+            if (!cE && cD && Number.isFinite(Number(cD.receipts_all))) yearTotal = Number(cD.receipts_all);
+          }
+          if (!yearTotal) {
+            const softVoidExclude = encodeURIComponent('*[ยกเลิกใบเสร็จ*');
+            const countUrl = `${SUPABASE_URL}/rest/v1/receipts?select=receipt_no&receipt_no=gte.${yearMinR}&receipt_no=lt.${yearMaxR}&or=(claim_status.is.null,claim_status.neq.VOIDED)&and=(or(receipt_type.is.null,receipt_type.eq.tuition),or(edit_notes.is.null,edit_notes.not.ilike.${softVoidExclude}))`;
+            const countResp = await ocaFetchWithTimeout(countUrl, { headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${restBearerToken}`, 'Prefer': 'count=exact', 'Range': '0-0' } }, 10000);
+            if (countResp.ok) { const cr = countResp.headers.get('Content-Range'); if (cr && cr.includes('/')) yearTotal = parseInt(cr.split('/')[1], 10) || 0; }
           }
         } catch (_) {}
         // 2. Fetch Tuition Receipts in keyset batches of 1000 (avoids high-offset timeouts)
@@ -59904,6 +59907,13 @@ if (action === 'getDashboardStats') {
       const st = String((s && s.status) || '').toUpperCase();
       return st !== 'PENDING_PAYMENT_VERIFICATION' && st !== 'SLIP_REJECTED';
     }
+    async function _getExactMinistryStudentCount() {
+      if (typeof _supabase === 'undefined' || !_supabase || typeof sessionStorage === 'undefined' || !sessionStorage.getItem('oca_staff_sb_auth')) return 0;
+      try {
+        const { data, error } = await _supabase.rpc('get_oca_exact_table_counts');
+        return (!error && data && Number.isFinite(Number(data.students_all))) ? Number(data.students_all) : 0;
+      } catch (_) { return 0; }
+    }
     async function loadMinistryReport(forceRefresh = false) {
       const tbody = document.getElementById('tbodyMinistryReport');
       if (!tbody) return;
@@ -59967,11 +59977,14 @@ if (action === 'getDashboardStats') {
             }
           } else {
             const isYr = /^\d{4}$/.test(yearFilter), yp = isYr ? yearFilter.slice(-2) : '', np = isYr ? String(Number(yp) + 1).padStart(2, '0') : '';
-            let qCount = _supabase.from('students').select('student_id', { count: isYr ? 'exact' : 'estimated', head: true });
-            if (isYr) qCount = qCount.gte('student_id', yp + '00000').lt('student_id', np + '00000');
-            const [countRes, delRes] = await Promise.all([qCount, isYr ? _supabase.from('students').select('student_id', { count: 'exact', head: true }).gte('student_id', yp + '00000').lt('student_id', np + '00000').eq('status', 'DELETED') : Promise.resolve({ count: 0 })]);
-            if (countRes.error) console.warn('[Ministry Report] count warning:', countRes.error);
-            totalStudents = Math.max(0, (countRes.count || 0) - (delRes.count || 0));
+            totalStudents = !isYr ? await _getExactMinistryStudentCount() : 0;
+            if (!totalStudents) {
+              let qCount = _supabase.from('students').select('student_id', { count: 'exact', head: true });
+              if (isYr) qCount = qCount.gte('student_id', yp + '00000').lt('student_id', np + '00000');
+              const [countRes, delRes] = await Promise.all([qCount, isYr ? _supabase.from('students').select('student_id', { count: 'exact', head: true }).gte('student_id', yp + '00000').lt('student_id', np + '00000').eq('status', 'DELETED') : Promise.resolve({ count: 0 })]);
+              if (countRes.error) console.warn('[Ministry Report] count warning:', countRes.error);
+              totalStudents = Math.max(0, (countRes.count || 0) - (delRes.count || 0));
+            }
             while (stPageCount < maxMinistryPages) {
               if (thisLoadSeq !== _ministryLoadSeq) return;
               let q = _supabase.from('students')
@@ -61720,9 +61733,14 @@ if (action === 'getDashboardStats') {
       if (!data) return;
       const kpis = data.kpis || {};
       const currentThaiYear = new Date().getFullYear() + 543;
-      const yearly = (data.yearlySummary || []).filter(y => {
+      const rawYearly = data.yearlySummary || [];
+      const yearly = rawYearly.filter(y => {
         const yr = Number(y && y.yearBE);
         return Number.isFinite(yr) && yr >= 2550 && yr <= currentThaiYear + 1;
+      });
+      const outOfRangeYearly = rawYearly.filter(y => {
+        const yr = Number(y && y.yearBE);
+        return !Number.isFinite(yr) || yr < 2550 || yr > currentThaiYear + 1;
       });
       const termSummary = data.termSummary || [];
       const dailySummary = data.dailySummary || [];
@@ -61794,13 +61812,14 @@ if (action === 'getDashboardStats') {
           const elAvg = document.getElementById('growthChartAvgRevenue');
           const elTotalSum = document.getElementById('growthChartTotalSum');
           const elTrend = document.getElementById('growthChartTrendRate');
-          const totalGrand = chronYearly.reduce((acc, y) => acc + y.grandTotal, 0);
-          const avgRev = chronYearly.length > 0 ? totalGrand / chronYearly.length : 0;
+          const activeYBeTrend = Number(kpis.currentYearBE || (typeof getResolvedActiveYearTerm === 'function' ? getResolvedActiveYearTerm().yearBE : currentThaiYear + 1));
+          const completedChron = chronYearly.filter(y => Number(y.yearBE) < activeYBeTrend);
+          const avgSource = completedChron.length > 0 ? completedChron : chronYearly;
+          const totalGrand = Number(kpis.totalRevenue || 0) || chronYearly.reduce((acc, y) => acc + y.grandTotal, 0);
+          const avgRev = avgSource.length > 0 ? avgSource.reduce((acc, y) => acc + Number(y.grandTotal || 0), 0) / avgSource.length : 0;
           if (elPeak) elPeak.textContent = 'ปี พ.ศ. ' + toArabicDigits(peakItem.yearBE) + ' (฿' + toArabicDigits((peakItem.grandTotal / 1e6).toFixed(2)) + 'M)';
           if (elAvg) elAvg.textContent = '฿' + toArabicDigits(Math.round(avgRev).toLocaleString());
           if (elTotalSum) elTotalSum.textContent = '฿' + toArabicDigits(Math.round(totalGrand).toLocaleString());
-          const activeYBeTrend = Number(kpis.currentYearBE || (typeof getResolvedActiveYearTerm === 'function' ? getResolvedActiveYearTerm().yearBE : currentThaiYear + 1));
-          const completedChron = chronYearly.filter(y => Number(y.yearBE) < activeYBeTrend);
           const trendSource = completedChron.length >= 2 ? completedChron : chronYearly;
           if (trendSource.length >= 2) {
             const last = trendSource[trendSource.length - 1];
@@ -62007,8 +62026,14 @@ if (action === 'getDashboardStats') {
           let sumOther = 0;
           let sumDisc = 0;
           let sumGrand = 0;
-          const yearlySumGrand = yearly.reduce((acc, y) => acc + Math.max(0, Number(y.grandTotal || 0)), 0);
-          const totalRev = yearlySumGrand > 0 ? yearlySumGrand : Number(kpis.totalRevenue || 1);
+          const activeYBeTable = Number(kpis.currentYearBE || (typeof getResolvedActiveYearTerm === 'function' ? getResolvedActiveYearTerm().yearBE : currentThaiYear + 1));
+          const legacyRcpt = outOfRangeYearly.reduce((acc, y) => acc + Number((y && y.receiptCount) || 0), 0);
+          const legacyTuition = outOfRangeYearly.reduce((acc, y) => acc + Number((y && y.tuitionTotal) || 0), 0);
+          const legacyOther = outOfRangeYearly.reduce((acc, y) => acc + Number((y && y.otherFeesTotal) || 0), 0);
+          const legacyDisc = outOfRangeYearly.reduce((acc, y) => acc + Number((y && y.discountTotal) || 0), 0);
+          const legacyGrand = outOfRangeYearly.reduce((acc, y) => acc + Number((y && y.grandTotal) || 0), 0);
+          const yearlySumGrand = yearly.reduce((acc, y) => acc + Math.max(0, Number(y.grandTotal || 0)), 0) + Math.max(0, legacyGrand);
+          const totalRev = Number(kpis.totalRevenue || 0) > 0 ? Number(kpis.totalRevenue) : (yearlySumGrand > 0 ? yearlySumGrand : 1);
           for (let i = 0; i < yearly.length; i++) {
             const item = yearly[i];
             const pct = totalRev > 0 ? Math.min(100, (Math.max(0, Number(item.grandTotal || 0)) / totalRev) * 100).toFixed(1) : '0.0';
@@ -62017,9 +62042,11 @@ if (action === 'getDashboardStats') {
             sumOther += item.otherFeesTotal;
             sumDisc += item.discountTotal;
             sumGrand += item.grandTotal;
-            // YoY indicator in table
+            // YoY indicator in table (guard incomplete current year so YoY is never misleading)
             let yoyIndicator = '';
-            if (i < yearly.length - 1) {
+            if (Number(item.yearBE) >= activeYBeTable) {
+              yoyIndicator = ' <span style="font-size:10.5px; color:var(--accent-sky); font-weight:600;">(ยังไม่จบปี)</span>';
+            } else if (i < yearly.length - 1) {
               const prevItem = yearly[i + 1];
               const diff = item.grandTotal - prevItem.grandTotal;
               const rate = prevItem.grandTotal > 0 ? ((diff / prevItem.grandTotal) * 100).toFixed(1) : '0';
@@ -62038,6 +62065,24 @@ if (action === 'getDashboardStats') {
               '  <td style="text-align:right; font-family:monospace; color:#ef4444;">-฿' + toArabicDigits(item.discountTotal.toLocaleString()) + '</td>' +
               '  <td style="text-align:right; font-family:monospace; font-weight:700; color:var(--accent-emerald); font-size:13.5px;">฿' + toArabicDigits(item.grandTotal.toLocaleString()) + '</td>' +
               '  <td style="text-align:center; font-size:12px; color:var(--text-muted);">' + toArabicDigits(pct) + '%' + yoyIndicator + '</td>' +
+              '</tr>';
+          }
+          if (outOfRangeYearly.length > 0 && (legacyRcpt > 0 || legacyGrand > 0)) {
+            const legacyPct = totalRev > 0 ? Math.min(100, (Math.max(0, legacyGrand) / totalRev) * 100).toFixed(2) : '0.00';
+            sumRcpt += legacyRcpt;
+            sumTuition += legacyTuition;
+            sumOther += legacyOther;
+            sumDisc += legacyDisc;
+            sumGrand += legacyGrand;
+            yHtml +=
+              '<tr style="border-bottom:1px solid rgba(255,255,255,0.06); background:rgba(148,163,184,0.06);">' +
+              '  <td style="text-align:center; font-weight:600; color:var(--text-muted); font-size:12.5px;">ปีประวัติศาสตร์ / นอกช่วง</td>' +
+              '  <td style="text-align:center; font-family:monospace; font-size:12.5px;">' + toArabicDigits(legacyRcpt.toLocaleString()) + ' ใบ</td>' +
+              '  <td style="text-align:right; font-family:monospace;">฿' + toArabicDigits(legacyTuition.toLocaleString()) + '</td>' +
+              '  <td style="text-align:right; font-family:monospace;">฿' + toArabicDigits(legacyOther.toLocaleString()) + '</td>' +
+              '  <td style="text-align:right; font-family:monospace; color:#ef4444;">-฿' + toArabicDigits(legacyDisc.toLocaleString()) + '</td>' +
+              '  <td style="text-align:right; font-family:monospace; font-weight:700; color:var(--text-main); font-size:13px;">฿' + toArabicDigits(legacyGrand.toLocaleString()) + '</td>' +
+              '  <td style="text-align:center; font-size:11.5px; color:var(--text-muted);">' + toArabicDigits(legacyPct) + '% <span style="font-size:10px;">(ปรับยอดรวม)</span></td>' +
               '</tr>';
           }
           tbodyY.innerHTML = yHtml;
@@ -65333,6 +65378,14 @@ if (action === 'getDashboardStats') {
     }
     async function syncStaffAuthJwtBridge(username, password) {
       if (!username || !password || typeof _supabase === 'undefined' || !_supabase || !_supabase.auth) return false;
+      try {
+        const curSess = await _supabase.auth.getSession();
+        const sessUser = curSess && curSess.data && curSess.data.session && curSess.data.session.user;
+        const metaU = String((sessUser && sessUser.app_metadata && sessUser.app_metadata.oca_username) || '').trim().toLowerCase();
+        if (curSess && curSess.data && curSess.data.session && curSess.data.session.access_token && metaU && metaU === String(username).trim().toLowerCase()) {
+          return true;
+        }
+      } catch (_) {}
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           const ctrl = (typeof window.AbortController === 'function') ? new window.AbortController() : null;
@@ -88324,7 +88377,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v492';
+      const swPath = basePath + 'sw.js?v=v493';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88484,7 +88537,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v492):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v493):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
