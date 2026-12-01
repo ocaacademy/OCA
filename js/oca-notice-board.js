@@ -367,6 +367,9 @@
     if (existing && (existing.state === 'joined' || existing.state === 'joining')) {
       return existing;
     }
+    if (existing && typeof sb.removeChannel === 'function') {
+      try { sb.removeChannel(existing); } catch (_) {}
+    }
     const ch = sb
       .channel(REALTIME_CHANNEL)
       .on('broadcast', { event: 'notices_updated' }, () => {
@@ -383,6 +386,9 @@
     const existing = global._activeOcaNoticeChannel;
     if (existing && (existing.state === 'joined' || existing.state === 'joining')) {
       return existing;
+    }
+    if (existing && typeof sb.removeChannel === 'function') {
+      try { sb.removeChannel(existing); } catch (_) {}
     }
     const ch = sb
       .channel(REALTIME_CHANNEL)
@@ -795,7 +801,7 @@
     try {
       await deleteNotice(global._supabase, cleanId);
       await refreshStaffNoticeList();
-      if (typeof global.showToast === 'function') global.showToast('ลบประกาศเรียบร้อยแล้ว', 'success');
+      if (typeof global.showToast === 'function') global.showToast('ลบประกาศเรียบร้อยแล้ว', '');
     } catch (err) {
       if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'ลบ'; }
       const box = document.getElementById('boxStaffNoticeList');
@@ -810,7 +816,7 @@
       return;
     }
     if (typeof global.hasUserPermission === 'function' && !global.hasUserPermission('noticeBoard')) {
-      if (typeof global.showToast === 'function') global.showToast('คุณไม่มีสิทธิ์เข้าถึงเมนูประชาสัมพันธ์สถาบัน', 'error');
+      if (typeof global.showToast === 'function') global.showToast('คุณไม่มีสิทธิ์เข้าถึงเมนูประชาสัมพันธ์สถาบัน', '', '!');
       return;
     }
     const modal = ensureStaffModal();
