@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v494"></script>
-<script src="js/oca-student-notify.js?v=v494"></script>
+<script src="js/oca-hover-popover.js?v=v495"></script>
+<script src="js/oca-student-notify.js?v=v495"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v494"></script>
-  <script src="js/oca-offline-queue.js?v=v494"></script>
-  <script src="js/oca-rls-guard.js?v=v494"></script>
-  <script src="js/oca-backup-ops.js?v=v494"></script>
-  <script src="js/oca-i18n-inner.js?v=v494"></script>
+  <script src="js/oca-watchdog.js?v=v495"></script>
+  <script src="js/oca-offline-queue.js?v=v495"></script>
+  <script src="js/oca-rls-guard.js?v=v495"></script>
+  <script src="js/oca-backup-ops.js?v=v495"></script>
+  <script src="js/oca-i18n-inner.js?v=v495"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v494">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v495">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4813,7 +4813,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v494">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v495">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10899,7 +10899,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v494';
+      var LATEST_VERSION = 'v495';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -26858,20 +26858,23 @@ body.printing-report #printReportContainer {
             }
           } catch (_) {}
         }
-        // Authentication failed via secure database RPC
+        // Authentication failed via secure database RPC (only write client audit log if an authenticated staff JWT exists)
         try {
-          { const { error: wErr } = await _supabase.from('security_audit_logs').insert([{
-            action: 'LOGIN_FAILED',
-            username: u || 'unknown',
-            full_name: 'ผู้พยายามเข้าสู่ระบบ',
-            role: 'Guest',
-            device_id: params.deviceId || (typeof getOrCreateDeviceId === 'function' ? getOrCreateDeviceId() : 'OCA-BROWSER'),
-            device_info: params.deviceInfo || (navigator ? navigator.userAgent : 'Browser WebApp'),
-            ip_address: (typeof getOcaClientPublicIp === 'function' ? getOcaClientPublicIp() : '') || null,
-            details: `พยายามเข้าสู่ระบบไม่สำเร็จ: รหัสผ่านไม่ถูกต้อง (บัญชี: ${u || '-'})`,
-            records: 1,
-            status: 'FAILED'
-          }]); if (wErr) console.warn('[Supabase write failed] security_audit_logs:', wErr.message); }
+          if (sessionStorage.getItem('oca_staff_sb_auth')) {
+            const { error: wErr } = await _supabase.from('security_audit_logs').insert([{
+              action: 'LOGIN_FAILED',
+              username: u || 'unknown',
+              full_name: 'ผู้พยายามเข้าสู่ระบบ',
+              role: 'Guest',
+              device_id: params.deviceId || (typeof getOrCreateDeviceId === 'function' ? getOrCreateDeviceId() : 'OCA-BROWSER'),
+              device_info: params.deviceInfo || (navigator ? navigator.userAgent : 'Browser WebApp'),
+              ip_address: (typeof getOcaClientPublicIp === 'function' ? getOcaClientPublicIp() : '') || null,
+              details: `พยายามเข้าสู่ระบบไม่สำเร็จ: รหัสผ่านไม่ถูกต้อง (บัญชี: ${u || '-'})`,
+              records: 1,
+              status: 'FAILED'
+            }]);
+            if (wErr) console.warn('[Supabase write failed] security_audit_logs:', wErr.message);
+          }
         } catch (_) {}
         return { 
           success: false, 
@@ -29237,40 +29240,38 @@ if (action === 'getDashboardStats') {
               orList.push(`full_name.eq.${q}`);
             }
           }
+          const _ocaCheckDupSafe = async (dupCid, dupPass) => {
+            const hasStaffJwt = Boolean(sessionStorage.getItem('oca_staff_sb_auth'));
+            if (hasStaffJwt) {
+              const r = await _supabase.rpc('check_student_duplicate_safe', { p_citizen_id: dupCid, p_passport_no: dupPass });
+              return { data: r.data, err: r.error, hasJwt: true };
+            }
+            if (typeof SUPABASE_URL !== 'undefined' && typeof SUPABASE_ANON_KEY !== 'undefined') {
+              const br = await fetch(SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/student-auth-bridge', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY },
+                body: JSON.stringify({ action: 'check_duplicate', citizen_id: dupCid, passport_no: dupPass })
+              });
+              if (br.ok) return { data: await br.json(), err: null, hasJwt: false };
+            }
+            return { data: null, err: null, hasJwt: false };
+          };
           if (action === 'checkStudentDuplicate') {
             try {
-              const { data: safeDup, error: safeDupErr } = await _supabase.rpc('check_student_duplicate_safe', {
-                p_citizen_id: isPassport ? '' : (cleanId.length === 13 ? cleanId : ''),
-                p_passport_no: isPassport ? cleanId : ''
-              });
-              if (!safeDupErr && safeDup) {
+              const dupRes = await _ocaCheckDupSafe(isPassport ? '' : (cleanId.length === 13 ? cleanId : ''), isPassport ? cleanId : '');
+              const safeDup = dupRes.data;
+              if (!dupRes.err && safeDup) {
                 if (safeDup.is_duplicate) {
                   return {
-                    success: true,
-                    found: true,
-                    isDuplicate: true,
-                    studentId: safeDup.student_id || '',
-                    id: safeDup.student_id || '',
-                    fullName: safeDup.masked_name || '',
-                    duplicates: [{
-                      studentId: safeDup.student_id || '',
-                      fullName: safeDup.masked_name || '',
-                      citizenId: '***',
-                      phoneNumber: '***',
-                      course: '-',
-                      schedule: '-',
-                      matchReason: 'พบข้อมูลซ้ำในระบบ (PDPA Protected)'
-                    }],
-                    student: {
-                      student_id: safeDup.student_id || '',
-                      full_name: safeDup.masked_name || ''
-                    }
+                    success: true, found: true, isDuplicate: true,
+                    studentId: safeDup.student_id || '', id: safeDup.student_id || '', fullName: safeDup.masked_name || '',
+                    duplicates: [{ studentId: safeDup.student_id || '', fullName: safeDup.masked_name || '', citizenId: '***', phoneNumber: '***', course: '-', schedule: '-', matchReason: 'พบข้อมูลซ้ำในระบบ (PDPA Protected)' }],
+                    student: { student_id: safeDup.student_id || '', full_name: safeDup.masked_name || '' }
                   };
                 }
-                if (safeDup.is_duplicate === false) {
-                  return { success: true, found: false, isDuplicate: false, duplicates: [] };
-                }
+                if (safeDup.is_duplicate === false) return { success: true, found: false, isDuplicate: false, duplicates: [] };
               }
+              if (!dupRes.hasJwt) return { success: true, found: false, isDuplicate: false, duplicates: [] };
             } catch (_) {}
           }
           if (orList.length === 0) {
@@ -88381,7 +88382,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v494';
+      const swPath = basePath + 'sw.js?v=v495';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88541,7 +88542,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v494):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v495):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
