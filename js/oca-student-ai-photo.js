@@ -14,18 +14,23 @@
   let _rmbgPromise = null;
   let _modnetPromise = null;
 
+  function _t(th, en, zh) {
+    const lang = (global._currentSystemLang || localStorage.getItem('oca_student_lang') || localStorage.getItem('oca_lang') || 'th');
+    return lang === 'en' ? en : (lang === 'zh' ? zh : th);
+  }
+
   function loadImageFromSource(fileOrDataUrl) {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('ไม่สามารถอ่านไฟล์รูปภาพได้'));
+      img.onerror = () => reject(new Error(_t('ไม่สามารถอ่านไฟล์รูปภาพได้', 'Unable to read image file', '无法读取图片文件')));
       if (typeof fileOrDataUrl === 'string') {
         img.src = fileOrDataUrl;
       } else {
         const reader = new FileReader();
         reader.onload = (e) => { img.src = e.target.result; };
-        reader.onerror = () => reject(new Error('อ่านไฟล์ไม่สำเร็จ'));
+        reader.onerror = () => reject(new Error(_t('อ่านไฟล์ไม่สำเร็จ', 'Failed to read file', '读取文件失败')));
         reader.readAsDataURL(fileOrDataUrl);
       }
     });
@@ -33,7 +38,7 @@
 
   function configureOrt() {
     if (!global.ort || !global.ort.env || !global.ort.env.wasm) {
-      throw new Error('ONNX Runtime Web ยังไม่พร้อมใช้งาน');
+      throw new Error(_t('ONNX Runtime Web ยังไม่พร้อมใช้งาน', 'AI runtime is not ready yet', 'AI 运行时尚未就绪'));
     }
     global.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/';
     global.ort.env.wasm.numThreads = 1;
@@ -68,7 +73,7 @@
         loaded += value.byteLength;
         if (typeof onProgress === 'function' && total > 0) {
           const pct = Math.min(99, Math.round((loaded / total) * 100));
-          onProgress(`กำลังดาวน์โหลดโมเดล AI (${pct}%)...`);
+          onProgress(_t(`กำลังดาวน์โหลดโมเดล AI (${pct}%)...`, `Downloading AI model (${pct}%)...`, `正在下载 AI 模型 (${pct}%)...`));
         }
       }
       const blob = new Blob(chunks, { type: res.headers.get('content-type') || 'application/octet-stream' });
@@ -110,10 +115,21 @@
     if (_modnetPromise) return _modnetPromise;
     _modnetPromise = (async () => {
       configureOrt();
+      let timer = null;
+      const loadPromise = (async () => {
+        try {
+          return await createSessionWithBestProvider('./modnet_quantized.onnx');
+        } catch (_) {
+          return await createSessionWithBestProvider('https://huggingface.co/Xenova/modnet/resolve/main/onnx/model_quantized.onnx');
+        }
+      })();
+      const timeoutPromise = new Promise((_, rej) => {
+        timer = setTimeout(() => rej(new Error(_t('โหลดโมเดล AI สำรองหมดเวลา', 'Fallback AI model timed out', '备用 AI 模型加载超时'))), 25000);
+      });
       try {
-        return await createSessionWithBestProvider('./modnet_quantized.onnx');
-      } catch (_) {
-        return await createSessionWithBestProvider('https://huggingface.co/Xenova/modnet/resolve/main/onnx/model_quantized.onnx');
+        return await Promise.race([loadPromise, timeoutPromise]);
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     })().catch((err) => {
       _modnetPromise = null;
@@ -534,29 +550,39 @@
 
   async function processPortraitToCrimson(fileOrDataUrl, onStatus) {
     const notify = typeof onStatus === 'function' ? onStatus : () => {};
-    notify('กำลังเตรียมภาพ...');
+    notify(_t('กำลังเตรียมภาพ...', 'Preparing image...', '正在准备图片...'));
     const img = await loadImageFromSource(fileOrDataUrl);
     const srcCanvas = drawCoverCanvas(img, 600, 800);
     const aiInputCanvas = normalizeCanvasForAiMatting(srcCanvas);
     let maskCanvas = null;
+    let outCanvas = null;
     let engine = 'rmbg14';
     try {
-      notify('AI (BRIA RMBG-1.4) กำลังตัดพื้นหลัง...');
-      const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('RMBG timeout')), 28000));
-      maskCanvas = await Promise.race([runRmbgMatte(aiInputCanvas), timeout]);
-    } catch (_) {
-      engine = 'modnet';
-      notify('กำลังสลับใช้ AI สำรอง (MODNet)...');
-      maskCanvas = await runModnetMatte(aiInputCanvas);
+      let rmbgTimer = null;
+      try {
+        notify(_t('AI (BRIA RMBG-1.4) กำลังตัดพื้นหลัง...', 'AI (BRIA RMBG-1.4) removing background...', 'AI (BRIA RMBG-1.4) 正在抠图...'));
+        const timeout = new Promise((_, rej) => {
+          rmbgTimer = setTimeout(() => rej(new Error('RMBG timeout')), 28000);
+        });
+        maskCanvas = await Promise.race([runRmbgMatte(aiInputCanvas, notify), timeout]);
+      } catch (_) {
+        engine = 'modnet';
+        notify(_t('กำลังสลับใช้ AI สำรอง (MODNet)...', 'Switching to fallback AI (MODNet)...', '正在切换备用 AI (MODNet)...'));
+        maskCanvas = await runModnetMatte(aiInputCanvas);
+      } finally {
+        if (rmbgTimer) clearTimeout(rmbgTimer);
+      }
+      outCanvas = applyRimDecontaminationAndComposite(srcCanvas, maskCanvas, TARGET_BG_HEX);
+      const dataUrl = outCanvas.toDataURL('image/jpeg', 0.92);
+      const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, 'image/jpeg', 0.92));
+      if (!blob) throw new Error(_t('สร้างไฟล์รูปภาพไม่สำเร็จ', 'Failed to export processed image', '生成处理后图片失败'));
+      return { dataUrl, blob, engine };
+    } finally {
+      if (aiInputCanvas && aiInputCanvas !== srcCanvas) { aiInputCanvas.width = 0; aiInputCanvas.height = 0; }
+      if (srcCanvas) { srcCanvas.width = 0; srcCanvas.height = 0; }
+      if (maskCanvas) { maskCanvas.width = 0; maskCanvas.height = 0; }
+      if (outCanvas) { outCanvas.width = 0; outCanvas.height = 0; }
     }
-    const outCanvas = applyRimDecontaminationAndComposite(srcCanvas, maskCanvas, TARGET_BG_HEX);
-    const dataUrl = outCanvas.toDataURL('image/jpeg', 0.92);
-    const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, 'image/jpeg', 0.92));
-    if (aiInputCanvas && aiInputCanvas !== srcCanvas) { aiInputCanvas.width = 0; aiInputCanvas.height = 0; }
-    srcCanvas.width = 0; srcCanvas.height = 0;
-    maskCanvas.width = 0; maskCanvas.height = 0;
-    outCanvas.width = 0; outCanvas.height = 0;
-    return { dataUrl, blob, engine };
   }
 
   global.OcaStudentAiPhoto = {
