@@ -25,10 +25,10 @@
           <div>
             <h3 class="oca-mod-card-title">
               <i class="fa-solid fa-file-shield" style="color:#0284C7;"></i>
-              <span>ตัวตรวจสอบไฟล์สำรอง (Backup Dry-Run Validator)</span>
+              <span>${_t('ตัวตรวจสอบไฟล์สำรอง (Backup Dry-Run Validator)', 'Backup Dry-Run Validator', '备份文件预检器 (Dry-Run)')}</span>
             </h3>
             <div class="oca-mod-card-sub">
-              เลือกไฟล์สำรองข้อมูล (.json) ที่เก็บไว้ภายนอก เพื่อตรวจสอบความครบถ้วนของ 7 ตารางหลักและข้อมูลสำคัญก่อนใช้งานกู้คืนจริง (อ่านอย่างเดียว ไม่แก้ไขฐานข้อมูล)
+              ${_t('เลือกไฟล์สำรองข้อมูล (.json) ที่เก็บไว้ภายนอก เพื่อตรวจสอบความครบถ้วนของ 7 ตารางหลักและข้อมูลสำคัญก่อนใช้งานกู้คืนจริง (อ่านอย่างเดียว ไม่แก้ไขฐานข้อมูล)', 'Select an external backup file (.json) to validate all 7 core tables before restore (read-only, no database changes).', '选择外部备份文件 (.json)，在恢复前校验7张核心表和关键数据的完整性（只读，不修改数据库）。')}
             </div>
           </div>
           <span class="oca-mod-badge-ok" id="badgeOcaBackupSchedule">
@@ -38,11 +38,11 @@
 
         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
           <label for="inpOcaBackupDryRunFile" role="button" tabindex="0" class="oca-mod-btn-primary" style="margin:0;" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('inpOcaBackupDryRunFile').click();}">
-            <i class="fa-solid fa-file-shield"></i> เลือกไฟล์ Backup (.json) เพื่อทดสอบ Dry-Run
+            <i class="fa-solid fa-file-shield"></i> ${_t('เลือกไฟล์ Backup (.json) เพื่อทดสอบ Dry-Run', 'Select Backup File (.json) for Dry-Run', '选择备份文件 (.json) 进行预检')}
           </label>
           <input type="file" id="inpOcaBackupDryRunFile" accept=".json,application/json" style="display:none;" />
           <span style="font-size:12px; color:var(--text-muted);">
-            ตรวจสอบโครงสร้าง 7 ตาราง, 8 ตารางเรียนหลัก และ 4 บัญชีเจ้าหน้าที่หลัก (ไม่แก้ไขข้อมูลจริง)
+            ${_t('ตรวจสอบโครงสร้าง 7 ตาราง, 8 ตารางเรียนหลัก และ 4 บัญชีเจ้าหน้าที่หลัก (ไม่แก้ไขข้อมูลจริง)', 'Validates 7 core tables, 8 core schedules & 4 core staff accounts (no live changes).', '检查7张核心表结构、8个核心课程时间及4个核心员工账号（不修改真实数据）。')}
           </span>
         </div>
         <div id="boxOcaBackupDryRunResult" class="oca-mod-validator-result" aria-live="polite" style="display:none;"></div>
@@ -65,7 +65,7 @@
         } catch (err) {
           if (box) {
             box.style.display = 'block';
-            box.innerHTML = `<div style="color:#EF4444; font-weight:700;"><i class="fa-solid fa-circle-xmark" style="margin-right:4px;"></i> อ่านไฟล์ไม่สำเร็จ: ${String(err?.message || err).replace(/[<>&"]/g, '')}</div>`;
+            box.innerHTML = `<div style="color:#EF4444; font-weight:700;"><i class="fa-solid fa-circle-xmark" style="margin-right:4px;"></i> ${_t('อ่านไฟล์ไม่สำเร็จ:', 'Failed to read file:', '读取文件失败：')} ${String(err?.message || err).replace(/[<>&"]/g, '')}</div>`;
           }
         } finally {
           fileInp.value = '';
