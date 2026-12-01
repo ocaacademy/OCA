@@ -288,6 +288,7 @@
       const { data: fnData, error: fnErr } = await Promise.race([invokePromise, timeoutPromise]);
       if (!fnErr && fnData && fnData.success) {
         sent = true;
+        if (typeof global.refreshBrevoQuota === 'function') setTimeout(() => global.refreshBrevoQuota(true), 1500);
       } else {
         errMsg = (fnErr && fnErr.message) || (fnData && (fnData.error || fnData.message)) || 'Edge Function send-email returned failure';
       }
@@ -424,6 +425,7 @@
       });
       const { data: fnData, error: fnErr } = await Promise.race([invokePromise, timeoutPromise]);
       if (!fnErr && fnData && fnData.success) {
+        if (typeof global.refreshBrevoQuota === 'function') setTimeout(() => global.refreshBrevoQuota(true), 1500);
         return { success: true, message: 'ส่งอีเมลทดสอบสำเร็จไปยัง ' + target };
       }
       return { success: false, error: (fnErr && fnErr.message) || (fnData && (fnData.error || fnData.message)) || 'Edge Function send-email ไม่ตอบสนอง' };
