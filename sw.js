@@ -1,4 +1,4 @@
-const CACHE_NAME = 'v479';
+const CACHE_NAME = 'v480';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -186,7 +186,7 @@ const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charse
             }
             return res;
           })
-          .catch(() => cached);
+          .catch(() => cached || new Response('', { status: 408 }));
         return cached || networkFetch;
       })
     );
