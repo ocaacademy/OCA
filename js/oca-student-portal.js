@@ -953,6 +953,51 @@
       .replace(/'/g, '&#39;');
   }
 
+  function normalizeStudentPrefix(raw) {
+    const p = String(raw || '').trim();
+    if (!p) return '';
+    if (p === 'น.ส.' || p === 'น.ส') return 'นางสาว';
+    if (p === 'ด.ช' || p === 'เด็กชาย') return 'ด.ช.';
+    if (p === 'ด.ญ' || p === 'เด็กหญิง') return 'ด.ญ.';
+    const low = p.toLowerCase();
+    if (low === 'mr.' || low === 'mr') return 'Mr.';
+    if (low === 'mrs.' || low === 'mrs') return 'Mrs.';
+    if (low === 'ms.' || low === 'ms') return 'Ms.';
+    if (low === 'miss' || low === 'miss.') return 'Miss';
+    return p;
+  }
+
+  function splitStudentPrefixAndName(rawPrefix, rawFullName) {
+    let prefix = normalizeStudentPrefix(rawPrefix);
+    let full = String(rawFullName || '').trim();
+    if (!full) return { prefix, fullName: '' };
+    const rules = [
+      { re: /^นางสาว\s*/i, val: 'นางสาว' },
+      { re: /^(?:เด็กชาย|ด\.ช\.|ด\.ช)\s*/i, val: 'ด.ช.' },
+      { re: /^(?:เด็กหญิง|ด\.ญ\.|ด\.ญ)\s*/i, val: 'ด.ญ.' },
+      { re: /^(?:น\.ส\.|น\.ส)\s*/i, val: 'นางสาว' },
+      { re: /^Mrs\.\s*/i, val: 'Mrs.' },
+      { re: /^Miss\s+/i, val: 'Miss' },
+      { re: /^Mr\.\s*/i, val: 'Mr.' },
+      { re: /^Ms\.\s*/i, val: 'Ms.' },
+      { re: /^นาย\s+/i, val: 'นาย' },
+      { re: /^นาง\s+/i, val: 'นาง' },
+      { re: /^ดร\.\s*/i, val: 'ดร.' },
+      { re: /^พระ\s+/i, val: 'พระ' }
+    ];
+    for (const r of rules) {
+      if (r.re.test(full)) {
+        const stripped = full.replace(r.re, '').trim();
+        if (stripped) {
+          if (!prefix) prefix = r.val;
+          full = stripped;
+        }
+        break;
+      }
+    }
+    return { prefix, fullName: full };
+  }
+
   function formatStudentDisplayName(st) {
     if (!st) return '-';
     const prefix = String(st.prefix || '').trim();
@@ -1830,11 +1875,14 @@
       const { yearBE, term } = await resolveActiveYearTerm();
       const yy = String(yearBE).slice(-2);
       const prefixCode = yy + String(term);
-      const fullName = (document.getElementById('regFullName')?.value || '').trim();
+      const rawFullName = (document.getElementById('regFullName')?.value || '').trim();
+      const rawPrefix = (document.getElementById('regPrefix')?.value || '').trim();
+      const spReg = splitStudentPrefixAndName(rawPrefix, rawFullName);
+      const fullName = spReg.fullName || rawFullName;
+      const prefix = spReg.prefix || rawPrefix;
       const fullNameEn = (document.getElementById('regFullNameEn')?.value || '').trim();
       const gender = (document.getElementById('regGender')?.value || '').trim();
       const idType = (document.getElementById('regIdType')?.value || 'citizen').trim();
-      const prefix = (document.getElementById('regPrefix')?.value || '').trim();
       const citizenId = (document.getElementById('regCitizenId')?.value || '').trim();
       const passportNo = (document.getElementById('regPassportNo')?.value || '').trim();
       const ethnicity = (document.getElementById('regEthnicity')?.value || 'ไทย').trim();
@@ -2103,8 +2151,16 @@
 
     initThaiAddressDropdowns('prof');
     const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
-    setVal('profPrefix', _student.prefix || '');
-    setVal('profFullName', _student.full_name || '');
+    const spProf = splitStudentPrefixAndName(_student.prefix, _student.full_name);
+    const profPrefixEl = document.getElementById('profPrefix');
+    if (profPrefixEl && spProf.prefix && !Array.from(profPrefixEl.options).some(o => o.value === spProf.prefix)) {
+      const optP = document.createElement('option');
+      optP.value = spProf.prefix;
+      optP.textContent = spProf.prefix;
+      profPrefixEl.appendChild(optP);
+    }
+    setVal('profPrefix', spProf.prefix || '');
+    setVal('profFullName', spProf.fullName || '');
     setVal('profFullNameEn', ext.full_name_en || '');
     setVal('profGender', ext.gender || '');
     const resolvedIdType = ext.id_type || ((_student.passport_no && !_student.citizen_id) ? 'passport' : 'citizen');
@@ -3436,7 +3492,9 @@
     if (btn) btn.disabled = true;
     try {
       const sid = String(_student.student_id).trim();
-      const prefix = (document.getElementById('profPrefix')?.value || '').trim();
+      const rawPrefix = (document.getElementById('profPrefix')?.value || '').trim();
+      const spSave = splitStudentPrefixAndName(rawPrefix, _student.full_name);
+      const prefix = spSave.prefix || rawPrefix;
       const fullNameEn = (document.getElementById('profFullNameEn')?.value || '').trim();
       const gender = (document.getElementById('profGender')?.value || '').trim();
       const idType = (document.getElementById('profIdType')?.value || 'citizen').trim();
@@ -3471,6 +3529,7 @@
       });
       const extendedFields = {
         prefix,
+        ...(spSave.fullName && spSave.fullName !== _student.full_name ? { full_name: spSave.fullName } : {}),
         ethnicity,
         nationality,
         birth_date: dobIso,
