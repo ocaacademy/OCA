@@ -1007,10 +1007,10 @@
       { re: /^(?:เด็กชาย|ด\.ช\.|ด\.ช)\s*/i, val: 'ด.ช.' },
       { re: /^(?:เด็กหญิง|ด\.ญ\.|ด\.ญ)\s*/i, val: 'ด.ญ.' },
       { re: /^(?:น\.ส\.|น\.ส)\s*/i, val: 'นางสาว' },
-      { re: /^Mrs\.\s*/i, val: 'Mrs.' },
+      { re: /^(?:Mrs\.|Mrs(?=\s))\s*/i, val: 'Mrs.' },
       { re: /^Miss\s+/i, val: 'Miss' },
-      { re: /^Mr\.\s*/i, val: 'Mr.' },
-      { re: /^Ms\.\s*/i, val: 'Ms.' },
+      { re: /^(?:Mr\.|Mr(?=\s))\s*/i, val: 'Mr.' },
+      { re: /^(?:Ms\.|Ms(?=\s))\s*/i, val: 'Ms.' },
       { re: /^นาย\s+/i, val: 'นาย' },
       { re: /^นาง\s+/i, val: 'นาง' },
       { re: /^ดร\.\s*/i, val: 'ดร.' },
@@ -2641,7 +2641,6 @@
     _customFees = Array.isArray(resCustomFees.data) ? resCustomFees.data : [];
     _enrollWindow = _feeRules.online_enroll_schedule || null;
     _courseDiscounts = {};
-    _customFees = [];
     if (Array.isArray(resCourseDisc.data)) {
       resCourseDisc.data.forEach((r) => { if (r && r.key) _courseDiscounts[r.key] = r; });
     }
