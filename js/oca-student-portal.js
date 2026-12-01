@@ -2106,6 +2106,7 @@
     document.querySelectorAll('.st-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === targetTab));
     document.querySelectorAll('.st-bottom-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === targetTab));
     document.querySelectorAll('.st-tab-panel').forEach(p => p.classList.toggle('st-hidden', p.id !== 'tabPanel_' + targetTab));
+    document.getElementById('bannerLegacyDob')?.classList.toggle('st-hidden', targetTab === 'profile' || !_needsDobSetup);
     toggleSidebar(false);
     if (global.innerWidth < 900) {
       try { global.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {}
@@ -2244,6 +2245,7 @@
     const ext = extObj || decodeStudentExtNotes(_student.notes || '').ext || {};
     const spProf = splitStudentPrefixAndName(_student.prefix, _student.full_name);
     const hasIdVal = Boolean(String(_student.citizen_id || '').trim() || String(_student.passport_no || '').trim());
+    const resolvedIdTypeLock = ext.id_type || ((_student.passport_no && !_student.citizen_id) ? 'passport' : 'citizen');
     const lockSpecs = [
       { id: 'profPrefix', locked: Boolean(spProf.prefix), isSelect: true },
       { id: 'profFullName', locked: Boolean(spProf.fullName) },
@@ -2251,7 +2253,7 @@
       { id: 'profGender', locked: Boolean(String(ext.gender || '').trim()), isSelect: true },
       { id: 'profIdType', locked: hasIdVal, isSelect: true },
       { id: 'profCitizenId', locked: hasIdVal },
-      { id: 'profPassportNo', locked: Boolean(String(_student.passport_no || '').trim()) },
+      { id: 'profPassportNo', locked: Boolean(String(_student.passport_no || '').trim()) || (hasIdVal && resolvedIdTypeLock === 'citizen') },
       { id: 'profDob', locked: Boolean(String(_student.birth_date || '').trim()) },
       { id: 'profEthnicity', locked: Boolean(String(_student.ethnicity || '').trim()) },
       { id: 'profNationality', locked: Boolean(String(_student.nationality || '').trim()) },
@@ -4445,13 +4447,14 @@
 
     const isDigits = /^\d{6,15}$/.test(norm);
     const isAlnumPassport = !isDigits && /^[A-Za-z0-9]{6,15}$/.test(norm) && /\d/.test(norm);
+    const nameQuery = (!isDigits && !isAlnumPassport) ? (splitStudentPrefixAndName('', safeRaw).fullName || safeRaw) : safeRaw;
 
     _lookupTimestamps.push(now);
     if (btn) btn.disabled = true;
     try {
       let rows = [];
       let usedMaskedRpc = false;
-      const rpcRes = await _sb.rpc('student_lookup_masked', { p_query: safeRaw });
+      const rpcRes = await _sb.rpc('student_lookup_masked', { p_query: nameQuery });
       const rpcCode = String((rpcRes && rpcRes.error && rpcRes.error.code) || '');
       const rpcMsg = String((rpcRes && rpcRes.error && rpcRes.error.message) || '');
       if (!rpcRes.error && Array.isArray(rpcRes.data)) {
@@ -4464,25 +4467,26 @@
       if (!usedMaskedRpc) {
         let query = _sb
           .from('students')
-          .select('student_id, prefix, full_name, phone_number, status')
+          .select('student_id, prefix, full_name, phone_number, emergency_phone, status')
           .neq('status', 'DELETED')
           .limit(20);
         if (isDigits) {
-          query = query.or(`student_id.eq.${norm},phone_number.ilike.%${norm.slice(-4)}%`);
+          query = query.or(`student_id.eq.${norm},phone_number.ilike.%${norm.slice(-4)}%,emergency_phone.ilike.%${norm.slice(-4)}%`);
         } else {
-          query = query.ilike('full_name', `%${safeRaw}%`);
+          query = query.ilike('full_name', `%${nameQuery}%`);
         }
 
         const { data, error } = await query;
         if (error) throw error;
-        const qLow = safeRaw.toLowerCase();
+        const qLow = nameQuery.toLowerCase();
         const normLow = norm.toLowerCase();
         rows = (Array.isArray(data) ? data : []).filter((r) => {
           const sidClean = String(r.student_id || '').trim().toLowerCase();
           const phoneClean = String(r.phone_number || '').replace(/[\s-]/g, '').toLowerCase();
+          const emergClean = String(r.emergency_phone || '').replace(/[\s-]/g, '').toLowerCase();
           const nameLow = String(r.full_name || '').toLowerCase();
           if (isDigits) {
-            return sidClean === normLow || phoneClean === normLow;
+            return sidClean === normLow || phoneClean === normLow || emergClean === normLow;
           }
           return nameLow.includes(qLow);
         });
