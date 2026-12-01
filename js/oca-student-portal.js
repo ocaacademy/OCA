@@ -116,6 +116,7 @@
   let _courses = [];
   let _schedules = [];
   let _receipts = [];
+  let _receiptsTotalCount = 0;
   let _receiptsLoaded = false;
   let _pendingSlips = [];
   let _shippingFee = 50;
@@ -2333,7 +2334,10 @@
 
     document.getElementById('lblHomeCourse').textContent = _student.current_course || '-';
     document.getElementById('lblHomeSched').textContent = _student.current_schedule || '-';
-    document.getElementById('lblHomeCoursesCount').textContent = _receiptsLoaded ? String(_receipts.length || 0) : '...';
+    const tuitionCount = _receipts.filter(r => !r.receipt_type || String(r.receipt_type).trim().toLowerCase() === 'tuition').length;
+    const countSuffix = (typeof _receiptsTotalCount === 'number' && _receiptsTotalCount > _receipts.length) ? '+' : '';
+    const _legacyCourseDisp = _receiptsLoaded ? String(_receipts.length || 0) : '...';
+    document.getElementById('lblHomeCoursesCount').textContent = _receiptsLoaded ? `${tuitionCount}${countSuffix}` : _legacyCourseDisp;
 
     const decodedNotes = decodeStudentExtNotes(_student.notes || '');
     const ext = decodedNotes.ext || {};
@@ -2389,10 +2393,12 @@
 
     const sumBox = document.getElementById('boxProfileDbSummary');
     if (sumBox) {
+      const _legacySumCount = _receiptsLoaded ? _receipts.length : '...';
+      const _tuitionSumDisp = _receiptsLoaded ? `${tuitionCount}${countSuffix}` : _legacySumCount;
       sumBox.innerHTML =
         `<div><strong>ID:</strong> <span data-i18n-locked="true">${esc(_student.student_id)}</span> • <strong>${esc(t('lblStatus'))}:</strong> ${esc(_student.status || 'ACTIVE')}</div>` +
         `<div><strong>${esc(t('fldNationality'))}:</strong> ${esc(_student.nationality || '-')} ${(_student.ethnicity ? '(' + esc(_student.ethnicity) + ')' : '')}</div>` +
-        `<div><strong>${esc(t('fldLangLevel'))}:</strong> ${esc(_student.language_level || '-')} • <strong>${esc(t('homeTotalCoursesLbl'))}:</strong> ${_receiptsLoaded ? _receipts.length : '...'}</div>` +
+        `<div><strong>${esc(t('fldLangLevel'))}:</strong> ${esc(_student.language_level || '-')} • <strong>${esc(t('homeTotalCoursesLbl'))}:</strong> ${_tuitionSumDisp}</div>` +
         `<div><strong>${esc(t('homeCourseLbl'))}:</strong> <span data-i18n-locked="true">${esc(_student.current_course || '-')}</span></div>`;
     }
   }
@@ -2819,7 +2825,7 @@
       Array.isArray(cachedScheds)
         ? Promise.resolve({ data: cachedScheds, error: null })
         : _sb.from('schedules').select('id,name,day_time,is_active').eq('is_active', true).order('id', { ascending: true }).then((r) => { if (!r.error && Array.isArray(r.data)) writeLsSwr('schedules_v1', r.data); return r; }),
-      _sb.from('receipts').select('id,receipt_no,student_id,buyer_name,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,card_fee,other_reg_fee,discount_normal,discount_other,grand_total,payment_method,payment_ref,claim_status,edit_notes,created_at').eq('student_id', sid).order('created_at', { ascending: false }).limit(100),
+      _sb.from('receipts').select('id,receipt_no,student_id,buyer_name,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,card_fee,other_reg_fee,discount_normal,discount_other,grand_total,payment_method,payment_ref,claim_status,edit_notes,created_at', { count: 'exact' }).eq('student_id', sid).order('created_at', { ascending: false }).limit(100),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').like('key', 'pending_slip%:' + sid),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').eq('key', 'student_notif:' + sid).maybeSingle(),
       fetchBatchedConfigFeeSettings(forceRefresh),
@@ -2854,7 +2860,8 @@
 
     _courses = Array.isArray(resC.data) ? resC.data : [];
     _schedules = Array.isArray(resSc.data) ? resSc.data : [];
-    _receipts = Array.isArray(resRc.data) ? resRc.data.filter(r => String(r.claim_status || '').toUpperCase() !== 'VOIDED') : [];
+    _receiptsTotalCount = (resRc && typeof resRc.count === 'number') ? resRc.count : 0;
+    _receipts = Array.isArray(resRc.data) ? resRc.data.filter(r => String(r.claim_status || '').toUpperCase() !== 'VOIDED' && !String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) : [];
     _receiptsLoaded = true;
     _pendingSlips = Array.isArray(resPend.data) ? resPend.data.filter(r => r.key && r.key.startsWith('pending_slip:')) : [];
     _feeRules = {};
