@@ -1931,67 +1931,63 @@
       let studentRow = null;
       let needsSetup = false;
 
-      // Phase 4 Student JWT Bridge (with 8s timeout; falls back cleanly to RPC if unavailable)
-      try {
-        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-        const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 8000) : null;
-        const bridgeRes = await fetch(SUPABASE_URL + '/functions/v1/student-auth-bridge', {
-          method: 'POST',
-          headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ student_id: sid, secret }),
-          ...(ctrl ? { signal: ctrl.signal } : {})
-        }).finally(() => { if (timer) clearTimeout(timer); });
-        if (bridgeRes) {
-          const bridgeJson = await bridgeRes.json().catch(() => null);
-          if (bridgeRes.ok && bridgeJson && bridgeJson.success && bridgeJson.access_token && bridgeJson.student) {
-            try {
-              sessionStorage.setItem(STUDENT_AUTH_KEY, JSON.stringify({
-                access_token: bridgeJson.access_token,
-                refresh_token: bridgeJson.refresh_token || '',
-                expires_at: bridgeJson.expires_at || 0
-              }));
-            } catch (_) {}
-            if (_sb && _sb.auth && typeof _sb.auth.setSession === 'function') {
-              await _sb.auth.setSession({
-                access_token: bridgeJson.access_token,
-                refresh_token: bridgeJson.refresh_token || ''
-              }).catch(() => {});
-            }
-            studentRow = bridgeJson.student;
-            needsSetup = Boolean(bridgeJson.needs_dob_setup);
-          } else if (!bridgeRes.ok) {
-            const msg = String((bridgeJson && (bridgeJson.message || bridgeJson.error)) || '').toLowerCase();
-            if (bridgeRes.status === 403 || /suspend|inactive|deleted/.test(msg)) {
-              throw new Error(t('errAccountSuspended'));
-            }
-            if (/legacy default|default pin/.test(msg)) {
-              throw new Error(t('errLegacyDefault'));
-            }
-            if (/birth|dob|invalid credentials|password/.test(msg)) {
-              throw new Error(t('errDobMismatch'));
-            }
-            if (/not found/.test(msg)) {
-              throw new Error(t('errSidNotFound'));
+      // Phase 4 Student JWT Bridge (with 1 retry on transient network/timeout; never enter broken anon state)
+      for (let attempt = 0; attempt < 2 && !studentRow; attempt++) {
+        try {
+          const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 8000) : null;
+          const bridgeRes = await fetch(SUPABASE_URL + '/functions/v1/student-auth-bridge', {
+            method: 'POST',
+            headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ student_id: sid, secret }),
+            ...(ctrl ? { signal: ctrl.signal } : {})
+          }).finally(() => { if (timer) clearTimeout(timer); });
+          if (bridgeRes) {
+            const bridgeJson = await bridgeRes.json().catch(() => null);
+            if (bridgeRes.ok && bridgeJson && bridgeJson.success && bridgeJson.access_token && bridgeJson.student) {
+              try {
+                sessionStorage.setItem(STUDENT_AUTH_KEY, JSON.stringify({
+                  access_token: bridgeJson.access_token,
+                  refresh_token: bridgeJson.refresh_token || '',
+                  expires_at: bridgeJson.expires_at || 0
+                }));
+              } catch (_) {}
+              if (_sb && _sb.auth && typeof _sb.auth.setSession === 'function') {
+                await _sb.auth.setSession({
+                  access_token: bridgeJson.access_token,
+                  refresh_token: bridgeJson.refresh_token || ''
+                }).catch(() => {});
+              }
+              studentRow = bridgeJson.student;
+              needsSetup = Boolean(bridgeJson.needs_dob_setup);
+            } else if (!bridgeRes.ok) {
+              const msg = String((bridgeJson && (bridgeJson.message || bridgeJson.error)) || '').toLowerCase();
+              if (bridgeRes.status === 403 || /suspend|inactive|deleted/.test(msg)) {
+                throw new Error(t('errAccountSuspended'));
+              }
+              if (/legacy default|default pin/.test(msg)) {
+                throw new Error(t('errLegacyDefault'));
+              }
+              if (/birth|dob|invalid credentials|password/.test(msg)) {
+                throw new Error(t('errDobMismatch'));
+              }
+              if (/not found/.test(msg)) {
+                throw new Error(t('errSidNotFound'));
+              }
             }
           }
-        }
-      } catch (bridgeErr) {
-        if (bridgeErr && (bridgeErr.message === t('errAccountSuspended') || bridgeErr.message === t('errLegacyDefault') || bridgeErr.message === t('errDobMismatch') || bridgeErr.message === t('errSidNotFound'))) {
-          throw bridgeErr;
+        } catch (bridgeErr) {
+          if (bridgeErr && (bridgeErr.message === t('errAccountSuspended') || bridgeErr.message === t('errLegacyDefault') || bridgeErr.message === t('errDobMismatch') || bridgeErr.message === t('errSidNotFound'))) {
+            throw bridgeErr;
+          }
+          if (attempt === 1) {
+            throw new Error(t('offlineErr') || 'ไม่สามารถเชื่อมต่อระบบยืนยันตัวตนได้ กรุณาลองใหม่อีกครั้ง');
+          }
         }
       }
 
       if (!studentRow) {
-        const { data: rpcData, error: rpcErr } = await _sb.rpc('student_portal_login', { p_student_id: sid, p_secret: secret });
-        if (!rpcErr && rpcData && rpcData.ok && rpcData.student) {
-          studentRow = rpcData.student;
-          needsSetup = Boolean(rpcData.needs_dob_setup);
-        } else {
-          const rpcMsg = String((rpcData && (rpcData.error || rpcData.message)) || (rpcErr && rpcErr.message) || '').toLowerCase();
-          if (/suspend|inactive|deleted/.test(rpcMsg)) throw new Error(t('errAccountSuspended'));
-          if (/birth|dob/.test(rpcMsg)) throw new Error(t('errDobMismatch'));
-          throw new Error(t('errSidNotFound'));
-        }
+        throw new Error(t('errSidNotFound'));
       }
 
       setLoginGuard({ fails: 0, lockedUntil: 0 });
