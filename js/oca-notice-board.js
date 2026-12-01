@@ -377,6 +377,23 @@
     return ch;
   }
 
+  function subscribeStudentNotices(sb, onUpdate) {
+    if (!sb || typeof sb.channel !== 'function' || typeof onUpdate !== 'function') return null;
+    _onNoticeUpdateCb = onUpdate;
+    const existing = global._activeOcaNoticeChannel;
+    if (existing && (existing.state === 'joined' || existing.state === 'joining')) {
+      return existing;
+    }
+    const ch = sb
+      .channel(REALTIME_CHANNEL)
+      .on('broadcast', { event: 'notices_updated' }, () => {
+        if (typeof _onNoticeUpdateCb === 'function') _onNoticeUpdateCb();
+      })
+      .subscribe();
+    global._activeOcaNoticeChannel = ch;
+    return ch;
+  }
+
   let _staffCache = [];
 
   function ensureStaffModal() {
@@ -768,7 +785,8 @@
       await refreshStaffNoticeList();
       if (typeof global.showToast === 'function') global.showToast('ลบประกาศเรียบร้อยแล้ว', 'success');
     } catch (err) {
-      const box = document.getElementById('boxNoticeManagerList');
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'ลบ'; }
+      const box = document.getElementById('boxStaffNoticeList');
       if (box) box.insertAdjacentHTML('afterbegin', `<div style="padding:8px 10px;border-radius:8px;background:#FEF2F2;color:#991B1B;font-size:12px;font-weight:700;">ลบประกาศไม่สำเร็จ: ${escHtml(err.message || err)}</div>`);
     }
   }
@@ -800,6 +818,7 @@
     saveNotice,
     deleteNotice,
     subscribeNotices,
+    subscribeStudentNotices,
     openStaffManagerModal,
     closeStaffManagerModal,
     submitStaffNotice,
