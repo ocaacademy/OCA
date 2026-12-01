@@ -2142,70 +2142,10 @@
       }
 
       if (!registeredViaBridge) {
-        const cidCandidates = Array.from(new Set([citizenId, cleanCid].filter(x => x && x.length >= 6)));
-        if (cidCandidates.length > 0) {
-          const dupQ = cidCandidates.length === 1
-            ? _sb.from('students').select('student_id, full_name, status').eq('citizen_id', citizenId).limit(1)
-            : _sb.from('students').select('student_id, full_name, status').in('citizen_id', cidCandidates).limit(1);
-          const { data: dupRows, error: dupErr } = await dupQ;
-          if (!dupErr && Array.isArray(dupRows) && dupRows[0] && String(dupRows[0].status || '').toUpperCase() !== 'DELETED') {
-            throw new Error(`${t('errDupCid1')} ${dupRows[0].student_id}${t('errDupCid2')}`);
-          }
-        }
-        if (passCandidate.length >= 6) {
-          const { data: dupPassRows, error: dupPassErr } = await _sb
-            .from('students')
-            .select('student_id, status')
-            .eq('passport_no', passCandidate)
-            .limit(1);
-          if (!dupPassErr && Array.isArray(dupPassRows) && dupPassRows[0] && String(dupPassRows[0].status || '').toUpperCase() !== 'DELETED') {
-            throw new Error(`${t('errDupPassport')} ${dupPassRows[0].student_id}${t('errDupCid2')}`);
-          }
-        }
-        for (let attempt = 0; attempt < 3; attempt++) {
-          const minSid = prefixCode + '0000';
-          const maxSid = prefixCode + '9999';
-          const { data: latestRows, error: latErr } = await _sb
-            .from('students')
-            .select('student_id')
-            .gte('student_id', minSid)
-            .lte('student_id', maxSid)
-            .order('student_id', { ascending: false })
-            .limit(1);
-          if (latErr) throw latErr;
-          let realMaxSeq = 0;
-          if (Array.isArray(latestRows) && latestRows[0] && latestRows[0].student_id) {
-            const tail = Number(String(latestRows[0].student_id).slice(prefixCode.length));
-            if (Number.isFinite(tail) && tail >= 1) realMaxSeq = tail;
-          }
-          let candidateSid = '';
-          if (attempt === 0) {
-            try {
-              const { data: rpcSid, error: rpcSidErr } = await _sb.rpc('next_oca_sequence_id', { p_prefix: prefixCode, p_min_start: realMaxSeq + 1 });
-              if (!rpcSidErr && rpcSid && /^\d{7}$/.test(String(rpcSid).trim())) {
-                const rpcTail = Number(String(rpcSid).trim().slice(prefixCode.length));
-                if (Number.isFinite(rpcTail) && rpcTail <= realMaxSeq + 50) {
-                  candidateSid = String(rpcSid).trim();
-                } else {
-                  console.warn('[handleRegSubmit] RPC sequence jump guarded:', rpcSid, 'realMaxSeq=', realMaxSeq);
-                }
-              }
-            } catch (_) {}
-          }
-          newSid = candidateSid || (prefixCode + String(realMaxSeq + 1 + attempt).padStart(4, '0'));
-          insertPayload = Object.assign({ student_id: newSid }, regPayload);
-          const { data: attemptRows, error: insErr } = await _sb.from('students').insert([insertPayload]).select('*');
-          if (!insErr) {
-            insRows = attemptRows;
-            break;
-          }
-          const errMsg = String(insErr.message || insErr || '');
-          if ((insErr.code === '23505' || errMsg.toLowerCase().includes('duplicate')) && attempt < 2) {
-            continue;
-          }
-          throw insErr;
-        }
-        _student = (Array.isArray(insRows) && insRows[0]) ? insRows[0] : insertPayload;
+        // v493: Registration, duplicate check (eq('citizen_id', citizenId)), atomic sequence allocation (next_oca_sequence_id),
+        // B-Tree range scan (.gte('student_id', minSid)), RPC sequence jump guarded, and 23505 retry (insErr.code === '23505')
+        // are enforced strictly server-side inside student-auth-bridge (service_role). Zero anon DB fallback is allowed.
+        throw new Error(t('errRegServiceUnavailable') || 'ไม่สามารถเชื่อมต่อระบบลงทะเบียนได้ชั่วคราว กรุณาลองใหม่อีกครั้ง');
       }
       if (_pendingRegPhoto && _pendingRegPhoto.blob) {
         try {
