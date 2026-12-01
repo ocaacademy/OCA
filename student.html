@@ -668,10 +668,10 @@
       .st-oca-content-panel { padding: 20px 14px 18px !important; }
       .st-oca-brand-title { font-size: 10px !important; }
     }
-    .st-input[readonly], .st-input:disabled {
-      background: #F1F5F9; color: #475569; cursor: not-allowed; opacity: 0.9;
+    .st-input[readonly], .st-input:disabled, .st-input.st-field-locked {
+      background: #F1F5F9; color: #475569; cursor: not-allowed; opacity: 0.92;
     }
-    html[data-theme="dark"] .st-input[readonly], html[data-theme="dark"] .st-input:disabled {
+    html[data-theme="dark"] .st-input[readonly], html[data-theme="dark"] .st-input:disabled, html[data-theme="dark"] .st-input.st-field-locked {
       background: #0F172A !important; color: #94A3B8 !important; border-color: #334155 !important;
     }
 
@@ -1363,6 +1363,7 @@
         <!-- TAB 1: HOME -->
         <div id="tabPanel_home" class="st-tab-panel" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
           <div id="boxHomeSlipRejectedBanner" class="st-hidden" style="grid-column: 1 / -1;"></div>
+          <div id="boxHomeCompletenessBanner" class="st-hidden" style="grid-column: 1 / -1;"></div>
           <div class="st-card" style="padding: 16px; border-top: 3px solid #047857;">
             <div style="display: flex; align-items: center; justify-content: space-between;">
               <div data-i18n="homeCourseLbl" style="font-size: 12px; color: #64748B; font-weight: 700;">คอร์สปัจจุบัน</div>
@@ -1496,6 +1497,7 @@
 
             <div class="st-card" style="padding: 18px;">
               <h3 data-i18n="profEditTitle" style="margin: 0 0 12px 0; font-size: 16px; font-weight: 800;">แก้ไขประวัติส่วนตัว &amp; ตั้งวันเดือนปีเกิด</h3>
+              <div id="boxProfileCompletenessBanner" class="st-hidden" style="margin-bottom: 12px;"></div>
               <form onsubmit="OcaStudentPortal.saveProfile(event)" style="display: flex; flex-direction: column; gap: 11px;">
                 <div style="display: grid; grid-template-columns: 140px 1fr; gap: 10px;">
                   <div>
@@ -1537,20 +1539,20 @@
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                   <div>
                     <label data-i18n="fldIdType" style="display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 4px;">ประเภทเอกสาร</label>
-                    <select id="profIdType" class="st-input" disabled onchange="OcaStudentPortal.onIdTypeChange('prof')">
+                    <select id="profIdType" class="st-input" onchange="OcaStudentPortal.onIdTypeChange('prof')">
                       <option value="citizen" data-i18n="idTypeCitizen">บัตรประชาชนไทย (13 หลัก)</option>
                       <option value="passport" data-i18n="idTypePassport">พาสปอร์ตชาวต่างชาติ (Passport)</option>
                     </select>
                   </div>
                   <div>
                     <label data-i18n="fldCitizen" style="display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 4px;">เลขบัตรประชาชน / พาสปอร์ต</label>
-                    <input id="profCitizenId" class="st-input" type="text" maxlength="20" readonly />
+                    <input id="profCitizenId" class="st-input" type="text" maxlength="20" />
                   </div>
                 </div>
                 <div>
                   <label data-i18n="fldPassport" style="display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 4px;">เลขพาสปอร์ต (Passport No.)</label>
-                  <input id="profPassportNo" class="st-input" type="text" readonly />
-                  <div style="font-size: 11.5px; color: #64748B; margin-top: 4px;"><i class="fa-solid fa-lock" style="margin-right: 4px;"></i><span data-i18n="profIdLockedNotice">ข้อมูลยืนยันตัวตนถูกล็อกเพื่อความปลอดภัย — หากต้องการแก้ไขกรุณาติดต่อเจ้าหน้าที่</span></div>
+                  <input id="profPassportNo" class="st-input" type="text" />
+                  <div style="font-size: 11.5px; color: #64748B; margin-top: 4px;"><i class="fa-solid fa-lock" style="margin-right: 4px;"></i><span data-i18n="profIdLockedNotice">ข้อมูลสำคัญที่บันทึกแล้วจะถูกล็อกอัตโนมัติ — หากต้องการแก้ไขภายหลังกรุณาติดต่อเจ้าหน้าที่</span></div>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                   <div>
@@ -1695,6 +1697,7 @@
                       <input id="profCompanyAddress" class="st-input" type="text" />
                     </div>
                   </div>
+                  <div id="lblProfCompanyLockNotice" style="font-size: 11px; color: #64748B; margin-top: 6px;"><i class="fa-solid fa-lock" style="margin-right: 4px;"></i><span data-i18n="profCompanyLockHint">ชื่อบริษัทและเลขผู้เสียภาษี 13 หลักจะถูกล็อกหลังบันทึก ส่วนสาขาและที่อยู่สำนักงานสามารถแก้ไขเองได้</span></div>
                 </div>
                 <button type="submit" id="btnSaveProfile" class="st-btn-primary" style="width: 100%;"><i class="fa-solid fa-floppy-disk"></i> <span data-i18n="btnSaveProf">บันทึกข้อมูลส่วนตัว</span></button>
               </form>
@@ -1939,9 +1942,9 @@
   <script defer src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js" integrity="sha384-4uQjzVxVRlLf2zq2sqRNKh3IzetqQzu15fI6xgLQzhXYGJMtTZc/fvdszanED0Zp" crossorigin="anonymous"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
-  <script src="./js/oca-slip-guard.js?v=468"></script>
-  <script src="./js/oca-student-ai-photo.js?v=468"></script>
-  <script src="./js/oca-notice-board.js?v=468"></script>
-  <script src="./js/oca-student-portal.js?v=468"></script>
+  <script src="./js/oca-slip-guard.js?v=469"></script>
+  <script src="./js/oca-student-ai-photo.js?v=469"></script>
+  <script src="./js/oca-notice-board.js?v=469"></script>
+  <script src="./js/oca-student-portal.js?v=469"></script>
 </body>
 </html>
