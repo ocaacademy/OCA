@@ -519,12 +519,18 @@
     };
     const orderCol = orderColMap[tableName] || null;
     let from = 0;
+    let lastVal = null;
     let done = false;
     for (let batch = 0; batch < 4 && !done; batch++) {
       for (let page = 0; page < 250; page++) {
         let qPage = sb.from(tableName).select('*');
-        if (orderCol) qPage = qPage.order(orderCol, { ascending: true });
-        const { data, error } = await qPage.range(from, from + pageSize - 1);
+        if (orderCol) {
+          qPage = qPage.order(orderCol, { ascending: true }).limit(pageSize);
+          if (lastVal !== null) qPage = qPage.gt(orderCol, lastVal);
+        } else {
+          qPage = qPage.range(from, from + pageSize - 1);
+        }
+        const { data, error } = await qPage;
         if (error) {
           throw new Error(`[OcaEmailAdmin.backup] table ${tableName} error: ${error.message || error}`);
         }
@@ -532,6 +538,11 @@
         all.push(...data);
         if (typeof onProgress === 'function') onProgress(all.length);
         if (data.length < pageSize) { done = true; break; }
+        if (orderCol) {
+          const nextCursor = data[data.length - 1][orderCol];
+          if (nextCursor === undefined || nextCursor === null || nextCursor === lastVal) { done = true; break; }
+          lastVal = nextCursor;
+        }
         if (batch === 3 && page === 249) {
           console.warn(`[OcaEmailAdmin.backup] table ${tableName} hit 1000-page ceiling (${all.length} rows)`);
           all._truncated = true;
