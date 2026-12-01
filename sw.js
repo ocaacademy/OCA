@@ -1,4 +1,4 @@
-const CACHE_NAME = 'v477';
+const CACHE_NAME = 'v478';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -32,6 +32,7 @@ const ASSETS_TO_CACHE = [
   './favicon.ico',
   './oca_logo.png',
   './assets/images/oca_bamboo_cranes.jpg',
+  './assets/images/oca_modal_fuyou.jpg',
   './assets/images/oca_login_showcase.jpg',
   './assets/images/oca_welcome_bg.jpg',
   './assets/images/oca_mob_scene.jpg',
