@@ -1,4 +1,4 @@
-const CACHE_NAME = 'v487';
+const CACHE_NAME = 'v488';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -165,7 +165,7 @@ const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charse
           .then((res) => {
             if (res && res.status === 200) {
               const clone = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+              caches.open('oca-ai-models-v1').then((cache) => cache.put(event.request, clone));
             }
             return res;
           })
@@ -245,6 +245,9 @@ self.addEventListener('notificationclick', (event) => {
     self.clients.matchAll({ includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if (client.url && client.url.includes('/student') && 'focus' in client) {
+          if (typeof client.navigate === 'function' && !client.url.endsWith(targetUrl.replace(/^\./, ''))) {
+            return client.navigate(targetUrl).then((c) => (c && 'focus' in c ? c.focus() : client.focus())).catch(() => client.focus());
+          }
           return client.focus();
         }
       }
