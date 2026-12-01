@@ -527,6 +527,7 @@
   }
 
   async function exportFull8TableBackup(onProgress) {
+    if (!_isOcaAdminAllowed()) throw new Error('Forbidden: Admin permission required');
     const sb = global._supabase;
     if (!sb) throw new Error('Supabase client is not initialized');
     const nowIso = new Date().toISOString();
