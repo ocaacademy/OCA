@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v468"></script>
-<script src="js/oca-student-notify.js?v=v468"></script>
+<script src="js/oca-hover-popover.js?v=v469"></script>
+<script src="js/oca-student-notify.js?v=v469"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v468"></script>
-  <script src="js/oca-offline-queue.js?v=v468"></script>
-  <script src="js/oca-rls-guard.js?v=v468"></script>
-  <script src="js/oca-backup-ops.js?v=v468"></script>
-  <script src="js/oca-i18n-inner.js?v=v468"></script>
+  <script src="js/oca-watchdog.js?v=v469"></script>
+  <script src="js/oca-offline-queue.js?v=v469"></script>
+  <script src="js/oca-rls-guard.js?v=v469"></script>
+  <script src="js/oca-backup-ops.js?v=v469"></script>
+  <script src="js/oca-i18n-inner.js?v=v469"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v468">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v469">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4818,7 +4818,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v468">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v469">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10903,7 +10903,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v468';
+      var LATEST_VERSION = 'v469';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -24474,6 +24474,18 @@ body.printing-report #printReportContainer {
       return { prefix, fullName: full };
     }
     window.splitStudentPrefixAndName = splitStudentPrefixAndName;
+    function splitDualPhoneNumbers(rawPhone, rawEmerg) {
+      const p = String(rawPhone || '').trim();
+      const e = String(rawEmerg || '').trim();
+      if (!p) return { primary: '', emergency: e };
+      const matches = p.match(/\+?\d[\d\-]{6,14}/g) || [];
+      const cleanNums = matches.map(m => m.replace(/[^\d+]/g, '')).filter(m => m.replace(/\D/g, '').length >= 8);
+      if (cleanNums.length >= 2) {
+        return { primary: cleanNums[0], emergency: e || cleanNums[1] };
+      }
+      return { primary: p, emergency: e };
+    }
+    window.splitDualPhoneNumbers = splitDualPhoneNumbers;
     function toRelativeStoragePath(urlOrPath) {
       if (!urlOrPath) return '';
       const str = String(urlOrPath).trim();
@@ -39423,7 +39435,8 @@ if (action === 'getDashboardStats') {
       const inpNameEn = document.getElementById('inpEditFullNameEn');
       if (inpNameEn) inpNameEn.value = student.fullNameEn || student.nameEn || '';
       if (inpCit) inpCit.value = student.citizenId || '';
-      if (inpPhone) inpPhone.value = student.phone || student.phoneNumber || '';
+      const spPhoneEdit = splitDualPhoneNumbers(student.phone || student.phoneNumber || '', student.emergencyPhone || student.emergency_phone || '');
+      if (inpPhone) inpPhone.value = spPhoneEdit.primary || '';
       if (inpCard) inpCard.value = student.smartCardUid || '';
       if (inpEmail) inpEmail.value = student.email || '';
       if (inpLine) inpLine.value = student.lineId || '';
@@ -40315,7 +40328,9 @@ if (action === 'getDashboardStats') {
       const fullNameEn = (document.getElementById('inpEditFullNameEn')?.value || '').trim();
       const rawEditCid = (document.getElementById('inpEditCitizenId')?.value || '').toString().replace(/[^0-9A-Za-z]/g, '').toUpperCase();
       const citizenId = (/[A-Z]/.test(rawEditCid) || rawEditCid.length > 13) ? rawEditCid.slice(0, 20) : rawEditCid.slice(0, 13);
-      const phone = (document.getElementById('inpEditPhone')?.value || '').trim();
+      const rawEditPhone = (document.getElementById('inpEditPhone')?.value || '').trim();
+      const spPhoneSave = splitDualPhoneNumbers(rawEditPhone, '');
+      const phone = spPhoneSave.primary || rawEditPhone;
       const smartCardUid = (document.getElementById('inpEditSmartCardUid')?.value || '').trim().toUpperCase();
       const email = (document.getElementById('inpEditEmail')?.value || '').trim();
       const lineId = (document.getElementById('inpEditLineId')?.value || '').trim();
@@ -87925,7 +87940,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v468';
+      const swPath = basePath + 'sw.js?v=v469';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88055,7 +88070,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v468):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v469):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
