@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v486"></script>
-<script src="js/oca-student-notify.js?v=v486"></script>
+<script src="js/oca-hover-popover.js?v=v487"></script>
+<script src="js/oca-student-notify.js?v=v487"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v486"></script>
-  <script src="js/oca-offline-queue.js?v=v486"></script>
-  <script src="js/oca-rls-guard.js?v=v486"></script>
-  <script src="js/oca-backup-ops.js?v=v486"></script>
-  <script src="js/oca-i18n-inner.js?v=v486"></script>
+  <script src="js/oca-watchdog.js?v=v487"></script>
+  <script src="js/oca-offline-queue.js?v=v487"></script>
+  <script src="js/oca-rls-guard.js?v=v487"></script>
+  <script src="js/oca-backup-ops.js?v=v487"></script>
+  <script src="js/oca-i18n-inner.js?v=v487"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v486">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v487">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4813,7 +4813,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v486">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v487">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10898,7 +10898,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v486';
+      var LATEST_VERSION = 'v487';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -27755,9 +27755,11 @@ body { margin:0; padding:0; background-color:#e2e8f0; font-family:'Noto Sans Tha
                   window._ocaActiveAcademicTerm = { yearBE: Number(parts[0]), term: Number(parts[1]) };
                 }
               }
-              if (f.key && f.key.startsWith('round_open_date_') && f.name) {
+              if (f.key && f.key.startsWith('round_open_date_')) {
                 window._ocaRoundOpenDatesMap = window._ocaRoundOpenDatesMap || {};
-                window._ocaRoundOpenDatesMap[f.key.replace('round_open_date_', '')] = f.name;
+                const rKey = f.key.replace('round_open_date_', '');
+                if (f.name) window._ocaRoundOpenDatesMap[rKey] = f.name;
+                else delete window._ocaRoundOpenDatesMap[rKey];
               }
               if (f.key && f.key.startsWith('round_open_custom_') && f.name) {
                 window._ocaCustomRoundOpenDatesMap = window._ocaCustomRoundOpenDatesMap || {};
@@ -28383,7 +28385,7 @@ if (action === 'getDashboardStats') {
             _supabase.from('students').select('student_id', { count: 'exact', head: true }).gte('student_id', yrPrefix + '30000').lt('student_id', yrPrefix + '40000'),
             _supabase.from('students').select('student_id', { count: 'exact', head: true }).gte('student_id', yrPrefix + '40000').lt('student_id', yrPrefix + '50000'),
             _supabase.from('students').select('student_id', { count: 'exact', head: true }).gte('student_id', yrPrefix + '50000').lt('student_id', yrPrefix + '60000'),
-            _supabase.from('students').select('student_id').gte('student_id', minYrId).lt('student_id', maxYrId).eq('status', 'DELETED'),
+            _supabase.from('students').select('student_id').gte('student_id', minYrId).lt('student_id', maxYrId).in('status', ['DELETED', 'CANCELLED', 'PENDING_PAYMENT_VERIFICATION', 'SLIP_REJECTED']),
             _supabase.from('students').select('student_id', { count: 'estimated', head: true }),
             _supabase.from('receipts').select('receipt_no', { count: 'estimated', head: true })
           ]);
@@ -28437,22 +28439,25 @@ if (action === 'getDashboardStats') {
           let pendingCount = 0;
           let totalRevenue = 0;
           try {
-            // Paginated indexed query with memory aggregation (avoids PostgREST 1,000-row cap)
-            let revFrom = 0;
+            // Keyset paginated indexed query (avoids PostgREST 1,000-row cap and high-offset timeouts)
+            let lastRevRcNo = null;
+            let revPageCount = 0;
             const revPageSize = 1000;
-            while (revFrom < 50000) {
-              const { data: revData, error: revErr } = await _supabase.from('receipts')
-                .select('receipt_type, learning_mode, delivery_method, claim_status, grand_total, edit_notes')
+            while (revPageCount < 100) {
+              let qRev = _supabase.from('receipts')
+                .select('receipt_no, receipt_type, learning_mode, delivery_method, claim_status, grand_total, edit_notes')
                 .gte('receipt_no', minYrId)
                 .lt('receipt_no', maxYrId)
                 .order('receipt_no', { ascending: true })
-                .range(revFrom, revFrom + revPageSize - 1);
+                .limit(revPageSize);
+              if (lastRevRcNo !== null) qRev = qRev.gt('receipt_no', lastRevRcNo);
+              const { data: revData, error: revErr } = await qRev;
               if (revErr) throw revErr;
               if (!Array.isArray(revData) || revData.length === 0) break;
               for (let i = 0; i < revData.length; i++) {
                 const r = revData[i];
+                if (typeof isReceiptVoided === 'function' ? isReceiptVoided(r) : (String(r.claim_status || '').trim().toUpperCase() === 'VOIDED' || String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ'))) continue;
                 const cs = String(r.claim_status || '').trim().toUpperCase();
-                if (cs === 'VOIDED' || String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) continue;
                 const rType = String(r.receipt_type || '').trim().toLowerCase();
                 const isTuitionRcpt = !rType || rType === 'tuition';
                 if (isTuitionRcpt) {
@@ -28470,8 +28475,10 @@ if (action === 'getDashboardStats') {
                 else if (cs === 'PENDING' || cs.includes('รอรับ')) pendingCount++;
                 totalRevenue += (Number(r.grand_total) || 0);
               }
-              if (revData.length < revPageSize) break;
-              revFrom += revPageSize;
+              const nextCursor = revData[revData.length - 1].receipt_no;
+              if (revData.length < revPageSize || !nextCursor || nextCursor === lastRevRcNo) break;
+              lastRevRcNo = nextCursor;
+              revPageCount++;
             }
           } catch (eRc) {
             console.warn('[Report Receipts Aggregation Fallback]', eRc);
@@ -31573,9 +31580,11 @@ if (action === 'getDashboardStats') {
                   window._ocaActiveAcademicTerm = { yearBE: Number(parts[0]), term: Number(parts[1]) };
                 }
               }
-              if (f.key && f.key.startsWith('round_open_date_') && f.name) {
+              if (f.key && f.key.startsWith('round_open_date_')) {
                 window._ocaRoundOpenDatesMap = window._ocaRoundOpenDatesMap || {};
-                window._ocaRoundOpenDatesMap[f.key.replace('round_open_date_', '')] = f.name;
+                const rKey = f.key.replace('round_open_date_', '');
+                if (f.name) window._ocaRoundOpenDatesMap[rKey] = f.name;
+                else delete window._ocaRoundOpenDatesMap[rKey];
               }
               if (f.key && f.key.startsWith('round_open_custom_') && f.name) {
                 window._ocaCustomRoundOpenDatesMap = window._ocaCustomRoundOpenDatesMap || {};
@@ -31623,7 +31632,7 @@ if (action === 'getDashboardStats') {
             const eDate = eDt ? eDt.split('T')[0] : null;
             const sTime = (sDt.includes('T') && sDt.split('T')[1]) ? sDt.split('T')[1].slice(0, 5) : '00:00';
             const eTime = (eDt.includes('T') && eDt.split('T')[1]) ? eDt.split('T')[1].slice(0, 5) : '23:59';
-            const modeVal = (m === 'SCHEDULED' && sDate) ? `${m}|${sTime}|${eTime}`.slice(0, 50) : m.slice(0, 50);
+            const modeVal = (m === 'SCHEDULED' && (sDate || eDate)) ? `${m}|${sTime}|${eTime}`.slice(0, 50) : m.slice(0, 50);
             const notice = (sched.noticeMsg || 'กำหนดการรับสมัครเรียนออนไลน์').trim().slice(0, 100);
             const upsertItem = {
               key: 'online_enroll_schedule',
@@ -31650,19 +31659,24 @@ if (action === 'getDashboardStats') {
             const dates = params.termOpenDates || {};
             const closeDates = params.termCloseDates || {};
             const datesByYear = params.termDatesByYear || null;
-            const yearBE = String(params.yearBE || '2569').trim();
+            const activeYearBE = String((typeof getResolvedActiveYearTerm === 'function' ? getResolvedActiveYearTerm().yearBE : '') || '').trim();
+            const yearBE = String(params.yearBE || activeYearBE || getDynamicFallbackYearBE()).trim();
+            const isEditingActiveYear = !activeYearBE || yearBE === activeYearBE;
             const upsertItems = [];
+            const deleteKeys = [];
             for (let t = 1; t <= 5; t++) {
               let val = String(dates[t] || dates[String(t)] || '').trim();
               let closeVal = String(closeDates[t] || closeDates[String(t)] || '').trim();
               if (val) {
-                upsertItems.push({
-                  key: `term_open_date_${t}`,
-                  name: val.slice(0, 50),
-                  amount: t,
-                  mode: 'always',
-                  updated_at: new Date().toISOString()
-                });
+                if (isEditingActiveYear) {
+                  upsertItems.push({
+                    key: `term_open_date_${t}`,
+                    name: val.slice(0, 50),
+                    amount: t,
+                    mode: 'always',
+                    updated_at: new Date().toISOString()
+                  });
+                }
                 if (yearBE) {
                   upsertItems.push({
                     key: `term_open_date_${yearBE}_${t}`,
@@ -31672,15 +31686,20 @@ if (action === 'getDashboardStats') {
                     updated_at: new Date().toISOString()
                   });
                 }
+              } else {
+                if (yearBE) deleteKeys.push(`term_open_date_${yearBE}_${t}`);
+                if (isEditingActiveYear) deleteKeys.push(`term_open_date_${t}`);
               }
               if (closeVal) {
-                upsertItems.push({
-                  key: `term_close_date_${t}`,
-                  name: closeVal.slice(0, 50),
-                  amount: t,
-                  mode: 'always',
-                  updated_at: new Date().toISOString()
-                });
+                if (isEditingActiveYear) {
+                  upsertItems.push({
+                    key: `term_close_date_${t}`,
+                    name: closeVal.slice(0, 50),
+                    amount: t,
+                    mode: 'always',
+                    updated_at: new Date().toISOString()
+                  });
+                }
                 if (yearBE) {
                   upsertItems.push({
                     key: `term_close_date_${yearBE}_${t}`,
@@ -31690,6 +31709,9 @@ if (action === 'getDashboardStats') {
                     updated_at: new Date().toISOString()
                   });
                 }
+              } else {
+                if (yearBE) deleteKeys.push(`term_close_date_${yearBE}_${t}`);
+                if (isEditingActiveYear) deleteKeys.push(`term_close_date_${t}`);
               }
             }
             if (upsertItems.length > 0) {
@@ -31697,6 +31719,13 @@ if (action === 'getDashboardStats') {
               if (upsertErr) {
                 console.error('[TermDates] Supabase upsert error:', upsertErr);
                 throw new Error(upsertErr.message || 'Supabase fee_settings upsert failed');
+              }
+            }
+            if (deleteKeys.length > 0) {
+              const { error: delErr } = await _supabase.from('fee_settings').delete().in('key', deleteKeys);
+              if (delErr) {
+                console.error('[TermDates] Supabase delete error:', delErr);
+                throw new Error(delErr.message || 'Supabase fee_settings delete failed');
               }
             }
             return { success: true, message: 'บันทึกวันเปิด-ปิดเรียนลงฐานข้อมูล Supabase สำเร็จ', termOpenDates: dates, termCloseDates: closeDates, termDatesByYear: datesByYear };
@@ -39999,20 +40028,33 @@ if (action === 'getDashboardStats') {
         showToast('กำลังสำรองข้อมูล', `กำลังดึงข้อมูลตาราง ${tableName}...`, '⏳');
         const allRows = [];
         const chunkSize = 1000;
-        const maxRowsCap = 100000;
-        const orderCol = tableName === 'fee_settings' ? 'key' : 'id';
-        let offset = 0;
-        while (offset < maxRowsCap) {
-          const { data: chunk, error } = await _supabase
+        const maxPagesCap = 120;
+        const orderColMap = {
+          students: 'student_id',
+          receipts: 'receipt_no',
+          courses: 'id',
+          schedules: 'id',
+          fee_settings: 'key',
+          security_audit_logs: 'id'
+        };
+        const orderCol = orderColMap[tableName] || 'id';
+        let lastCursor = null;
+        let pageCount = 0;
+        while (pageCount < maxPagesCap) {
+          let qChunk = _supabase
             .from(tableName)
             .select('*')
             .order(orderCol, { ascending: true })
-            .range(offset, offset + chunkSize - 1);
+            .limit(chunkSize);
+          if (lastCursor !== null) qChunk = qChunk.gt(orderCol, lastCursor);
+          const { data: chunk, error } = await qChunk;
           if (error) throw error;
           if (!chunk || chunk.length === 0) break;
           allRows.push(...chunk);
-          if (chunk.length < chunkSize) break;
-          offset += chunkSize;
+          const nextCursor = chunk[chunk.length - 1][orderCol];
+          if (chunk.length < chunkSize || nextCursor === undefined || nextCursor === null || nextCursor === lastCursor) break;
+          lastCursor = nextCursor;
+          pageCount++;
         }
         const dateTag = (typeof getBangkokTodayDateStr === 'function') ? getBangkokTodayDateStr() : new Date().toISOString().slice(0, 10);
         let blob;
@@ -42348,6 +42390,10 @@ if (action === 'getDashboardStats') {
         return;
       }
       if (!(await showConfirmModal('ต้องการลบกฎส่วนลดนี้ใช่หรือไม่?'))) return;
+      if (typeof window.requireSecurityPinVerification === 'function') {
+        const pinOk = await window.requireSecurityPinVerification('ยืนยัน PIN ลบกฎส่วนลด', `ลบกฎส่วนลด ${ruleKey}`);
+        if (!pinOk) return;
+      }
       try {
         const { error } = await _supabase.from('fee_settings').delete().eq('key', ruleKey);
         if (error) throw error;
@@ -42455,6 +42501,10 @@ if (action === 'getDashboardStats') {
     async function deleteCustomGeneralFeeItem(feeKey) {
       if (!String(feeKey).startsWith('custom_fee_')) return;
       if (!(await showConfirmModal('ต้องการลบรายการค่าธรรมเนียมนี้ใช่หรือไม่?'))) return;
+      if (typeof window.requireSecurityPinVerification === 'function') {
+        const pinOk = await window.requireSecurityPinVerification('ยืนยัน PIN ลบค่าธรรมเนียม', `ลบรายการค่าธรรมเนียม ${feeKey}`);
+        if (!pinOk) return;
+      }
       try {
         const { error } = await _supabase.from('fee_settings').delete().eq('key', feeKey);
         if (error) throw error;
@@ -42793,6 +42843,10 @@ if (action === 'getDashboardStats') {
         ? await showConfirmModal('ยืนยันการลบรายการค่าปรับ', `ต้องการลบรายการค่าปรับ "${it.label || ruleKey}" ใช่หรือไม่?`)
         : true;
       if (!ok) return;
+      if (typeof window.requireSecurityPinVerification === 'function') {
+        const pinOk = await window.requireSecurityPinVerification('ยืนยัน PIN ลบรายการค่าปรับ', `ลบรายการค่าปรับ "${it.label || ruleKey}"`);
+        if (!pinOk) return;
+      }
       try {
         const dbKey = `late_penalty_rule_${ruleKey}`;
         if (typeof _supabase !== 'undefined' && _supabase) {
@@ -43169,6 +43223,10 @@ if (action === 'getDashboardStats') {
         return;
       }
       if (!(await showConfirmModal(`ต้องการล้างส่วนลดกำหนดเองรายคอร์สทั้งหมด (${toArabicDigits(customCount)} คอร์ส) เพื่อกลับไปใช้อัตรากลางด้านบนใช่หรือไม่?`))) return;
+      if (typeof window.requireSecurityPinVerification === 'function') {
+        const pinOk = await window.requireSecurityPinVerification('ยืนยัน PIN ล้างส่วนลดรายคอร์ส', `ล้างส่วนลดกำหนดเองทั้งหมด (${customCount} คอร์ส)`);
+        if (!pinOk) return;
+      }
       try {
         if (typeof _supabase !== 'undefined' && _supabase) {
           const { error: delDiscErr } = await _supabase.from('fee_settings').delete().like('key', 'course_disc_%');
@@ -43611,6 +43669,10 @@ if (action === 'getDashboardStats') {
     }
     async function deleteClassroomItem(roomNo) {
       if (!(await showConfirmModal(`ยืนยันการลบห้องเรียน ${roomNo} หรือไม่?`))) return;
+      if (typeof window.requireSecurityPinVerification === 'function') {
+        const pinOk = await window.requireSecurityPinVerification('ยืนยัน PIN ลบห้องเรียน', `ลบห้องเรียน ${roomNo}`);
+        if (!pinOk) return;
+      }
       const prevList = Array.isArray(cachedClassroomsList) ? [...cachedClassroomsList] : [];
       try {
         const nextList = prevList.filter(r => r.roomNo !== roomNo);
@@ -44783,6 +44845,7 @@ if (action === 'getDashboardStats') {
         if (res && res.success) {
           window.CACHED_ONLINE_ENROLL_SCHEDULE = schedulePayload;
           localStorage.setItem('oca_online_enroll_schedule', JSON.stringify(schedulePayload));
+          if (typeof broadcastOcaDataSync === 'function') broadcastOcaDataSync('fee_settings', 'UPDATE', { key: 'online_enroll_schedule' });
           updateOnlineEnrollStatusPreview();
           showToast('บันทึกกำหนดการรับสมัครออนไลน์สำเร็จ!', 'success');
           if (typeof showActivitySuccessPopup === 'function') showActivitySuccessPopup('บันทึกกำหนดการสำเร็จ', 'บันทึกกำหนดการเปิด-ปิดรับสมัครออนไลน์เรียบร้อยแล้ว', '✅');
@@ -45046,25 +45109,40 @@ if (action === 'getDashboardStats') {
     window.addOrEditTermDateEntry = addOrEditTermDateEntry;
     async function resetOrDeleteTermDateEntry() {
       const selYear = document.getElementById('selTermDatesYear');
-      const selectedYear = selYear ? selYear.value.trim() : '2569';
+      const activeYearBE = String((typeof getResolvedActiveYearTerm === 'function' ? getResolvedActiveYearTerm().yearBE : '') || getDynamicFallbackYearBE()).trim();
+      const selectedYear = selYear ? selYear.value.trim() : activeYearBE;
       if (!(await showConfirmModal(`ต้องการลบ/รีเซ็ตวันเปิด-ปิดเรียนทั้งหมดของปีการศึกษา ${selectedYear} ใช่หรือไม่?`))) return;
+      if (typeof window.requireSecurityPinVerification === 'function') {
+        const pinOk = await window.requireSecurityPinVerification('ยืนยัน PIN ล้างวันเปิด-ปิดภาคเรียน', `รีเซ็ตวันเปิด-ปิดเรียนปีการศึกษา ${selectedYear}`);
+        if (!pinOk) return;
+      }
+      const isEditingActiveYear = !activeYearBE || String(selectedYear) === activeYearBE;
       try {
         if (typeof _supabase !== 'undefined' && _supabase) {
           const keysToDelete = [];
           for (let t = 1; t <= 5; t++) {
             keysToDelete.push(`term_open_date_${selectedYear}_${t}`);
             keysToDelete.push(`term_close_date_${selectedYear}_${t}`);
-            if (selectedYear === '2569') {
+            if (isEditingActiveYear) {
               keysToDelete.push(`term_open_date_${t}`);
               keysToDelete.push(`term_close_date_${t}`);
             }
           }
           const { error: delErr } = await _supabase.from('fee_settings').delete().in('key', keysToDelete);
           if (delErr) throw delErr;
+          if (typeof broadcastOcaDataSync === 'function') broadcastOcaDataSync('fee_settings', 'DELETE', { key: `term_open_date_${selectedYear}` });
         }
         if (cachedTermDatesByYear && cachedTermDatesByYear[selectedYear]) {
           delete cachedTermDatesByYear[selectedYear];
         }
+        try {
+          localStorage.setItem('oca_cached_term_dates_by_year', JSON.stringify(cachedTermDatesByYear || {}));
+          localStorage.setItem('oca_term_dates_by_year_v1', JSON.stringify(cachedTermDatesByYear || {}));
+          if (isEditingActiveYear) {
+            localStorage.removeItem('oca_term_open_dates');
+            localStorage.removeItem('oca_term_close_dates_v1');
+          }
+        } catch (_) {}
         for (let t = 1; t <= 5; t++) {
           const pOpen = document.getElementById('cfgTermDatePicker_' + t);
           const pClose = document.getElementById('cfgTermCloseDatePicker_' + t);
@@ -45162,8 +45240,8 @@ if (action === 'getDashboardStats') {
       })();
       window._ocaCustomRoundOpenDatesMap = customMap;
       const scheds = (Array.isArray(cachedSchedulesList) && cachedSchedulesList.length > 0)
-        ? cachedSchedulesList.slice(0, 8)
-        : (typeof OFFICIAL_DEFAULT_SCHEDULES !== 'undefined' ? OFFICIAL_DEFAULT_SCHEDULES.slice(0, 8) : []);
+        ? cachedSchedulesList
+        : (typeof OFFICIAL_DEFAULT_SCHEDULES !== 'undefined' ? OFFICIAL_DEFAULT_SCHEDULES : []);
       const schCards = scheds.map(s => {
         const key = `${year}_${term}_${s.id}`;
         const thaiVal = map[key] || '';
@@ -45217,6 +45295,10 @@ if (action === 'getDashboardStats') {
         ? await showConfirmModal('ยืนยันการลบวันเปิดเรียน', `ต้องการลบวันเปิดเรียนของรอบ ${schId} ในเทอมนี้ใช่หรือไม่?`)
         : true;
       if (!ok) return;
+      if (typeof window.requireSecurityPinVerification === 'function') {
+        const pinOk = await window.requireSecurityPinVerification('ยืนยัน PIN ลบวันเปิดเรียน', `ลบวันเปิดเรียนของรอบ ${schId}`);
+        if (!pinOk) return;
+      }
       inp.value = '';
       await saveRoundOpenDatesFromUI();
     }
@@ -45341,6 +45423,10 @@ if (action === 'getDashboardStats') {
         ? await showConfirmModal('ยืนยันการลบวันเปิดเรียน', `ต้องการลบวันเปิดเรียน "${item.label || fullKey}" ใช่หรือไม่?`)
         : true;
       if (!ok) return;
+      if (typeof window.requireSecurityPinVerification === 'function') {
+        const pinOk = await window.requireSecurityPinVerification('ยืนยัน PIN ลบวันเปิดเรียน', `ลบวันเปิดเรียน "${item.label || fullKey}"`);
+        if (!pinOk) return;
+      }
       try {
         const dbKey = `round_open_custom_${fullKey}`;
         if (typeof _supabase !== 'undefined' && _supabase) {
@@ -48492,13 +48578,14 @@ if (action === 'getDashboardStats') {
           const tPrefix = yr + String(tNum);
           const nextTPrefix = (tNum < 5) ? (yr + String(tNum + 1)) : (String(Number(yr) + 1) + '0');
           const cleanC = String(c || '').replace(/["(),]/g, '').trim();
-          const data = await fetchAllPaginatedSupabaseRows(() => {
+          const rawBatchData = await fetchAllPaginatedSupabaseRows(() => {
             let q = _supabase.from('receipts')
-              .select('id, student_id, buyer_name, receipt_no, item_code, item_name, schedule, room, year_be, term')
+              .select('id, student_id, buyer_name, receipt_no, item_code, item_name, schedule, room, year_be, term, claim_status, edit_notes, receipt_type')
               .gte('receipt_no', tPrefix + '0000')
               .lt('receipt_no', nextTPrefix + '0000')
               .eq('year_be', y)
               .eq('term', tNum)
+              .or('claim_status.is.null,claim_status.neq.VOIDED')
               .order('student_id', { ascending: true });
             if (cleanC) {
               const cUpper = cleanC.toUpperCase();
@@ -48511,8 +48598,8 @@ if (action === 'getDashboardStats') {
             }
             return q;
           }, 1000, 20000);
-          if (Array.isArray(data)) {
-            list = data;
+          if (Array.isArray(rawBatchData)) {
+            list = rawBatchData.filter(r => !isReceiptVoided(r) && (!r.receipt_type || String(r.receipt_type).trim().toLowerCase() === 'tuition'));
           }
         } catch (err) {
           console.warn('[GroupTransfer] Supabase fetch error:', err);
@@ -59301,24 +59388,30 @@ if (action === 'getDashboardStats') {
             }
           }
         } catch (_) {}
-        // 2. Fetch Tuition Receipts in batches of 1000
+        // 2. Fetch Tuition Receipts in keyset batches of 1000 (avoids high-offset timeouts)
         const allRows = [];
-        let offset = 0;
+        let lastRcNo = null;
+        let pageCount = 0;
         const batchSize = 1000;
-        while (offset < 20000) {
-          const fetchUrl = `${SUPABASE_URL}/rest/v1/receipts?select=receipt_no,item_code,item_name,student_id,claim_status,edit_notes,base_amount,discount_normal,discount_other,grand_total&receipt_no=gte.${minR}&receipt_no=lt.${maxR}&receipt_type=eq.tuition${termEqParam}&offset=${offset}&limit=${batchSize}`;
+        while (pageCount < 100) {
+          const cursorPart = lastRcNo ? `&receipt_no=gt.${encodeURIComponent(lastRcNo)}` : '';
+          const fetchUrl = `${SUPABASE_URL}/rest/v1/receipts?select=receipt_no,item_code,item_name,student_id,claim_status,edit_notes,base_amount,discount_normal,discount_other,grand_total&receipt_no=gte.${minR}&receipt_no=lt.${maxR}&or=(receipt_type.is.null,receipt_type.eq.tuition)${termEqParam}${cursorPart}&order=receipt_no.asc&limit=${batchSize}`;
           const resp = await ocaFetchWithTimeout(fetchUrl, {
             headers: {
               'apikey': SUPABASE_ANON_KEY,
               'Authorization': `Bearer ${restBearerToken}`
             }
           }, 10000);
-          if (!resp.ok) break;
+          if (!resp.ok) {
+            throw new Error(`HTTP ${resp.status} while loading course breakdown receipts`);
+          }
           const batch = await resp.json();
           if (!Array.isArray(batch) || batch.length === 0) break;
           allRows.push(...batch.filter(r => !isReceiptVoided(r)));
-          if (batch.length < batchSize) break;
-          offset += batchSize;
+          const nextCursor = batch[batch.length - 1].receipt_no;
+          if (batch.length < batchSize || !nextCursor || nextCursor === lastRcNo) break;
+          lastRcNo = nextCursor;
+          pageCount++;
         }
         // 3. Aggregate by Course Code
         const courseMap = {};
@@ -59777,6 +59870,11 @@ if (action === 'getDashboardStats') {
       const v = String(nat || '').trim().toLowerCase();
       return v === 'ไทย' || v === 'thai' || v === '泰' || v === '泰国' || v === 'thailand';
     }
+    function isActiveMinistryStudent(s) {
+      if (isStudentDeleted(s)) return false;
+      const st = String((s && s.status) || '').toUpperCase();
+      return st !== 'PENDING_PAYMENT_VERIFICATION' && st !== 'SLIP_REJECTED';
+    }
     async function loadMinistryReport(forceRefresh = false) {
       const tbody = document.getElementById('tbodyMinistryReport');
       if (!tbody) return;
@@ -59833,7 +59931,7 @@ if (action === 'getDashboardStats') {
               if (cErr) throw cErr;
               if (!chunk || chunk.length === 0) break;
               lastSid = chunk[chunk.length - 1].student_id;
-              students.push(...chunk.filter(s => !isStudentDeleted(s)));
+              students.push(...chunk.filter(isActiveMinistryStudent));
               stPageCount += 1;
               renderProgress(students.length, Math.max(totalStudents, students.length), 'กำลังดึงข้อมูลทะเบียนนักศึกษาปัจจุบัน...');
               if (chunk.length < pageSize) break;
@@ -59850,16 +59948,12 @@ if (action === 'getDashboardStats') {
               let q = _supabase.from('students')
                 .select('student_id, prefix, full_name, citizen_id, current_course, current_schedule, status, created_at, notes')
                 .or('status.is.null,status.neq.DELETED');
-              if (/^\d{4}$/.test(yearFilter)) {
-                const yrPrefix = yearFilter.slice(-2);
-                const nextPrefix = String(Number(yrPrefix) + 1).padStart(2, '0');
-                q = q.gte('student_id', yrPrefix + '00000').lt('student_id', nextPrefix + '00000');
-              }
+              if (isYr) q = q.gte('student_id', yp + '00000').lt('student_id', np + '00000');
               q = q.order('student_id', { ascending: false }).range(offset, offset + pageSize - 1);
               const { data: chunk, error: cErr } = await q;
               if (cErr) throw cErr;
               if (!chunk || chunk.length === 0) break;
-              students.push(...chunk.filter(s => !isStudentDeleted(s)));
+              students.push(...chunk.filter(isActiveMinistryStudent));
               offset += chunk.length;
               stPageCount += 1;
               renderProgress(students.length, totalStudents || students.length, 'กำลังดึงข้อมูลทะเบียนนักศึกษา...');
@@ -59871,22 +59965,24 @@ if (action === 'getDashboardStats') {
             const nextPrefix = String(Number(yrPrefix) + 1).padStart(2, '0');
             const minId = yrPrefix + '00000';
             const maxId = nextPrefix + '00000';
-            let rcOffset = 0;
+            let lastYrRcNo = null;
             let rcPageCount = 0;
             while (rcPageCount < maxMinistryPages) {
               if (thisLoadSeq !== _ministryLoadSeq) return;
-              const { data: rcChunk, error: rcErr } = await _supabase.from('receipts')
+              let yrRcQ = _supabase.from('receipts')
                 .select('student_id, item_name, receipt_no, created_at, claim_status, edit_notes, receipt_type')
                 .gte('receipt_no', minId)
                 .lt('receipt_no', maxId)
                 .order('receipt_no', { ascending: false })
-                .range(rcOffset, rcOffset + 999);
+                .limit(1000);
+              if (lastYrRcNo) yrRcQ = yrRcQ.lt('receipt_no', lastYrRcNo);
+              const { data: rcChunk, error: rcErr } = await yrRcQ;
               if (rcErr) { console.warn('[Ministry Report] receipts chunk error:', rcErr); break; }
               if (!rcChunk || rcChunk.length === 0) break;
               receipts.push(...rcChunk.filter(r => !isReceiptVoided(r)));
-              rcOffset += rcChunk.length;
+              lastYrRcNo = rcChunk[rcChunk.length - 1].receipt_no;
               rcPageCount += 1;
-              if (rcChunk.length < 1000) break;
+              if (rcChunk.length < 1000 || !lastYrRcNo) break;
             }
           } else {
             // ALL years: Load historical academic JSON shards (yr_36..yr_67) in batches
@@ -60297,8 +60393,8 @@ if (action === 'getDashboardStats') {
           return;
         }
         const defCols = 'student_id, prefix, full_name, current_course, current_schedule, year_be, term, status, notes';
-        const qDropped = (a, b) => _supabase.from('students').select(defCols).eq('status', 'DROPPED').gte('student_id', a).lt('student_id', b);
-        const qTransfer = (a, b) => _supabase.from('students').select(defCols).in('status', ['TRANSFERRED', 'ย้ายเทอม', 'ย้ายกลุ่ม']).gte('student_id', a).lt('student_id', b);
+        const qDropped = (a, b) => _supabase.from('students').select(defCols).eq('status', 'DROPPED').gte('student_id', a).lt('student_id', b).order('student_id', { ascending: true });
+        const qTransfer = (a, b) => _supabase.from('students').select(defCols).in('status', ['TRANSFERRED', 'ย้ายเทอม', 'ย้ายกลุ่ม']).gte('student_id', a).lt('student_id', b).order('student_id', { ascending: true });
         const activeYT = (typeof getResolvedActiveYearTerm === 'function') ? getResolvedActiveYearTerm() : { yearBE: String(new Date().getFullYear() + 543) };
         const maxYrNum = Math.max(2568, Number(activeYT.yearBE) || (new Date().getFullYear() + 543));
         const targetYears = (yrFilter !== 'ALL' && /^\d{4}$/.test(yrFilter))
@@ -62921,6 +63017,7 @@ if (action === 'getDashboardStats') {
                   .select('receipt_no, student_id, item_code, schedule, class_group, teacher_name, room, receipt_type, claim_status, edit_notes')
                   .gte('receipt_no', termPrefix)
                   .lt('receipt_no', nextPrefix)
+                  .order('receipt_no', { ascending: true })
                   .range(from, to), { retries: 2, baseDelayMs: 600 });
                 if (rErr) {
                   console.warn('[TermTimetable] Live receipts query error:', rErr);
@@ -74374,6 +74471,10 @@ function openPublicRegisterView() {
     window.saveExamConfigItem = saveExamConfigItem;
     async function deleteExamConfigItem(id) {
       if (!id) return;
+      if (typeof window.requireSecurityPinVerification === 'function') {
+        const pinOk = await window.requireSecurityPinVerification('ยืนยัน PIN ลบรอบสอบ', `ลบรอบสอบ ID: ${id}`);
+        if (!pinOk) return;
+      }
       try {
         if (typeof _supabase !== 'undefined' && _supabase) {
           const { error } = await _supabase.from('fee_settings').delete().in('key', [`exam_cfg:${id}`, `exam_meta:${id}`]);
@@ -76792,20 +76893,33 @@ function openPublicRegisterView() {
             if (canA && canB && canA === canB) return true;
             return sched === schedVal || schedText.includes(sched) || schedVal.includes(sched);
           };
-          // Process receipts
+          // Process receipts (tuition only, deduplicated by studentId, strict group & status filtering)
+          const targetGrpFilter = (document.getElementById('txtRosterGroup')?.value || '').trim().replace(/^กลุ่มเรียน\s*/, '').toUpperCase();
+          const seenRosterIds = new Set();
+          const isExcludedRosterStatus = (stObj) => {
+            if (!stObj) return false;
+            const stat = String(stObj.status || '').trim().toUpperCase();
+            return stat === 'DROPPED' || stObj.status === 'ดรอป' || stObj.status === 'ลาออก' ||
+              stat === 'DELETED' || stat === 'CANCELLED' ||
+              stat === 'PENDING_PAYMENT_VERIFICATION' || stat === 'SLIP_REJECTED';
+          };
           if (Array.isArray(rcData) && rcData.length > 0) {
             const missingIds = [];
             rcData.forEach(r => {
+              const rType = String(r.receipt_type || '').trim().toLowerCase();
+              if (rType && rType !== 'tuition') return;
               const rNorm = normalizeReceiptObject(r);
               const matchCourse = isCourseMatch(rNorm.itemCode, rNorm.itemName);
               const matchSched = isSchedMatch(rNorm.schedule);
               if (matchCourse && matchSched) {
                 const sid = String(rNorm.buyerId || '').trim();
+                if (sid && seenRosterIds.has(sid)) return;
                 const st = stInfoMap.get(sid);
-                if (st) {
-                  const stat = String(st.status || '').trim().toUpperCase();
-                  if (stat === 'DROPPED' || st.status === 'ดรอป' || st.status === 'ลาออก') return;
-                  if (st.current_course && !isCourseMatch('', st.current_course)) return;
+                if (isExcludedRosterStatus(st)) return;
+                if (st && st.current_course && !isCourseMatch('', st.current_course)) return;
+                const rowGrp = String(rNorm.classGroup || '').trim().toUpperCase();
+                if (targetGrpFilter && rowGrp !== targetGrpFilter) {
+                  return;
                 }
                 let dispName = rNorm.buyerName;
                 if (st && st.fullName) {
@@ -76813,10 +76927,7 @@ function openPublicRegisterView() {
                 } else if (!dispName || dispName.startsWith('นักศึกษา') || /^\d+$/.test(dispName.replace(/\s+/g, ''))) {
                   if (sid) missingIds.push(sid);
                 }
-                const targetGrpFilter = (document.getElementById('txtRosterGroup')?.value || '').trim().replace(/^กลุ่มเรียน\s*/, '').toUpperCase();
-                if (targetGrpFilter && rNorm.classGroup && String(rNorm.classGroup).trim().toUpperCase() !== targetGrpFilter) {
-                  return;
-                }
+                if (sid) seenRosterIds.add(sid);
                 studentsList.push({
                   studentId: sid,
                   fullName: dispName,
@@ -76852,8 +76963,7 @@ function openPublicRegisterView() {
                   studentsList = studentsList.filter(item => {
                     const st = stInfoMap.get(item.studentId);
                     if (!st) return true;
-                    const stat = String(st.status || '').trim().toUpperCase();
-                    if (stat === 'DROPPED' || st.status === 'ดรอป' || st.status === 'ลาออก') return false;
+                    if (isExcludedRosterStatus(st)) return false;
                     if (st.current_course && !isCourseMatch('', st.current_course)) return false;
                     if (st.fullName) item.fullName = st.fullName;
                     return true;
@@ -76865,8 +76975,11 @@ function openPublicRegisterView() {
           // Process students table
           if (Array.isArray(stData) && stData.length > 0) {
             stData.forEach(s => {
-              const stat = String(s.status || '').trim().toUpperCase();
-              if (stat === 'DROPPED' || s.status === 'ดรอป' || s.status === 'ลาออก') return;
+              if (isExcludedRosterStatus(s)) return;
+              if (targetGrpFilter) {
+                const stGrp = String(s.class_group || '').trim().toUpperCase();
+                if (stGrp !== targetGrpFilter) return;
+              }
               const matchCourse = isCourseMatch('', s.current_course);
               const matchSched = isSchedMatch(s.current_schedule);
               const sid = String(s.student_id).trim();
@@ -77481,7 +77594,8 @@ function openPublicRegisterView() {
             rcQb = rcQb.eq('student_id', targetId);
           } else {
             // Guard: active academic years receipts only to avoid statement timeout on 424k rows
-            rcQb = rcQb.gte('year_be', 2568).ilike('buyer_name', `%${cleanQ}%`);
+            const minSearchYr = Math.max(2568, (typeof getDynamicFallbackYearBE === 'function' ? getDynamicFallbackYearBE() : (new Date().getFullYear() + 543)) - 1);
+            rcQb = rcQb.gte('year_be', minSearchYr).ilike('buyer_name', `%${cleanQ}%`);
           }
           const { data: rawRcData } = await rcQb
             .or('claim_status.is.null,claim_status.neq.VOIDED')
@@ -77489,7 +77603,8 @@ function openPublicRegisterView() {
             .limit(10);
           const rcData = (rawRcData || []).filter(r => !isReceiptVoided(r));
           if (rcData && rcData.length > 0) {
-            const rNorm = normalizeReceiptObject(rcData[0]);
+            const tuitionRc = rcData.find(r => !r.receipt_type || String(r.receipt_type).trim().toLowerCase() === 'tuition') || rcData[0];
+            const rNorm = normalizeReceiptObject(tuitionRc);
             found = {
               studentId: rNorm.buyerId,
               fullName: rNorm.buyerName,
@@ -84039,6 +84154,10 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       }
       if (!noticeId || typeof _supabase === 'undefined' || !_supabase) return;
       if (!(await showConfirmModal('ต้องการลบประกาศถึงครูรายการนี้ใช่หรือไม่?'))) return;
+      if (typeof window.requireSecurityPinVerification === 'function') {
+        const pinOk = await window.requireSecurityPinVerification('ยืนยัน PIN ลบประกาศถึงครู', `ลบประกาศถึงครู #${noticeId}`);
+        if (!pinOk) return;
+      }
       try {
         const { error } = await _supabase.from('security_audit_logs').insert([{
           action: 'TEACHER_DIRECT_MESSAGE_DELETED',
@@ -84747,8 +84866,10 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       if (!toDate && inpTo) {
         inpTo.value = toBkkDateIso(new Date());
       }
-      const ytVal = selYT?.value || document.getElementById('selRosterYearTerm')?.value || '2569_5';
-      const [rawYearBE, rawTermNo] = (ytVal || '2569_5').split('_');
+      const activeYT = (typeof getResolvedActiveYearTerm === 'function') ? getResolvedActiveYearTerm() : { yearBE: getDynamicFallbackYearBE(), term: 5 };
+      const defaultYT = `${activeYT.yearBE}_${activeYT.term}`;
+      const ytVal = selYT?.value || document.getElementById('selRosterYearTerm')?.value || defaultYT;
+      const [rawYearBE, rawTermNo] = (ytVal || defaultYT).split('_');
       const yearBE = Number(rawYearBE) || getDynamicFallbackYearBE();
       const termNo = Number(rawTermNo) || 5;
       const yr = String(yearBE).slice(-2);
@@ -88103,7 +88224,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v486';
+      const swPath = basePath + 'sw.js?v=v487';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88263,7 +88384,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v486):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v487):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
