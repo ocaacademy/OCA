@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v473"></script>
-<script src="js/oca-student-notify.js?v=v473"></script>
+<script src="js/oca-hover-popover.js?v=v474"></script>
+<script src="js/oca-student-notify.js?v=v474"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v473"></script>
-  <script src="js/oca-offline-queue.js?v=v473"></script>
-  <script src="js/oca-rls-guard.js?v=v473"></script>
-  <script src="js/oca-backup-ops.js?v=v473"></script>
-  <script src="js/oca-i18n-inner.js?v=v473"></script>
+  <script src="js/oca-watchdog.js?v=v474"></script>
+  <script src="js/oca-offline-queue.js?v=v474"></script>
+  <script src="js/oca-rls-guard.js?v=v474"></script>
+  <script src="js/oca-backup-ops.js?v=v474"></script>
+  <script src="js/oca-i18n-inner.js?v=v474"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v473">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v474">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4818,7 +4818,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v473">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v474">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10903,7 +10903,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v473';
+      var LATEST_VERSION = 'v474';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -38381,8 +38381,8 @@ if (action === 'getDashboardStats') {
     async function ensureOcaClassRegistryLoaded() {
       if (window._ocaClassRegistry) return window._ocaClassRegistry;
       if (_ocaRegistryPromise) return _ocaRegistryPromise;
-      _ocaRegistryPromise = fetch('./assets/data/oca_class_lecturer_registry.json')
-        .then(r => r.json())
+      _ocaRegistryPromise = ocaFetchWithTimeout('./assets/data/oca_class_lecturer_registry.json', {}, 12000)
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
         .then(data => {
           window._ocaClassRegistry = data;
           return data;
@@ -38405,7 +38405,8 @@ if (action === 'getDashboardStats') {
         (async () => {
           if (window._ocaAcademicShards[shardName]) return window._ocaAcademicShards[shardName];
           try {
-            const res = await fetch('./assets/data/academic_history/' + shardName + '.json');
+            const res = await ocaFetchWithTimeout('./assets/data/academic_history/' + shardName + '.json', {}, 12000);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
             const json = await res.json();
             window._ocaAcademicShards[shardName] = json;
             return json;
@@ -59769,7 +59770,7 @@ if (action === 'getDashboardStats') {
                 try {
                   let json = window._ocaAcademicShards ? window._ocaAcademicShards[sName] : null;
                   if (!json) {
-                    const res = await fetch('./assets/data/academic_history/' + sName + '.json');
+                    const res = await ocaFetchWithTimeout('./assets/data/academic_history/' + sName + '.json', {}, 12000);
                     if (res.ok) {
                       json = await res.json();
                       if (!window._ocaAcademicShards) window._ocaAcademicShards = {};
@@ -62694,7 +62695,7 @@ if (action === 'getDashboardStats') {
         let timetableData = null;
         if (AVAILABLE_STATIC_TERM_TIMETABLES.has(semId)) {
           try {
-            const resp = await fetch(`assets/data/term_timetables/term_${semId}.json`, { cache: 'no-store' });
+            const resp = await ocaFetchWithTimeout(`assets/data/term_timetables/term_${semId}.json`, { cache: 'no-store' }, 12000);
             if (resp.ok) {
               timetableData = await resp.json();
             }
@@ -87838,7 +87839,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       // 2. If not cached, load from local offline compact JSON
       if (!pubThaiAddressDB) {
         try {
-          const res = await fetch('./assets/data/thai_address_compact.json');
+          const res = await ocaFetchWithTimeout('./assets/data/thai_address_compact.json', {}, 12000);
           if (res.ok) {
             pubThaiAddressDB = await res.json();
             try { localStorage.setItem('oca_thai_address_cache_v2', JSON.stringify(pubThaiAddressDB)); } catch (_) {}
@@ -87970,7 +87971,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v473';
+      const swPath = basePath + 'sw.js?v=v474';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88100,7 +88101,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v473):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v474):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
