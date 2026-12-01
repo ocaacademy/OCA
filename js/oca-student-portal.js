@@ -283,6 +283,8 @@
       lockoutWaitPrefix: 'กรอกผิดเกินกำหนด กรุณารอ',
       lockoutWaitSuffix: 'วินาทีแล้วลองใหม่',
       errSidNotFound: 'ไม่พบรหัสนักศึกษาในระบบ',
+      errRegServiceUnavailable: 'ไม่สามารถเชื่อมต่อระบบลงทะเบียนได้ชั่วคราว กรุณาลองใหม่อีกครั้ง',
+      errRateLimited: 'ทำรายการบ่อยเกินไป กรุณารอ 1 นาทีแล้วลองใหม่อีกครั้ง',
       errAccountSuspended: 'บัญชีนักศึกษานี้ถูกระงับหรือปิดใช้งาน กรุณาติดต่อสถาบัน',
       errDobMismatch: 'วันเดือนปีเกิดไม่ถูกต้อง (กรอก 8 หลัก เช่น 15052540)',
       errLegacyDefault: 'นักศึกษาที่ยังไม่มีวันเกิดในระบบ กรุณากรอกรหัสเริ่มต้น 123456',
@@ -581,6 +583,8 @@
       lockoutWaitPrefix: 'Too many failed attempts. Please wait',
       lockoutWaitSuffix: 'seconds before trying again.',
       errSidNotFound: 'Student ID not found.',
+      errRegServiceUnavailable: 'Registration service is temporarily unavailable. Please try again.',
+      errRateLimited: 'Too many attempts. Please wait 1 minute and try again.',
       errAccountSuspended: 'This student account is suspended or inactive. Please contact the Academy.',
       errDobMismatch: 'Incorrect date of birth (enter 8 digits, e.g. 15052540).',
       errLegacyDefault: 'For accounts without a registered birth date, enter default code 123456.',
@@ -879,6 +883,8 @@
       lockoutWaitPrefix: '密码错误次数过多，请等待',
       lockoutWaitSuffix: '秒后再试',
       errSidNotFound: '未在系统中找到该学号',
+      errRegServiceUnavailable: '注册服务暂时不可用，请稍后再试',
+      errRateLimited: '尝试次数过多，请等待 1 分钟后再试',
       errAccountSuspended: '该学员账户已被停用或冻结，请联系书院',
       errDobMismatch: '出生日期不正确（请输入8位数字 如 15052540）',
       errLegacyDefault: '尚未登记出生日期的学员，请输入初始密码 123456',
@@ -1963,23 +1969,30 @@
               studentRow = bridgeJson.student;
               needsSetup = Boolean(bridgeJson.needs_dob_setup);
             } else if (!bridgeRes.ok) {
+              const errCode = String((bridgeJson && bridgeJson.code) || '').toUpperCase();
               const msg = String((bridgeJson && (bridgeJson.message || bridgeJson.error)) || '').toLowerCase();
-              if (bridgeRes.status === 403 || /suspend|inactive|deleted/.test(msg)) {
+              if (bridgeRes.status === 429 || errCode === 'RATE_LIMITED' || /too many/.test(msg)) {
+                throw new Error(t('errRateLimited'));
+              }
+              if (bridgeRes.status === 403 || errCode === 'ACCOUNT_SUSPENDED' || /suspend|inactive|deleted|ระงับ/.test(msg)) {
                 throw new Error(t('errAccountSuspended'));
               }
-              if (/legacy default|default pin/.test(msg)) {
+              if (errCode === 'LEGACY_DEFAULT_PIN' || /123456|legacy default|default pin|ยังไม่ได้ตั้งวันเกิด/.test(msg)) {
                 throw new Error(t('errLegacyDefault'));
               }
-              if (/birth|dob|invalid credentials|password/.test(msg)) {
+              if (errCode === 'DOB_MISMATCH' || /วันเดือนปีเกิดไม่ถูกต้อง|birth|dob|invalid credentials|password/.test(msg)) {
                 throw new Error(t('errDobMismatch'));
               }
-              if (/not found/.test(msg)) {
+              if (errCode === 'SID_NOT_FOUND' || /ไม่พบรหัสนักศึกษา|not found/.test(msg)) {
                 throw new Error(t('errSidNotFound'));
+              }
+              if (bridgeRes.status === 401) {
+                throw new Error(t('errDobMismatch'));
               }
             }
           }
         } catch (bridgeErr) {
-          if (bridgeErr && (bridgeErr.message === t('errAccountSuspended') || bridgeErr.message === t('errLegacyDefault') || bridgeErr.message === t('errDobMismatch') || bridgeErr.message === t('errSidNotFound'))) {
+          if (bridgeErr && (bridgeErr.message === t('errRateLimited') || bridgeErr.message === t('errAccountSuspended') || bridgeErr.message === t('errLegacyDefault') || bridgeErr.message === t('errDobMismatch') || bridgeErr.message === t('errSidNotFound'))) {
             throw bridgeErr;
           }
           if (attempt === 1) {
