@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v470"></script>
-<script src="js/oca-student-notify.js?v=v470"></script>
+<script src="js/oca-hover-popover.js?v=v471"></script>
+<script src="js/oca-student-notify.js?v=v471"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v470"></script>
-  <script src="js/oca-offline-queue.js?v=v470"></script>
-  <script src="js/oca-rls-guard.js?v=v470"></script>
-  <script src="js/oca-backup-ops.js?v=v470"></script>
-  <script src="js/oca-i18n-inner.js?v=v470"></script>
+  <script src="js/oca-watchdog.js?v=v471"></script>
+  <script src="js/oca-offline-queue.js?v=v471"></script>
+  <script src="js/oca-rls-guard.js?v=v471"></script>
+  <script src="js/oca-backup-ops.js?v=v471"></script>
+  <script src="js/oca-i18n-inner.js?v=v471"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v470">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v471">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4818,7 +4818,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v470">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v471">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10903,7 +10903,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v470';
+      var LATEST_VERSION = 'v471';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -28358,7 +28358,7 @@ if (action === 'getDashboardStats') {
             _supabase.from('courses').select('id, is_active').eq('is_active', true).then(r => ({ ...r, data: Array.isArray(r.data) ? r.data.filter(c => c && c.is_active === true) : [] })),
             _supabase.from('schedules').select('id', { count: 'exact', head: true }),
             _supabase.from('fee_settings').select('key', { count: 'exact', head: true }),
-            _supabase.rpc('get_safe_staff_users'),
+            (sessionStorage.getItem('oca_staff_sb_auth') ? _supabase.rpc('get_safe_staff_users') : Promise.resolve({ data: [], error: null })),
             _supabase.from('students').select('student_id', { count: 'exact', head: true }).gte('student_id', yrPrefix + '10000').lt('student_id', yrPrefix + '20000'),
             _supabase.from('students').select('student_id', { count: 'exact', head: true }).gte('student_id', yrPrefix + '20000').lt('student_id', yrPrefix + '30000'),
             _supabase.from('students').select('student_id', { count: 'exact', head: true }).gte('student_id', yrPrefix + '30000').lt('student_id', yrPrefix + '40000'),
@@ -29664,13 +29664,21 @@ if (action === 'getDashboardStats') {
                 .limit(1);
               if (errCid) console.warn('[searchStudentsForCard] citizen_id error:', errCid.message);
               if (dCid && dCid.length > 0) stList = dCid;
-            } else if (cleanQ.length >= 9 && cleanQ.length <= 10) {
+            } else if (cleanQ.length >= 8 && cleanQ.length <= 10) {
               const { data: dPhone, error: errPhone } = await _supabase.from('students')
                 .select('*')
-                .or(`phone_number.eq.${cleanQ},smart_card_uid.eq.${cleanQ}`)
+                .or(`phone_number.eq.${cleanQ},emergency_phone.eq.${cleanQ},smart_card_uid.eq.${cleanQ}`)
                 .limit(5);
               if (errPhone) console.warn('[searchStudentsForCard] phone/card error:', errPhone.message);
-              if (dPhone && dPhone.length > 0) stList = dPhone;
+              if (dPhone && dPhone.length > 0) {
+                stList = dPhone;
+              } else {
+                const { data: dPhoneLike } = await _supabase.from('students')
+                  .select('*')
+                  .or(`phone_number.ilike.%${cleanQ}%,emergency_phone.ilike.%${cleanQ}%`)
+                  .limit(5);
+                if (dPhoneLike && dPhoneLike.length > 0) stList = dPhoneLike;
+              }
             }
             if (stList.length === 0 && cleanQ.length >= 7) {
               const orList = [`smart_card_uid.eq.${cleanQ}`];
@@ -64547,7 +64555,7 @@ if (action === 'getDashboardStats') {
         if (topbarAvatarEl) topbarAvatarEl.innerHTML = defaultSvg;
         if (sidebarAvatarEl) sidebarAvatarEl.innerHTML = defaultSvg;
         isReportSecurityUnlocked = false;
-        const resetMenuIds = ['btnNavDash', 'btnNavEnroll', 'btnNavSearch', 'btnNavCourses', 'btnNavTeacher', 'btnNavCard', 'btnNavReceipts', 'btnNavFinancial', 'btnNavTextbooks', 'btnNavShipping', 'btnNavReport', 'btnNavSettings', 'btnNavNoticeBoard'];
+        const resetMenuIds = ['btnNavDash', 'btnNavEnroll', 'btnNavSearch', 'btnNavCourses', 'btnNavTeacher', 'btnNavCard', 'btnNavReceipts', 'btnNavFinancial', 'btnNavTextbooks', 'btnNavShipping', 'btnNavReport', 'btnNavSettings', 'btnNavNoticeBoard', 'mobNavDash', 'mobNavEnroll', 'mobNavReceipts', 'mobNavShipping'];
         const btnTopNoticeReset = document.getElementById('btnTopbarNoticeBoard');
         if (btnTopNoticeReset) btnTopNoticeReset.style.display = 'none';
         resetMenuIds.forEach(btnId => {
@@ -68674,7 +68682,7 @@ if (action === 'getDashboardStats') {
       }
       if (typeof _supabase !== 'undefined' && _supabase && typeof getSavedCurrentUser === 'function') {
         const curU = getSavedCurrentUser();
-        if (curU && curU.username) {
+        if (curU && curU.username && sessionStorage.getItem('oca_staff_sb_auth')) {
           const curUKey = String(curU.username || '').toLowerCase().trim();
           _supabase.rpc('get_safe_staff_users')
             .then(({ data: rpcUsers, error: rpcErr }) => {
@@ -87943,7 +87951,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v470';
+      const swPath = basePath + 'sw.js?v=v471';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88073,7 +88081,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       window.addEventListener('online', syncOcaOfflineBar);
       syncOcaOfflineBar();
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v470):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v471):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
