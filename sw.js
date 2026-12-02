@@ -1,4 +1,4 @@
-const CACHE_NAME = '528';
+const CACHE_NAME = '529';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
