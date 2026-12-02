@@ -4540,9 +4540,52 @@
     refreshPushStatusUi();
   }
 
+  let _lastBroadcastNoticeTs = 0;
+
+  function subscribeBroadcastNoticeChannel() {
+    if (!_sb || typeof _sb.channel !== 'function') return;
+    const existingAll = global._activeStudentBroadcastChannel;
+    if (existingAll && (existingAll.state === 'joined' || existingAll.state === 'joining')) {
+      return;
+    }
+    if (existingAll && typeof _sb.removeChannel === 'function') {
+      try { _sb.removeChannel(existingAll); } catch (_) {}
+    }
+    global._activeStudentBroadcastChannel = _sb
+      .channel('oca_student_notif_ALL')
+      .on('broadcast', { event: 'student_broadcast_notice' }, async (msg) => {
+        const p = (msg && msg.payload) ? msg.payload : msg;
+        if (!p) return;
+        const evTs = Number(p.ts || 0);
+        if (evTs && evTs === _lastBroadcastNoticeTs) return;
+        if (evTs) _lastBroadcastNoticeTs = evTs;
+        const bTitle = String(p.title || 'ประกาศใหม่จากสถาบัน OCA');
+        const bBody = String(p.body || 'กรุณาเปิดแอปนักศึกษาเพื่อดูรายละเอียด');
+        try { localStorage.setItem('oca_apk_last_notice_ms', String(evTs || Date.now())); } catch (_) {}
+        showToast(bTitle);
+        if (!sendAndroidBridgeNotification(bTitle, bBody) && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+          try {
+            const reg = await navigator.serviceWorker.ready;
+            if (reg && typeof reg.showNotification === 'function') {
+              await reg.showNotification(bTitle, {
+                body: bBody,
+                icon: '../student-icon-192.png',
+                badge: '../student-favicon.png',
+                data: { url: './' },
+                vibrate: [150, 80, 150]
+              });
+            }
+          } catch (_) {}
+        }
+        loadNoticeBoard().catch(() => {});
+      })
+      .subscribe();
+  }
+
   function subscribeStudentNotifications(forceOpen = false) {
     if (!_sb || !_student || typeof _sb.channel !== 'function') return;
     syncAndroidBridgeContext();
+    subscribeBroadcastNoticeChannel();
     const hasPending = Array.isArray(_pendingSlips) && _pendingSlips.length > 0;
     const hasApkBridge = Boolean(getAndroidBridge());
     const existing = global._activeStudentNotifChannel;
@@ -5178,6 +5221,24 @@
     renderNoticeCards();
     updateNotifBadge();
     renderNotifModalList();
+    if (getAndroidBridge()) {
+      try {
+        const active = getActiveNotices();
+        if (active.length > 0) {
+          const newest = active[0];
+          const newestMs = Number(newest.createdMs || 0);
+          const prevRaw = localStorage.getItem('oca_apk_last_notice_ms');
+          if (newestMs > 0) {
+            if (prevRaw === null) {
+              localStorage.setItem('oca_apk_last_notice_ms', String(newestMs));
+            } else if (newestMs > Number(prevRaw || 0)) {
+              localStorage.setItem('oca_apk_last_notice_ms', String(newestMs));
+              sendAndroidBridgeNotification('ประกาศใหม่จากสถาบัน OCA', newest.title || '');
+            }
+          }
+        }
+      } catch (_) {}
+    }
   }
 
   function openNoticeDetail(id) {
@@ -5526,6 +5587,14 @@
         }
       } catch (_) {}
       global._activeStudentNotifChannel = null;
+    }
+    const chAll = global._activeStudentBroadcastChannel;
+    if (chAll) {
+      try {
+        if (_sb && typeof _sb.removeChannel === 'function') _sb.removeChannel(chAll);
+        else if (typeof chAll.unsubscribe === 'function') chAll.unsubscribe();
+      } catch (_) {}
+      global._activeStudentBroadcastChannel = null;
     }
     _activeStudentNotifSid = '';
     _photoFallbackTriedSid = '';
