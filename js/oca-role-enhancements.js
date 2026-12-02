@@ -1,0 +1,455 @@
+// =========================================================================
+// OCA 7-Role Operational Enhancements Suite (v536)
+// Roles 2-5: Front-Desk QR Lookup & Slip SLA, Finance Daily Channel & Retention,
+// Teacher Monthly Summary, Registrar Seat-Cap Manager.
+// =========================================================================
+(function (global) {
+  'use strict';
+
+  function esc(val) {
+    return String(val == null ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function getSb() {
+    return (typeof _supabase !== 'undefined' && _supabase) ? _supabase : global._supabase;
+  }
+
+  function closeRoleModal() {
+    const el = document.getElementById('ocaRoleSuiteModal');
+    if (el) el.remove();
+  }
+
+  function showRoleModal(title, bodyHtml, maxWidth) {
+    closeRoleModal();
+    const wrap = document.createElement('div');
+    wrap.id = 'ocaRoleSuiteModal';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(2,44,34,0.62);display:flex;align-items:center;justify-content:center;padding:16px;';
+    wrap.innerHTML = `
+      <div style="background:#FFFFFF;color:#0F172A;border-radius:16px;border:1.5px solid #D4AF37;width:100%;max-width:${Number(maxWidth || 720)}px;max-height:88dvh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.35);overflow:hidden;">
+        <div style="background:#022C22;color:#FFFFFF;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <strong style="font-size:15px;font-weight:800;color:#FDE68A;">${esc(title)}</strong>
+          <button type="button" id="btnCloseRoleSuiteModal" aria-label="ปิดหน้าต่าง" style="background:rgba(255,255,255,0.16);color:#FFFFFF;border:1px solid rgba(255,255,255,0.3);border-radius:8px;width:30px;height:30px;cursor:pointer;font-weight:800;">✕</button>
+        </div>
+        <div id="ocaRoleSuiteModalBody" class="oca-custom-scrollbar" style="padding:16px 18px;overflow-y:auto;flex:1;color:#0F172A;">
+          ${bodyHtml}
+        </div>
+      </div>`;
+    wrap.addEventListener('click', (ev) => {
+      if (ev.target === wrap) closeRoleModal();
+    });
+    document.body.appendChild(wrap);
+    const closeBtn = document.getElementById('btnCloseRoleSuiteModal');
+    if (closeBtn) closeBtn.addEventListener('click', closeRoleModal);
+  }
+
+  function downloadUtf8Csv(filename, rows) {
+    const csvBody = '\uFEFF' + rows.map((cols) => cols.map((c) => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const blob = new Blob([csvBody], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // ── ROLE 2: Front-Desk Quick Card QR / Barcode Lookup ──────────────────
+  function applyScannedStudentId(rawText, targetMode) {
+    const m = String(rawText || '').match(/\b\d{7}\b/);
+    const sid = m ? m[0] : String(rawText || '').replace(/\D/g, '').slice(0, 7);
+    if (!sid || sid.length < 7) return false;
+    closeRoleModal();
+    if (targetMode === 'receipts') {
+      const inp = document.getElementById('inpRcptStudentSearch');
+      if (inp) {
+        inp.value = sid;
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        if (typeof global.searchReceiptStudent === 'function') global.searchReceiptStudent(sid);
+      }
+    } else {
+      const inp = document.getElementById('inpSearchQuery');
+      if (inp) {
+        inp.value = sid;
+        if (typeof global.runSearchStatus === 'function') global.runSearchStatus();
+        else if (typeof global.loadStudentSearch === 'function') global.loadStudentSearch();
+      }
+    }
+    if (typeof global.showToast === 'function') global.showToast('พบเลขประจำตัวนักศึกษา ' + sid, 'success');
+    return true;
+  }
+
+  function openQuickCardQrLookup(targetMode) {
+    const mode = targetMode === 'receipts' ? 'receipts' : 'search';
+    showRoleModal('สแกน QR บัตรนักศึกษา (ค้นหาด่วนหน้าเคาน์เตอร์)', `
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <p style="margin:0;font-size:13px;color:#334155;">ยิงบาร์โค้ด/QR จากเครื่องสแกน หรือวางข้อความจากบัตรนักศึกษาแล้วกด Enter เพื่อเปิดข้อมูลทันที</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="inpRoleQrScanText" type="text" placeholder="สแกน QR หรือพิมพ์รหัส น.ศ. 7 หลัก..." style="flex:1;min-width:220px;padding:10px 12px;border:1.5px solid #047857;border-radius:10px;font-size:14px;color:#0F172A;background:#FFFFFF;" />
+          <button type="button" id="btnRoleQrApply" style="background:#047857;color:#FFFFFF;border:none;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer;">ค้นหาทันที</button>
+          <button type="button" id="btnRoleQrCam" style="background:#0369A1;color:#FFFFFF;border:none;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;"><i class="fa-solid fa-camera"></i> เปิดกล้องสแกน</button>
+        </div>
+        <div id="boxRoleQrCamWrap" style="display:none;text-align:center;">
+          <video id="vidRoleQrCam" playsinline muted style="width:100%;max-width:340px;border-radius:12px;border:2px solid #047857;background:#000;"></video>
+          <div style="font-size:12px;color:#475569;margin-top:6px;">กำลังส่อง QR บนบัตรนักศึกษา...</div>
+        </div>
+      </div>
+    `, 540);
+    const inp = document.getElementById('inpRoleQrScanText');
+    const applyBtn = document.getElementById('btnRoleQrApply');
+    const camBtn = document.getElementById('btnRoleQrCam');
+    let streamRef = null;
+    const stopCam = () => {
+      if (streamRef) {
+        try { streamRef.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        streamRef = null;
+      }
+    };
+    const origClose = document.getElementById('btnCloseRoleSuiteModal');
+    if (origClose) origClose.addEventListener('click', stopCam);
+    if (inp) {
+      inp.focus();
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (applyScannedStudentId(inp.value, mode)) stopCam();
+        }
+      });
+    }
+    if (applyBtn) {
+      applyBtn.addEventListener('click', () => {
+        if (applyScannedStudentId(inp ? inp.value : '', mode)) stopCam();
+      });
+    }
+    if (camBtn) {
+      camBtn.addEventListener('click', async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          if (typeof global.showToast === 'function') global.showToast('อุปกรณ์นี้ไม่รองรับกล้องในเบราว์เซอร์', 'error');
+          return;
+        }
+        try {
+          streamRef = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          const wrap = document.getElementById('boxRoleQrCamWrap');
+          const vid = document.getElementById('vidRoleQrCam');
+          if (!wrap || !vid) return;
+          wrap.style.display = 'block';
+          vid.srcObject = streamRef;
+          await vid.play();
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          const tick = () => {
+            if (!streamRef || !document.getElementById('ocaRoleSuiteModal')) { stopCam(); return; }
+            if (vid.readyState === vid.HAVE_ENOUGH_DATA && typeof global.jsQR === 'function') {
+              canvas.width = vid.videoWidth;
+              canvas.height = vid.videoHeight;
+              ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+              const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              const code = global.jsQR(imgData.data, imgData.width, imgData.height);
+              if (code && code.data && applyScannedStudentId(code.data, mode)) {
+                stopCam();
+                return;
+              }
+            }
+            requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        } catch (err) {
+          if (typeof global.showToast === 'function') global.showToast('ไม่สามารถเปิดกล้องได้: ' + (err.message || err), 'error');
+        }
+      });
+    }
+  }
+
+  // ── ROLE 3a: Daily Channel Reconciliation Export (Cash vs Transfer/QR) ──
+  async function exportDailyChannelReconciliation() {
+    const sb = getSb();
+    if (!sb) return;
+    try {
+      const now = new Date();
+      const startIso = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+      const { data, error } = await sb
+        .from('receipts')
+        .select('created_at, payment_method, grand_total, edit_notes')
+        .gte('created_at', startIso)
+        .limit(5000);
+      if (error) throw error;
+      const byDay = new Map();
+      (data || []).forEach((r) => {
+        if (String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) return;
+        const dKey = String(r.created_at || '').slice(0, 10) || 'unknown';
+        if (!byDay.has(dKey)) byDay.set(dKey, { cash: 0, transfer: 0, other: 0, count: 0 });
+        const bucket = byDay.get(dKey);
+        const amt = Number(r.grand_total || 0);
+        const pm = String(r.payment_method || '').toLowerCase();
+        if (/cash|เงินสด/.test(pm)) bucket.cash += amt;
+        else if (/transfer|qr|promptpay|โอน/.test(pm)) bucket.transfer += amt;
+        else bucket.other += amt;
+        bucket.count += 1;
+      });
+      const csvRows = [['Date', 'Receipts', 'Cash (THB)', 'Transfer / QR (THB)', 'Other (THB)', 'Grand Total (THB)']];
+      Array.from(byDay.keys()).sort().reverse().forEach((d) => {
+        const b = byDay.get(d);
+        csvRows.push([d, b.count, b.cash.toFixed(2), b.transfer.toFixed(2), b.other.toFixed(2), (b.cash + b.transfer + b.other).toFixed(2)]);
+      });
+      downloadUtf8Csv(`oca_daily_channel_${now.toISOString().slice(0, 7)}.csv`, csvRows);
+      if (typeof global.showToast === 'function') global.showToast(`ส่งออกสรุปรายวันแยกช่องทางชำระเงินสำเร็จ (${byDay.size} วัน)`, 'success');
+    } catch (err) {
+      if (typeof global.showToast === 'function') global.showToast('ไม่สามารถดึงข้อมูลสรุปช่องทางได้: ' + (err.message || err), 'error');
+    }
+  }
+
+  // ── ROLE 3b: Term-to-Term Student Retention Analysis ───────────────────
+  async function openTermRetentionModal() {
+    const sb = getSb();
+    if (!sb) return;
+    showRoleModal('วิเคราะห์อัตราการเรียนต่อระหว่างเทอม (Retention)', '<div style="padding:20px;text-align:center;">กำลังคำนวณข้อมูลจริงจากฐานใบเสร็จ...</div>', 680);
+    try {
+      const { data: latestRows, error: err1 } = await sb
+        .from('receipts')
+        .select('year_be, term')
+        .not('year_be', 'is', null)
+        .not('term', 'is', null)
+        .order('year_be', { ascending: false })
+        .order('term', { ascending: false })
+        .limit(200);
+      if (err1) throw err1;
+      const pairs = [];
+      const seen = new Set();
+      (latestRows || []).forEach((r) => {
+        const y = Number(r.year_be);
+        const tm = Number(r.term);
+        if (!y || !tm) return;
+        const k = `${y}:${tm}`;
+        if (!seen.has(k)) { seen.add(k); pairs.push({ year: y, term: tm, key: k }); }
+      });
+      if (pairs.length < 2) {
+        const body = document.getElementById('ocaRoleSuiteModalBody');
+        if (body) body.innerHTML = '<div style="padding:16px;">ต้องมีข้อมูลอย่างน้อย 2 ภาคเรียนเพื่อเปรียบเทียบอัตราการเรียนต่อ</div>';
+        return;
+      }
+      const cur = pairs[0];
+      const prev = pairs[1];
+      const [prevRes, curRes] = await Promise.all([
+        sb.from('receipts').select('student_id, buyer_name, item_code, edit_notes').eq('year_be', prev.year).eq('term', prev.term).eq('receipt_type', 'tuition').limit(5000),
+        sb.from('receipts').select('student_id, edit_notes').eq('year_be', cur.year).eq('term', cur.term).eq('receipt_type', 'tuition').limit(5000),
+      ]);
+      if (prevRes.error) throw prevRes.error;
+      if (curRes.error) throw curRes.error;
+      const curSet = new Set();
+      (curRes.data || []).forEach((r) => {
+        if (!String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ') && r.student_id) curSet.add(String(r.student_id));
+      });
+      const prevMap = new Map();
+      (prevRes.data || []).forEach((r) => {
+        if (!String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ') && r.student_id) {
+          prevMap.set(String(r.student_id), { name: r.buyer_name || '-', code: r.item_code || '-' });
+        }
+      });
+      let returned = 0;
+      const droppedList = [];
+      prevMap.forEach((info, sid) => {
+        if (curSet.has(sid)) returned += 1;
+        else droppedList.push([sid, info.name, info.code]);
+      });
+      const totalPrev = prevMap.size;
+      const pct = totalPrev > 0 ? ((returned * 100) / totalPrev).toFixed(1) : '0.0';
+      const body = document.getElementById('ocaRoleSuiteModalBody');
+      if (!body) return;
+      body.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px;">
+          <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:12px;">
+            <div style="font-size:12px;color:#475569;">เทอมก่อน (${esc(prev.term + '/' + prev.year)})</div>
+            <div style="font-size:22px;font-weight:800;color:#0F172A;">${totalPrev.toLocaleString()} คน</div>
+          </div>
+          <div style="background:#ECFDF5;border:1px solid #10B981;border-radius:10px;padding:12px;">
+            <div style="font-size:12px;color:#065F46;">กลับมาเรียนต่อ (${esc(cur.term + '/' + cur.year)})</div>
+            <div style="font-size:22px;font-weight:800;color:#047857;">${returned.toLocaleString()} คน (${pct}%)</div>
+          </div>
+          <div style="background:#FEF3C7;border:1px solid #F59E0B;border-radius:10px;padding:12px;">
+            <div style="font-size:12px;color:#92400E;">ยังไม่ลงเทอมใหม่</div>
+            <div style="font-size:22px;font-weight:800;color:#92400E;">${droppedList.length.toLocaleString()} คน</div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" id="btnExportNonReturningCsv" style="background:#047857;color:#FFFFFF;border:none;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;">
+            <i class="fa-solid fa-file-csv"></i> ดาวน์โหลดรายชื่อ น.ศ. ที่ยังไม่ลงเทอมใหม่ (${droppedList.length} คน)
+          </button>
+        </div>
+      `;
+      const expBtn = document.getElementById('btnExportNonReturningCsv');
+      if (expBtn) {
+        expBtn.addEventListener('click', () => {
+          downloadUtf8Csv(`oca_non_returning_${prev.year}_${prev.term}.csv`, [['Student ID', 'Full Name', 'Previous Course'], ...droppedList]);
+        });
+      }
+    } catch (err) {
+      const body = document.getElementById('ocaRoleSuiteModalBody');
+      if (body) body.innerHTML = `<div style="color:#B91C1C;padding:12px;">ไม่สามารถโหลดข้อมูล Retention ได้: ${esc(err.message || err)}</div>`;
+    }
+  }
+
+  // ── ROLE 4: Teacher Monthly Hours Self-Service Summary ──────────────────
+  async function openTeacherMonthlySummary() {
+    const sb = getSb();
+    if (!sb) return;
+    showRoleModal('สรุปชั่วโมงการสอนประจำเดือน (Teacher Self-Service)', '<div style="padding:20px;text-align:center;">กำลังโหลดบันทึกเวลา...</div>', 640);
+    try {
+      const curUser = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : null;
+      const uname = String((curUser && curUser.username) || '').trim();
+      const now = new Date();
+      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const prefix = uname ? `teacher_checkin:${uname}:` : 'teacher_checkin:';
+      const { data, error } = await sb
+        .from('fee_settings')
+        .select('key, name, amount, mode, updated_at')
+        .like('key', `${prefix}%`)
+        .order('updated_at', { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      const rows = (data || []).filter((r) => String(r.updated_at || '').startsWith(ym) || String(r.key || '').includes(ym));
+      let totalHours = 0;
+      const bodyRows = rows.map((r) => {
+        const hrs = Number(r.amount || 0);
+        totalHours += hrs;
+        return `<tr><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(String(r.updated_at || '').slice(0, 10))}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(r.name || '-')}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;">${hrs.toFixed(2)} ชม.</td></tr>`;
+      }).join('');
+      const body = document.getElementById('ocaRoleSuiteModalBody');
+      if (!body) return;
+      body.innerHTML = `
+        <div style="background:#ECFDF5;border:1px solid #10B981;border-radius:10px;padding:12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:700;color:#065F46;">เดือน ${esc(ym)} (${rows.length} รายการ)</span>
+          <strong style="font-size:18px;color:#047857;">รวม ${totalHours.toFixed(2)} ชั่วโมง</strong>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <thead><tr style="background:#F1F5F9;color:#0F172A;"><th style="padding:8px;text-align:left;">วันที่</th><th style="padding:8px;text-align:left;">รายละเอียด</th><th style="padding:8px;text-align:right;">ชั่วโมง</th></tr></thead>
+          <tbody>${bodyRows || '<tr><td colspan="3" style="padding:16px;text-align:center;color:#64748B;">ยังไม่มีบันทึกชั่วโมงสอนในเดือนนี้</td></tr>'}</tbody>
+        </table>
+      `;
+    } catch (err) {
+      const body = document.getElementById('ocaRoleSuiteModalBody');
+      if (body) body.innerHTML = `<div style="color:#B91C1C;padding:12px;">ไม่สามารถโหลดสรุปชั่วโมงได้: ${esc(err.message || err)}</div>`;
+    }
+  }
+
+  // ── ROLE 5: Registrar Seat-Cap Manager per Course ───────────────────────
+  async function openSeatCapManager() {
+    const sb = getSb();
+    if (!sb) return;
+    showRoleModal('กำหนดจำนวนรับสูงสุดต่อคอร์ส (Seat Cap Manager)', '<div style="padding:20px;text-align:center;">กำลังโหลดข้อมูลคอร์สและจำนวนรับ...</div>', 760);
+    try {
+      const [cRes, capRes] = await Promise.all([
+        sb.from('courses').select('code, name, is_active').eq('is_active', true).order('code').limit(200),
+        sb.from('fee_settings').select('key, amount').like('key', 'seat_cap:%').limit(500),
+      ]);
+      if (cRes.error) throw cRes.error;
+      if (capRes.error) throw capRes.error;
+      const capMap = new Map();
+      (capRes.data || []).forEach((r) => capMap.set(String(r.key).replace('seat_cap:', ''), Number(r.amount || 0)));
+      const rowsHtml = (cRes.data || []).map((c) => {
+        const capVal = capMap.get(c.code) || 0;
+        return `
+          <tr>
+            <td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;font-weight:700;color:#0369A1;">${esc(c.code)}</td>
+            <td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(c.name)}</td>
+            <td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;text-align:right;">
+              <input type="number" min="0" max="999" data-seat-code="${esc(c.code)}" data-seat-name="${esc(c.name)}" value="${capVal}" style="width:84px;padding:5px 8px;border:1px solid #CBD5E1;border-radius:8px;text-align:right;color:#0F172A;background:#FFFFFF;" />
+            </td>
+          </tr>`;
+      }).join('');
+      const body = document.getElementById('ocaRoleSuiteModalBody');
+      if (!body) return;
+      body.innerHTML = `
+        <p style="margin:0 0 10px;font-size:12.5px;color:#475569;">กำหนด 0 = ไม่จำกัดที่นั่ง • ค่าที่ตั้งจะบันทึกในฐานข้อมูลกลาง <code>fee_settings</code> ทันที</p>
+        <div style="max-height:52dvh;overflow-y:auto;border:1px solid #E2E8F0;border-radius:10px;">
+          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+            <thead><tr style="background:#F1F5F9;color:#0F172A;position:sticky;top:0;"><th style="padding:8px;text-align:left;">รหัส</th><th style="padding:8px;text-align:left;">ชื่อคอร์ส</th><th style="padding:8px;text-align:right;">รับสูงสุด (คน)</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+        <div style="margin-top:12px;display:flex;justify-content:flex-end;">
+          <button type="button" id="btnSaveSeatCaps" style="background:#047857;color:#FFFFFF;border:none;border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer;">บันทึก Seat Cap ทั้งหมด</button>
+        </div>
+      `;
+      const saveBtn = document.getElementById('btnSaveSeatCaps');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', async () => {
+          saveBtn.disabled = true;
+          try {
+            const inputs = Array.from(body.querySelectorAll('input[data-seat-code]'));
+            const payload = inputs.map((inp) => ({
+              key: ('seat_cap:' + inp.getAttribute('data-seat-code')).slice(0, 90),
+              name: String(inp.getAttribute('data-seat-name') || '').slice(0, 90),
+              amount: Math.max(0, Number(inp.value || 0)),
+              mode: 'SEAT_CAP',
+              updated_at: new Date().toISOString(),
+            }));
+            const { error: upErr } = await sb.from('fee_settings').upsert(payload, { onConflict: 'key' });
+            if (upErr) throw upErr;
+            if (typeof global.showToast === 'function') global.showToast('บันทึก Seat Cap สำเร็จ (' + payload.length + ' คอร์ส)', 'success');
+            closeRoleModal();
+          } catch (saveErr) {
+            if (typeof global.showToast === 'function') global.showToast('บันทึก Seat Cap ล้มเหลว: ' + (saveErr.message || saveErr), 'error');
+          } finally {
+            saveBtn.disabled = false;
+          }
+        });
+      }
+    } catch (err) {
+      const body = document.getElementById('ocaRoleSuiteModalBody');
+      if (body) body.innerHTML = `<div style="color:#B91C1C;padding:12px;">โหลด Seat Cap ไม่สำเร็จ: ${esc(err.message || err)}</div>`;
+    }
+  }
+
+  function injectBtn(container, id, label, bg, fg, handler) {
+    if (!container || document.getElementById(id)) return;
+    const btn = document.createElement('button');
+    btn.id = id;
+    btn.type = 'button';
+    btn.innerHTML = label;
+    btn.style.cssText = `background:${bg};color:${fg};border:none;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;`;
+    btn.addEventListener('click', handler);
+    container.appendChild(btn);
+  }
+
+  function mountRoleToolbars() {
+    try {
+      const searchBar = document.querySelector('#tabSearch .oca-action-toolbar') || document.querySelector('#tabSearch .oca-card > div');
+      injectBtn(searchBar, 'btnRoleScanQrSearch', '<i class="fa-solid fa-qrcode"></i> สแกน QR บัตร', '#0369A1', '#FFFFFF', () => openQuickCardQrLookup('search'));
+
+      const rcptBar = document.querySelector('#tabReceipts .oca-receipt-ctrl-panel > div') || document.querySelector('#tabReceipts .oca-action-toolbar');
+      injectBtn(rcptBar, 'btnRoleScanQrRcpt', '<i class="fa-solid fa-qrcode"></i> สแกนบัตรออกใบเสร็จ', '#0369A1', '#FFFFFF', () => openQuickCardQrLookup('receipts'));
+
+      const finBar = document.querySelector('#tabFinancial > div:first-child');
+      injectBtn(finBar, 'btnRoleChannelCsv', '<i class="fa-solid fa-cash-register"></i> สรุปเงินสด vs โอน (CSV)', '#047857', '#FFFFFF', exportDailyChannelReconciliation);
+      injectBtn(finBar, 'btnRoleRetentionReport', '<i class="fa-solid fa-chart-line"></i> วิเคราะห์อัตราเรียนต่อ', '#0F172A', '#FDE68A', openTermRetentionModal);
+
+      const courseBar = document.querySelector('#tabCourses .oca-subnav-bar') || document.querySelector('#tabCourses > div:first-child');
+      injectBtn(courseBar, 'btnRoleSeatCapMgr', '<i class="fa-solid fa-chair"></i> ตั้งค่า Seat Cap', '#0369A1', '#FFFFFF', openSeatCapManager);
+
+      const teacherBar = document.querySelector('#tabTeacher .oca-tp-control-ribbon') || document.querySelector('#tabTeacher > div:first-child');
+      injectBtn(teacherBar, 'btnRoleTeacherHours', '<i class="fa-solid fa-clock"></i> สรุปชั่วโมงสอนเดือนนี้', '#047857', '#FFFFFF', openTeacherMonthlySummary);
+    } catch (_) {}
+  }
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountRoleToolbars);
+    else mountRoleToolbars();
+  }
+
+  global.OcaRoleSuite = {
+    openQuickCardQrLookup,
+    exportDailyChannelReconciliation,
+    openTermRetentionModal,
+    openTeacherMonthlySummary,
+    openSeatCapManager,
+    mountRoleToolbars,
+  };
+})(window);
