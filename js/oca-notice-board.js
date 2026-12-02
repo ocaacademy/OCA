@@ -225,6 +225,10 @@
               }
             }, 400);
           });
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          if (typeof sb.removeChannel === 'function') {
+            try { sb.removeChannel(ch); } catch (_) {}
+          }
         }
       });
     } catch (_) {}
@@ -348,7 +352,10 @@
     const targetSids = parseTargetSids(payload?.target_sids || '');
     if (targetSids.length > 0) {
       const joinedTgts = targetSids.join(',');
-      for (let i = 0, tIdx = 0; i < joinedTgts.length && tIdx < 10; i += CHUNK_LEN, tIdx++) {
+      if (joinedTgts.length > CHUNK_LEN * 24) {
+        throw new Error('จำนวนรหัสนักศึกษาเป้าหมายเกินขีดจำกัด (สูงสุด ~250 รหัสต่อประกาศ)');
+      }
+      for (let i = 0, tIdx = 0; i < joinedTgts.length && tIdx < 24; i += CHUNK_LEN, tIdx++) {
         rows.push({
           key: `${NOTICE_META_PREFIX}${id}:tgt:${String(tIdx).padStart(2, '0')}`,
           name: joinedTgts.slice(i, i + CHUNK_LEN),
