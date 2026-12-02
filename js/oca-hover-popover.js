@@ -125,7 +125,7 @@
       rowKV('ค่าเล่าเรียน', fmtMoney(c.price)) +
       rowKV('ตำราเรียน', c.linked_book || '-') +
       schedListHtml;
-    return buildShell('📚 ' + esc(c.code || code), 'หลักสูตร', body);
+    return buildShell('<i class="fa-solid fa-book"></i> ' + esc(c.code || code), 'หลักสูตร', body);
   }
 
   function buildStudentPreview(sid, data) {
@@ -145,7 +145,7 @@
       rowKV('รอบเวลา', sched) +
       rowKV('วิธีรับตำรา', s.deliveryMethod || '-') +
       rowKV('สถานะ', status);
-    return buildShell('🎓 นักศึกษา ' + esc(sid), 'Quick View', body);
+    return buildShell('<i class="fa-solid fa-graduation-cap"></i> นักศึกษา ' + esc(sid), 'Quick View', body);
   }
 
   function buildReceiptPreview(rcNo, data) {
@@ -163,7 +163,7 @@
       rowKV('อีเมล', r.email || '-') +
       (r.editNotes ? rowKV('หมายเหตุ', r.editNotes) : '') +
       (slip && slip.mode ? rowKV('อ้างอิงสลิป', slip.mode) : '');
-    return buildShell('🧾 ใบเสร็จ ' + esc(rcNo), fmtMoney(r.grandTotal ?? r.grand_total ?? 0), body);
+    return buildShell('<i class="fa-solid fa-receipt"></i> ใบเสร็จ ' + esc(rcNo), fmtMoney(r.grandTotal ?? r.grand_total ?? 0), body);
   }
 
   function buildCourseScheduleMatrixPreview(codeRaw, data) {
@@ -193,7 +193,7 @@
     const tableHtml = rowsHtml
       ? '<table style="width:100%; border-collapse:collapse; margin-top:6px;"><thead><tr style="background:#f1f5f9; border-bottom:1px solid #cbd5e1;"><th style="padding:5px 7px; text-align:left;">รอบเวลา</th><th style="padding:5px 7px; text-align:left;">กลุ่ม / ผู้สอน / ห้อง</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>'
       : '<div style="margin-top:8px; color:#64748b;">ยังไม่มีรอบเวลาที่เปิดรับในเทอม ' + esc(tVal) + '/' + esc(yVal) + '</div>';
-    return buildShell('📖 ' + esc(c.code || code) + ' • ' + esc(c.name || ''), 'ตารางรอบสอน', rowKV('ค่าเรียน', fmtMoney(c.price)) + rowKV('ตำรา', c.linked_book || '-') + tableHtml);
+    return buildShell('<i class="fa-solid fa-book-open"></i> ' + esc(c.code || code) + ' • ' + esc(c.name || ''), 'ตารางรอบสอน', rowKV('ค่าเรียน', fmtMoney(c.price)) + rowKV('ตำรา', c.linked_book || '-') + tableHtml);
   }
 
   function buildShippingPreview(orderId, data) {
@@ -208,7 +208,7 @@
       rowKV('รายการตำรา', o.books || o.itemName || '-') +
       rowKV('Tracking', o.trackingNumber || '-') +
       rowKV('สถานะ', o.status || '-');
-    return buildShell('📦 พัสดุ ' + esc(o.receiptNo || orderId), o.status || 'จัดส่ง', body);
+    return buildShell('<i class="fa-solid fa-box"></i> พัสดุ ' + esc(o.receiptNo || orderId), o.status || 'จัดส่ง', body);
   }
 
   function resolveTarget(targetEl) {
