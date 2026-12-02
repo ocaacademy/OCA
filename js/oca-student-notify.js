@@ -95,32 +95,54 @@
   async function notifyNoticePublished(sb, title, body, imageUrl) {
     try {
       if (!sb) return false;
+      const targetSids = arguments.length > 4 ? arguments[4] : null;
       const safeImg = (imageUrl && /^https?:\/\//i.test(String(imageUrl).trim())) ? String(imageUrl).trim() : '';
       const safeTitle = String(title || 'ประกาศใหม่จากสถาบัน OCA').slice(0, 100);
       const safeBody = String(body || 'กรุณาเปิดแอปนักศึกษาเพื่อดูรายละเอียด').slice(0, 180);
-      broadcastToStudentChannel(sb, 'ALL', 'student_broadcast_notice', {
-        title: safeTitle,
-        body: safeBody,
-        image: safeImg,
-        ts: Date.now()
-      });
+      const targets = Array.isArray(targetSids)
+        ? targetSids.map(s => String(s || '').trim()).filter(Boolean)
+        : [];
+      const channels = targets.length > 0 ? targets : ['ALL'];
+      if (targets.length === 0) {
+        broadcastToStudentChannel(sb, 'ALL', 'student_broadcast_notice', {
+          title: safeTitle,
+          body: safeBody,
+          image: safeImg,
+          ts: Date.now()
+        });
+      } else {
+        targets.forEach((chSid) => {
+          broadcastToStudentChannel(sb, chSid, 'student_broadcast_notice', {
+            studentId: chSid,
+            targeted: true,
+            title: safeTitle,
+            body: safeBody,
+            image: safeImg,
+            ts: Date.now()
+          });
+        });
+      }
+
       const { data: pushFlag, error: flagErr } = await sb
         .from('fee_settings')
         .select('amount')
         .eq('key', 'student_push_enabled')
         .maybeSingle();
       if (!flagErr && pushFlag && Number(pushFlag.amount) === 1 && sb.functions && typeof sb.functions.invoke === 'function') {
-        const pushPayload = {
-          studentId: 'ALL',
-          title: safeTitle,
-          body: safeBody,
-          url: './index.html?tab=home'
-        };
-        if (safeImg) pushPayload.image = safeImg;
-        const { error: fnErr } = await sb.functions.invoke('send-student-push', {
-          body: pushPayload
-        });
-        if (fnErr) console.warn('[OcaStudentNotify] Notice push warning:', fnErr.message || fnErr);
+        for (let i = 0; i < channels.length; i++) {
+          const chSid = channels[i];
+          const pushPayload = {
+            studentId: chSid,
+            title: safeTitle,
+            body: safeBody,
+            url: './index.html?tab=home'
+          };
+          if (safeImg) pushPayload.image = safeImg;
+          const { error: fnErr } = await sb.functions.invoke('send-student-push', {
+            body: pushPayload
+          });
+          if (fnErr) console.warn('[OcaStudentNotify] Notice push warning:', chSid, fnErr.message || fnErr);
+        }
       }
       return true;
     } catch (err) {
