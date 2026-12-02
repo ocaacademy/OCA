@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=521"></script>
-<script src="js/oca-student-notify.js?v=521"></script>
+<script src="js/oca-hover-popover.js?v=522"></script>
+<script src="js/oca-student-notify.js?v=522"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=521"></script>
-  <script src="js/oca-offline-queue.js?v=521"></script>
-  <script src="js/oca-rls-guard.js?v=521"></script>
-  <script src="js/oca-backup-ops.js?v=521"></script>
-  <script src="js/oca-i18n-inner.js?v=521"></script>
+  <script src="js/oca-watchdog.js?v=522"></script>
+  <script src="js/oca-offline-queue.js?v=522"></script>
+  <script src="js/oca-rls-guard.js?v=522"></script>
+  <script src="js/oca-backup-ops.js?v=522"></script>
+  <script src="js/oca-i18n-inner.js?v=522"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=521">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=522">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4813,7 +4813,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=521">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=522">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10899,7 +10899,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '521';
+      var LATEST_VERSION = '522';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -25249,8 +25249,9 @@ body.printing-report #printReportContainer {
     }
     function triggerStaffPhoneNotification(category, title, body, dedupId) {
       try {
+        const hasApkBridge = Boolean(typeof window.sendStaffAndroidBridgeNotification === 'function' && window.OcaAndroidBridge && typeof window.OcaAndroidBridge.showNotification === 'function');
         const NotifApi = (typeof window !== 'undefined' && window.Notification) ? window.Notification : null;
-        if (!isStaffPhoneNotifyEnabled() || !NotifApi || NotifApi.permission !== 'granted') return;
+        if (!hasApkBridge && (!isStaffPhoneNotifyEnabled() || !NotifApi || NotifApi.permission !== 'granted')) return;
         const u = (typeof getSavedCurrentUser === 'function') ? getSavedCurrentUser() : null;
         if (!u) return;
         const role = String(u.role || '').toLowerCase();
@@ -25264,6 +25265,10 @@ body.printing-report #printReportContainer {
         const dk = String(category) + ':' + String(dedupId || Date.now());
         if (window._ocaNotifiedPhoneKeys.has(dk)) return;
         window._ocaNotifiedPhoneKeys.add(dk);
+        if (hasApkBridge) {
+          window.sendStaffAndroidBridgeNotification(String(title || 'OCA Staff'), String(body || ''));
+          return;
+        }
         const notifOpts = {
           body: String(body || ''),
           icon: './icon-192.png',
@@ -39157,6 +39162,9 @@ if (action === 'getDashboardStats') {
           transferFormSnapshot.receiptNo = res.receiptNo || '';
           window._lastTransferFormRecord = transferFormSnapshot;
           showToast('ย้ายคอร์สเรียนสำเร็จ', newCourse + rcptSuffix, '');
+          if (sid && window.OcaStudentNotify && typeof window.OcaStudentNotify.notifyStudentEvent === 'function') {
+            window.OcaStudentNotify.notifyStudentEvent(sid, 'COURSE_TRANSFERRED', 'แจ้งเตือนการย้ายคอร์สเรียน', `${oldCourse} -> ${newCourse}${transferNewRoom ? ' (' + transferNewRoom + ')' : ''}`, { url: './student/?tab=schedule' });
+          }
           if (typeof invalidateOcaReportCaches === 'function') {
             invalidateOcaReportCaches('students');
             invalidateOcaReportCaches('receipts');
@@ -48824,6 +48832,11 @@ if (action === 'getDashboardStats') {
             broadcastOcaDataSync('receipts', 'UPDATE', { batchGroup: targetSec });
             broadcastOcaDataSync('students', 'UPDATE', { batchGroup: targetSec });
           }
+          if (window.OcaStudentNotify && typeof window.OcaStudentNotify.notifyStudentEvent === 'function') {
+            Array.from(new Set(selectedStudentIds)).forEach((bSid) => {
+              if (bSid) window.OcaStudentNotify.notifyStudentEvent(bSid, 'GROUP_TRANSFERRED', 'แจ้งเตือนการย้ายกลุ่มเรียน', `กลุ่ม ${targetSec} (ห้อง ${targetRoom})`, { url: './student/?tab=schedule' });
+            });
+          }
         }
         if (Array.isArray(cachedSearchStudentsData)) {
           cachedSearchStudentsData.forEach(item => {
@@ -49058,6 +49071,9 @@ if (action === 'getDashboardStats') {
           if (typeof broadcastOcaDataSync === 'function') {
             broadcastOcaDataSync('receipts', 'UPDATE', { student_id: rc.student_id, class_group: targetSec });
             broadcastOcaDataSync('students', 'UPDATE', { student_id: rc.student_id });
+          }
+          if (rc.student_id && window.OcaStudentNotify && typeof window.OcaStudentNotify.notifyStudentEvent === 'function') {
+            window.OcaStudentNotify.notifyStudentEvent(rc.student_id, 'GROUP_TRANSFERRED', 'แจ้งเตือนการย้ายกลุ่มเรียน', `กลุ่ม ${targetSec} (ห้อง ${targetRoom})`, { url: './student/?tab=schedule' });
           }
         }
         if (Array.isArray(cachedSearchStudentsData)) {
@@ -77375,6 +77391,9 @@ function openPublicRegisterView() {
           if (typeof displayStudentDetailCard === 'function') displayStudentDetailCard(activeSearchStudent);
         }
         showToast('คืนสภาพนักศึกษาเรียบร้อย', `${studentName || studentId} กลับเป็น พร้อมเรียน`, 'success');
+        if (studentId && window.OcaStudentNotify && typeof window.OcaStudentNotify.notifyStudentEvent === 'function') {
+          window.OcaStudentNotify.notifyStudentEvent(studentId, 'PROFILE_UPDATED', 'คืนสิทธิ์การเรียนเรียบร้อย', `${studentName || studentId} กลับสู่สถานะพร้อมเรียน`, { url: './student/?tab=home' });
+        }
         if (typeof invalidateOcaReportCaches === 'function') invalidateOcaReportCaches('students');
         if (typeof broadcastOcaDataSync === 'function') broadcastOcaDataSync('students', 'UPDATE', { student_id: studentId });
         if (typeof filterAndRenderSearchStudents === 'function') {
@@ -88517,7 +88536,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=521';
+      const swPath = basePath + 'sw.js?v=522';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88677,7 +88696,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (521):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (522):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
