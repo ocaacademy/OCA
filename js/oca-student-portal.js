@@ -1457,7 +1457,10 @@
       scope.querySelectorAll('[data-i18n-title]').forEach((el) => {
         const k = el.getAttribute('data-i18n-title');
         const val = t(k);
-        if (val && el.getAttribute('title') !== val) el.setAttribute('title', val);
+        if (val) {
+          if (el.getAttribute('title') !== val) el.setAttribute('title', val);
+          if (el.hasAttribute('aria-label') && el.getAttribute('aria-label') !== val) el.setAttribute('aria-label', val);
+        }
       });
     } finally {
       _isApplyingI18n = false;
@@ -2514,7 +2517,7 @@
         `<div><strong>ID:</strong> <span data-i18n-locked="true">${esc(_student.student_id)}</span> • <strong>${esc(t('lblStatus'))}:</strong> ${esc(_student.status || 'ACTIVE')}</div>` +
         `<div><strong>${esc(t('fldNationality'))}:</strong> ${esc(_student.nationality || '-')} ${(_student.ethnicity ? '(' + esc(_student.ethnicity) + ')' : '')}</div>` +
         `<div><strong>${esc(t('fldLangLevel'))}:</strong> ${esc(_student.language_level || '-')} • <strong>${esc(t('homeTotalCoursesLbl'))}:</strong> ${_tuitionSumDisp}</div>` +
-        `<div><strong>${esc(t('homeCourseLbl'))}:</strong> <span data-i18n-locked="true">${esc(_student.current_course || '-')}</span></div>`;
+        `<div><strong>${esc(t('homeCourseLbl'))}:</strong> <span data-i18n-locked="true">${esc(translateStudentCourseName(_student.current_course || '-', _currentLang) || '-')}</span></div>`;
     }
   }
 
@@ -3633,7 +3636,7 @@
       [/ดนตรีจีนหยางฉิน/g, isZh ? '扬琴' : 'Yangqin'],
       [/ดนตรีจีนขลุ่ยจีน/g, isZh ? '中国笛子' : 'Chinese Flute'],
       [/ภาษาจีน/g, isZh ? '汉语' : 'Chinese '],
-      [/ตำราเรียน|หนังสือเรียน|ตำรา/g, isZh ? '教材 ' : 'Textbook '],
+      [/ตำราเรียน|หนังสือเรียน|ตำรา|หนังสือ/g, isZh ? '教材 ' : 'Textbook '],
       [/แบบฝึกหัด/g, isZh ? '练习册 ' : 'Workbook '],
       [/ระดับสูงพิเศษ/g, isZh ? '高级特训' : 'Special Advanced'],
       [/ระดับสูงต้น/g, isZh ? '中高级' : 'Upper-Intermediate'],
@@ -4232,6 +4235,25 @@
     }
   }
 
+  function translateThaiShortDate(rawDateStr, lang) {
+    const src = String(rawDateStr || '').trim();
+    const l = String(lang || _currentLang || 'th').toLowerCase();
+    if (!src || l === 'th') return src;
+    const months = {
+      'ม.ค.': ['Jan', 1], 'ก.พ.': ['Feb', 2], 'มี.ค.': ['Mar', 3], 'เม.ย.': ['Apr', 4],
+      'พ.ค.': ['May', 5], 'มิ.ย.': ['Jun', 6], 'ก.ค.': ['Jul', 7], 'ส.ค.': ['Aug', 8],
+      'ก.ย.': ['Sep', 9], 'ต.ค.': ['Oct', 10], 'พ.ย.': ['Nov', 11], 'ธ.ค.': ['Dec', 12]
+    };
+    return src.replace(/(\d{1,2})\s+(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s+(\d{4})/g, (_, d, m, y) => {
+      const info = months[m];
+      if (!info) return _;
+      const yrNum = Number(y);
+      const adYear = yrNum > 2400 ? yrNum - 543 : yrNum;
+      if (l === 'zh') return `${adYear}年${info[1]}月${Number(d)}日`;
+      return `${Number(d)} ${info[0]} ${adYear}`;
+    });
+  }
+
   function renderScheduleTab() {
     const box = document.getElementById('boxStudentScheduleList');
     if (!box) return;
@@ -4311,7 +4333,7 @@
           <div data-i18n-locked="true" style="font-size:16.5px;font-weight:800;">${esc(translateStudentCourseName(displayCourse, _currentLang))}</div>
           <div data-i18n-locked="true" class="st-accent-text" style="font-size:13.5px;font-weight:700;"><i class="fa-regular fa-clock"></i> ${esc(translateStudentScheduleLabel(displaySched, _currentLang))} • ${esc(displayMode)}${roomName ? ` • ${esc(_currentLang === 'en' ? 'Room' : (_currentLang === 'zh' ? '教室' : 'ห้อง'))} ${esc(roomName)}` : ''}</div>
           ${lecturerName ? `<div class="st-muted-text" style="font-size:13px;"><i class="fa-solid fa-chalkboard-user"></i> <strong>${esc(t('lecturerLbl'))}:</strong> ${esc(lecturerName)}</div>` : ''}
-          ${cardDates ? `<div class="st-muted-text" style="font-size:12.5px;"><i class="fa-solid fa-calendar-check"></i> <strong>${esc(t('termPeriodLbl'))}:</strong> ${esc(cardDates)}</div>` : ''}
+          ${cardDates ? `<div class="st-muted-text" style="font-size:12.5px;"><i class="fa-solid fa-calendar-check"></i> <strong>${esc(t('termPeriodLbl'))}:</strong> ${esc(translateThaiShortDate(cardDates, _currentLang))}</div>` : ''}
         </div>
       `);
     });
