@@ -7,13 +7,20 @@
 (function (global) {
   'use strict';
 
-  async function notifyReceiptIssued(studentId, receiptNo, itemName, grandTotal) {
+  async function notifyReceiptIssued(studentId, receiptNo, itemName, grandTotal, extra) {
     const sid = String(studentId || '').trim();
     const rcNo = String(receiptNo || '').trim();
     const sb = global._supabase;
     if (!sid || !rcNo || !sb) return false;
+    const opts = (extra && typeof extra === 'object') ? extra : {};
+    const deliv = String(opts.deliveryMethod || '');
+    const isMail = /ไปรษณีย์|พัสดุ|EMS|KERRY|MAIL|SHIP/i.test(deliv);
+    const tbNote = opts.hasTextbook
+      ? (isMail ? ' • รอจัดส่งตำราทางไปรษณีย์' : ' • พร้อมรับตำราที่สถาบัน')
+      : '';
+    const varNote = opts.varianceNote ? (' • ' + String(opts.varianceNote).trim()) : '';
     try {
-      const safeName = ('ใบเสร็จ #' + rcNo + ' ' + String(itemName || '')).slice(0, 90);
+      const safeName = ('ใบเสร็จ #' + rcNo + ' ' + String(itemName || '') + tbNote).slice(0, 90);
       const { error: upErr } = await sb.from('fee_settings').upsert([{
         key: 'student_notif:' + sid,
         name: safeName,
@@ -36,7 +43,7 @@
               payload: {
                 studentId: sid,
                 receiptNo: rcNo,
-                itemName: String(itemName || ''),
+                itemName: String(itemName || '') + tbNote + varNote,
                 grandTotal: Number(grandTotal || 0),
                 ts: Date.now()
               }
@@ -57,12 +64,14 @@
         .eq('key', 'student_push_enabled')
         .maybeSingle();
       if (!flagErr && pushFlag && Number(pushFlag.amount) === 1 && sb.functions && typeof sb.functions.invoke === 'function') {
+        const pushBody = (String(itemName || 'คอร์สเรียน OCA') + ' • ฿' + Number(grandTotal || 0).toLocaleString('en-US') + tbNote + varNote).slice(0, 180);
         const { error: fnErr } = await sb.functions.invoke('send-student-push', {
           body: {
             studentId: sid,
             receiptNo: rcNo,
             title: 'ออกใบเสร็จรับเงินแล้ว #' + rcNo,
-            body: String(itemName || 'คอร์สเรียน OCA') + ' • ฿' + Number(grandTotal || 0).toLocaleString('en-US')
+            body: pushBody,
+            url: './student/?tab=finance'
           }
         });
         if (fnErr) console.warn('[OcaStudentNotify] Edge push warning:', fnErr.message || fnErr);
@@ -159,9 +168,100 @@
     }
   }
 
+  async function notifyStudentEvent(studentId, eventType, title, body, opts) {
+    const sid = String(studentId || '').trim();
+    const sb = global._supabase;
+    if (!sid || !sb) return false;
+    const ev = String(eventType || 'ACTIVITY').trim().toUpperCase();
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const ref = String(o.ref || '').trim();
+    const nowIso = new Date().toISOString();
+    const msgName = (String(title || '') + (body ? ' - ' + String(body) : '')).slice(0, 90);
+    const modeVal = (ref ? (ev + ':' + ref) : ev).slice(0, 90);
+    try {
+      const { error: upErr } = await sb.from('fee_settings').upsert([{
+        key: 'student_notif:' + sid,
+        name: msgName,
+        amount: Number(o.amount || 0),
+        mode: modeVal,
+        updated_at: nowIso
+      }], { onConflict: 'key' });
+      if (upErr) console.warn('[OcaStudentNotify.notifyStudentEvent] upsert warning:', upErr.message || upErr);
+
+      if (typeof sb.channel === 'function') {
+        try {
+          const ch = sb.channel('oca_student_notif_' + sid);
+          const safetyTimer = setTimeout(() => {
+            try { if (typeof sb.removeChannel === 'function') sb.removeChannel(ch); } catch (_) {}
+          }, 8000);
+          ch.subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+              ch.send({
+                type: 'broadcast',
+                event: 'student_activity_notif',
+                payload: {
+                  studentId: sid,
+                  eventType: ev,
+                  ref,
+                  title: String(title || ''),
+                  body: String(body || ''),
+                  amount: Number(o.amount || 0),
+                  url: o.url || './student/?tab=home',
+                  ts: Date.now()
+                }
+              }).finally(() => {
+                clearTimeout(safetyTimer);
+                if (typeof sb.removeChannel === 'function') sb.removeChannel(ch);
+              });
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+              clearTimeout(safetyTimer);
+              if (typeof sb.removeChannel === 'function') sb.removeChannel(ch);
+            }
+          });
+        } catch (_) {}
+      }
+
+      const { data: pushFlag, error: flagErr } = await sb
+        .from('fee_settings')
+        .select('amount')
+        .eq('key', 'student_push_enabled')
+        .maybeSingle();
+      if (!flagErr && pushFlag && Number(pushFlag.amount) === 1 && sb.functions && typeof sb.functions.invoke === 'function') {
+        const { error: fnErr } = await sb.functions.invoke('send-student-push', {
+          body: {
+            studentId: sid,
+            receiptNo: ref,
+            title: String(title || 'แจ้งเตือนจากสถาบัน OCA').slice(0, 100),
+            body: String(body || msgName).slice(0, 180),
+            url: o.url || './student/?tab=finance'
+          }
+        });
+        if (fnErr) console.warn('[OcaStudentNotify.notifyStudentEvent] push warning:', fnErr.message || fnErr);
+      }
+      return true;
+    } catch (err) {
+      console.warn('[OcaStudentNotify.notifyStudentEvent] warning:', err);
+      return false;
+    }
+  }
+
+  async function notifySlipShortfall(studentId, shortfall, actualTransfer) {
+    const sf = Math.max(0, Number(shortfall || 0));
+    const act = Math.max(0, Number(actualTransfer || 0));
+    return notifyStudentEvent(
+      studentId,
+      'SHORTFALL',
+      'ยอดโอนยังไม่ครบตามกำหนด',
+      `โอนแล้ว ฿${act.toLocaleString('en-US')} • กรุณาโอนส่วนต่างเพิ่มอีก ฿${sf.toLocaleString('en-US')}`,
+      { amount: sf, url: './student/?tab=finance' }
+    );
+  }
+
   global.OcaStudentNotify = {
     notifyReceiptIssued,
     notifyNoticePublished,
-    notifySlipRejected
+    notifySlipRejected,
+    notifyStudentEvent,
+    notifySlipShortfall
   };
 })(window);
