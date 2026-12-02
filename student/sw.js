@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oca-student-502';
+const CACHE_NAME = 'oca-student-503';
 const ASSETS_TO_CACHE = [
   './',
   './manifest.json',
@@ -140,14 +140,18 @@ self.addEventListener('push', (event) => {
   } catch (_) {
     try { if (event.data) payload.body = event.data.text(); } catch (__) {}
   }
+  const notifOpts = {
+    body: payload.body,
+    icon: '../student-icon-192.png',
+    badge: '../student-favicon.png',
+    data: { url: payload.url || './?tab=finance' },
+    vibrate: [150, 80, 150]
+  };
+  if (payload.image && /^https?:\/\//i.test(String(payload.image))) {
+    notifOpts.image = String(payload.image).trim();
+  }
   event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      icon: '../student-icon-192.png',
-      badge: '../student-favicon.png',
-      data: { url: payload.url || './?tab=finance' },
-      vibrate: [150, 80, 150]
-    })
+    self.registration.showNotification(payload.title, notifOpts)
   );
 });
 
