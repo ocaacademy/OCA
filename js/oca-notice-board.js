@@ -79,6 +79,22 @@
     return out;
   }
 
+  function parseTargetSids(raw) {
+    const tokens = Array.isArray(raw)
+      ? raw.map(x => String(x || '').trim())
+      : String(raw || '').split(/[\s,;|\n\r]+/);
+    const seen = new Set();
+    const out = [];
+    tokens.forEach((tok) => {
+      const clean = tok.replace(/[^0-9A-Za-z_-]/g, '').trim();
+      if (clean && clean.length >= 4 && clean.length <= 20 && clean.toUpperCase() !== 'ALL' && !seen.has(clean)) {
+        seen.add(clean);
+        out.push(clean);
+      }
+    });
+    return out;
+  }
+
   async function fetchNotices(sb, opts) {
     const options = opts || {};
     if (!sb) return [];
@@ -112,7 +128,8 @@
           docPath: '',
           docName: '',
           docUrl: '',
-          linkUrl: ''
+          linkUrl: '',
+          targetSids: []
         });
       } else if (k.startsWith(NOTICE_BODY_PREFIX)) {
         const rest = k.slice(NOTICE_BODY_PREFIX.length);
@@ -128,13 +145,14 @@
         const parts = rest.split(':');
         if (parts.length >= 2) {
           const id = parts[0];
-          if (!metaMap.has(id)) metaMap.set(id, { img: '', doc: '', docn: '', urls: [] });
+          if (!metaMap.has(id)) metaMap.set(id, { img: '', doc: '', docn: '', urls: [], tgts: [] });
           const entry = metaMap.get(id);
           const kind = parts[1];
           if (kind === 'img') entry.img = String(r.name || '');
           else if (kind === 'doc') entry.doc = String(r.name || '');
           else if (kind === 'docn') entry.docn = String(r.name || '');
           else if (kind === 'url') entry.urls.push({ idx: Number(parts[2] || 0), text: String(r.name || '') });
+          else if (kind === 'tgt') entry.tgts.push({ idx: Number(parts[2] || 0), text: String(r.name || '') });
         }
       }
     });
@@ -155,6 +173,8 @@
         item.docUrl = resolveNoticeStorageUrl(sb, meta.doc);
         const rawUrl = (meta.urls || []).sort((a, b) => a.idx - b.idx).map(u => u.text).join('');
         item.linkUrl = sanitizeHttpUrl(rawUrl);
+        const rawTgts = (meta.tgts || []).sort((a, b) => a.idx - b.idx).map(t => t.text).join('');
+        item.targetSids = parseTargetSids(rawTgts);
       }
       const expired = Boolean(item.end_date && item.end_date < today);
       const notStarted = Boolean(item.start_date && item.start_date > today);
@@ -325,11 +345,27 @@
         });
       }
     }
+    const targetSids = parseTargetSids(payload?.target_sids || '');
+    if (targetSids.length > 0) {
+      const joinedTgts = targetSids.join(',');
+      for (let i = 0, tIdx = 0; i < joinedTgts.length && tIdx < 10; i += CHUNK_LEN, tIdx++) {
+        rows.push({
+          key: `${NOTICE_META_PREFIX}${id}:tgt:${String(tIdx).padStart(2, '0')}`,
+          name: joinedTgts.slice(i, i + CHUNK_LEN),
+          amount: tIdx,
+          mode: 'META_TGT',
+          start_date: null,
+          end_date: null,
+          updated_at: nowIso
+        });
+      }
+    }
 
     const { error: upErr } = await sb.from('fee_settings').upsert(rows, { onConflict: 'key' });
     if (upErr) throw upErr;
 
-    await writeAudit(sb, 'NOTICE_BOARD_SAVE', `${id} | ${title}`);
+    const tgtAudit = targetSids.length ? `TARGET:${targetSids.slice(0, 3).join(',')}${targetSids.length > 3 ? `(+${targetSids.length - 3})` : ''}` : 'ALL';
+    await writeAudit(sb, 'NOTICE_BOARD_SAVE', `${id} | ${tgtAudit} | ${title}`);
     await broadcastNoticeChange(sb, id);
     return id;
   }
@@ -423,6 +459,23 @@
             <div style="grid-column:1 / -1;">
               <label for="inpNoticeTitle" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;">หัวข้อประกาศ * (สูงสุด 90 ตัวอักษร)</label>
               <input id="inpNoticeTitle" type="text" maxlength="90" required placeholder="เช่น เปิดรับสมัครเรียนภาคเรียนใหม่ หรือ แจ้งวันหยุดสถาบัน" style="width:100%;padding:9px 11px;border-radius:9px;border:1.5px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13.5px;box-sizing:border-box;" />
+            </div>
+            <div style="grid-column:1 / -1;background:#FFFFFF;border:1px solid #CBD5E1;border-radius:10px;padding:10px 12px;">
+              <div style="font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:6px;"><i class="fa-solid fa-bullseye"></i> กลุ่มเป้าหมายผู้รับประกาศ</div>
+              <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#0F172A;cursor:pointer;">
+                  <input id="radNoticeTargetAll" name="noticeTargetMode" type="radio" value="ALL" checked onchange="OcaNoticeBoard.onTargetModeChange()" />
+                  นักศึกษาทุกคน (ALL)
+                </label>
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#5B21B6;cursor:pointer;">
+                  <input id="radNoticeTargetSpecific" name="noticeTargetMode" type="radio" value="SPECIFIC" onchange="OcaNoticeBoard.onTargetModeChange()" />
+                  เฉพาะรหัสนักศึกษา (ส่งเจาะจงรายบุคคล)
+                </label>
+              </div>
+              <div id="boxNoticeTargetSids" style="display:none;margin-top:8px;">
+                <textarea id="inpNoticeTargetSids" rows="2" placeholder="กรอกรหัสนักศึกษา เช่น 6951355 หรือหลายรหัสคั่นด้วย , หรือเว้นวรรค หรือขึ้นบรรทัดใหม่" style="width:100%;padding:8px 10px;border-radius:8px;border:1.5px solid #C4B5FD;background:#FAF5FF;color:#0F172A;font-size:13px;box-sizing:border-box;"></textarea>
+                <div style="font-size:11px;color:#5B21B6;margin-top:3px;line-height:1.35;">ประกาศเฉพาะรหัสจะไม่แสดงบนหน้า Login สาธารณะ โดยจะส่งเข้ากระดิ่งและแจ้งเตือนเฉพาะนักศึกษาที่ระบุเท่านั้น</div>
+              </div>
             </div>
             <div>
               <label for="selNoticeCategory" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;">หมวดหมู่</label>
@@ -542,6 +595,12 @@
     if (endEl) endEl.value = addDaysIso(todayIso(), 30);
   }
 
+  function onTargetModeChange() {
+    const isSpecific = Boolean(document.getElementById('radNoticeTargetSpecific')?.checked);
+    const box = document.getElementById('boxNoticeTargetSids');
+    if (box) box.style.display = isSpecific ? 'block' : 'none';
+  }
+
   function resetStaffForm() {
     const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
     setVal('inpNoticeEditId', '');
@@ -554,6 +613,10 @@
     setVal('inpNoticeDocFile', '');
     setVal('inpNoticeDocPath', '');
     setVal('inpNoticeDocName', '');
+    setVal('inpNoticeTargetSids', '');
+    const radAll = document.getElementById('radNoticeTargetAll');
+    if (radAll) radAll.checked = true;
+    onTargetModeChange();
     const imgLbl = document.getElementById('lblNoticeImageState'); if (imgLbl) imgLbl.textContent = '';
     const docLbl = document.getElementById('lblNoticeDocState'); if (docLbl) docLbl.textContent = '';
     const chk = document.getElementById('chkNoticePinned');
@@ -576,6 +639,18 @@
     document.getElementById('inpNoticeImagePath').value = item.imagePath || '';
     document.getElementById('inpNoticeDocPath').value = item.docPath || '';
     document.getElementById('inpNoticeDocName').value = item.docName || '';
+    const tgts = Array.isArray(item.targetSids) ? item.targetSids : [];
+    const radAll = document.getElementById('radNoticeTargetAll');
+    const radSpec = document.getElementById('radNoticeTargetSpecific');
+    const tgtEl = document.getElementById('inpNoticeTargetSids');
+    if (tgts.length > 0) {
+      if (radSpec) radSpec.checked = true;
+      if (tgtEl) tgtEl.value = tgts.join(', ');
+    } else {
+      if (radAll) radAll.checked = true;
+      if (tgtEl) tgtEl.value = '';
+    }
+    onTargetModeChange();
     const imgLbl = document.getElementById('lblNoticeImageState');
     if (imgLbl) imgLbl.textContent = item.imagePath ? 'มีรูปภาพแนบแล้ว' : '';
     const docLbl = document.getElementById('lblNoticeDocState');
@@ -614,12 +689,17 @@
           n.linkUrl ? '<span style="background:#EFF6FF;color:#1D4ED8;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;"><i class="fa-solid fa-link"></i> ลิงก์</span>' : '',
           n.docUrl ? '<span style="background:#FEF3C7;color:#92400E;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;"><i class="fa-regular fa-file-pdf"></i> เอกสาร</span>' : ''
         ].filter(Boolean).join(' ');
+        const tgts = Array.isArray(n.targetSids) ? n.targetSids : [];
+        const audienceBadge = tgts.length > 0
+          ? `<span style="background:#EDE9FE;color:#5B21B6;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;"><i class="fa-solid fa-user-lock"></i> เฉพาะรหัส: ${escHtml(tgts[0])}${tgts.length > 1 ? ` (+${tgts.length - 1})` : ''}</span>`
+          : '<span style="background:#F1F5F9;color:#334155;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;"><i class="fa-solid fa-users"></i> ทุกคน (ALL)</span>';
         return `
           <div style="border:1px solid #E2E8F0;border-radius:12px;padding:11px 13px;background:#FFFFFF;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
             <div style="min-width:0;flex:1;">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
                 ${n.pinned ? '<span style="background:#FEF3C7;color:#92400E;font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;"><i class="fa-solid fa-thumbtack"></i> ปักหมุด</span>' : ''}
                 <span style="background:${cat.bg};color:${cat.fg};font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;">${escHtml(cat.th)}</span>
+                ${audienceBadge}
                 ${statusBadge}
                 ${mediaBadges}
                 <span style="font-size:11.5px;color:#64748B;">${escHtml(dtStr)}</span>
@@ -728,6 +808,12 @@
         docName = String(docFile.name || '').slice(0, 90);
       }
 
+      const isSpecificTarget = Boolean(document.getElementById('radNoticeTargetSpecific')?.checked);
+      const targetSids = isSpecificTarget ? parseTargetSids(document.getElementById('inpNoticeTargetSids')?.value || '') : [];
+      if (isSpecificTarget && targetSids.length === 0) {
+        throw new Error('กรุณาระบุรหัสนักศึกษาอย่างน้อย 1 รหัส');
+      }
+
       await saveNotice(sb, {
         id: noticeId,
         title: document.getElementById('inpNoticeTitle')?.value || '',
@@ -739,7 +825,8 @@
         link_url: document.getElementById('inpNoticeLink')?.value || '',
         image_path: imagePath,
         doc_path: docPath,
-        doc_name: docName
+        doc_name: docName,
+        target_sids: targetSids
       });
       const noticeTitle = document.getElementById('inpNoticeTitle')?.value || 'ประกาศใหม่จากสถาบัน OCA';
       const noticeBody = document.getElementById('inpNoticeBody')?.value || '';
@@ -747,7 +834,11 @@
       resetStaffForm();
       await refreshStaffNoticeList();
       if (global.OcaStudentNotify && typeof global.OcaStudentNotify.notifyNoticePublished === 'function') {
-        global.OcaStudentNotify.notifyNoticePublished(global._supabase, noticeTitle, noticeBody, noticeImageUrl).catch(() => {});
+        if (targetSids.length > 0) {
+          global.OcaStudentNotify.notifyNoticePublished(global._supabase, noticeTitle, noticeBody, noticeImageUrl, targetSids).catch(() => {});
+        } else {
+          global.OcaStudentNotify.notifyNoticePublished(global._supabase, noticeTitle, noticeBody, noticeImageUrl).catch(() => {});
+        }
       }
       if (typeof global.showToast === 'function') global.showToast('เผยแพร่ประกาศไปยังแอปนักศึกษาแล้ว');
     } catch (err) {
@@ -845,6 +936,8 @@
     removeStaffNotice,
     resetStaffForm,
     onDurationPresetChange,
-    onManualDateChange
+    onManualDateChange,
+    onTargetModeChange,
+    parseTargetSids
   };
 })(window);
