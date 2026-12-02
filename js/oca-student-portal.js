@@ -4426,16 +4426,13 @@
     }
     closeNotifModal();
     if (rcNo && _receipts.some(r => String(r.receipt_no) === String(rcNo))) {
-      switchTab('finance');
       openReceiptDetail(rcNo);
       return;
     }
     if (modeUpper === 'SHORTFALL' && _pendingShortfall) {
-      switchTab('finance');
       openTopupSlipModal();
       return;
     }
-    switchTab(modeUpper === 'DROP_STUDENT' ? 'home' : 'finance');
     const dt = n.updated_at ? new Date(n.updated_at).toLocaleString('th-TH') : '-';
     const amtStr = `฿${Number(n.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
     showStudentDialog({
