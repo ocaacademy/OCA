@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v519"></script>
-<script src="js/oca-student-notify.js?v=v519"></script>
+<script src="js/oca-hover-popover.js?v=520"></script>
+<script src="js/oca-student-notify.js?v=520"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v519"></script>
-  <script src="js/oca-offline-queue.js?v=v519"></script>
-  <script src="js/oca-rls-guard.js?v=v519"></script>
-  <script src="js/oca-backup-ops.js?v=v519"></script>
-  <script src="js/oca-i18n-inner.js?v=v519"></script>
+  <script src="js/oca-watchdog.js?v=520"></script>
+  <script src="js/oca-offline-queue.js?v=520"></script>
+  <script src="js/oca-rls-guard.js?v=520"></script>
+  <script src="js/oca-backup-ops.js?v=520"></script>
+  <script src="js/oca-i18n-inner.js?v=520"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v519">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=520">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -2141,7 +2141,7 @@
       .oca-mob-pwa:active { transform: scale(.98); }
       .oca-mob-pwa svg { width: 18px; height: 18px; stroke: #F3D57A; fill: none; stroke-width: 2; flex-shrink: 0; }
       .oca-mob-pwa-badge { background: rgba(212,175,55,0.22); color: #F3D57A; border: 1px solid rgba(243,213,122,0.45); font-weight: 700; font-size: 11px; padding: 3px 8px; border-radius: 999px; }
-      html.oca-standalone .oca-mob-pwa-wrap, html.oca-pwa-installed .oca-mob-pwa-wrap { display: none; }
+      html.oca-standalone .oca-mob-pwa-wrap, html.oca-pwa-installed .oca-mob-pwa-wrap, html.oca-apk-app .oca-mob-pwa-wrap { display: none; }
     }
     /* PWA install guide (iOS / Android fallback) */
     .oca-pwa-guide-backdrop { position: fixed; inset: 0; z-index: 2000000; background: rgba(1,35,28,.55); display: flex; align-items: flex-end; justify-content: center; }
@@ -4813,7 +4813,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v519">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=520">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10899,7 +10899,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v519';
+      var LATEST_VERSION = '520';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -57805,11 +57805,23 @@ if (action === 'getDashboardStats') {
     const PWA_IOS_PATTERN = /iPad|iPhone|iPod/;
     const PWA_INAPP_PATTERN = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i;
     let pwaClickDebounce = 0;
-    /** @returns {boolean} true when the app already runs as an installed PWA. */
+    /** @returns {boolean} true when the app already runs as an installed PWA or Android APK. */
     function isPwaStandalone() {
-      return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      const hasApkBridge = Boolean(window.OcaAndroidBridge && typeof window.OcaAndroidBridge.showNotification === 'function');
+      return hasApkBridge ||
+             (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
              window.navigator.standalone === true;
     }
+    /** Safely trigger an OS notification via OCA-Staff.apk OcaAndroidBridge when running inside the APK. */
+    window.sendStaffAndroidBridgeNotification = function sendStaffAndroidBridgeNotification(title, body) {
+      try {
+        if (window.OcaAndroidBridge && typeof window.OcaAndroidBridge.showNotification === 'function') {
+          window.OcaAndroidBridge.showNotification(String(title || 'OCA Staff'), String(body || ''));
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    };
     /** @returns {boolean} true on iPhone/iPad (incl. iPadOS desktop-mode Safari). */
     function isIosDevice() {
       const ua = navigator.userAgent || '';
@@ -57933,7 +57945,7 @@ if (action === 'getDashboardStats') {
       // 3) กรณีเปิดใน In-App Browser (LINE / Facebook): แนะนำให้เปิดในเบราว์เซอร์หลัก
       if (PWA_INAPP_PATTERN.test(navigator.userAgent || '')) {
         const isRealAndroid = /android/i.test(navigator.userAgent || '') && !/win|mac|iphone|ipad|ipod/i.test(navigator.platform || '') && (navigator.maxTouchPoints || 0) > 0;
-        if (isRealAndroid) { try { window.location.href = 'intent://ocaacademy.github.io/OCA/#Intent;scheme=https;package=com.android.chrome;end'; } catch (_) {} setTimeout(function(){ showPwaGuide('inapp'); }, 1200); return; }
+        if (isRealAndroid) { try { window.location.href = 'intent://ocaacademy.github.io/OCA/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Focaacademy.github.io%2FOCA%2F;end'; } catch (_) {} setTimeout(function(){ showPwaGuide('inapp'); }, 1200); return; }
         showPwaGuide('inapp');
         return;
       }
@@ -57984,12 +57996,18 @@ if (action === 'getDashboardStats') {
       }
       triggerPwaInstall();
     }
-    // ซ่อนปุ่มติดตั้ง PWA อัตโนมัติหากผู้ใช้ติดตั้งแล้วและเปิดใช้งานในโหมด Standalone
+    // ซ่อนปุ่มติดตั้ง PWA อัตโนมัติหากผู้ใช้ติดตั้งแล้วและเปิดใช้งานในโหมด Standalone หรือ Android APK
     function checkStandaloneMode() {
+      const isAndroidApk = Boolean(window.OcaAndroidBridge && typeof window.OcaAndroidBridge.showNotification === 'function');
+      if (isAndroidApk) {
+        document.documentElement.classList.add('oca-apk-app');
+      }
       const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || 
                            (window.navigator.standalone === true);
       if (isStandalone) {
         document.documentElement.classList.add('oca-standalone');
+      }
+      if (isStandalone || isAndroidApk) {
         const btnPwa = document.getElementById('welcomePwaBar');
         if (btnPwa) btnPwa.style.display = 'none';
       }
@@ -88489,7 +88507,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v519';
+      const swPath = basePath + 'sw.js?v=520';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88649,7 +88667,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v519):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (520):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
