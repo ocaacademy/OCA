@@ -7,6 +7,35 @@
 (function (global) {
   'use strict';
 
+  function broadcastToStudentChannel(sb, sid, eventName, payload) {
+    if (!sb || !sid || typeof sb.channel !== 'function') return;
+    try {
+      const ch = sb.channel('oca_student_notif_' + sid);
+      let cleaned = false;
+      const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        clearTimeout(safetyTimer);
+        try { if (typeof sb.removeChannel === 'function') sb.removeChannel(ch); } catch (_) {}
+      };
+      const safetyTimer = setTimeout(cleanup, 8000);
+      ch.subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          ch.send({
+            type: 'broadcast',
+            event: eventName,
+            payload
+          }).then(cleanup, cleanup);
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          cleanup();
+        } else if (status === 'CLOSED') {
+          cleaned = true;
+          clearTimeout(safetyTimer);
+        }
+      });
+    } catch (_) {}
+  }
+
   async function notifyReceiptIssued(studentId, receiptNo, itemName, grandTotal, extra) {
     const sid = String(studentId || '').trim();
     const rcNo = String(receiptNo || '').trim();
@@ -30,33 +59,13 @@
       }], { onConflict: 'key' });
       if (upErr) console.warn('[OcaStudentNotify] fee_settings upsert warning:', upErr.message || upErr);
 
-      if (typeof sb.channel === 'function') {
-        const ch = sb.channel('oca_student_notif_' + sid);
-        const safetyTimer = setTimeout(() => {
-          try { if (typeof sb.removeChannel === 'function') sb.removeChannel(ch); } catch (_) {}
-        }, 8000);
-        ch.subscribe((status) => {
-          if (status === 'SUBSCRIBED') {
-            ch.send({
-              type: 'broadcast',
-              event: 'student_receipt_issued',
-              payload: {
-                studentId: sid,
-                receiptNo: rcNo,
-                itemName: String(itemName || '') + tbNote + varNote,
-                grandTotal: Number(grandTotal || 0),
-                ts: Date.now()
-              }
-            }).finally(() => {
-              clearTimeout(safetyTimer);
-              if (typeof sb.removeChannel === 'function') sb.removeChannel(ch);
-            });
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-            clearTimeout(safetyTimer);
-            if (typeof sb.removeChannel === 'function') sb.removeChannel(ch);
-          }
-        });
-      }
+      broadcastToStudentChannel(sb, sid, 'student_receipt_issued', {
+        studentId: sid,
+        receiptNo: rcNo,
+        itemName: String(itemName || '') + tbNote + varNote,
+        grandTotal: Number(grandTotal || 0),
+        ts: Date.now()
+      });
 
       const { data: pushFlag, error: flagErr } = await sb
         .from('fee_settings')
@@ -126,27 +135,13 @@
         updated_at: nowIso
       }], { onConflict: 'key' });
       if (upErr) console.warn('[OcaStudentNotify.notifySlipRejected] upsert warning:', upErr.message || upErr);
-      try {
-        const ch = sb.channel('oca_student_notif_' + sid);
-        const safetyTimer = setTimeout(() => {
-          try { sb.removeChannel(ch); } catch (_) {}
-        }, 8000);
-        ch.subscribe((status) => {
-          if (status === 'SUBSCRIBED') {
-            ch.send({
-              type: 'broadcast',
-              event: 'student_notif',
-              payload: { student_id: sid, mode: 'SLIP_REJECTED', reason: shortReason, course: shortCourse, ts: nowIso }
-            }).then(
-              () => { clearTimeout(safetyTimer); try { sb.removeChannel(ch); } catch (_) {} },
-              () => { clearTimeout(safetyTimer); try { sb.removeChannel(ch); } catch (_) {} }
-            );
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-            clearTimeout(safetyTimer);
-            try { sb.removeChannel(ch); } catch (_) {}
-          }
-        });
-      } catch (_) {}
+      broadcastToStudentChannel(sb, sid, 'student_notif', {
+        student_id: sid,
+        mode: 'SLIP_REJECTED',
+        reason: shortReason,
+        course: shortCourse,
+        ts: nowIso
+      });
       try {
         const { data: pushFlag, error: flagErr } = await sb.from('fee_settings').select('amount').eq('key', 'student_push_enabled').maybeSingle();
         if (!flagErr && pushFlag && Number(pushFlag.amount) === 1 && sb.functions && typeof sb.functions.invoke === 'function') {
@@ -188,38 +183,16 @@
       }], { onConflict: 'key' });
       if (upErr) console.warn('[OcaStudentNotify.notifyStudentEvent] upsert warning:', upErr.message || upErr);
 
-      if (typeof sb.channel === 'function') {
-        try {
-          const ch = sb.channel('oca_student_notif_' + sid);
-          const safetyTimer = setTimeout(() => {
-            try { if (typeof sb.removeChannel === 'function') sb.removeChannel(ch); } catch (_) {}
-          }, 8000);
-          ch.subscribe((status) => {
-            if (status === 'SUBSCRIBED') {
-              ch.send({
-                type: 'broadcast',
-                event: 'student_activity_notif',
-                payload: {
-                  studentId: sid,
-                  eventType: ev,
-                  ref,
-                  title: String(title || ''),
-                  body: String(body || ''),
-                  amount: Number(o.amount || 0),
-                  url: o.url || './student/?tab=home',
-                  ts: Date.now()
-                }
-              }).finally(() => {
-                clearTimeout(safetyTimer);
-                if (typeof sb.removeChannel === 'function') sb.removeChannel(ch);
-              });
-            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-              clearTimeout(safetyTimer);
-              if (typeof sb.removeChannel === 'function') sb.removeChannel(ch);
-            }
-          });
-        } catch (_) {}
-      }
+      broadcastToStudentChannel(sb, sid, 'student_activity_notif', {
+        studentId: sid,
+        eventType: ev,
+        ref,
+        title: String(title || ''),
+        body: String(body || ''),
+        amount: Number(o.amount || 0),
+        url: o.url || './student/?tab=home',
+        ts: Date.now()
+      });
 
       const { data: pushFlag, error: flagErr } = await sb
         .from('fee_settings')
