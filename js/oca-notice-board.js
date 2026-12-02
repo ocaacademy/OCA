@@ -743,10 +743,11 @@
       });
       const noticeTitle = document.getElementById('inpNoticeTitle')?.value || 'ประกาศใหม่จากสถาบัน OCA';
       const noticeBody = document.getElementById('inpNoticeBody')?.value || '';
+      const noticeImageUrl = resolveNoticeStorageUrl(global._supabase, imagePath);
       resetStaffForm();
       await refreshStaffNoticeList();
       if (global.OcaStudentNotify && typeof global.OcaStudentNotify.notifyNoticePublished === 'function') {
-        global.OcaStudentNotify.notifyNoticePublished(global._supabase, noticeTitle, noticeBody).catch(() => {});
+        global.OcaStudentNotify.notifyNoticePublished(global._supabase, noticeTitle, noticeBody, noticeImageUrl).catch(() => {});
       }
       if (typeof global.showToast === 'function') global.showToast('เผยแพร่ประกาศไปยังแอปนักศึกษาแล้ว');
     } catch (err) {
