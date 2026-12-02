@@ -4606,23 +4606,44 @@
         ? 'Notifications Not Supported in This Browser'
         : (_currentLang === 'zh' ? '当前浏览器不支持推送通知' : 'ไม่สามารถเปิดแจ้งเตือนในเบราว์เซอร์นี้');
       const msgTxt = _currentLang === 'en'
-        ? 'In-app browsers (LINE, Facebook, Messenger) block push notifications. Please open OCA Student in Google Chrome (Android) or Safari -> Add to Home Screen (iOS).'
+        ? 'In-app browsers (LINE, Facebook, Messenger, WebView) block push notifications. Please open OCA Student in Google Chrome (Android) or Safari -> Add to Home Screen (iOS).'
         : (_currentLang === 'zh'
           ? '内置浏览器（如 LINE、微信、Facebook）会拦截推送通知。请改用 Google Chrome（Android）或 Safari 添加到主屏幕（iOS）打开。'
-          : 'เบราว์เซอร์ในแอป (เช่น LINE, Facebook, Messenger) ไม่รองรับการแจ้งเตือน Push กรุณาเปิดหน้านี้ผ่านแอป Google Chrome (Android) หรือ Safari แล้วเพิ่มไปยังหน้าจอโฮม (iOS)');
-      const ok = await showStudentDialog({
+          : 'เบราว์เซอร์ในแอป (เช่น LINE, Facebook, Messenger หรือ WebView) ไม่รองรับการแจ้งเตือน Push กรุณาเปิดหน้านี้ผ่านแอป Google Chrome (Android) หรือ Safari แล้วเพิ่มไปยังหน้าจอโฮม (iOS)');
+      showStudentDialog({
         mode: isAndroid ? 'confirm' : 'alert',
         tone: 'warn',
         title: titleTxt,
         message: msgTxt,
         confirmText: isAndroid ? (_currentLang === 'en' ? 'Open in Chrome' : (_currentLang === 'zh' ? '在 Chrome 中打开' : 'เปิดใน Google Chrome')) : t('dlgAck'),
-        cancelText: _currentLang === 'en' ? 'Close' : (_currentLang === 'zh' ? '关闭' : 'ปิด')
+        cancelText: _currentLang === 'en' ? 'Close' : (_currentLang === 'zh' ? '关闭' : 'ปิด'),
+        onConfirm: isAndroid ? () => openAndroidChromeIntent() : undefined
       });
-      if (ok && isAndroid) openAndroidChromeIntent();
       return;
     }
-    const perm = await Notification.requestPermission();
-    if (perm !== 'granted') { showToast(t('notifDenied')); return; }
+    const showBlockedGuide = () => {
+      const titleTxt = _currentLang === 'en'
+        ? 'Notification Permission Blocked'
+        : (_currentLang === 'zh' ? '通知权限已被拦截' : 'สิทธิ์การแจ้งเตือนถูกปิดกั้นอยู่');
+      const msgTxt = _currentLang === 'en'
+        ? 'Notifications are currently blocked for this site. Tap the lock/tune icon next to the address bar -> Permissions -> Notifications -> Allow, then tap Enable again.'
+        : (_currentLang === 'zh'
+          ? '当前网站通知权限已被关闭。请点击地址栏左侧的设置/锁图标 -> 权限 -> 通知 -> 允许，然后再次点击开启通知。'
+          : 'เบราว์เซอร์ปิดกั้นการแจ้งเตือนของเว็บนี้ไว้ กรุณาแตะไอคอนตั้งค่า/รูปแม่กุญแจข้างแถบที่อยู่ (URL) -> สิทธิ์ (Permissions) -> การแจ้งเตือน (Notifications) -> เลือก "อนุญาต (Allow)" แล้วกดปุ่มเปิดรับแจ้งเตือนอีกครั้ง');
+      showStudentDialog({ mode: 'alert', tone: 'warn', title: titleTxt, message: msgTxt });
+    };
+    if (Notification.permission === 'denied') {
+      showBlockedGuide();
+      refreshPushStatusUi();
+      return;
+    }
+    const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (perm !== 'granted') {
+      if (perm === 'denied') showBlockedGuide();
+      else showToast(t('notifDenied'));
+      refreshPushStatusUi();
+      return;
+    }
     let pushPersisted = false;
     if ('serviceWorker' in navigator) {
       try {
@@ -5028,11 +5049,11 @@
         n.docUrl ? '<i class="fa-regular fa-file-pdf" style="color:#FCD34D;font-size:11px;"></i>' : ''
       ].filter(Boolean).join('');
       return `
-        <div class="oca-notice-item" style="padding:8px 11px;display:flex;align-items:center;gap:7px;" onmouseenter="OcaStudentPortal.hoverNotice('${esc(n.id)}', this)" onmouseleave="OcaStudentPortal.scheduleHideHoverPopover()" onclick="OcaStudentPortal.openNoticeDetail('${esc(n.id)}')">
+        <div class="oca-notice-item" style="padding:8px 11px;display:flex;align-items:center;gap:7px;min-width:0;max-width:100%;overflow:hidden;box-sizing:border-box;" onmouseenter="OcaStudentPortal.hoverNotice('${esc(n.id)}', this)" onmouseleave="OcaStudentPortal.scheduleHideHoverPopover()" onclick="OcaStudentPortal.openNoticeDetail('${esc(n.id)}')">
           ${n.pinned ? '<span style="background:#FEF3C7;color:#92400E;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;flex-shrink:0;"><i class="fa-solid fa-thumbtack"></i></span>' : ''}
           ${n.isNew ? '<span class="oca-notice-new-badge" style="background:#DC2626;color:#FFFFFF;font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:999px;flex-shrink:0;">NEW</span>' : ''}
           <span style="background:${cat.bg};color:${cat.fg};font-size:10px;font-weight:800;padding:1px 7px;border-radius:999px;flex-shrink:0;">${esc(catLabel)}</span>
-          <span style="font-size:13px;font-weight:700;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;">${esc(n.title)}</span>
+          <span style="font-size:13px;font-weight:700;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;">${esc(n.title)}</span>
           ${mediaIcons}
           <span style="font-size:11px;color:#A7F3D0;flex-shrink:0;">${esc(dtStr)}</span>
         </div>`;
@@ -5487,13 +5508,15 @@
 
   function openAndroidChromeIntent(ev) {
     if (ev && ev.preventDefault) ev.preventDefault();
-    if (isRealAndroidDevice()) {
-      try { global.location.href = 'intent://ocaacademy.github.io/OCA/student/#Intent;scheme=https;package=com.android.chrome;end'; } catch (_) {}
-      return;
-    }
     const url = 'https://ocaacademy.github.io/OCA/student/';
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).catch(() => {});
+    }
+    if (isRealAndroidDevice()) {
+      try {
+        global.location.href = 'intent://ocaacademy.github.io/OCA/student/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Focaacademy.github.io%2FOCA%2Fstudent%2F;end';
+      } catch (_) {}
+      return;
     }
     const btn = document.getElementById('btnOpenAndroidChromePwa');
     if (btn) {
