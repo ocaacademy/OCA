@@ -119,6 +119,8 @@
   let _receiptsTotalCount = 0;
   let _receiptsLoaded = false;
   let _pendingSlips = [];
+  let _pendingShortfall = null;
+  let _pendingTopupSlip = null;
   let _shippingFee = 50;
   let _feeRules = {};
   let _customFees = [];
@@ -2816,7 +2818,10 @@
     _receiptsTotalCount = (resRc && typeof resRc.count === 'number') ? resRc.count : 0;
     _receipts = Array.isArray(resRc.data) ? resRc.data.filter(r => String(r.claim_status || '').toUpperCase() !== 'VOIDED' && !String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) : [];
     _receiptsLoaded = true;
-    _pendingSlips = Array.isArray(resPend.data) ? resPend.data.filter(r => r.key && r.key.startsWith('pending_slip:')) : [];
+    const pendAll = Array.isArray(resPend.data) ? resPend.data : [];
+    _pendingSlips = pendAll.filter(r => r.key && r.key.startsWith('pending_slip:'));
+    _pendingShortfall = pendAll.find(r => r.key === 'pending_slip_var:' + sid && Number(r.amount) > 0) || null;
+    _pendingTopupSlip = pendAll.find(r => r.key === 'pending_slip_topup:' + sid) || null;
     _feeRules = {};
     if (Array.isArray(resFees.data)) {
       resFees.data.forEach((r) => { if (r && r.key) _feeRules[r.key] = r; });
@@ -3601,10 +3606,107 @@
     `;
   }
 
+  function renderShortfallBannerHtml() {
+    if (!_pendingShortfall || Number(_pendingShortfall.amount || 0) <= 0) return '';
+    const sf = Number(_pendingShortfall.amount || 0);
+    const paid = Number(_pendingShortfall.mode || 0);
+    const sfFmt = sf.toLocaleString('th-TH', { minimumFractionDigits: 2 });
+    const paidFmt = paid > 0 ? paid.toLocaleString('th-TH', { minimumFractionDigits: 2 }) : '';
+    const lblTitle = _currentLang === 'en' ? 'Payment Shortfall — Action Required' : (_currentLang === 'zh' ? '转账金额不足 — 请补足差额' : 'ยอดโอนยังไม่ครบ — กรุณาโอนส่วนต่างเพิ่ม');
+    const lblDesc = _currentLang === 'en'
+      ? `${paidFmt ? `Paid ฿${paidFmt} • ` : ''}Remaining shortfall: ฿${sfFmt}. Receipts will be issued after full payment.`
+      : (_currentLang === 'zh'
+        ? `${paidFmt ? `已转账 ฿${paidFmt} • ` : ''}还需补足差额 ฿${sfFmt}，补齐后将立即开具收据。`
+        : `${paidFmt ? `โอนแล้ว ฿${paidFmt} • ` : ''}ค้างโอนเพิ่มอีก ฿${sfFmt} (ใบเสร็จจะออกเมื่อชำระส่วนต่างครบแล้ว)`);
+    const btnHtml = _pendingTopupSlip
+      ? `<span style="background:#DCFCE7;color:#14532D;border:1px solid #16A34A;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;white-space:nowrap;"><i class="fa-solid fa-check-circle"></i> ${_currentLang === 'en' ? 'Top-up Slip Sent' : (_currentLang === 'zh' ? '已提交补款水单' : 'ส่งสลิปโอนเพิ่มแล้ว (รอตรวจ)')}</span>`
+      : `<button type="button" onclick="OcaStudentPortal.openTopupSlipModal()" style="background:#B45309;color:#FFFFFF;border:none;border-radius:8px;padding:8px 14px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;"><i class="fa-solid fa-qrcode"></i> ${_currentLang === 'en' ? `Pay Shortfall ฿${sfFmt}` : (_currentLang === 'zh' ? `补缴差额 ฿${sfFmt}` : `โอนส่วนต่าง ฿${sfFmt} & แนบสลิป`)}</button>`;
+    return `
+      <div class="st-card" style="padding:14px 16px;border:1.5px solid #F59E0B;background:#FFFBEB;color:#78350F;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+        <div style="flex:1;min-width:200px;">
+          <div style="font-size:13.5px;font-weight:800;color:#92400E;"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(lblTitle)}</div>
+          <div style="font-size:12.5px;margin-top:3px;color:#78350F;">${esc(lblDesc)}</div>
+        </div>
+        ${btnHtml}
+      </div>`;
+  }
+
+  function openTopupSlipModal() {
+    if (!_pendingShortfall) return;
+    const amtEl = document.getElementById('lblStudentTopupAmount');
+    if (amtEl) amtEl.textContent = '฿' + Number(_pendingShortfall.amount || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+    const bankEl = document.getElementById('lblTopupBankInfo');
+    if (bankEl && _bankAccountInfo) bankEl.textContent = _bankAccountInfo;
+    const inp = document.getElementById('inpStudentTopupSlipFile');
+    if (inp) inp.value = '';
+    document.getElementById('modalStudentTopupSlip')?.classList.remove('st-hidden');
+  }
+
+  function closeTopupSlipModal() {
+    document.getElementById('modalStudentTopupSlip')?.classList.add('st-hidden');
+  }
+
+  async function submitTopupSlip() {
+    if (!_student || !_student.student_id || !_pendingShortfall || !_sb) return;
+    const inp = document.getElementById('inpStudentTopupSlipFile');
+    const file = inp && inp.files && inp.files[0];
+    if (!file) { showToast(t('errNeedSlip') || 'กรุณาแนบรูปสลิปโอนส่วนต่าง'); return; }
+    const btn = document.getElementById('btnSubmitStudentTopup');
+    if (btn) btn.disabled = true;
+    try {
+      const sid = String(_student.student_id).trim();
+      const slipGuard = global.OcaSlipGuard;
+      if (slipGuard && typeof slipGuard.computeFileSha256 === 'function') {
+        const sha = await slipGuard.computeFileSha256(file);
+        if (sha && typeof slipGuard.checkDuplicateSlipHash === 'function') {
+          const dup = await slipGuard.checkDuplicateSlipHash(_sb, sha, sid);
+          if (dup && dup.isDuplicate) {
+            showToast(dup.message || 'สลิปนี้ถูกใช้ไปแล้ว กรุณาใช้สลิปโอนส่วนต่างใบใหม่');
+            return;
+          }
+        }
+      }
+      const ext = (file.name && file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+      const safeExt = /^(jpg|jpeg|png|webp)$/.test(ext) ? ext : 'jpg';
+      const path = `slips/student_slip_${sid}_topup_${Date.now()}.${safeExt}`;
+      const { error: upErr } = await _sb.storage.from('student-photos').upload(path, file, { upsert: true, contentType: file.type || 'image/jpeg' });
+      if (upErr) throw upErr;
+      const sfAmt = Math.max(0, Number(_pendingShortfall.amount || 0));
+      const { error: fsErr } = await _sb.from('fee_settings').upsert([{
+        key: 'pending_slip_topup:' + sid,
+        name: String(path).slice(0, 90),
+        amount: sfAmt,
+        mode: 'TOPUP_PENDING',
+        updated_at: new Date().toISOString()
+      }], { onConflict: 'key' });
+      if (fsErr) throw fsErr;
+      const { error: audErr } = await _sb.from('security_audit_logs').insert([{
+        action: 'STUDENT_TOPUP_SLIP',
+        username: sid,
+        full_name: String(_student.full_name || sid),
+        role: 'STUDENT',
+        device_id: 'STUDENT_WEBAPP',
+        device_info: navigator ? navigator.userAgent : 'Browser',
+        details: `น.ศ. ${sid} แนบสลิปโอนส่วนต่างเพิ่ม +฿${sfAmt.toLocaleString('en-US')}`,
+        records: 1,
+        status: 'SUCCESS'
+      }]);
+      if (audErr) console.warn('[submitTopupSlip] audit log warning:', audErr.message);
+      closeTopupSlipModal();
+      showToast(_currentLang === 'en' ? 'Top-up slip submitted successfully' : (_currentLang === 'zh' ? '补款水单已提交' : 'ส่งสลิปโอนส่วนต่างเรียบร้อยแล้ว รอเจ้าหน้าที่ตรวจสอบ'));
+      await loadStudentAppData(true);
+    } catch (err) {
+      console.error('[submitTopupSlip] error:', err);
+      showToast((err && err.message) || 'ไม่สามารถส่งสลิปโอนเพิ่มได้');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   function renderHomeSlipRejectedBanner() {
     const box = document.getElementById('boxHomeSlipRejectedBanner');
     if (!box) return;
-    const html = renderSlipRejectedBannerHtml();
+    const html = renderShortfallBannerHtml() + renderSlipRejectedBannerHtml();
     if (!html) {
       box.innerHTML = '';
       box.classList.add('st-hidden');
@@ -3703,6 +3805,7 @@
   function renderFinanceTab() {
     const pendBox = document.getElementById('boxStudentPendingSlips');
     if (pendBox) {
+      const sfHtml = renderShortfallBannerHtml();
       const rejHtml = renderSlipRejectedBannerHtml();
       const pendHtml = _pendingSlips.map(p => `
         <div class="st-card st-warn-card" style="padding:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
@@ -3713,7 +3816,7 @@
           <span style="background:#F59E0B;color:#0F172A;font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;">PENDING</span>
         </div>
       `).join('');
-      pendBox.innerHTML = rejHtml + pendHtml;
+      pendBox.innerHTML = sfHtml + rejHtml + pendHtml;
     }
     const rcBox = document.getElementById('boxStudentReceiptsList');
     if (!rcBox) return;
@@ -4072,6 +4175,12 @@
         }
         await loadStudentAppData(true);
       })
+      .on('broadcast', { event: 'student_activity_notif' }, async (msg) => {
+        const p = (msg && msg.payload) ? msg.payload : msg;
+        if (!p || String(p.studentId || '') !== sid) return;
+        showToast(`${p.title || 'แจ้งเตือน'}${p.body ? ': ' + p.body : ''}`);
+        await loadStudentAppData(true);
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings', filter: 'key=eq.student_notif:' + sid }, async (payload) => {
         _feeConfigSwr.ts = 0;
         scheduleRealtimeRefresh(false);
@@ -4378,6 +4487,7 @@
         <div><strong>หมายเหตุ:</strong> กำหนดวันเปิดเรียน วันที่ <strong class="oca-dm-blue">${esc(termDateText)}</strong> <span style="color:#0369A1;">(ห้องเรียนสามารถมาดูได้ในวันเปิดเรียน)</span></div>
         ${(r.class_group || r.teacher_name) ? `<div style="font-size:11px;margin-top:2px;color:#334155;">${r.class_group ? `กลุ่ม: <strong class="oca-dm-blue">${esc(r.class_group)}</strong> ` : ''}${r.teacher_name ? `| อาจารย์ผู้สอน: <strong class="oca-dm-blue">${esc(r.teacher_name)}</strong>` : ''}</div>` : ''}
         ${r.tracking_number ? `<div style="font-size:11.5px;font-weight:800;color:#0369A1;margin-top:3px;">Tracking: <span style="font-family:monospace;">${esc(r.tracking_number)}</span></div>` : ''}
+        ${(r.edit_notes && !String(r.edit_notes).includes('[ยกเลิกใบเสร็จ')) ? `<div style="font-size:11px;color:#92400E;background:#FFFBEB;border:1px solid #FDE68A;border-radius:4px;padding:4px 8px;margin-top:4px;">${esc(r.edit_notes)}</div>` : ''}
       </div>
     `;
 
@@ -5560,6 +5670,9 @@
     markAllNotifsRead,
     openReceiptDetail,
     closeReceiptDetail,
+    openTopupSlipModal,
+    closeTopupSlipModal,
+    submitTopupSlip,
     openNoticeDetail,
     closeNoticeDetail,
     logout,
