@@ -355,6 +355,13 @@
       mobTabFinance: 'ใบเสร็จ',
       mobTabProfile: 'โปรไฟล์',
       btnReceiptQr: 'ใบเสร็จ & QR รับตำรา',
+      btnTrackParcel: 'ติดตามพัสดุ',
+      btnSwitchAccount: 'สลับบัญชี',
+      familySwitcherTitle: 'สลับบัญชีนักเรียนในครอบครัว',
+      familySwitcherEmpty: 'ยังไม่มีบัญชีที่บันทึกไว้บนเครื่องนี้',
+      familyAddAnother: 'เข้าสู่ระบบด้วยรหัสอื่น',
+      pdpaConsentLabel: 'ข้าพเจ้ายินยอมให้สถาบันวัฒนธรรมตะวันออก (OCA) เก็บ ใช้ และประมวลผลข้อมูลส่วนบุคคลและภาพถ่ายเพื่อการลงทะเบียนเรียน ออกบัตรนักศึกษา และออกใบเสร็จตามกฎหมาย PDPA *',
+      errPdpaRequired: 'กรุณาติ๊กยินยอมนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA) ก่อนยืนยันลงทะเบียน',
       btnLookupSid: 'ตรวจสอบรหัสนักศึกษา',
       lookupModalTitle: 'ตรวจสอบรหัสนักศึกษา',
       lookupSub: 'ค้นหารหัสนักศึกษาด้วยช่องค้นหาเดียว (ชื่อ-นามสกุล, บัตรประชาชน, พาสปอร์ต หรือเบอร์โทร)',
@@ -671,6 +678,13 @@
       mobTabFinance: 'Receipts',
       mobTabProfile: 'Profile',
       btnReceiptQr: 'Receipt & Book QR',
+      btnTrackParcel: 'Track Parcel',
+      btnSwitchAccount: 'Switch Account',
+      familySwitcherTitle: 'Switch Family Student Account',
+      familySwitcherEmpty: 'No saved accounts on this device yet.',
+      familyAddAnother: 'Sign in with another ID',
+      pdpaConsentLabel: 'I consent to Oriental Culture Academy (OCA) collecting and processing my personal data and photo for enrollment, student ID issuance, and receipts under PDPA. *',
+      errPdpaRequired: 'Please check the PDPA consent box before submitting registration.',
       btnLookupSid: 'Find Student ID',
       lookupModalTitle: 'Check Student ID',
       lookupSub: 'Search in one box by Full Name, Citizen ID, Passport No., or Phone Number.',
@@ -987,6 +1001,13 @@
       mobTabFinance: '收据',
       mobTabProfile: '资料',
       btnReceiptQr: '收据与领书二维码',
+      btnTrackParcel: '追踪包裹',
+      btnSwitchAccount: '切换账号',
+      familySwitcherTitle: '切换家庭学生账号',
+      familySwitcherEmpty: '此设备暂无已保存账号',
+      familyAddAnother: '使用其他学号登录',
+      pdpaConsentLabel: '本人同意東方文化書院 (OCA) 依據 PDPA 隱私法規收集並處理個人資料及照片，用於課程報名、學生證與收據開立。*',
+      errPdpaRequired: '请先勾选 PDPA 个人资料保护同意书后再提交注册。',
       btnLookupSid: '查询学号',
       lookupModalTitle: '查询学号',
       lookupSub: '单一搜索框查询学号（支持姓名、身份证号、护照号或手机号）',
@@ -1929,6 +1950,8 @@
     if (hdr) hdr.classList.toggle('st-hidden', viewId === 'viewStudentWelcome' || viewId === 'viewStudentAuth');
     const logoutBtn = document.getElementById('btnStudentLogout');
     if (logoutBtn) logoutBtn.classList.toggle('st-hidden', viewId !== 'viewStudentApp');
+    const famBtn = document.getElementById('btnStudentFamilySwitch');
+    if (famBtn) famBtn.classList.toggle('st-hidden', viewId !== 'viewStudentApp');
     const bellBtn = document.getElementById('btnStudentNotifBell');
     if (bellBtn) bellBtn.classList.toggle('st-hidden', viewId !== 'viewStudentApp');
     const mobNav = document.getElementById('stMobileBottomNav');
@@ -2190,6 +2213,7 @@
       } else {
         clearRememberedStudentCreds();
       }
+      saveFamilyProfile(sid, formatStudentDisplayName(studentRow));
       logStudentAudit('STUDENT_LOGIN_SUCCESS', `Student ${sid} signed in via Student WebApp`, 'SUCCESS', sid, formatStudentDisplayName(studentRow));
       await enterApp('home');
     } catch (err) {
@@ -2221,6 +2245,12 @@
     if (errEl) errEl.classList.add('st-hidden');
     if (!_sb) return;
 
+    const pdpaEl = document.getElementById('chkRegPdpaConsent');
+    if (pdpaEl && !pdpaEl.checked) {
+      if (errEl) { errEl.textContent = t('errPdpaRequired'); errEl.classList.remove('st-hidden'); }
+      pdpaEl.focus();
+      return;
+    }
     const dobIso = normalizeDobIso(document.getElementById('regDob')?.value || '');
     if (!dobIso) {
       if (errEl) { errEl.textContent = t('errBadDob'); errEl.classList.remove('st-hidden'); }
@@ -2270,7 +2300,8 @@
         company_name: companyName,
         company_branch: companyBranch,
         company_tax_id: companyTaxId,
-        company_address: companyAddress
+        company_address: companyAddress,
+        pdpaConsentAt: new Date().toISOString()
       });
 
       const cleanCid = citizenId.replace(/[\s-]/g, '');
@@ -4394,20 +4425,23 @@
       rcBox.innerHTML = `<div class="st-muted-text" style="font-size:13px;">${esc(t('noReceiptsMsg'))}</div>`;
       return;
     }
-    rcBox.innerHTML = _receipts.map(r => `
+    rcBox.innerHTML = _receipts.map(r => {
+      const trk = String(r.tracking_number || '').trim();
+      const trkUrl = trk ? buildTrackingUrl(trk) : '';
+      return `
       <div class="st-receipt-item" onmouseenter="OcaStudentPortal.hoverReceipt('${esc(r.receipt_no)}', this)" onmouseleave="OcaStudentPortal.scheduleHideHoverPopover()">
         <div>
           <div data-i18n-locked="true" style="font-size:14px;font-weight:800;">#${esc(r.receipt_no)} • ${esc(r.item_name || r.item_code || '-')}</div>
           <div class="st-muted-text" style="font-size:12px;margin-top:2px;">
             ฿${Number(r.grand_total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} • ${esc(formatDeliveryMethodLabel(r.delivery_method))}
-            ${r.tracking_number ? ` • <strong class="st-link-accent">Tracking: ${esc(r.tracking_number)}</strong>` : ''}
+            ${trk ? ` • <strong class="st-link-accent">Tracking: ${esc(trk)}</strong> <a href="${esc(trkUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding:2px 8px;border-radius:999px;background:#E0F2FE;color:#0369A1;font-weight:700;font-size:11px;text-decoration:none;border:1px solid #BAE6FD;"><i class="fa-solid fa-truck-fast"></i> ${esc(t('btnTrackParcel'))}</a>` : ''}
           </div>
         </div>
         <button type="button" class="st-btn-gold" style="font-size:12px;padding:6px 12px;" onclick="OcaStudentPortal.openReceiptDetail('${esc(r.receipt_no)}')">
           <i class="fa-solid fa-qrcode"></i> ${esc(t('btnReceiptQr'))}
         </button>
       </div>
-    `).join('');
+    `; }).join('');
   }
 
   async function onProfilePhotoSelected(input) {
@@ -6535,6 +6569,72 @@
     bootStudentPortal();
   }
 
+  const FAMILY_PROFILES_KEY = 'oca_st_family_profiles';
+  function buildTrackingUrl(trackingNo) {
+    const code = String(trackingNo || '').trim().toUpperCase();
+    if (!code) return '';
+    if (/^[A-Z]{2}\d+TH$/.test(code)) return 'https://track.thailandpost.co.th/?trackNumber=' + encodeURIComponent(code);
+    if (/^TH[0-9A-Z]+$/.test(code)) return 'https://www.flashexpress.co.th/fle/tracking?se=' + encodeURIComponent(code);
+    return 'https://t.17track.net/th#nums=' + encodeURIComponent(code);
+  }
+  function loadFamilyProfiles() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(FAMILY_PROFILES_KEY) || '[]');
+      return Array.isArray(raw) ? raw.filter(p => p && p.sid) : [];
+    } catch (_) { return []; }
+  }
+  function saveFamilyProfile(sid, name) {
+    const s = String(sid || '').trim();
+    if (!s) return;
+    const list = loadFamilyProfiles().filter(p => p.sid !== s);
+    list.unshift({ sid: s, name: String(name || s).slice(0, 80) });
+    try { localStorage.setItem(FAMILY_PROFILES_KEY, JSON.stringify(list.slice(0, 8))); } catch (_) {}
+  }
+  function openFamilySwitcher() {
+    const modal = document.getElementById('modalFamilySwitcher');
+    const box = document.getElementById('boxFamilySwitcherList');
+    if (!modal || !box) return;
+    const curSid = _student ? String(_student.student_id || '') : '';
+    const list = loadFamilyProfiles();
+    if (!list.length) {
+      box.innerHTML = `<div class="st-muted-text" style="font-size:13px;padding:12px;text-align:center;">${esc(t('familySwitcherEmpty'))}</div>`;
+    } else {
+      box.innerHTML = list.map(p => {
+        const isCur = p.sid === curSid;
+        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:10px;border:1px solid ${isCur ? '#047857' : '#E2E8F0'};background:${isCur ? 'rgba(4,120,87,0.08)' : '#F8FAFC'};">
+          <div style="min-width:0;flex:1;cursor:pointer;" onclick="OcaStudentPortal.switchToFamilyProfile('${esc(p.sid)}')">
+            <div style="font-size:13.5px;font-weight:800;color:#0F172A;">${esc(p.name)}</div>
+            <div style="font-size:12px;color:#475569;font-family:monospace;">ID: ${esc(p.sid)} ${isCur ? '<i class="fa-solid fa-check" style="color:#047857;"></i>' : ''}</div>
+          </div>
+          ${!isCur ? `<button type="button" onclick="OcaStudentPortal.removeFamilyProfile('${esc(p.sid)}')" aria-label="Remove" style="background:transparent;border:none;color:#94A3B8;cursor:pointer;padding:4px 6px;"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+        </div>`;
+      }).join('');
+    }
+    modal.classList.remove('st-hidden');
+  }
+  function closeFamilySwitcher() {
+    const modal = document.getElementById('modalFamilySwitcher');
+    if (modal) modal.classList.add('st-hidden');
+  }
+  function removeFamilyProfile(sid) {
+    const list = loadFamilyProfiles().filter(p => p.sid !== String(sid || ''));
+    try { localStorage.setItem(FAMILY_PROFILES_KEY, JSON.stringify(list)); } catch (_) {}
+    openFamilySwitcher();
+  }
+  function switchToFamilyProfile(sid) {
+    closeFamilySwitcher();
+    logout(false);
+    setTimeout(() => {
+      const inp = document.getElementById('inpLoginSid');
+      if (inp) {
+        inp.value = String(sid || '');
+        const dobInp = document.getElementById('inpLoginDob');
+        if (sid && dobInp) dobInp.focus();
+        else inp.focus();
+      }
+    }, 80);
+  }
+
   global.OcaStudentPortal = {
     setLang,
     onNotifItemClick,
@@ -6608,7 +6708,12 @@
     closeStudentDialog,
     installPwa,
     openAndroidChromeIntent,
-    closePwaGuide
+    closePwaGuide,
+    openFamilySwitcher,
+    closeFamilySwitcher,
+    switchToFamilyProfile,
+    removeFamilyProfile,
+    buildTrackingUrl
   };
   if (global.__ocaPendingEnterLogin) {
     global.__ocaPendingEnterLogin = false;
