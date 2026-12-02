@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v498"></script>
-<script src="js/oca-student-notify.js?v=v498"></script>
+<script src="js/oca-hover-popover.js?v=v499"></script>
+<script src="js/oca-student-notify.js?v=v499"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v498"></script>
-  <script src="js/oca-offline-queue.js?v=v498"></script>
-  <script src="js/oca-rls-guard.js?v=v498"></script>
-  <script src="js/oca-backup-ops.js?v=v498"></script>
-  <script src="js/oca-i18n-inner.js?v=v498"></script>
+  <script src="js/oca-watchdog.js?v=v499"></script>
+  <script src="js/oca-offline-queue.js?v=v499"></script>
+  <script src="js/oca-rls-guard.js?v=v499"></script>
+  <script src="js/oca-backup-ops.js?v=v499"></script>
+  <script src="js/oca-i18n-inner.js?v=v499"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v498">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v499">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4813,7 +4813,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v498">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v499">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10899,7 +10899,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v498';
+      var LATEST_VERSION = 'v499';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -26341,8 +26341,10 @@ body.printing-report #printReportContainer {
             loadConfigAuditTrail();
           }
         }
-        if (payload && payload.new && payload.new.action && payload.new.action.startsWith('TEACHER_')) {
-          if (typeof onRealtimeTeacherActivityReceived === 'function') {
+        if (payload && payload.new && payload.new.action) {
+          const _act = String(payload.new.action || '').toUpperCase();
+          const _skipBell = (_act === 'LOGIN_SUCCESS' || _act === 'LOGOUT' || _act === 'STUDENT_LOGIN_SUCCESS' || _act === 'STUDENT_LOGOUT' || _act === 'STUDENT_ID_LOOKUP');
+          if (!_skipBell && typeof onRealtimeTeacherActivityReceived === 'function') {
             onRealtimeTeacherActivityReceived(payload.new);
           }
         }
@@ -29625,7 +29627,11 @@ if (action === 'getDashboardStats') {
             if (validStudentId) broadcastOcaDataSync('students', 'UPDATE', { student_id: validStudentId });
           }
           if (validStudentId && window.OcaStudentNotify && typeof window.OcaStudentNotify.notifyReceiptIssued === 'function') {
-            window.OcaStudentNotify.notifyReceiptIssued(validStudentId, assignedRcNo, receiptData.item_name || receiptData.item_code || '', receiptData.grand_total || 0);
+            window.OcaStudentNotify.notifyReceiptIssued(validStudentId, assignedRcNo, receiptData.item_name || receiptData.item_code || '', receiptData.grand_total || 0, {
+              deliveryMethod: receiptData.delivery_method,
+              hasTextbook: receiptData.claim_status === 'PENDING',
+              varianceNote: receiptData.edit_notes || ''
+            });
           }
           return {
             success: true,
@@ -30717,6 +30723,9 @@ if (action === 'getDashboardStats') {
             broadcastOcaDataSync('textbook_claims', 'INSERT', { receipt_no: rcpt.receipt_no, student_id: rcpt.student_id });
             broadcastOcaDataSync('receipts', 'UPDATE', { ...rcpt, claim_status: 'CLAIMED' });
           }
+          if (rcpt.student_id && window.OcaStudentNotify && typeof window.OcaStudentNotify.notifyStudentEvent === 'function') {
+            window.OcaStudentNotify.notifyStudentEvent(rcpt.student_id, 'TEXTBOOK_CLAIMED', 'รับตำราเรียนเรียบร้อยแล้ว', 'ใบเสร็จ #' + (rcpt.receipt_no || ''), { ref: rcpt.receipt_no, url: './student/?tab=finance' });
+          }
           return {
             success: true,
             receipt: rcpt,
@@ -31119,6 +31128,16 @@ if (action === 'getDashboardStats') {
               if (auditErr) console.warn('shipping audit log error:', auditErr);
             } catch (auditEx) {
               console.warn('shipping audit log exception:', auditEx);
+            }
+            if (tracking && targetIds.length > 0 && window.OcaStudentNotify && typeof window.OcaStudentNotify.notifyStudentEvent === 'function') {
+              try {
+                const { data: shipRcRows } = await _supabase.from('receipts').select('student_id, receipt_no').in('receipt_no', targetIds);
+                (shipRcRows || []).forEach(sr => {
+                  if (sr && sr.student_id) {
+                    window.OcaStudentNotify.notifyStudentEvent(sr.student_id, 'SHIPPING', 'จัดส่งตำราเรียนแล้ว', 'เลขพัสดุ: ' + tracking + ' (ใบเสร็จ #' + (sr.receipt_no || '') + ')', { ref: tracking, url: './student/?tab=finance' });
+                  }
+                });
+              } catch (_) {}
             }
           }
           return { success: !updateError, message: updateError ? updateError.message : 'บันทึกข้อมูลจัดส่งเรียบร้อย' };
@@ -31981,6 +32000,9 @@ if (action === 'getDashboardStats') {
           }
           if (typeof broadcastOcaDataSync === 'function') {
             broadcastOcaDataSync('receipts', 'UPDATE', { id: target.id, receipt_no: target.receipt_no, claim_status: 'VOIDED', payment_ref: newPaymentRef });
+          }
+          if (target.student_id && window.OcaStudentNotify && typeof window.OcaStudentNotify.notifyStudentEvent === 'function') {
+            window.OcaStudentNotify.notifyStudentEvent(target.student_id, 'RECEIPT_VOIDED', 'ใบเสร็จถูกยกเลิก', 'ใบเสร็จ #' + (target.receipt_no || ''), { ref: target.receipt_no, url: './student/?tab=finance' });
           }
           return {
             success: true,
@@ -39300,6 +39322,9 @@ if (action === 'getDashboardStats') {
           activeSearchStudent.status = 'DROPPED';
           activeSearchStudent.notes = newNotes;
           if (typeof displayStudentDetailCard === 'function') displayStudentDetailCard(activeSearchStudent);
+        }
+        if (sid && window.OcaStudentNotify && typeof window.OcaStudentNotify.notifyStudentEvent === 'function') {
+          window.OcaStudentNotify.notifyStudentEvent(sid, 'PROFILE_UPDATED', 'อัปเดตสถานะการเรียน (ดรอป/เลื่อนภาคเรียน)', fullReason || 'DROPPED', { url: './student/?tab=home' });
         }
         const dropSnapshot = {
           studentId: sid,
@@ -59671,6 +59696,7 @@ if (action === 'getDashboardStats') {
         }
         const urlMap = new Map();
         const varMap = new Map();
+        const topupMap = new Map();
         allSlipRows.forEach(u => {
           if (u.key && u.key.startsWith('pending_slip_url:')) {
             const sid = u.key.replace('pending_slip_url:', '');
@@ -59678,6 +59704,9 @@ if (action === 'getDashboardStats') {
           } else if (u.key && u.key.startsWith('pending_slip_var:')) {
             const sid = u.key.replace('pending_slip_var:', '');
             if (sid && Number(u.amount) > 0) varMap.set(sid, Number(u.amount));
+          } else if (u.key && u.key.startsWith('pending_slip_topup:')) {
+            const sid = u.key.replace('pending_slip_topup:', '');
+            if (sid && u.name) topupMap.set(sid, { url: toPublicStorageUrl(u.name), amount: Number(u.amount || 0) });
           }
         });
         const pendingRows = allSlipRows.filter(r => r.key && r.key.startsWith(OCA_CONSTANTS.FEE_KEY_PREFIXES.PENDING_SLIP));
@@ -59690,6 +59719,11 @@ if (action === 'getDashboardStats') {
             item.slipUrl = urlMap.get(sid);
           }
           item.varianceShortfall = varMap.get(sid) || 0;
+          const tu = topupMap.get(sid);
+          if (tu) {
+            item.topupSlipUrl = tu.url;
+            item.topupAmount = tu.amount;
+          }
           if (item.slipUrl) item.slipUrl = toPublicStorageUrl(item.slipUrl);
           return item;
         });
@@ -59778,6 +59812,7 @@ if (action === 'getDashboardStats') {
                         ⏳ รอตรวจสอบ
                       </span>
                       ${item.varianceShortfall > 0 ? `<span style="display:inline-flex; align-items:center; gap:4px; background:#FEF3C7; border:1px solid #D97706; color:#78350F; font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:4px;">⚠️ โอนขาด -฿${Number(item.varianceShortfall).toLocaleString('th-TH', { minimumFractionDigits: 2 })} รอโอนเพิ่ม</span>` : ''}
+                      ${item.topupSlipUrl ? `<span style="display:inline-flex; align-items:center; gap:4px; background:#DCFCE7; border:1px solid #16A34A; color:#14532D; font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:4px;">✓ แนบสลิปโอนเพิ่มแล้ว (+฿${Number(item.topupAmount || item.varianceShortfall || 0).toLocaleString('th-TH')})</span>` : ''}
                     </div>
                     <strong style="font-size:14px; font-weight:800; color:var(--accent-amber); font-family:monospace;">฿${expectedFee}</strong>
                   </div>
@@ -83450,7 +83485,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
             detailMsg = `อ. ${p.user || row.username || ''} ${actionTh} (พิกัดสถาบัน/ใบหน้า)`;
           }
         } catch (e) {}
-        showToast('การแจ้งเตือนกิจกรรมครู', detailMsg, icon, 4000);
+        const toastHead = String(row.action || '').startsWith('TEACHER_') ? 'การแจ้งเตือนกิจกรรมครู' : 'แจ้งเตือนความเคลื่อนไหวระบบ';
+        showToast(toastHead, detailMsg, icon, 4000);
       }
       // If Teacher Tracker subview is currently active, reload it in real-time
       const vTracker = document.getElementById('subviewReportTeacherTracker');
@@ -83524,22 +83560,44 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       }
       listEl.innerHTML = notifications.slice(0, 50).map(n => {
         let iconHtml = '<div class="oca-notif-icon" style="background:#F1F5F9; color:#64748B;"><i class="fa-solid fa-bell"></i></div>';
-        let title = 'กิจกรรมครูผู้สอน';
-        if (n.action === 'TEACHER_NEW_STUDENT_ACK') {
+        let title = 'ความเคลื่อนไหวระบบ';
+        const actU = String(n.action || '').toUpperCase();
+        if (actU === 'TEACHER_NEW_STUDENT_ACK') {
           iconHtml = '<div class="oca-notif-icon" style="background:#ECFDF5; color:#059669; border:1px solid #A7F3D0;"><i class="fa-solid fa-user-check"></i></div>';
           title = 'รับทราบ นร. ใหม่';
-        } else if (n.action === 'TEACHER_ATTENDANCE_SAVED') {
+        } else if (actU === 'TEACHER_ATTENDANCE_SAVED') {
           iconHtml = '<div class="oca-notif-icon" style="background:#F0F9FF; color:#0284C7; border:1px solid #BAE6FD;"><i class="fa-solid fa-clipboard-check"></i></div>';
           title = 'บันทึกการเช็คชื่อ';
-        } else if (n.action === 'TEACHER_STUDENT_CONTACTED') {
+        } else if (actU === 'TEACHER_STUDENT_CONTACTED') {
           iconHtml = '<div class="oca-notif-icon" style="background:#FFFBEB; color:#D97706; border:1px solid #FDE68A;"><i class="fa-solid fa-phone-volume"></i></div>';
           title = 'ประสานงานติดต่อ นร.';
-        } else if (n.action && n.action.includes('TIMESHEET')) {
+        } else if (actU.includes('TIMESHEET')) {
           iconHtml = '<div class="oca-notif-icon" style="background:#FAF5FF; color:#7C3AED; border:1px solid #E9D5FF;"><i class="fa-solid fa-clock"></i></div>';
           title = 'ลงเวลาเข้า-ออกงาน';
-        } else if (n.action && n.action.startsWith('ACCOUNTING_WATCHDOG')) {
+        } else if (actU.startsWith('ACCOUNTING_WATCHDOG')) {
           iconHtml = '<div class="oca-notif-icon" style="background:#FEF3C7; color:#B45309; border:1px solid #F59E0B;"><i class="fa-solid fa-triangle-exclamation"></i></div>';
           title = 'แจ้งเตือนบัญชี (Watchdog)';
+        } else if (actU === 'STUDENT_ENROLL_SLIP' || actU === 'STUDENT_TOPUP_SLIP') {
+          iconHtml = '<div class="oca-notif-icon" style="background:#FEF3C7; color:#B45309; border:1px solid #F59E0B;"><i class="fa-solid fa-receipt"></i></div>';
+          title = actU === 'STUDENT_TOPUP_SLIP' ? 'น.ศ. แนบสลิปโอนส่วนต่าง' : 'น.ศ. แนบสลิปชำระเงินใหม่';
+        } else if (actU === 'SLIP_APPROVED' || actU === 'SLIP_VARIANCE_APPROVED' || actU === 'RECEIPT_SAVED' || actU === 'SAVE_RECEIPT') {
+          iconHtml = '<div class="oca-notif-icon" style="background:#ECFDF5; color:#059669; border:1px solid #A7F3D0;"><i class="fa-solid fa-file-invoice-dollar"></i></div>';
+          title = 'อนุมัติสลิป / ออกใบเสร็จ';
+        } else if (actU === 'SLIP_REJECTED' || actU === 'RECEIPT_VOIDED') {
+          iconHtml = '<div class="oca-notif-icon" style="background:#FEE2E2; color:#DC2626; border:1px solid #FCA5A5;"><i class="fa-solid fa-ban"></i></div>';
+          title = actU === 'SLIP_REJECTED' ? 'ปฏิเสธสลิป' : 'ยกเลิกใบเสร็จ';
+        } else if (actU === 'TEXTBOOK_CLAIMED' || actU === 'SHIPPING_STATUS_UPDATED') {
+          iconHtml = '<div class="oca-notif-icon" style="background:#E0F2FE; color:#0369A1; border:1px solid #BAE6FD;"><i class="fa-solid fa-box-open"></i></div>';
+          title = actU === 'TEXTBOOK_CLAIMED' ? 'รับตำราเรียน' : 'อัปเดตจัดส่งพัสดุ';
+        } else if (actU === 'STUDENT_REGISTER' || actU === 'DROP_STUDENT' || actU === 'DELETE_STUDENT') {
+          iconHtml = '<div class="oca-notif-icon" style="background:#ECFDF5; color:#047857; border:1px solid #A7F3D0;"><i class="fa-solid fa-user-graduate"></i></div>';
+          title = actU === 'STUDENT_REGISTER' ? 'นักศึกษาสมัครใหม่' : (actU === 'DROP_STUDENT' ? 'ดรอป/เลื่อนภาคเรียน' : 'ลบข้อมูลนักศึกษา');
+        } else if (actU === 'COURSE_SAVED' || actU === 'CONFIG_CHANGE' || actU === 'NOTICE_BOARD_SAVE') {
+          iconHtml = '<div class="oca-notif-icon" style="background:#F3E8FF; color:#7C3AED; border:1px solid #DDD6FE;"><i class="fa-solid fa-sliders"></i></div>';
+          title = actU === 'NOTICE_BOARD_SAVE' ? 'ประกาศประชาสัมพันธ์' : 'อัปเดตหลักสูตร / ตั้งค่า';
+        } else if (actU === 'LOGIN_FAILED' || actU === 'USER_SAVED' || actU === 'USER_DELETED') {
+          iconHtml = '<div class="oca-notif-icon" style="background:#FEE2E2; color:#B91C1C; border:1px solid #FCA5A5;"><i class="fa-solid fa-shield-halved"></i></div>';
+          title = 'ความปลอดภัย / ผู้ใช้งาน';
         }
         const dt = new Date(n.created_at || Date.now());
         const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')} น. (${dt.toLocaleDateString('th-TH')})`;
@@ -83593,10 +83651,14 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
     }
     window.markAllNotificationsAsRead = markAllNotificationsAsRead;
     function onNotificationItemClick(id) {
+      let clickedAct = '';
       try {
         const list = JSON.parse(localStorage.getItem('oca_notifications') || '[]');
         const target = list.find(n => n.id === id);
-        if (target) target.read = true;
+        if (target) {
+          target.read = true;
+          clickedAct = String(target.action || '').toUpperCase();
+        }
         localStorage.setItem('oca_notifications', JSON.stringify(list));
       } catch (_) {}
       const u = (typeof getSavedCurrentUser === 'function') ? getSavedCurrentUser() : null;
@@ -83604,6 +83666,28 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         window.OcaAppConfig.set('notif_read_ts_' + String(u.username).toLowerCase(), Date.now(), 'notifications').catch(() => {});
       }
       renderNotificationBell();
+      const p = document.getElementById('panelNotificationDropdown');
+      if (p) p.style.display = 'none';
+      if (clickedAct.includes('SLIP') || clickedAct.includes('RECEIPT') || clickedAct.includes('WATCHDOG')) {
+        if (typeof switchNav === 'function') switchNav(clickedAct.includes('SLIP') ? 'financial' : 'receipts');
+        return;
+      }
+      if (clickedAct.includes('TEXTBOOK') || clickedAct.includes('SHIPPING')) {
+        if (typeof switchNav === 'function') switchNav(clickedAct.includes('SHIPPING') ? 'shipping' : 'textbooks');
+        return;
+      }
+      if (clickedAct.includes('STUDENT') || clickedAct === 'DROP_STUDENT') {
+        if (typeof switchNav === 'function') switchNav('search');
+        return;
+      }
+      if (clickedAct.includes('LOGIN') || clickedAct.includes('USER_') || clickedAct === 'CONFIG_CHANGE') {
+        if (typeof switchNav === 'function') switchNav('settings');
+        return;
+      }
+      if (clickedAct === 'NOTICE_BOARD_SAVE') {
+        if (typeof switchNav === 'function') switchNav('notice');
+        return;
+      }
       openTeacherTrackerFromNotif();
     }
     window.onNotificationItemClick = onNotificationItemClick;
@@ -87039,6 +87123,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           const resPendingStudents = { data: pendingStudentsList };
           const urlMap = new Map();
           const varMap = new Map();
+          const topupMap = new Map();
           allSlipRows.forEach(u => {
             if (u.key && u.key.startsWith('pending_slip_url:')) {
               const sid = u.key.replace('pending_slip_url:', '');
@@ -87046,6 +87131,9 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
             } else if (u.key && u.key.startsWith('pending_slip_var:')) {
               const sid = u.key.replace('pending_slip_var:', '');
               if (sid && Number(u.amount) > 0) varMap.set(sid, Number(u.amount));
+            } else if (u.key && u.key.startsWith('pending_slip_topup:')) {
+              const sid = u.key.replace('pending_slip_topup:', '');
+              if (sid && u.name) topupMap.set(sid, { url: toPublicStorageUrl(u.name), amount: Number(u.amount || 0) });
             }
           });
           if (!error && allSlipRows.length > 0) {
@@ -87055,6 +87143,11 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
               const item = parsePendingSlipRows(sid, r, allSlipRows);
               item.slipUrl = item.slipUrl ? toPublicStorageUrl(item.slipUrl) : (urlMap.get(sid) || '');
               item.varianceShortfall = varMap.get(sid) || 0;
+              const tu = topupMap.get(sid);
+              if (tu) {
+                item.topupSlipUrl = tu.url;
+                item.topupAmount = tu.amount;
+              }
               return item;
             }).filter(Boolean);
           }
@@ -87216,6 +87309,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
                     <div style="font-size:11.5px; font-weight:700; color:var(--accent-amber);">⚠️ สถานะการตรวจสอบความถูกต้อง:</div>
                     <div style="display:flex; gap:5px; flex-wrap:wrap;">
                       ` + (item.varianceShortfall > 0 ? `<span style="background:#FEF3C7; border:1px solid #D97706; color:#78350F; font-size:10.5px; font-weight:800; padding:1px 7px; border-radius:4px;">⚠️ โอนขาด -฿` + Number(item.varianceShortfall).toLocaleString('th-TH', { minimumFractionDigits: 2 }) + ` รอโอนเพิ่ม</span>` : ``) + `
+                      ` + (item.topupSlipUrl ? `<span style="background:#DCFCE7; border:1px solid #16A34A; color:#14532D; font-size:10.5px; font-weight:800; padding:1px 7px; border-radius:4px;">✓ แนบสลิปโอนเพิ่มแล้ว (+฿` + Number(item.topupAmount || item.varianceShortfall || 0).toLocaleString('th-TH') + `)</span>` : ``) + `
                       <span style="background:rgba(16,185,129,0.15); border:1px solid #10B981; color:var(--accent-emerald); font-size:10px; font-weight:700; padding:1px 6px; border-radius:4px;">✓ EMVCo Bank QR Verified</span>
                       <span style="background:rgba(56,189,248,0.15); border:1px solid #38BDF8; color:#38BDF8; font-size:10px; font-weight:700; padding:1px 6px; border-radius:4px;">✓ ไม่พบสลิปซ้ำ (Unique Hash)</span>
                     </div>
@@ -87311,9 +87405,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       if (boxRej) boxRej.style.display = underMode === 'reject' ? 'block' : 'none';
       const overMode = document.querySelector('input[name="overVarianceMode"]:checked')?.value || 'refund';
       const boxRefund = document.getElementById('boxVerifyOverRefund');
-      const boxCredit = document.getElementById('boxVerifyOverCredit');
       if (boxRefund) boxRefund.style.display = overMode === 'refund' ? 'block' : 'none';
-      if (boxCredit) boxCredit.style.display = overMode === 'credit' ? 'block' : 'none';
     }
     window.onVerifySlipVarianceModeChange = onVerifySlipVarianceModeChange;
     function onVerifySlipActualAmountInput() {
@@ -87440,7 +87532,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       const safeSched = escapeHtml(info.schedule || '-');
       const safeRef = escapeHtml(info.slipRef || '-');
       const safeSlipUrl = escapeHtml(info.slipUrl || '');
-      const initialActual = Number(info.slipAmount || expectedFee || 0);
+      const safeTopupUrl = escapeHtml(info.topupSlipUrl || '');
+      const initialActual = info.topupSlipUrl ? Number(expectedFee || 0) : Number(info.slipAmount || expectedFee || 0);
       modal.innerHTML = `
         <div style="background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-soft); border-radius:16px; max-width:860px; width:100%; max-height:90vh; overflow-y:auto; padding:22px; box-shadow:0 24px 60px rgba(0,0,0,0.45);">
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-soft); padding-bottom:12px; margin-bottom:16px; gap:10px;">
@@ -87457,9 +87550,14 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
               <div style="text-align:center;">
                 ${safeSlipUrl
                   ? `<img src="${safeSlipUrl}" data-url="${safeSlipUrl}" alt="Slip Preview" onclick="zoomSlipModal(this.dataset.url)" style="max-height:290px; width:100%; object-fit:contain; border-radius:10px; border:1px solid var(--border-soft); background:#FFFFFF; cursor:pointer;" title="คลิกเพื่อขยายภาพสลิป" />
-                     <div style="font-size:11.5px; color:#0284C7; font-weight:700; margin-top:6px; cursor:pointer;" data-url="${safeSlipUrl}" onclick="zoomSlipModal(this.dataset.url)"><i class="fa-solid fa-magnifying-glass-plus"></i> คลิกเพื่อขยายภาพสลิป</div>`
+                     <div style="font-size:11.5px; color:#0284C7; font-weight:700; margin-top:6px; cursor:pointer;" data-url="${safeSlipUrl}" onclick="zoomSlipModal(this.dataset.url)"><i class="fa-solid fa-magnifying-glass-plus"></i> คลิกเพื่อขยายภาพสลิป${safeTopupUrl ? ' (ใบที่ 1)' : ''}</div>`
                   : `<div style="height:200px; border-radius:10px; border:1px dashed var(--border-soft); display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--text-muted); font-size:13px; gap:6px;"><i class="fa-solid fa-receipt" style="font-size:28px;"></i><span>ไม่มีรูปภาพสลิปแนบ</span></div>`}
               </div>
+              ${safeTopupUrl ? `
+              <div style="text-align:center; border-top:1px dashed #16A34A; padding-top:10px;">
+                <div style="font-size:11.5px; font-weight:800; color:#15803D; margin-bottom:6px;">✓ สลิปโอนส่วนต่างเพิ่ม (ใบที่ 2: +฿${Number(info.topupAmount || info.varianceShortfall || 0).toLocaleString('th-TH')})</div>
+                <img src="${safeTopupUrl}" data-url="${safeTopupUrl}" alt="Top-up Slip" onclick="zoomSlipModal(this.dataset.url)" style="max-height:220px; width:100%; object-fit:contain; border-radius:10px; border:1.5px solid #16A34A; background:#FFFFFF; cursor:pointer;" title="คลิกเพื่อขยายภาพสลิปโอนเพิ่ม" />
+              </div>` : ''}
               <div style="border-top:1px solid var(--border-soft); padding-top:10px; font-size:12.5px; line-height:1.65;">
                 <div><span style="color:var(--text-muted);">รหัส / ชื่อนักศึกษา:</span> <strong style="color:var(--text-main);">[${safeSid}] ${safeName}</strong></div>
                 <div><span style="color:var(--text-muted);">หลักสูตร:</span> ${renderCourseCodeBadgeHtml(formatPendingSlipItemLabel(info), info.courseCode || '')}</div>
@@ -87535,10 +87633,10 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
               </div>
 
               <div id="panelVerifySlipOver" style="display:none; background:var(--bg-subcard); border:1px solid #F59E0B; border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px;">
-                <div style="font-size:13px; font-weight:800; color:var(--text-main);">เลือกวิธีจัดการกรณียอดโอนเกิน:</div>
+                <div style="font-size:13px; font-weight:800; color:var(--text-main);">วิธีจัดการกรณียอดโอนเกิน:</div>
                 <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
                   <input type="radio" name="overVarianceMode" value="refund" checked onchange="onVerifySlipVarianceModeChange()" />
-                  <span>1. คืนเงินทอน / โอนคืนส่วนเกิน</span>
+                  <span>คืนเงินทอน / โอนคืนส่วนเกินให้ผู้เรียน</span>
                 </label>
                 <div id="boxVerifyOverRefund" style="padding:10px; border-radius:8px; background:var(--bg-card); border:1px solid var(--border-soft); display:flex; flex-direction:column; gap:8px;">
                   <select id="selVerifyOverRefundMethod" class="oca-input" style="width:100%; box-sizing:border-box;">
@@ -87548,17 +87646,6 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
                   <input type="text" id="inpVerifyOverRefundNote" class="oca-input" placeholder="หมายเหตุการคืนเงิน (ถ้ามี)" style="width:100%; box-sizing:border-box;" />
                   <button type="button" onclick="submitVerifySlipVariance('refund')" style="width:100%; background:#047857; color:#FFFFFF; border:none; border-radius:8px; padding:10px 14px; font-size:13.5px; font-weight:800; cursor:pointer;">
                     ยืนยันคืนส่วนเกิน & ออกใบเสร็จ
-                  </button>
-                </div>
-
-                <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
-                  <input type="radio" name="overVarianceMode" value="credit" onchange="onVerifySlipVarianceModeChange()" />
-                  <span>2. เก็บส่วนเกินเป็นเครดิตสะสม (<span id="lblVerifyOverCreditAmount" style="color:#047857;">+฿0.00</span>) เพื่อหักคอร์สถัดไป</span>
-                </label>
-                <div id="boxVerifyOverCredit" style="display:none; padding:10px; border-radius:8px; background:var(--bg-card); border:1px solid var(--border-soft);">
-                  <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">ระบบจะบันทึกยอดส่วนเกินเข้าเครดิตสะสมของนักศึกษา (${safeSid}) และออกใบเสร็จรับเงินตามยอดสุทธิ</div>
-                  <button type="button" onclick="submitVerifySlipVariance('credit')" style="width:100%; background:#B45309; color:#FFFFFF; border:none; border-radius:8px; padding:10px 14px; font-size:13.5px; font-weight:800; cursor:pointer;">
-                    บันทึกเครดิตสะสม & ออกใบเสร็จ
                   </button>
                 </div>
               </div>
@@ -87601,6 +87688,9 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
             if (varErr) throw varErr;
             if (typeof broadcastOcaDataSync === 'function') {
               broadcastOcaDataSync('fee_settings', 'UPSERT', { key: 'pending_slip_var:' + studentId });
+            }
+            if (window.OcaStudentNotify && typeof window.OcaStudentNotify.notifySlipShortfall === 'function') {
+              window.OcaStudentNotify.notifySlipShortfall(studentId, shortfall, actualTransfer);
             }
           }
           closeVerifySlipVarianceModal();
@@ -87932,7 +88022,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           } catch (slipUpsertErr) {
             console.warn('[approvePendingSlip] receipt_slip upsert error:', slipUpsertErr);
           }
-          if (sv.creditExcessToSave > 0 && !rcRes.duplicatePrevented) {
+          if (false && sv.creditExcessToSave > 0 && !rcRes.duplicatePrevented) {
             try {
               const creditKey = 'student_credit_' + studentId;
               const { data: existingCreditRow, error: readCreditErr } = await _supabase
@@ -88390,7 +88480,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v498';
+      const swPath = basePath + 'sw.js?v=v499';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88550,7 +88640,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v498):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v499):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
