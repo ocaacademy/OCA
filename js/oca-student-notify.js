@@ -95,17 +95,25 @@
   async function notifyNoticePublished(sb, title, body, imageUrl) {
     try {
       if (!sb) return false;
+      const safeImg = (imageUrl && /^https?:\/\//i.test(String(imageUrl).trim())) ? String(imageUrl).trim() : '';
+      const safeTitle = String(title || 'ประกาศใหม่จากสถาบัน OCA').slice(0, 100);
+      const safeBody = String(body || 'กรุณาเปิดแอปนักศึกษาเพื่อดูรายละเอียด').slice(0, 180);
+      broadcastToStudentChannel(sb, 'ALL', 'student_broadcast_notice', {
+        title: safeTitle,
+        body: safeBody,
+        image: safeImg,
+        ts: Date.now()
+      });
       const { data: pushFlag, error: flagErr } = await sb
         .from('fee_settings')
         .select('amount')
         .eq('key', 'student_push_enabled')
         .maybeSingle();
       if (!flagErr && pushFlag && Number(pushFlag.amount) === 1 && sb.functions && typeof sb.functions.invoke === 'function') {
-        const safeImg = (imageUrl && /^https?:\/\//i.test(String(imageUrl).trim())) ? String(imageUrl).trim() : '';
         const pushPayload = {
           studentId: 'ALL',
-          title: String(title || 'ประกาศใหม่จากสถาบัน OCA').slice(0, 100),
-          body: String(body || 'กรุณาเปิดแอปนักศึกษาเพื่อดูรายละเอียด').slice(0, 180),
+          title: safeTitle,
+          body: safeBody,
           url: './index.html?tab=home'
         };
         if (safeImg) pushPayload.image = safeImg;
