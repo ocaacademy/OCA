@@ -1,4 +1,4 @@
-const CACHE_NAME = '527';
+const CACHE_NAME = '528';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -217,9 +217,9 @@ const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charse
   );
 });
 
-// Background Web Push Notification (Android & iOS 16.4+ Home Screen PWA)
+// Background Web Push Notification (Staff PWA + Student Fallback)
 self.addEventListener('push', (event) => {
-  let payload = { title: 'OCA Student', body: 'มีการอัปเดตใบเสร็จรับเงินของคุณ', url: './student/?tab=finance' };
+  let payload = { title: 'OCA Staff', body: 'มีอัปเดตใหม่จากระบบ OCA', url: './index.html#dashboard', portal: 'staff', tag: 'oca-staff' };
   try {
     if (event.data) {
       const parsed = event.data.json();
@@ -228,24 +228,36 @@ self.addEventListener('push', (event) => {
   } catch (_) {
     try { if (event.data) payload.body = event.data.text(); } catch (__) {}
   }
+  const targetUrl = String(payload.url || './index.html#dashboard');
+  const isStaff = payload.portal === 'staff' || !targetUrl.includes('/student');
+  const notifOpts = {
+    body: payload.body,
+    icon: isStaff ? './icon-192.png' : './student-icon-192.png',
+    badge: isStaff ? './favicon.png' : './student-favicon.png',
+    tag: String(payload.tag || (isStaff ? 'oca-staff' : 'oca-student')),
+    vibrate: [150, 80, 150],
+    data: { url: targetUrl, portal: isStaff ? 'staff' : 'student' }
+  };
+  if (payload.image && /^https?:\/\//i.test(String(payload.image))) {
+    notifOpts.image = String(payload.image).trim();
+  }
   event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      icon: './student-icon-192.png',
-      badge: './student-favicon.png',
-      data: { url: payload.url || './student/?tab=finance' }
-    })
+    self.registration.showNotification(payload.title, notifOpts)
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification && event.notification.data && event.notification.data.url) || './student/?tab=finance';
+  const data = (event.notification && event.notification.data) || {};
+  const targetUrl = String(data.url || (data.portal === 'staff' ? './index.html#dashboard' : './student/?tab=finance'));
+  const isStaff = data.portal === 'staff' || !targetUrl.includes('/student');
   event.waitUntil(
     self.clients.matchAll({ includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if (client.url && client.url.includes('/student') && 'focus' in client) {
-          if (typeof client.navigate === 'function' && !client.url.endsWith(targetUrl.replace(/^\./, ''))) {
+        const u = String(client.url || '');
+        const match = isStaff ? !u.includes('/student') : u.includes('/student');
+        if (match && 'focus' in client) {
+          if (typeof client.navigate === 'function' && !u.endsWith(targetUrl.replace(/^\./, ''))) {
             return client.navigate(targetUrl).then((c) => (c && 'focus' in c ? c.focus() : client.focus())).catch(() => client.focus());
           }
           return client.focus();
