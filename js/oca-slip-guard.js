@@ -597,7 +597,7 @@
     try {
       if (typeof global.requireSecurityPinVerification !== 'function') {
         if (typeof global.showToast === 'function') {
-          global.showToast('ไม่สามารถตรวจสอบ PIN ได้', 'ไม่พบโมดูลยืนยันรหัส PIN ความปลอดภัย', '❌', 4000);
+          global.showToast('ไม่สามารถตรวจสอบ PIN ได้', 'ไม่พบโมดูลยืนยันรหัส PIN ความปลอดภัย', 'error', 4000);
         }
         return false;
       }
@@ -624,7 +624,7 @@
       const liveMode = String(livePending?.mode || '').toUpperCase();
       if (liveMode === 'APPROVING' || liveMode === 'APPROVED') {
         if (typeof global.showToast === 'function') {
-          global.showToast('ไม่สามารถลบได้', 'รายการนี้ถูกอนุมัติหรือกำลังอนุมัติโดยเจ้าหน้าที่ท่านอื่นแล้ว', '⚠️', 3500);
+          global.showToast('ไม่สามารถลบได้', 'รายการนี้ถูกอนุมัติหรือกำลังอนุมัติโดยเจ้าหน้าที่ท่านอื่นแล้ว', 'warning', 3500);
         }
         if (typeof global.loadPendingSlipsQueue === 'function') await global.loadPendingSlipsQueue();
         return false;
@@ -669,10 +669,10 @@
         global.invalidateOcaReportCaches('students');
       }
       if (typeof global.showToast === 'function') {
-        global.showToast('ลบสลิปเรียบร้อยแล้ว', `ลบสลิปรอตรวจสอบรหัส ${sid} ออกจากคิวแล้ว`, '🗑️', 3500);
+        global.showToast('ลบสลิปเรียบร้อยแล้ว', `ลบสลิปรอตรวจสอบรหัส ${sid} ออกจากคิวแล้ว`, 'trash', 3500);
       }
       if (typeof global.showActivitySuccessPopup === 'function') {
-        global.showActivitySuccessPopup('ลบสลิปรอตรวจสอบแล้ว', `ลบสลิปรอตรวจสอบของนักศึกษารหัส ${sid} ออกจากคิวเรียบร้อยแล้ว`, '🗑️');
+        global.showActivitySuccessPopup('ลบสลิปรอตรวจสอบแล้ว', `ลบสลิปรอตรวจสอบของนักศึกษารหัส ${sid} ออกจากคิวเรียบร้อยแล้ว`, 'trash');
       }
       if (typeof global.loadPendingSlipsQueue === 'function') global.loadPendingSlipsQueue();
       if (typeof global.renderFinancialEmbeddedSlipsQueue === 'function') global.renderFinancialEmbeddedSlipsQueue();
@@ -680,7 +680,7 @@
     } catch (err) {
       console.error('[OcaSlipGuard.deletePendingSlipWithPin] error:', err);
       if (typeof global.showToast === 'function') {
-        global.showToast('ลบสลิปไม่สำเร็จ', err.message || 'เกิดข้อผิดพลาด', '❌', 4000);
+        global.showToast('ลบสลิปไม่สำเร็จ', err.message || 'เกิดข้อผิดพลาด', 'error', 4000);
       }
       return false;
     } finally {
