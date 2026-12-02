@@ -1380,6 +1380,20 @@
     } catch (_) {}
   }
 
+  async function notifyStaffBackgroundPush(category, title, body) {
+    try {
+      if (!_sb || !_sb.functions || typeof _sb.functions.invoke !== 'function') return;
+      const { error } = await _sb.functions.invoke('send-staff-push', {
+        body: {
+          category: String(category || 'slip'),
+          title: String(title || 'แจ้งเตือน OCA Staff').slice(0, 100),
+          body: String(body || '').slice(0, 180)
+        }
+      });
+      if (error) console.warn('[StaffPush] invoke warning:', error.message || error);
+    } catch (_) {}
+  }
+
   function normalizeDobIso(raw) {
     const clean = String(raw || '').trim();
     if (!clean) return '';
@@ -2352,6 +2366,7 @@
       _needsDobSetup = false;
       sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: false }));
       logStudentAudit('STUDENT_REGISTER', `New student registered: ${newSid} (${fullName})`, 'SUCCESS', newSid, fullName);
+      notifyStaffBackgroundPush('student', 'นักศึกษาใหม่ลงทะเบียน', `${fullName} (${newSid})`);
       const sidLbl = document.getElementById('lblRegSuccessSid');
       if (sidLbl) sidLbl.textContent = newSid;
       document.getElementById('modalRegSuccessSid')?.classList.remove('st-hidden');
@@ -4081,6 +4096,7 @@
       }
       const { error: pErr } = await _sb.from('fee_settings').upsert(slipUpsertRows, { onConflict: 'key' });
       if (pErr) throw pErr;
+      notifyStaffBackgroundPush('slip', 'มีสลิปใหม่รอตรวจสอบ', `${sid} • ${summaryName} (฿${Number(total || 0).toLocaleString('en-US')})`);
       if (String(_student.status || '').trim().toUpperCase() === 'SLIP_REJECTED') {
         const { error: rstErr } = await _sb.from('students').update({ status: 'PENDING_PAYMENT_VERIFICATION' }).eq('student_id', sid);
         if (rstErr) {
@@ -4218,6 +4234,7 @@
         status: 'SUCCESS'
       }]);
       if (audErr) console.warn('[submitTopupSlip] audit log warning:', audErr.message);
+      notifyStaffBackgroundPush('slip', 'มีสลิปโอนส่วนต่างรอตรวจ', `${sid} • +฿${sfAmt.toLocaleString('en-US')}`);
       closeTopupSlipModal();
       showToast(_currentLang === 'en' ? 'Top-up slip submitted successfully' : (_currentLang === 'zh' ? '补款水单已提交' : 'ส่งสลิปโอนส่วนต่างเรียบร้อยแล้ว รอเจ้าหน้าที่ตรวจสอบ'));
       await loadStudentAppData(true);
