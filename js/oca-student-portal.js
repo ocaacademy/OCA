@@ -4243,7 +4243,27 @@
 
   async function enableNotifications() {
     if (isIosNonStandalone()) { openNotifModal(); return; }
-    if (!('Notification' in global)) { showToast(t('notifUnsupported')); return; }
+    if (!('Notification' in global)) {
+      const isAndroid = /Android/i.test(navigator.userAgent || '');
+      const titleTxt = _currentLang === 'en'
+        ? 'Notifications Not Supported in This Browser'
+        : (_currentLang === 'zh' ? '当前浏览器不支持推送通知' : 'ไม่สามารถเปิดแจ้งเตือนในเบราว์เซอร์นี้');
+      const msgTxt = _currentLang === 'en'
+        ? 'In-app browsers (LINE, Facebook, Messenger) block push notifications. Please open OCA Student in Google Chrome (Android) or Safari -> Add to Home Screen (iOS).'
+        : (_currentLang === 'zh'
+          ? '内置浏览器（如 LINE、微信、Facebook）会拦截推送通知。请改用 Google Chrome（Android）或 Safari 添加到主屏幕（iOS）打开。'
+          : 'เบราว์เซอร์ในแอป (เช่น LINE, Facebook, Messenger) ไม่รองรับการแจ้งเตือน Push กรุณาเปิดหน้านี้ผ่านแอป Google Chrome (Android) หรือ Safari แล้วเพิ่มไปยังหน้าจอโฮม (iOS)');
+      const ok = await showStudentDialog({
+        mode: isAndroid ? 'confirm' : 'alert',
+        tone: 'warn',
+        title: titleTxt,
+        message: msgTxt,
+        confirmText: isAndroid ? (_currentLang === 'en' ? 'Open in Chrome' : (_currentLang === 'zh' ? '在 Chrome 中打开' : 'เปิดใน Google Chrome')) : t('dlgAck'),
+        cancelText: _currentLang === 'en' ? 'Close' : (_currentLang === 'zh' ? '关闭' : 'ปิด')
+      });
+      if (ok && isAndroid) openAndroidChromeIntent();
+      return;
+    }
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') { showToast(t('notifDenied')); return; }
     let pushPersisted = false;
@@ -4324,7 +4344,7 @@
         </div>`;
     });
 
-    const receiptHtml = _notifs.map((n) => {
+    const receiptHtml = _notifs.map((n, idx) => {
       const dt = n.updated_at ? new Date(n.updated_at).toLocaleString('th-TH') : '';
       const modeUpper = String(n.mode || '').toUpperCase();
       let iconHtml = '<i class="fa-solid fa-receipt st-accent-text"></i>';
@@ -4332,14 +4352,55 @@
       else if (modeUpper === 'SLIP_REJECTED') iconHtml = '<i class="fa-solid fa-circle-xmark" style="color:#DC2626;"></i>';
       else if (modeUpper === 'SHORTFALL') iconHtml = '<i class="fa-solid fa-triangle-exclamation" style="color:#D97706;"></i>';
       return `
-        <div class="st-notif-receipt">
-          <div style="font-size:13.5px;font-weight:700;">${iconHtml} ${esc(n.name || '-')}</div>
-          <div class="st-muted-text" style="font-size:12px;margin-top:2px;">฿${Number(n.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} • ${esc(n.mode || '')} • ${esc(dt)}</div>
+        <div class="st-notif-receipt" onclick="OcaStudentPortal.onNotifItemClick(${idx})" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:13.5px;font-weight:700;">${iconHtml} ${esc(n.name || '-')}</div>
+            <div class="st-muted-text" style="font-size:12px;margin-top:2px;">฿${Number(n.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} • ${esc(n.mode || '')} • ${esc(dt)}</div>
+          </div>
+          <i class="fa-solid fa-chevron-right st-muted-text" style="font-size:11px;flex-shrink:0;"></i>
         </div>`;
     });
 
     const combined = noticeHtml.concat(receiptHtml);
     list.innerHTML = combined.length ? combined.join('') : `<div class="st-muted-text" style="font-size:13px;">${esc(t('noNotifsMsg'))}</div>`;
+  }
+
+  function onNotifItemClick(idx) {
+    const n = _notifs[Number(idx)];
+    if (!n) return;
+    const modeStr = String(n.mode || '');
+    const modeUpper = modeStr.toUpperCase();
+    const nameStr = String(n.name || '');
+    let rcNo = String(n.receipt_no || '').trim();
+    if (!rcNo) {
+      const mMode = modeStr.match(/RECEIPT:([A-Za-z0-9-]+)/i);
+      if (mMode) rcNo = mMode[1];
+    }
+    if (!rcNo) {
+      const mName = nameStr.match(/#([A-Za-z0-9-]+)/);
+      if (mName) rcNo = mName[1];
+    }
+    closeNotifModal();
+    if (rcNo && _receipts.some(r => String(r.receipt_no) === String(rcNo))) {
+      switchTab('finance');
+      openReceiptDetail(rcNo);
+      return;
+    }
+    if (modeUpper === 'SHORTFALL' && _pendingShortfall) {
+      switchTab('finance');
+      openTopupSlipModal();
+      return;
+    }
+    switchTab(modeUpper === 'DROP_STUDENT' ? 'home' : 'finance');
+    const dt = n.updated_at ? new Date(n.updated_at).toLocaleString('th-TH') : '-';
+    const amtStr = `฿${Number(n.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+    showStudentDialog({
+      mode: 'alert',
+      tone: modeUpper === 'SLIP_REJECTED' ? 'error' : (modeUpper === 'SHORTFALL' || modeUpper === 'SLIP_PENDING_REVIEW' ? 'warn' : 'info'),
+      title: nameStr || t('notifModalTitle'),
+      message: `${_currentLang === 'en' ? 'Amount' : (_currentLang === 'zh' ? '金额' : 'ยอดเงิน')}: ${amtStr}\n${_currentLang === 'en' ? 'Status' : (_currentLang === 'zh' ? '状态' : 'สถานะ')}: ${modeStr || '-'}\n${_currentLang === 'en' ? 'Time' : (_currentLang === 'zh' ? '时间' : 'เวลา')}: ${dt}`,
+      confirmText: t('dlgAck')
+    });
   }
 
   function openNotifModal() {
@@ -5629,6 +5690,7 @@
 
   global.OcaStudentPortal = {
     setLang,
+    onNotifItemClick,
     toggleTheme,
     downloadCardPng,
     downloadReceiptPng,
