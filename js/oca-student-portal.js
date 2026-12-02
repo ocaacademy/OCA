@@ -269,6 +269,7 @@
       pushStatusConnected: 'เชื่อมต่อแจ้งเตือนมือถือแล้ว (อุปกรณ์นี้)',
       pushStatusDisconnected: 'ยังไม่เชื่อมต่อแจ้งเตือนนอกแอป — กดปุ่มด้านล่างเพื่อเปิด',
       pushStatusUnsupported: 'เบราว์เซอร์นี้ไม่รองรับ Push นอกแอป (กรุณาเปิดใน Chrome / Safari)',
+      installPwaBtn: 'ติดตั้งแอป (PWA)',
       currentCourseBadge: 'กำลังเรียนในภาคเรียนนี้',
       lecturerLbl: 'อาจารย์ผู้สอน',
       termPeriodLbl: 'ช่วงเวลาภาคเรียน',
@@ -580,6 +581,7 @@
       pushStatusConnected: 'Mobile Push Connected (This Device)',
       pushStatusDisconnected: 'Push Not Connected Yet — Tap below to enable',
       pushStatusUnsupported: 'In-app browser blocks Push (Open in Chrome / Safari)',
+      installPwaBtn: 'Install App (PWA)',
       currentCourseBadge: 'Current Active Course',
       lecturerLbl: 'Lecturer',
       termPeriodLbl: 'Term Period',
@@ -891,6 +893,7 @@
       pushStatusConnected: '已连接手机推送通知（当前设备）',
       pushStatusDisconnected: '尚未开启手机通知 — 点击下方按钮开启',
       pushStatusUnsupported: '当前内置浏览器不支持推送（请用 Chrome / Safari 打开）',
+      installPwaBtn: '安装应用 (PWA)',
       currentCourseBadge: '本学期在读课程',
       lecturerLbl: '授课教师',
       termPeriodLbl: '学期时间',
@@ -5508,8 +5511,10 @@
       try {
         const apps = await navigator.getInstalledRelatedApps();
         markPwaInstalled(Array.isArray(apps) && apps.length > 0);
+        return;
       } catch (_) {}
     }
+    markPwaInstalled(false);
   }
 
   function isRealAndroidDevice() {
