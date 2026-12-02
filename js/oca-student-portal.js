@@ -179,6 +179,7 @@
       togglePassTitle: 'แสดง/ซ่อนรหัสผ่าน',
       legacyHint: 'นักศึกษาเก่าที่ยังไม่มีวันเกิดในระบบ: กรอก 123456 เพื่อเข้าสู่ระบบแล้วตั้งวันเกิดจริง',
       btnLogin: 'เข้าสู่ระบบนักศึกษา',
+      rememberLoginLbl: 'จดจำรหัสนักศึกษาและรหัสผ่าน',
       newOrDivider: 'สำหรับผู้ที่ยังไม่มีรหัสนักศึกษา',
       btnNewReg: 'ลงทะเบียนใหม่ (นักศึกษาใหม่)',
       pwaInstallGuideTitle: 'วิธีติดตั้งแอปลงมือถือ (Android / iOS)',
@@ -493,6 +494,7 @@
       togglePassTitle: 'Show/Hide Password',
       legacyHint: 'Legacy students without DOB on file: enter 123456 to sign in and set your birth date.',
       btnLogin: 'Sign In',
+      rememberLoginLbl: 'Remember Student ID & Password',
       newOrDivider: 'New to OCA?',
       btnNewReg: 'Register as New Student',
       pwaInstallGuideTitle: 'How to Install App (Android / iOS)',
@@ -807,6 +809,7 @@
       togglePassTitle: '显示/隐藏密码',
       legacyHint: '尚未登记出生日期的老学员：请输入 123456 登录后完善出生日期。',
       btnLogin: '登录学员系统',
+      rememberLoginLbl: '记住学号和密码',
       newOrDivider: '尚未拥有OCA学号？',
       btnNewReg: '新学员注册',
       pwaInstallGuideTitle: '手机安装应用指南 (Android / iOS)',
@@ -1909,6 +1912,7 @@
 
   function enterLoginFromWelcome() {
     try { sessionStorage.setItem(PREAUTH_VIEW_KEY, 'auth'); } catch (_) {}
+    hydrateRememberedLoginFields();
     showOnlyView('viewStudentAuth');
   }
   function backToWelcome() {
@@ -1924,6 +1928,7 @@
   }
   function backToLogin() {
     try { sessionStorage.setItem(PREAUTH_VIEW_KEY, 'auth'); } catch (_) {}
+    hydrateRememberedLoginFields();
     showOnlyView('viewStudentAuth');
   }
 
@@ -1958,6 +1963,105 @@
       }
     } catch (_) {}
     return { yearBE, term };
+  }
+
+  const REM_KEY = 'oca_st_rem_v';
+  const REM_KKEY = 'oca_st_rem_k';
+
+  function b64FromBytes(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function bytesFromB64(str) {
+    const bin = atob(str);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function clearRememberedStudentCreds() {
+    try {
+      localStorage.removeItem(REM_KEY);
+      localStorage.removeItem(REM_KKEY);
+    } catch (_) {}
+  }
+
+  async function saveRememberedStudentCreds(sid, secret) {
+    const cleanSid = String(sid || '').trim();
+    const cleanSec = String(secret || '').trim();
+    if (!cleanSid || !cleanSec) return;
+    try {
+      if (global.PasswordCredential && navigator.credentials && typeof navigator.credentials.store === 'function') {
+        navigator.credentials.store(new global.PasswordCredential({ id: cleanSid, password: cleanSec })).catch(() => {});
+      }
+    } catch (_) {}
+    try {
+      const payload = JSON.stringify({ sid: cleanSid, secret: cleanSec });
+      if (global.crypto && global.crypto.subtle && typeof TextEncoder === 'function') {
+        let rawKey;
+        const storedKey = localStorage.getItem(REM_KKEY);
+        if (storedKey) {
+          rawKey = bytesFromB64(storedKey);
+        } else {
+          rawKey = global.crypto.getRandomValues(new Uint8Array(32));
+          localStorage.setItem(REM_KKEY, b64FromBytes(rawKey));
+        }
+        const key = await global.crypto.subtle.importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['encrypt']);
+        const iv = global.crypto.getRandomValues(new Uint8Array(12));
+        const enc = new TextEncoder().encode(payload);
+        const cipher = new Uint8Array(await global.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc));
+        localStorage.setItem(REM_KEY, JSON.stringify({ v: 2, iv: b64FromBytes(iv), ct: b64FromBytes(cipher) }));
+        return;
+      }
+      const bytes = new TextEncoder().encode(payload);
+      const mask = 0x5A;
+      const masked = bytes.map(b => b ^ mask);
+      localStorage.setItem(REM_KEY, JSON.stringify({ v: 1, ct: b64FromBytes(masked) }));
+    } catch (_) {}
+  }
+
+  async function loadRememberedStudentCreds() {
+    try {
+      const raw = localStorage.getItem(REM_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.ct) return null;
+      if (parsed.v === 2 && parsed.iv && global.crypto && global.crypto.subtle) {
+        const storedKey = localStorage.getItem(REM_KKEY);
+        if (!storedKey) return null;
+        const key = await global.crypto.subtle.importKey('raw', bytesFromB64(storedKey), { name: 'AES-GCM' }, false, ['decrypt']);
+        const plain = await global.crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytesFromB64(parsed.iv) }, key, bytesFromB64(parsed.ct));
+        const obj = JSON.parse(new TextDecoder().decode(plain));
+        return (obj && obj.sid && obj.secret) ? obj : null;
+      }
+      if (parsed.v === 1) {
+        const masked = bytesFromB64(parsed.ct);
+        const unmasked = masked.map(b => b ^ 0x5A);
+        const obj = JSON.parse(new TextDecoder().decode(unmasked));
+        return (obj && obj.sid && obj.secret) ? obj : null;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  async function hydrateRememberedLoginFields() {
+    const creds = await loadRememberedStudentCreds();
+    const sidInp = document.getElementById('inpLoginSid');
+    const secInp = document.getElementById('inpLoginSecret');
+    const chk = document.getElementById('chkRememberStudentLogin');
+    if (!creds) {
+      if (chk) chk.checked = false;
+      return;
+    }
+    if (sidInp && !sidInp.value) sidInp.value = String(creds.sid || '');
+    if (secInp && !secInp.value) secInp.value = String(creds.secret || '');
+    if (chk) chk.checked = true;
+  }
+
+  function onRememberLoginToggle(checked) {
+    if (!checked) clearRememberedStudentCreds();
   }
 
   async function handleLogin(ev) {
@@ -2055,6 +2159,11 @@
       _student = studentRow;
       _needsDobSetup = needsSetup;
       sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: _needsDobSetup }));
+      if (document.getElementById('chkRememberStudentLogin')?.checked) {
+        await saveRememberedStudentCreds(sid, secret);
+      } else {
+        clearRememberedStudentCreds();
+      }
       logStudentAudit('STUDENT_LOGIN_SUCCESS', `Student ${sid} signed in via Student WebApp`, 'SUCCESS', sid, formatStudentDisplayName(studentRow));
       await enterApp('home');
     } catch (err) {
@@ -2332,8 +2441,8 @@
     if (mobStatus) mobStatus.textContent = _student.status || 'ACTIVE';
     document.getElementById('bannerLegacyDob')?.classList.toggle('st-hidden', !_needsDobSetup);
 
-    document.getElementById('lblHomeCourse').textContent = _student.current_course || '-';
-    document.getElementById('lblHomeSched').textContent = _student.current_schedule || '-';
+    document.getElementById('lblHomeCourse').textContent = translateStudentCourseName(_student.current_course || '-', _currentLang) || '-';
+    document.getElementById('lblHomeSched').textContent = translateStudentScheduleLabel(_student.current_schedule || '-', _currentLang) || '-';
     const tuitionCount = _receipts.filter(r => !r.receipt_type || String(r.receipt_type).trim().toLowerCase() === 'tuition').length;
     const countSuffix = (typeof _receiptsTotalCount === 'number' && _receiptsTotalCount > _receipts.length) ? '+' : '';
     const _legacyCourseDisp = _receiptsLoaded ? String(_receipts.length || 0) : '...';
@@ -3517,6 +3626,7 @@
       [/ดนตรีจีนเออร์หู/g, isZh ? '二胡' : 'Erhu'],
       [/ดนตรีจีนหยางฉิน/g, isZh ? '扬琴' : 'Yangqin'],
       [/ดนตรีจีนขลุ่ยจีน/g, isZh ? '中国笛子' : 'Chinese Flute'],
+      [/ภาษาจีน/g, isZh ? '汉语' : 'Chinese '],
       [/ตำราเรียน|หนังสือเรียน|ตำรา/g, isZh ? '教材 ' : 'Textbook '],
       [/แบบฝึกหัด/g, isZh ? '练习册 ' : 'Workbook '],
       [/ระดับสูงพิเศษ/g, isZh ? '高级特训' : 'Special Advanced'],
@@ -3539,6 +3649,33 @@
     } else {
       s = s.replace(/(Beginner|Intermediate|Advanced)(\d+)/g, '$1 Book $2');
     }
+    return s.replace(/\s+/g, ' ').trim();
+  }
+
+  function translateStudentScheduleLabel(rawSched, lang) {
+    const src = String(rawSched || '').trim();
+    const l = String(lang || _currentLang || 'th').toLowerCase();
+    if (!src || src === '-' || l === 'th') return src;
+    const isZh = (l === 'zh');
+    let s = src;
+    const rules = [
+      [/กลุ่ม\s*([A-Za-z0-9]+)/g, isZh ? '$1组' : 'Group $1'],
+      [/เสาร์\s*-\s*อาทิตย์/g, isZh ? '周六日' : 'Sat-Sun'],
+      [/อังคาร\s*-\s*พฤหัส(?:บดี)?/g, isZh ? '周二、周四' : 'Tue-Thu'],
+      [/พุธ\s*-\s*ศุกร์/g, isZh ? '周三、周五' : 'Wed-Fri'],
+      [/จันทร์\s*-\s*ศุกร์/g, isZh ? '周一至周五' : 'Mon-Fri'],
+      [/วันจันทร์|จันทร์/g, isZh ? '周一' : 'Mon'],
+      [/วันอังคาร|อังคาร/g, isZh ? '周二' : 'Tue'],
+      [/วันพุธ|พุธ/g, isZh ? '周三' : 'Wed'],
+      [/วันพฤหัสบดี|พฤหัส(?:บดี)?/g, isZh ? '周四' : 'Thu'],
+      [/วันศุกร์|ศุกร์/g, isZh ? '周五' : 'Fri'],
+      [/วันเสาร์|เสาร์/g, isZh ? '周六' : 'Sat'],
+      [/วันอาทิตย์|อาทิตย์/g, isZh ? '周日' : 'Sun'],
+      [/รอบเช้า|เช้า/g, isZh ? '上午班' : 'Morning'],
+      [/รอบบ่าย|บ่าย/g, isZh ? '下午班' : 'Afternoon'],
+      [/รอบค่ำ|ค่ำ/g, isZh ? '晚班' : 'Evening']
+    ];
+    for (const [re, rep] of rules) s = s.replace(re, rep);
     return s.replace(/\s+/g, ' ').trim();
   }
 
@@ -4165,8 +4302,8 @@
             <span style="background:#022C22;color:#FDE68A;font-size:11.5px;font-weight:800;padding:3px 10px;border-radius:999px;"><i class="fa-solid fa-star"></i> ${esc(t('currentCourseBadge'))}</span>
             ${latestRc.receipt_no ? `<span style="background:#DCFCE7;color:#166534;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;">#${esc(latestRc.receipt_no)}</span>` : ''}
           </div>
-          <div data-i18n-locked="true" style="font-size:16.5px;font-weight:800;">${esc(displayCourse)}</div>
-          <div data-i18n-locked="true" class="st-accent-text" style="font-size:13.5px;font-weight:700;"><i class="fa-regular fa-clock"></i> ${esc(displaySched)} • ${esc(displayMode)}${roomName ? ` • ${esc(_currentLang === 'en' ? 'Room' : (_currentLang === 'zh' ? '教室' : 'ห้อง'))} ${esc(roomName)}` : ''}</div>
+          <div data-i18n-locked="true" style="font-size:16.5px;font-weight:800;">${esc(translateStudentCourseName(displayCourse, _currentLang))}</div>
+          <div data-i18n-locked="true" class="st-accent-text" style="font-size:13.5px;font-weight:700;"><i class="fa-regular fa-clock"></i> ${esc(translateStudentScheduleLabel(displaySched, _currentLang))} • ${esc(displayMode)}${roomName ? ` • ${esc(_currentLang === 'en' ? 'Room' : (_currentLang === 'zh' ? '教室' : 'ห้อง'))} ${esc(roomName)}` : ''}</div>
           ${lecturerName ? `<div class="st-muted-text" style="font-size:13px;"><i class="fa-solid fa-chalkboard-user"></i> <strong>${esc(t('lecturerLbl'))}:</strong> ${esc(lecturerName)}</div>` : ''}
           ${cardDates ? `<div class="st-muted-text" style="font-size:12.5px;"><i class="fa-solid fa-calendar-check"></i> <strong>${esc(t('termPeriodLbl'))}:</strong> ${esc(cardDates)}</div>` : ''}
         </div>
@@ -4436,6 +4573,9 @@
         }
         _needsDobSetup = false;
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: false }));
+        if (localStorage.getItem(REM_KEY) && dobRaw && /^\d{8}$/.test(dobRaw)) {
+          saveRememberedStudentCreds(sid, dobRaw);
+        }
         renderHeaderAndProfile();
         if (newlyLocked.length > 0) {
           logStudentAudit('STUDENT_PROFILE_LOCKED_FIELDS', `Student ${sid} locked critical fields: ${newlyLocked.join(', ').slice(0, 180)}`, 'SUCCESS');
@@ -5647,6 +5787,7 @@
       try { if (_studentAuthSyncChannel) _studentAuthSyncChannel.postMessage({ type: 'LOGOUT', ts: Date.now() }); } catch (_) {}
     }
     try { sessionStorage.setItem(PREAUTH_VIEW_KEY, 'auth'); } catch (_) {}
+    hydrateRememberedLoginFields();
     showOnlyView('viewStudentAuth');
   }
 
@@ -6258,6 +6399,7 @@
         if (preView === 'register') openRegisterView();
         else if (preView === 'auth') showOnlyView('viewStudentAuth');
         else document.documentElement.classList.remove('oca-skip-welcome');
+        hydrateRememberedLoginFields();
       }
       global.__ocaStudentBooted = true;
     } catch (bootErr) {
@@ -6308,6 +6450,7 @@
     hoverReceipt,
     scheduleHideHoverPopover,
     handleLogin,
+    onRememberLoginToggle,
     handleRegister,
     switchTab,
     selectCategory,
