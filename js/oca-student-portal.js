@@ -3177,6 +3177,50 @@
     return _courses.some(c => String(c.code || '').toUpperCase() === nextCode) ? nextCode : '';
   }
 
+  function translateStudentCourseName(rawName, lang) {
+    const src = String(rawName || '').trim();
+    const l = String(lang || _currentLang || 'th').toLowerCase();
+    if (!src || l === 'th') return src;
+    let s = src.replace(/（/g, '(').replace(/）/g, ')');
+    const isZh = (l === 'zh');
+    const rules = [
+      [/หลักสูตร\s*(?:ฟัง\s*พูด|พูด\s*ฟัง)\s*อ่าน\s*(?:เขียน|เขีนน|เขีนร)/g, isZh ? '听说读写 ' : 'Listening, Speaking, Reading & Writing '],
+      [/หลักสูตรสนทนา\s*(?:ฟังและพูด|พูดและฟัง)?/g, isZh ? '汉语会话 ' : 'Chinese Conversation '],
+      [/หลักสูตรการค้าระหว่างประเทศ/g, isZh ? '国际贸易汉语 ' : 'International Trade Chinese '],
+      [/หลักสูตรเด็กเล็ก\s*3-5\s*ขวบ/g, isZh ? '幼儿汉语 (3-5岁)' : 'Early Kids Chinese (3-5 yrs)'],
+      [/หลักสูตรเด็ก\s*พิณ(?:อิน|อืน)/g, isZh ? '少儿拼音 ' : 'Kids Pinyin '],
+      [/หลักสูตรเด็ก/g, isZh ? '少儿汉语 ' : 'Kids Chinese '],
+      [/หลักสูตรวาดภาพจีน/g, isZh ? '中国画' : 'Chinese Painting'],
+      [/หลักสูตรเขียนอักษรพู่กันจีน/g, isZh ? '中国书法' : 'Chinese Calligraphy'],
+      [/ดนตรีจีนกู่เจิง/g, isZh ? '古筝' : 'Guzheng'],
+      [/ดนตรีจีนเออร์หู/g, isZh ? '二胡' : 'Erhu'],
+      [/ดนตรีจีนหยางฉิน/g, isZh ? '扬琴' : 'Yangqin'],
+      [/ดนตรีจีนขลุ่ยจีน/g, isZh ? '中国笛子' : 'Chinese Flute'],
+      [/ตำราเรียน|หนังสือเรียน|ตำรา/g, isZh ? '教材 ' : 'Textbook '],
+      [/แบบฝึกหัด/g, isZh ? '练习册 ' : 'Workbook '],
+      [/ระดับสูงพิเศษ/g, isZh ? '高级特训' : 'Special Advanced'],
+      [/ระดับสูงต้น/g, isZh ? '中高级' : 'Upper-Intermediate'],
+      [/ระดับสูง/g, isZh ? '高级' : 'Advanced'],
+      [/ระดับกลาง/g, isZh ? '中级' : 'Intermediate'],
+      [/ระดับต้น/g, isZh ? '初级' : 'Beginner'],
+      [/เล่ม\s*(\d+)/g, isZh ? ' 第$1册' : ' Book $1'],
+      [/เทอม\s*(\d+)/g, isZh ? ' 第$1学期' : ' Term $1'],
+      [/เรียน\s*(\d+)\s*ชม\.\/สัปดาห์/g, isZh ? ' (每周$1小时)' : ' ($1 hrs/wk)'],
+      [/\(\s*(?:online\+onsite|onsite\+online)\s*\)/gi, isZh ? ' (线上+线下)' : ' (Hybrid)'],
+      [/\(\s*(?:online\+online|online)\s*\)/gi, isZh ? ' (线上)' : ' (Online)'],
+      [/\(\s*onsite\s*\)/gi, isZh ? ' (线下)' : ' (Onsite)'],
+    ];
+    for (const [re, rep] of rules) {
+      s = s.replace(re, rep);
+    }
+    if (isZh) {
+      s = s.replace(/(初级|中级|高级)(\d+)/g, '$1 第$2册');
+    } else {
+      s = s.replace(/(Beginner|Intermediate|Advanced)(\d+)/g, '$1 Book $2');
+    }
+    return s.replace(/\s+/g, ' ').trim();
+  }
+
   function renderCoursesGrid() {
     const grid = document.getElementById('boxEnrollCoursesGrid');
     const lblCount = document.getElementById('lblCourseCount');
@@ -3190,7 +3234,7 @@
       if (_lockedCategories.has(cat)) return false;
       if (_activeCat === 'LEARNED' && !learnedCodes.has(String(c.code || '').toUpperCase())) return false;
       if (_activeCat !== 'ALL' && _activeCat !== 'LEARNED' && cat !== _activeCat) return false;
-      if (q && !((c.code || '') + ' ' + (c.name || '')).toLowerCase().includes(q)) return false;
+      if (q && !((c.code || '') + ' ' + (c.name || '') + ' ' + translateStudentCourseName(c.name, _currentLang)).toLowerCase().includes(q)) return false;
       return true;
     });
 
@@ -3224,7 +3268,7 @@
               <span class="oca-cat-pill">${esc(c.level || 'OCA')}</span>
               ${rightBadge}
             </div>
-            <div data-i18n-locked="true" class="oca-course-title">${esc(c.name)}</div>
+            <div class="oca-course-title">${esc(translateStudentCourseName(c.name, _currentLang))}</div>
             <div class="oca-course-foot" style="gap:6px;flex-wrap:wrap;">
               <div style="display:flex;gap:6px;align-items:center;">
                 <button type="button" class="${inCart ? 'st-btn-gold' : 'st-btn-info'} oca-course-cart-btn" style="padding:6px 10px;font-size:11.5px;border-radius:10px;" onclick="OcaStudentPortal.toggleCartItem('${esc(cKey)}')" title="${esc(inCart ? t('btnInCart') : t('btnAddCart'))}">
