@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=532"></script>
-<script src="js/oca-student-notify.js?v=532"></script>
+<script src="js/oca-hover-popover.js?v=533"></script>
+<script src="js/oca-student-notify.js?v=533"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=532"></script>
-  <script src="js/oca-offline-queue.js?v=532"></script>
-  <script src="js/oca-rls-guard.js?v=532"></script>
-  <script src="js/oca-backup-ops.js?v=532"></script>
-  <script src="js/oca-i18n-inner.js?v=532"></script>
+  <script src="js/oca-watchdog.js?v=533"></script>
+  <script src="js/oca-offline-queue.js?v=533"></script>
+  <script src="js/oca-rls-guard.js?v=533"></script>
+  <script src="js/oca-backup-ops.js?v=533"></script>
+  <script src="js/oca-i18n-inner.js?v=533"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1104,7 +1104,7 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=532">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=533">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4819,7 +4819,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=532">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=533">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -9156,7 +9156,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '532';
+      var LATEST_VERSION = '533';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -86913,6 +86913,59 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
     }
+
+    // Perpetual Academic Year Rollover (2572+) — auto-extends year & year_term selects without altering selected value
+    function ocaAutoExtendAcademicYearSelects() {
+      try {
+        const targetMaxBE = Math.max(2575, new Date().getFullYear() + 543 + 3);
+        document.querySelectorAll('select').forEach((sel) => {
+          const opts = Array.from(sel.options || []);
+          const prevVal = sel.value;
+          const opt2571 = opts.find((o) => o.value === '2571');
+          if (opt2571) {
+            const existingVals = new Set(opts.map((o) => o.value));
+            const tpl = String(opt2571.textContent || '2571');
+            const firstYearIdx = opts.findIndex((o) => /^\d{4}$/.test(o.value));
+            const anchorOpt = firstYearIdx >= 0 ? opts[firstYearIdx] : opt2571;
+            for (let yr = targetMaxBE; yr >= 2572; yr--) {
+              const yrStr = String(yr);
+              if (existingVals.has(yrStr)) continue;
+              const newOpt = document.createElement('option');
+              newOpt.value = yrStr;
+              newOpt.textContent = tpl.replace('2571', yrStr);
+              sel.insertBefore(newOpt, anchorOpt);
+            }
+            if (prevVal) sel.value = prevVal;
+            return;
+          }
+          const opt2571T5 = opts.find((o) => o.value === '2571_5');
+          if (opt2571T5) {
+            const existingVals = new Set(opts.map((o) => o.value));
+            const tpl = String(opt2571T5.textContent || 'ภาคเรียนที่ 5/2571');
+            const firstTermIdx = opts.findIndex((o) => /^\d{4}_\d+$/.test(o.value));
+            const anchorOpt = firstTermIdx >= 0 ? opts[firstTermIdx] : opt2571T5;
+            for (let yr = targetMaxBE; yr >= 2572; yr--) {
+              for (let t = 5; t >= 1; t--) {
+                const val = `${yr}_${t}`;
+                if (existingVals.has(val)) continue;
+                const newOpt = document.createElement('option');
+                newOpt.value = val;
+                newOpt.textContent = tpl.replace('2571', String(yr)).replace('5', String(t));
+                sel.insertBefore(newOpt, anchorOpt);
+              }
+            }
+            if (prevVal) sel.value = prevVal;
+          }
+        });
+      } catch (e) {}
+    }
+    if (typeof document !== 'undefined') {
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', ocaAutoExtendAcademicYearSelects);
+      } else {
+        ocaAutoExtendAcademicYearSelects();
+      }
+    }
     </script>
 
 <script>
@@ -86923,7 +86976,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=532';
+      const swPath = basePath + 'sw.js?v=533';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87083,7 +87136,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (532):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (533):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
