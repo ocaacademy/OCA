@@ -258,6 +258,17 @@
       enrollBtn: '+ เลือกคอร์ส',
       recommendedBadge: 'แนะนำสำหรับคุณ',
       learnedBadge: 'เรียนแล้ว',
+      cartDrawerTitle: 'ตะกร้าคอร์สเรียน',
+      cartGrandTotal: 'ยอดรวมทั้งหมด',
+      pathwayTitle: 'เส้นทางการเรียนต่อของคุณ',
+      pathwayStarterTitle: 'คอร์สเริ่มต้นแนะนำสำหรับคุณ',
+      pathwayCompletedLbl: 'คอร์สล่าสุด',
+      pathwayNextLbl: 'ก้าวถัดไปแนะนำ',
+      pathwayEnrollNow: 'ลงทะเบียนต่อทันที',
+      homeNextStepLbl: 'ก้าวถัดไปแนะนำ',
+      pushStatusConnected: 'เชื่อมต่อแจ้งเตือนมือถือแล้ว (อุปกรณ์นี้)',
+      pushStatusDisconnected: 'ยังไม่เชื่อมต่อแจ้งเตือนนอกแอป — กดปุ่มด้านล่างเพื่อเปิด',
+      pushStatusUnsupported: 'เบราว์เซอร์นี้ไม่รองรับ Push นอกแอป (กรุณาเปิดใน Chrome / Safari)',
       currentCourseBadge: 'กำลังเรียนในภาคเรียนนี้',
       lecturerLbl: 'อาจารย์ผู้สอน',
       termPeriodLbl: 'ช่วงเวลาภาคเรียน',
@@ -558,6 +569,17 @@
       enrollBtn: '+ Select Course',
       recommendedBadge: 'Recommended',
       learnedBadge: 'Completed',
+      cartDrawerTitle: 'Course Cart',
+      cartGrandTotal: 'Total Amount',
+      pathwayTitle: 'Your Learning Pathway',
+      pathwayStarterTitle: 'Recommended Starter Courses',
+      pathwayCompletedLbl: 'Latest Course',
+      pathwayNextLbl: 'Recommended Next Step',
+      pathwayEnrollNow: 'Enroll Next Course',
+      homeNextStepLbl: 'Recommended Next Step',
+      pushStatusConnected: 'Mobile Push Connected (This Device)',
+      pushStatusDisconnected: 'Push Not Connected Yet — Tap below to enable',
+      pushStatusUnsupported: 'In-app browser blocks Push (Open in Chrome / Safari)',
       currentCourseBadge: 'Current Active Course',
       lecturerLbl: 'Lecturer',
       termPeriodLbl: 'Term Period',
@@ -858,6 +880,17 @@
       enrollBtn: '+ 选择课程',
       recommendedBadge: '为您推荐',
       learnedBadge: '已修课程',
+      cartDrawerTitle: '选课购物车',
+      cartGrandTotal: '总计金额',
+      pathwayTitle: '您的后续进阶学习路径',
+      pathwayStarterTitle: '为您推荐的入门课程',
+      pathwayCompletedLbl: '最近课程',
+      pathwayNextLbl: '推荐下一步',
+      pathwayEnrollNow: '立即报名下一级',
+      homeNextStepLbl: '推荐下一步课程',
+      pushStatusConnected: '已连接手机推送通知（当前设备）',
+      pushStatusDisconnected: '尚未开启手机通知 — 点击下方按钮开启',
+      pushStatusUnsupported: '当前内置浏览器不支持推送（请用 Chrome / Safari 打开）',
       currentCourseBadge: '本学期在读课程',
       lecturerLbl: '授课教师',
       termPeriodLbl: '学期时间',
@@ -1446,9 +1479,11 @@
       syncHomePendingBadge();
       renderEnrollCategories();
       renderCoursesGrid();
+      renderCartBar();
       renderScheduleTab();
       renderFinanceTab();
       renderNotifModalList();
+      refreshPushStatusUi();
     }
   }
 
@@ -2220,6 +2255,7 @@
     document.querySelectorAll('.st-tab-panel').forEach(p => p.classList.toggle('st-hidden', p.id !== 'tabPanel_' + targetTab));
     document.getElementById('bannerLegacyDob')?.classList.toggle('st-hidden', targetTab === 'profile' || !_needsDobSetup);
     toggleSidebar(false);
+    renderCartBar();
     if (global.innerWidth < 900) {
       try { global.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {}
     }
@@ -3089,16 +3125,61 @@
   function renderCartBar() {
     const bar = document.getElementById('boxStudentCartBar');
     if (!bar) return;
+    const enrollPanel = document.getElementById('tabPanel_enroll');
+    const isEnrollActive = Boolean(enrollPanel && !enrollPanel.classList.contains('st-hidden'));
     if (!_cart.length) {
       bar.classList.add('st-hidden');
+      closeCartDrawer();
       return;
     }
     const sum = _cart.reduce((acc, c) => acc + Number((c && c.price) || 0), 0);
+    const totalStr = '฿' + sum.toLocaleString('en-US');
     const cntEl = document.getElementById('lblCartCount');
     const totEl = document.getElementById('lblCartTotal');
     if (cntEl) cntEl.textContent = String(_cart.length);
-    if (totEl) totEl.textContent = '฿' + sum.toLocaleString('en-US');
-    bar.classList.remove('st-hidden');
+    if (totEl) totEl.textContent = totalStr;
+    bar.classList.toggle('st-hidden', !isEnrollActive);
+
+    const drawerCnt = document.getElementById('lblCartDrawerCount');
+    const drawerTot = document.getElementById('lblCartDrawerTotal');
+    const drawerList = document.getElementById('boxCartDrawerList');
+    if (drawerCnt) drawerCnt.textContent = `${_cart.length} ${t('itemsUnit')}`;
+    if (drawerTot) drawerTot.textContent = totalStr;
+    if (drawerList) {
+      drawerList.innerHTML = _cart.map((c) => {
+        const cKey = String(c.id || c.code || '');
+        const cCode = String(c.code || cKey).toUpperCase();
+        const cName = translateStudentCourseName(c.name || cCode, _currentLang);
+        const cPrice = '฿' + Number(c.price || 0).toLocaleString('en-US');
+        return `
+          <div class="oca-cart-sheet-item">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+              <span class="oca-cart-sheet-code">${esc(cCode)}</span>
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:13px;font-weight:700;line-height:1.3;word-break:break-word;">${esc(cName)}</div>
+                <div style="font-size:12.5px;font-weight:800;color:#047857;font-family:monospace;margin-top:2px;">${esc(cPrice)}</div>
+              </div>
+            </div>
+            <button type="button" class="oca-cart-sheet-rm" aria-label="Remove" onclick="OcaStudentPortal.toggleCartItem('${esc(cKey)}')">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>`;
+      }).join('');
+    }
+  }
+
+  function openCartDrawer() {
+    if (!_cart.length) {
+      showToast(t('cartEmptyToast'));
+      return;
+    }
+    pushStudentHistoryGuard('modal:cart');
+    renderCartBar();
+    document.getElementById('modalStudentCartDrawer')?.classList.remove('st-hidden');
+  }
+
+  function closeCartDrawer() {
+    document.getElementById('modalStudentCartDrawer')?.classList.add('st-hidden');
   }
 
   function persistCartToSession() {
@@ -3159,6 +3240,7 @@
       showToast(t('cartEmptyToast'));
       return;
     }
+    closeCartDrawer();
     openCheckoutList(_cart.slice());
   }
 
@@ -3168,13 +3250,243 @@
     }
   }
 
+  const OCA_BOOK_CURRICULUM_MAP = (() => {
+    const m = {};
+    const add = (code, bookKey, part, nextCodes, halfCodes, family) => {
+      m[code] = { code, bookKey, part, nextCodes: nextCodes || [], halfCodes: halfCodes || [], family };
+    };
+    add('P0001', 'P0001', 'full', ['P0002'], [], 'PINYIN');
+    add('P0002', 'P0002', 'full', ['C1001', 'CE101', 'OC101', 'OE101'], [], 'PINYIN');
+    for (let i = 1; i <= 5; i++) {
+      const cCode = `C100${i}`;
+      const ocCode = `OC10${i}`;
+      const ce1 = `CE10${i}`;
+      const ce2 = `CE20${i}`;
+      const oe1 = `OE10${i}`;
+      const oe2 = `OE20${i}`;
+      const nextC = i < 5 ? [`C100${i + 1}`] : ['C2001'];
+      const nextOC = i < 5 ? [`OC10${i + 1}`] : ['OC201'];
+      const halfList = [ce1, ce2, oe1, oe2];
+      add(cCode, cCode, 'full', nextC, halfList, 'C1000');
+      add(ocCode, cCode, 'full', nextOC, halfList, 'OC100');
+      add(ce1, cCode, 'half1', [ce2, nextC[0]], [], 'CE100');
+      add(ce2, cCode, 'half2', i < 5 ? [`CE10${i + 1}`, `C100${i + 1}`] : ['CE121', 'C2001'], [], 'CE200');
+      add(oe1, cCode, 'half1', [oe2, nextOC[0]], [], 'OE100');
+      add(oe2, cCode, 'half2', i < 5 ? [`OE10${i + 1}`, `OC10${i + 1}`] : ['OC201'], [], 'OE200');
+    }
+    for (let i = 1; i <= 10; i++) {
+      const suffix = String(i).padStart(2, '0');
+      const cCode = `C20${suffix}`;
+      const ocCode = `OC2${suffix}`;
+      const hSuffix = i === 10 ? '0' : String(i);
+      const ce1 = `CE12${hSuffix}`;
+      const ce2 = `CE22${hSuffix}`;
+      const nextC = i < 10 ? [`C20${String(i + 1).padStart(2, '0')}`] : ['C3001'];
+      const nextOC = i < 10 ? [`OC2${String(i + 1).padStart(2, '0')}`] : [];
+      const nextCe1 = i < 10 ? `CE12${i + 1 === 10 ? '0' : String(i + 1)}` : '';
+      add(cCode, cCode, 'full', nextC, [ce1, ce2], 'C2000');
+      add(ocCode, cCode, 'full', nextOC, [ce1, ce2], 'OC200');
+      add(ce1, cCode, 'half1', nextC[0] ? [ce2, nextC[0]] : [ce2], [], 'CE120');
+      add(ce2, cCode, 'half2', nextCe1 ? [nextCe1, nextC[0]] : ['C3001'], [], 'CE220');
+    }
+    for (let i = 1; i <= 10; i++) {
+      const cCode = `C30${String(i).padStart(2, '0')}`;
+      const nextC = i < 10 ? [`C30${String(i + 1).padStart(2, '0')}`] : [];
+      add(cCode, cCode, 'full', nextC, [], 'C3000');
+    }
+    for (let n = 1; n <= 7; n++) {
+      const bKey = `EBOOK${n}`;
+      add(`E100${n}`, bKey, 'q1', [`E200${n}`], [], 'E_KIDS');
+      add(`E200${n}`, bKey, 'q2', [`E300${n}`], [], 'E_KIDS');
+      add(`E300${n}`, bKey, 'q3', [`E400${n}`], [], 'E_KIDS');
+      add(`E400${n}`, bKey, 'q4', n < 7 ? [`E100${n + 1}`] : [], [], 'E_KIDS');
+    }
+    for (let i = 1; i <= 5; i++) {
+      add(`S100${i}`, `S100${i}`, 'full', i < 5 ? [`S100${i + 1}`] : [], [`SS10${i}`], 'S1000');
+      add(`SS10${i}`, `S100${i}`, 'full', i < 5 ? [`SS10${i + 1}`] : [], [], 'SS100');
+      add(`S310${i}`, `S310${i}`, 'full', i < 5 ? [`S310${i + 1}`] : [], [], 'S3100');
+      add(`S410${i}`, `S410${i}`, 'full', i < 5 ? [`S410${i + 1}`] : [], [], 'S4100');
+    }
+    return m;
+  })();
+
+  function computeStudentCoursePathway() {
+    if (!_courses.length) return null;
+    const findCourseByCode = (code) => {
+      const up = String(code || '').trim().toUpperCase();
+      if (!up) return null;
+      return _courses.find(c => {
+        const cc = String(c.code || c.id || '').trim().toUpperCase();
+        return cc === up && !_lockedCategories.has(detectCategory(c));
+      }) || null;
+    };
+
+    const tuitionReceipts = _receipts.filter(r => {
+      const rType = String(r.receipt_type || '').trim().toLowerCase();
+      if (rType && rType !== 'tuition') return false;
+      const codeUp = String(r.item_code || '').trim().toUpperCase();
+      if (!codeUp) return false;
+      return !/^(B\d|BOOK|FEE|CARD|SHIP)/i.test(codeUp);
+    });
+
+    let lastCode = '';
+    if (tuitionReceipts.length > 0) {
+      lastCode = String(tuitionReceipts[0].item_code || '').trim().toUpperCase();
+    } else if (_student && _student.current_course) {
+      const mCur = String(_student.current_course || '').toUpperCase().match(/\b([A-Z]{1,3}\d{3,4}[A-Z]?)\b/);
+      if (mCur) lastCode = mCur[1];
+    }
+
+    if (lastCode) {
+      const lastCourse = _courses.find(c => String(c.code || '').trim().toUpperCase() === lastCode) || null;
+      const meta = OCA_BOOK_CURRICULUM_MAP[lastCode] || null;
+      let nextCourse = null;
+      let altCourse = null;
+      if (meta && Array.isArray(meta.nextCodes)) {
+        for (const nc of meta.nextCodes) {
+          const found = findCourseByCode(nc);
+          if (found) {
+            if (!nextCourse) nextCourse = found;
+            else if (!altCourse && String(found.code || '').toUpperCase() !== String(nextCourse.code || '').toUpperCase()) altCourse = found;
+          }
+        }
+      }
+      if (!nextCourse) {
+        const m = lastCode.match(/^([A-Z]+)(\d+)$/);
+        if (m) {
+          const fallbackNext = m[1] + String(Number(m[2]) + 1).padStart(m[2].length, '0');
+          nextCourse = findCourseByCode(fallbackNext);
+        }
+      }
+      if (nextCourse) {
+        return { mode: 'returning', lastCode, lastCourse, nextCourse, altCourse };
+      }
+    }
+
+    const starterOrder = ['P0001', 'C1001', 'OC101', 'E1001', 'S1001'];
+    const starterCourses = starterOrder.map(findCourseByCode).filter(Boolean).slice(0, 4);
+    if (!starterCourses.length) return null;
+    return { mode: 'starter', starterCourses };
+  }
+
   function getRecommendedCode() {
-    if (!_receipts.length || !_courses.length) return '';
-    const lastCode = String(_receipts[0].item_code || '').toUpperCase();
-    const m = lastCode.match(/^([A-Z]+)(\d+)$/);
-    if (!m) return '';
-    const nextCode = m[1] + String(Number(m[2]) + 1).padStart(m[2].length, '0');
-    return _courses.some(c => String(c.code || '').toUpperCase() === nextCode) ? nextCode : '';
+    const pw = computeStudentCoursePathway();
+    if (pw && pw.mode === 'returning' && pw.nextCourse) {
+      return String(pw.nextCourse.code || '').trim().toUpperCase();
+    }
+    return '';
+  }
+
+  function renderStudentCoursePathway() {
+    const enrollBox = document.getElementById('boxStudentCoursePathway');
+    const homeBox = document.getElementById('boxHomeNextCourseCard');
+    const pw = computeStudentCoursePathway();
+    if (!pw) {
+      if (enrollBox) { enrollBox.classList.add('st-hidden'); enrollBox.innerHTML = ''; }
+      if (homeBox) { homeBox.classList.add('st-hidden'); homeBox.innerHTML = ''; }
+      return;
+    }
+
+    if (pw.mode === 'returning' && pw.nextCourse) {
+      const nc = pw.nextCourse;
+      const nKey = String(nc.id || nc.code);
+      const nCode = String(nc.code || '').toUpperCase();
+      const nName = translateStudentCourseName(nc.name || nCode, _currentLang);
+      const nPrice = '฿' + Number(nc.price || 0).toLocaleString('en-US');
+      const lName = pw.lastCourse ? translateStudentCourseName(pw.lastCourse.name || pw.lastCode, _currentLang) : pw.lastCode;
+      const inCart = _cart.some(x => String(x.id || x.code) === nKey);
+      const altBtn = pw.altCourse
+        ? (() => {
+            const ac = pw.altCourse;
+            const aKey = String(ac.id || ac.code);
+            const aCode = String(ac.code || '').toUpperCase();
+            const aPrice = '฿' + Number(ac.price || 0).toLocaleString('en-US');
+            return `<button type="button" class="st-btn-slate" style="padding:7px 11px;font-size:12px;" onclick="OcaStudentPortal.openCheckout('${esc(aKey)}')">${esc(aCode)} (${esc(aPrice)})</button>`;
+          })()
+        : '';
+
+      if (enrollBox) {
+        enrollBox.classList.remove('st-hidden');
+        enrollBox.innerHTML = `
+          <div class="oca-pathway-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:13.5px;font-weight:800;display:inline-flex;align-items:center;gap:6px;">
+                <i class="fa-solid fa-route" style="color:#D97706;"></i> ${esc(t('pathwayTitle'))}
+              </span>
+              <span style="font-size:11px;font-weight:800;background:#064726;color:#FDE68A;padding:2px 9px;border-radius:999px;">
+                ${esc(nCode)} &bull; ${esc(nPrice)}
+              </span>
+            </div>
+            <div class="oca-pathway-flow">
+              <div class="oca-pathway-node">
+                <div style="font-size:10.5px;font-weight:700;color:#64748B;"><i class="fa-solid fa-circle-check" style="color:#059669;"></i> ${esc(t('pathwayCompletedLbl'))}</div>
+                <div style="font-size:14px;font-weight:900;font-family:monospace;">${esc(pw.lastCode)}</div>
+                <div style="font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(lName)}">${esc(lName)}</div>
+              </div>
+              <div style="font-size:12px;font-weight:900;color:#D97706;display:flex;align-items:center;gap:4px;">
+                <span>NEXT</span> <i class="fa-solid fa-arrow-right"></i>
+              </div>
+              <div class="oca-pathway-node next">
+                <div style="font-size:10.5px;font-weight:800;color:#047857;"><i class="fa-solid fa-star" style="color:#F59E0B;"></i> ${esc(t('pathwayNextLbl'))}</div>
+                <div style="font-size:14px;font-weight:900;font-family:monospace;">${esc(nCode)}</div>
+                <div style="font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(nName)}">${esc(nName)}</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="${inCart ? 'st-btn-gold' : 'st-btn-info'}" style="padding:7px 12px;font-size:12px;border-radius:10px;" onclick="OcaStudentPortal.toggleCartItem('${esc(nKey)}')">
+                <i class="fa-solid ${inCart ? 'fa-check' : 'fa-cart-plus'}"></i> ${esc(inCart ? t('btnInCart') : t('btnAddCart'))}
+              </button>
+              <button type="button" class="st-btn-primary" style="padding:7px 14px;font-size:12.5px;" onclick="OcaStudentPortal.openCheckout('${esc(nKey)}')">
+                <i class="fa-solid fa-bolt"></i> ${esc(t('pathwayEnrollNow'))} (${esc(nCode)})
+              </button>
+              ${altBtn}
+            </div>
+          </div>`;
+      }
+
+      if (homeBox) {
+        homeBox.classList.remove('st-hidden');
+        homeBox.innerHTML = `
+          <div class="oca-pathway-card" style="margin-bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div style="min-width:180px;flex:1;">
+              <div style="font-size:11.5px;font-weight:800;color:#92400E;display:inline-flex;align-items:center;gap:5px;">
+                <i class="fa-solid fa-route"></i> ${esc(t('homeNextStepLbl'))} (${esc(pw.lastCode)} &rarr; ${esc(nCode)})
+              </div>
+              <div style="font-size:14.5px;font-weight:800;margin-top:2px;">${esc(nCode)} — ${esc(nName)} <span style="color:#047857;font-family:monospace;">(${esc(nPrice)})</span></div>
+            </div>
+            <button type="button" class="st-btn-primary" style="padding:8px 14px;font-size:12.5px;" onclick="OcaStudentPortal.openCheckout('${esc(nKey)}')">
+              <i class="fa-solid fa-bolt"></i> ${esc(t('pathwayEnrollNow'))}
+            </button>
+          </div>`;
+      }
+      return;
+    }
+
+    if (pw.mode === 'starter' && Array.isArray(pw.starterCourses) && pw.starterCourses.length) {
+      if (enrollBox) {
+        enrollBox.classList.remove('st-hidden');
+        enrollBox.innerHTML = `
+          <div class="oca-pathway-card">
+            <div style="font-size:13.5px;font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+              <i class="fa-solid fa-compass" style="color:#D97706;"></i> ${esc(t('pathwayStarterTitle'))}
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              ${pw.starterCourses.map((sc) => {
+                const sKey = String(sc.id || sc.code);
+                const sCode = String(sc.code || '').toUpperCase();
+                const sName = translateStudentCourseName(sc.name || sCode, _currentLang);
+                const sPrice = '฿' + Number(sc.price || 0).toLocaleString('en-US');
+                return `<button type="button" onclick="OcaStudentPortal.openCheckout('${esc(sKey)}')" style="display:inline-flex;align-items:center;gap:7px;background:#FFFFFF;color:#0F172A;border:1.5px solid #F59E0B;border-radius:10px;padding:6px 10px;cursor:pointer;font-size:12px;font-weight:700;">
+                  <span style="background:#064726;color:#FFFFFF;font-family:monospace;padding:2px 6px;border-radius:6px;font-size:11px;">${esc(sCode)}</span>
+                  <span>${esc(sName)}</span>
+                  <span style="color:#047857;font-weight:800;">${esc(sPrice)}</span>
+                </button>`;
+              }).join('')}
+            </div>
+          </div>`;
+      }
+      if (homeBox) { homeBox.classList.add('st-hidden'); homeBox.innerHTML = ''; }
+    }
   }
 
   function translateStudentCourseName(rawName, lang) {
@@ -3282,6 +3594,7 @@
         </div>`;
     }).join('');
     renderCartBar();
+    renderStudentCoursePathway();
   }
 
   function isEnrollmentWindowOpen() {
@@ -4368,6 +4681,42 @@
       const warnMsg = _currentLang === 'en' ? 'Browser notifications enabled, but push server sync failed.' : (_currentLang === 'zh' ? '已开启浏览器通知，但推送同步失败' : 'เปิดแจ้งเตือนบนเบราว์เซอร์แล้ว แต่ซิงก์เซิร์ฟเวอร์ไม่สำเร็จ');
       showToast(warnMsg);
     }
+    refreshPushStatusUi();
+  }
+
+  async function refreshPushStatusUi() {
+    const box = document.getElementById('boxStudentPushStatus');
+    if (!box) return;
+    box.classList.remove('st-hidden');
+    const isSupported = ('Notification' in global) && ('serviceWorker' in navigator);
+    if (!isSupported) {
+      box.style.background = '#FEF3C7';
+      box.style.border = '1px solid #F59E0B';
+      box.style.color = '#92400E';
+      box.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i><span>${esc(t('pushStatusUnsupported'))}</span>`;
+      return;
+    }
+    let hasSub = false;
+    if (Notification.permission === 'granted') {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        if (reg && reg.pushManager) {
+          const sub = await reg.pushManager.getSubscription();
+          hasSub = Boolean(sub);
+        }
+      } catch (_) {}
+    }
+    if (hasSub) {
+      box.style.background = '#ECFDF5';
+      box.style.border = '1px solid #10B981';
+      box.style.color = '#065F46';
+      box.innerHTML = `<i class="fa-solid fa-circle-check"></i><span>${esc(t('pushStatusConnected'))}</span>`;
+    } else {
+      box.style.background = '#FFFBEB';
+      box.style.border = '1px solid #F59E0B';
+      box.style.color = '#92400E';
+      box.innerHTML = `<i class="fa-solid fa-bell-slash"></i><span>${esc(t('pushStatusDisconnected'))}</span>`;
+    }
   }
 
   function renderNotifModalList() {
@@ -4447,6 +4796,7 @@
   function openNotifModal() {
     pushStudentHistoryGuard('modal:notif');
     document.getElementById('boxIosNotifGuide')?.classList.toggle('st-hidden', !isIosNonStandalone());
+    refreshPushStatusUi();
     renderNotifModalList();
     const modal = document.getElementById('modalStudentNotif');
     if (!modal) return;
@@ -5386,6 +5736,7 @@
       ['modalStudentReceiptDetail', closeReceiptDetail],
       ['modalStudentIdLookup', closeSidLookupModal],
       ['modalStudentNotif', closeNotifModal],
+      ['modalStudentCartDrawer', closeCartDrawer],
       ['modalStudentCheckout', closeCheckout]
     ];
     for (const [id, fn] of modalClosers) {
@@ -5421,7 +5772,8 @@
       ['modalStudentPwaGuide', closePwaGuide],
       ['modalStudentNoticeDetail', closeNoticeDetail],
       ['modalStudentReceiptDetail', closeReceiptDetail],
-      ['modalStudentNotif', closeNotifModal]
+      ['modalStudentNotif', closeNotifModal],
+      ['modalStudentCartDrawer', closeCartDrawer]
     ];
     for (const [id, fn] of modalClosers) {
       const el = document.getElementById(id);
@@ -5759,6 +6111,8 @@
     selectCategory,
     renderCoursesGrid,
     toggleCartItem,
+    openCartDrawer,
+    closeCartDrawer,
     clearCart,
     openCartCheckout,
     copyBankAccount,
