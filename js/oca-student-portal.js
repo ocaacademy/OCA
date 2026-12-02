@@ -3981,15 +3981,16 @@
       const total = b.total;
       const { yearBE, term } = await resolveActiveYearTerm();
       const ext = (file.name.split('.').pop() || 'jpg').replace(/[^a-zA-Z0-9]/g, '');
-      const path = `slips/student_slip_${sid}_${Date.now()}.${ext}`;
+      const privName = `student_slip_${sid}_${Date.now()}.${ext}`;
+      const path = 'payment-slips/' + privName;
       const upOpts = { contentType: file.type || 'image/jpeg', cacheControl: '31536000', upsert: true };
       let storedPath = path;
-      const { error: upErr } = await _sb.storage.from('student-photos').upload(path, file, upOpts);
-      if (upErr) {
-        const fbPath = `student_slip_${sid}_${Date.now()}.${ext}`;
-        const { error: fbErr } = await _sb.storage.from('payment-slips').upload(fbPath, file, upOpts);
-        if (fbErr) throw upErr;
-        storedPath = 'payment-slips/' + fbPath;
+      const { error: privErr } = await _sb.storage.from('payment-slips').upload(privName, file, upOpts);
+      if (privErr) {
+        const fbPath = `slips/${privName}`;
+        const { error: fbErr } = await _sb.storage.from('student-photos').upload(fbPath, file, upOpts);
+        if (fbErr) throw privErr;
+        storedPath = fbPath;
       }
 
       const firstItem = items[0] || {};
@@ -4210,9 +4211,16 @@
       }
       const ext = (file.name && file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
       const safeExt = /^(jpg|jpeg|png|webp)$/.test(ext) ? ext : 'jpg';
-      const path = `slips/student_slip_${sid}_topup_${Date.now()}.${safeExt}`;
-      const { error: upErr } = await _sb.storage.from('student-photos').upload(path, file, { upsert: true, contentType: file.type || 'image/jpeg' });
-      if (upErr) throw upErr;
+      const topupPrivName = `student_slip_${sid}_topup_${Date.now()}.${safeExt}`;
+      const upOpts = { upsert: true, contentType: file.type || 'image/jpeg' };
+      let path = 'payment-slips/' + topupPrivName;
+      const { error: privErr } = await _sb.storage.from('payment-slips').upload(topupPrivName, file, upOpts);
+      if (privErr) {
+        const fbPath = `slips/${topupPrivName}`;
+        const { error: fbErr } = await _sb.storage.from('student-photos').upload(fbPath, file, upOpts);
+        if (fbErr) throw privErr;
+        path = fbPath;
+      }
       const sfAmt = Math.max(0, Number(_pendingShortfall.amount || 0));
       const { error: fsErr } = await _sb.from('fee_settings').upsert([{
         key: 'pending_slip_topup:' + sid,
