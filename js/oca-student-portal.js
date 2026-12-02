@@ -3541,7 +3541,14 @@
       const nowIso = new Date().toISOString();
       const slipUpsertRows = [
         { key: 'pending_slip:' + sid, name: summaryName, amount: total, mode: 'PENDING', updated_at: nowIso },
-        { key: 'pending_slip_url:' + sid, name: String(storedPath).slice(0, 90), amount: 1, mode: 'SLIP_URL', updated_at: nowIso }
+        { key: 'pending_slip_url:' + sid, name: String(storedPath).slice(0, 90), amount: 1, mode: 'SLIP_URL', updated_at: nowIso },
+        {
+          key: 'student_notif:' + sid,
+          name: ('ส่งสลิปแล้ว • รอเจ้าหน้าที่การเงินตรวจสลิป (' + summaryName + ')').slice(0, 90),
+          amount: total,
+          mode: 'SLIP_PENDING_REVIEW',
+          updated_at: nowIso
+        }
       ];
       const metaJson = JSON.stringify(extraMeta);
       for (let idx = 0, pos = 0; pos < metaJson.length; idx++, pos += 85) {
@@ -4304,6 +4311,7 @@
     if (!list) return;
     const noticeHtml = getActiveNotices().map((n) => {
       const dtStr = n.createdMs ? new Date(n.createdMs).toLocaleDateString('th-TH', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+      const hasImg = Boolean(n.imageUrl && /^https?:\/\//i.test(n.imageUrl));
       return `
         <div class="st-notif-notice" onclick="OcaStudentPortal.openNoticeDetail('${esc(n.id)}')">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
@@ -4312,14 +4320,20 @@
           </div>
           <div style="font-size:13.5px;font-weight:800;margin-top:3px;">${esc(n.title)}</div>
           ${n.body ? `<div class="st-muted-text" style="font-size:12px;margin-top:2px;">${esc(n.body)}</div>` : ''}
+          ${hasImg ? `<img src="${esc(n.imageUrl)}" alt="Notice Preview" loading="lazy" style="width:100%;max-height:130px;object-fit:cover;border-radius:8px;margin-top:8px;border:1px solid #E2E8F0;display:block;" />` : ''}
         </div>`;
     });
 
     const receiptHtml = _notifs.map((n) => {
       const dt = n.updated_at ? new Date(n.updated_at).toLocaleString('th-TH') : '';
+      const modeUpper = String(n.mode || '').toUpperCase();
+      let iconHtml = '<i class="fa-solid fa-receipt st-accent-text"></i>';
+      if (modeUpper === 'SLIP_PENDING_REVIEW') iconHtml = '<i class="fa-solid fa-hourglass-half" style="color:#D97706;"></i>';
+      else if (modeUpper === 'SLIP_REJECTED') iconHtml = '<i class="fa-solid fa-circle-xmark" style="color:#DC2626;"></i>';
+      else if (modeUpper === 'SHORTFALL') iconHtml = '<i class="fa-solid fa-triangle-exclamation" style="color:#D97706;"></i>';
       return `
         <div class="st-notif-receipt">
-          <div style="font-size:13.5px;font-weight:700;"><i class="fa-solid fa-receipt st-accent-text"></i> ${esc(n.name || '-')}</div>
+          <div style="font-size:13.5px;font-weight:700;">${iconHtml} ${esc(n.name || '-')}</div>
           <div class="st-muted-text" style="font-size:12px;margin-top:2px;">฿${Number(n.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} • ${esc(n.mode || '')} • ${esc(dt)}</div>
         </div>`;
     });
