@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=522"></script>
-<script src="js/oca-student-notify.js?v=522"></script>
+<script src="js/oca-hover-popover.js?v=523"></script>
+<script src="js/oca-student-notify.js?v=523"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=522"></script>
-  <script src="js/oca-offline-queue.js?v=522"></script>
-  <script src="js/oca-rls-guard.js?v=522"></script>
-  <script src="js/oca-backup-ops.js?v=522"></script>
-  <script src="js/oca-i18n-inner.js?v=522"></script>
+  <script src="js/oca-watchdog.js?v=523"></script>
+  <script src="js/oca-offline-queue.js?v=523"></script>
+  <script src="js/oca-rls-guard.js?v=523"></script>
+  <script src="js/oca-backup-ops.js?v=523"></script>
+  <script src="js/oca-i18n-inner.js?v=523"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1098,7 +1098,7 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=522">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=523">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4813,7 +4813,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=522">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=523">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10899,7 +10899,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '522';
+      var LATEST_VERSION = '523';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -25249,9 +25249,10 @@ body.printing-report #printReportContainer {
     }
     function triggerStaffPhoneNotification(category, title, body, dedupId) {
       try {
+        if (!isStaffPhoneNotifyEnabled()) return;
         const hasApkBridge = Boolean(typeof window.sendStaffAndroidBridgeNotification === 'function' && window.OcaAndroidBridge && typeof window.OcaAndroidBridge.showNotification === 'function');
         const NotifApi = (typeof window !== 'undefined' && window.Notification) ? window.Notification : null;
-        if (!hasApkBridge && (!isStaffPhoneNotifyEnabled() || !NotifApi || NotifApi.permission !== 'granted')) return;
+        if (!hasApkBridge && (!NotifApi || NotifApi.permission !== 'granted')) return;
         const u = (typeof getSavedCurrentUser === 'function') ? getSavedCurrentUser() : null;
         if (!u) return;
         const role = String(u.role || '').toLowerCase();
@@ -39292,10 +39293,13 @@ if (action === 'getDashboardStats') {
         let curNotes = '';
         let curStatusUp = '';
         try {
-          const { data: stRow } = await _supabase.from('students').select('status, notes').eq(isUuid ? 'id' : 'student_id', sid).maybeSingle();
+          const { data: stRow, error: stReadErr } = await _supabase.from('students').select('status, notes').eq(isUuid ? 'id' : 'student_id', sid).maybeSingle();
+          if (stReadErr) throw stReadErr;
           curNotes = stRow?.notes || '';
           curStatusUp = String(stRow?.status || '').toUpperCase();
-        } catch (_) {}
+        } catch (readErr) {
+          throw new Error('ไม่สามารถอ่านข้อมูลนักศึกษาเดิมได้: ' + (readErr.message || readErr));
+        }
         if (curStatusUp === 'DROPPED' || curStatusUp.includes('ดรอป') || curStatusUp.includes('ลาออก')) {
           showToast('นักศึกษารายนี้มีสถานะดรอปเรียนอยู่แล้ว', 'ไม่ต้องบันทึกดรอปซ้ำ', 'warning');
           closeDropStudentModal();
@@ -39910,7 +39914,13 @@ if (action === 'getDashboardStats') {
       } catch (err) {
         console.error('openDailyShiftClosingModal error:', err);
         showToast('โหลดยอดปิดกะไม่สำเร็จ', err.message || '', 'error');
+        window._ocaShiftClosingState = null;
+        const btnSave = document.getElementById('btnSaveShiftClosing');
+        if (btnSave) btnSave.disabled = true;
+        return;
       }
+      const btnSave = document.getElementById('btnSaveShiftClosing');
+      if (btnSave) btnSave.disabled = false;
       const netRevenue = cashTotal + transferTotal + creditCardTotal;
       window._ocaShiftClosingState = { todayIso, yyyymmdd, cashTotal, transferTotal, creditCardTotal, netRevenue, voidCount, voidAmount, activeCount };
       const fmt = (n) => '฿' + toArabicDigits(Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -41193,7 +41203,7 @@ if (action === 'getDashboardStats') {
             svgHtml += '<circle cx="' + x + '" cy="' + y + '" r="10" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="2,2" opacity="0.8" />';
             svgHtml += '<circle cx="' + x + '" cy="' + y + '" r="6.5" fill="#f59e0b" stroke="#ffffff" stroke-width="2.5" filter="url(#dashLineGlow)" />';
             svgHtml += '<rect x="' + (x - 44) + '" y="' + (y - 33) + '" width="88" height="24" rx="12" fill="rgba(245,158,11,0.2)" stroke="#f59e0b" stroke-width="1.5" />';
-            svgHtml += '<text x="' + x + '" y="' + (y - 17) + '" fill="#fbbf24" font-size="12.5" font-weight="800" text-anchor="middle" font-family="monospace"><i class="fa-solid fa-star"></i> ' + valStr + '</text>';
+            svgHtml += '<text x="' + x + '" y="' + (y - 17) + '" fill="#fbbf24" font-size="12.5" font-weight="800" text-anchor="middle" font-family="monospace">' + valStr + '</text>';
           } else {
             const fillCol = (i === 0 || i === 4) ? '#10b981' : '#fbbf24';
             svgHtml += '<circle cx="' + x + '" cy="' + y + '" r="5" fill="' + fillCol + '" stroke="#ffffff" stroke-width="2" />';
@@ -48787,7 +48797,7 @@ if (action === 'getDashboardStats') {
       try {
         if (typeof _supabase !== 'undefined' && _supabase) {
           const batchOpt = selTarget ? selTarget.options[selTarget.selectedIndex] : null;
-          const batchTeacher = batchOpt ? (batchOpt.dataset.teacher || '').trim() : '';
+          const batchTeacher = batchOpt ? (batchOpt.dataset.lecturer || batchOpt.dataset.teacher || '').trim() : '';
           const batchUpdate = { room: targetRoom, class_group: targetSec };
           if (batchTeacher) batchUpdate.teacher_name = batchTeacher;
           const { error } = await _supabase.from('receipts')
@@ -49035,7 +49045,7 @@ if (action === 'getDashboardStats') {
       }
       try {
         if (typeof _supabase !== 'undefined' && _supabase) {
-          const indivTeacher = opt ? (opt.dataset.teacher || '').trim() : '';
+          const indivTeacher = opt ? (opt.dataset.lecturer || opt.dataset.teacher || '').trim() : '';
           const rcUpdateObj = { room: targetRoom, class_group: targetSec };
           if (indivTeacher) rcUpdateObj.teacher_name = indivTeacher;
           let q = _supabase.from('receipts').update(rcUpdateObj).eq('id', rc.id);
@@ -49044,7 +49054,8 @@ if (action === 'getDashboardStats') {
           const { error } = await q;
           if (error) throw error;
           try {
-            const { data: stRow } = await _supabase.from('students').select('notes').eq('student_id', rc.student_id).maybeSingle();
+            const { data: stRow, error: stReadErr } = await _supabase.from('students').select('notes').eq('student_id', rc.student_id).maybeSingle();
+            if (stReadErr) throw stReadErr;
             const curNotes = String(stRow?.notes || '').replace(/\s*\|?\s*\[กลุ่ม:[^\]]*\]/g, '').trim();
             const groupTag = `[กลุ่ม: ${targetSec} (${targetRoom})]`;
             const groupNote = remark ? `[ย้ายกลุ่มเป็น ${targetSec} (${targetRoom})]: ${remark}` : '';
@@ -77340,8 +77351,13 @@ function openPublicRegisterView() {
         showToast('เกิดข้อผิดพลาด: ' + (err.message || err), 'error');
       }
     }
+    const _restoringStudentIds = new Set();
     async function restoreDroppedStudent(studentId, studentName) {
+      studentId = String(studentId || '').trim();
+      if (!studentId) return;
+      if (_restoringStudentIds.has(studentId)) return;
       if (!(await showConfirmModal(`ยืนยันคืนสภาพนักศึกษา: ${studentName || studentId}?\nสถานะนักศึกษาจะกลับเป็น "พร้อมเรียน"`))) return;
+      _restoringStudentIds.add(studentId);
       try {
         if (!_supabase) throw new Error('ไม่พบการเชื่อมต่อฐานข้อมูล Supabase');
         const now = new Date();
@@ -77351,10 +77367,9 @@ function openPublicRegisterView() {
         const restoreNote = `[คืนสภาพ ${dateStr}]: คืนสภาพการเรียนปกติ โดย ${officer.username || officer.fullName}`;
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(studentId);
         let curNotes = '';
-        try {
-          const { data: stRow } = await _supabase.from('students').select('notes').eq(isUuid ? 'id' : 'student_id', studentId).maybeSingle();
-          curNotes = stRow?.notes || '';
-        } catch (_) {}
+        const { data: stRow, error: stReadErr } = await _supabase.from('students').select('notes').eq(isUuid ? 'id' : 'student_id', studentId).maybeSingle();
+        if (stReadErr) throw new Error('ไม่สามารถอ่านข้อมูลนักศึกษาเดิมได้: ' + (stReadErr.message || stReadErr));
+        curNotes = stRow?.notes || '';
         const newNotes = curNotes ? `${curNotes} | ${restoreNote}` : restoreNote;
         let query = _supabase.from('students').update({ status: 'พร้อมเรียน', notes: newNotes });
         if (isUuid) {
@@ -77409,6 +77424,8 @@ function openPublicRegisterView() {
       } catch (err) {
         console.error('restoreDroppedStudent error:', err);
         showToast('เกิดข้อผิดพลาด: ' + (err.message || err), 'error');
+      } finally {
+        _restoringStudentIds.delete(studentId);
       }
     }
     window.confirmDropStudent = confirmDropStudent;
@@ -88536,7 +88553,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=522';
+      const swPath = basePath + 'sw.js?v=523';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88696,7 +88713,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (522):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (523):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
