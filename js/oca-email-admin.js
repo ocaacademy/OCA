@@ -20,8 +20,8 @@
 
   const DEFAULT_EMAIL_CONFIG = Object.freeze({
     brevoLowQuotaThreshold: 50,
-    autoEmailOnApprove: true,
-    autoEmailOnReject: true
+    autoEmailOnApprove: false,
+    autoEmailOnReject: false
   });
 
   const FULL_BACKUP_TABLES = [
