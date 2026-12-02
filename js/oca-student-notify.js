@@ -7,6 +7,18 @@
 (function (global) {
   'use strict';
 
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  async function resolveStudentCode(sb, rawSid) {
+    const s = String(rawSid || '').trim();
+    if (!s || !sb || !UUID_RE.test(s)) return s;
+    try {
+      const { data, error } = await sb.from('students').select('student_id').eq('id', s).maybeSingle();
+      if (!error && data && data.student_id) return String(data.student_id).trim();
+    } catch (_) {}
+    return s;
+  }
+
   function broadcastToStudentChannel(sb, sid, eventName, payload) {
     if (!sb || !sid || typeof sb.channel !== 'function') return;
     try {
@@ -37,9 +49,9 @@
   }
 
   async function notifyReceiptIssued(studentId, receiptNo, itemName, grandTotal, extra) {
-    const sid = String(studentId || '').trim();
     const rcNo = String(receiptNo || '').trim();
     const sb = global._supabase;
+    const sid = await resolveStudentCode(sb, studentId);
     if (!sid || !rcNo || !sb) return false;
     const opts = (extra && typeof extra === 'object') ? extra : {};
     const deliv = String(opts.deliveryMethod || '');
@@ -154,7 +166,7 @@
   async function notifySlipRejected(studentId, reason, course) {
     try {
       const sb = global._supabase;
-      const sid = String(studentId || '').trim();
+      const sid = await resolveStudentCode(sb, studentId);
       if (!sb || !sid) return false;
       const nowIso = new Date().toISOString();
       const shortReason = String(reason || 'สลิปไม่ผ่านการตรวจสอบ').trim();
@@ -197,8 +209,8 @@
   }
 
   async function notifyStudentEvent(studentId, eventType, title, body, opts) {
-    const sid = String(studentId || '').trim();
     const sb = global._supabase;
+    const sid = await resolveStudentCode(sb, studentId);
     if (!sid || !sb) return false;
     const ev = String(eventType || 'ACTIVITY').trim().toUpperCase();
     const o = (opts && typeof opts === 'object') ? opts : {};
