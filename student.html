@@ -1037,6 +1037,9 @@
         <button type="button" id="btnStudentThemeToggle" onclick="OcaStudentPortal.toggleTheme()" data-i18n-title="toggleThemeTitle" title="สลับโหมดมืด/สว่าง" style="background: rgba(255,255,255,0.16); color: #FDE68A; border: 1px solid rgba(255,255,255,0.32); border-radius: 999px; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; cursor: pointer;">
           <i class="fa-solid fa-moon st-theme-icon"></i>
         </button>
+        <button type="button" id="btnStudentFamilySwitch" class="st-hidden" onclick="OcaStudentPortal.openFamilySwitcher()" title="สลับบัญชีครอบครัว" aria-label="สลับบัญชีครอบครัว" style="background: rgba(255,255,255,0.16); color: #FDE68A; border: 1px solid rgba(255,255,255,0.34); border-radius: 10px; padding: 7px 10px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
+          <i class="fa-solid fa-users"></i> <span data-i18n="btnSwitchAccount">สลับบัญชี</span>
+        </button>
         <button type="button" id="btnStudentLogout" class="st-hidden" onclick="OcaStudentPortal.requestLogout()" style="background: #B91C1C; color: #FFFFFF; border: none; border-radius: 10px; padding: 7px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
           <i class="fa-solid fa-right-from-bracket"></i> <span id="lblLogout" data-i18n="logout">ออกจากระบบ</span>
         </button>
@@ -1434,6 +1437,12 @@
               <input id="regCompanyAddress" class="st-input" type="text" />
             </div>
           </div>
+        </div>
+        <div style="grid-column: 1 / -1; background: rgba(4, 120, 87, 0.06); border: 1px solid rgba(4, 120, 87, 0.28); border-radius: 10px; padding: 10px 12px;">
+          <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 12.5px; font-weight: 600; line-height: 1.45; color: #0F172A;">
+            <input id="chkRegPdpaConsent" type="checkbox" style="margin-top: 3px; width: 17px; height: 17px; accent-color: #047857; flex-shrink: 0; cursor: pointer;" />
+            <span data-i18n="pdpaConsentLabel">ข้าพเจ้ายินยอมให้สถาบันวัฒนธรรมตะวันออก (OCA) เก็บ ใช้ และประมวลผลข้อมูลส่วนบุคคลและภาพถ่ายเพื่อการลงทะเบียนเรียน ออกบัตรนักศึกษา และออกใบเสร็จตามกฎหมาย PDPA *</span>
+          </label>
         </div>
         <div id="lblRegErr" class="st-hidden" style="grid-column: 1 / -1; background: #FEE2E2; border: 1px solid #EF4444; color: #991B1B; border-radius: 10px; padding: 10px; font-size: 13px; font-weight: 600;"></div>
         <div style="grid-column: 1 / -1; margin-top: 4px;">
@@ -2123,6 +2132,25 @@
     </div>
   </div>
 
+  <!-- FAMILY ACCOUNT SWITCHER MODAL -->
+  <div id="modalFamilySwitcher" class="st-modal-backdrop st-hidden" onclick="if(event.target===this)OcaStudentPortal.closeFamilySwitcher()">
+    <div class="st-modal-card" role="dialog" aria-modal="true" style="max-width: 440px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #E2E8F0;padding-bottom:10px;margin-bottom:12px;">
+        <h3 style="margin:0;font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px;">
+          <i class="fa-solid fa-users" style="color:#047857;"></i>
+          <span data-i18n="familySwitcherTitle">สลับบัญชีนักเรียนในครอบครัว</span>
+        </h3>
+        <button type="button" class="st-modal-close" aria-label="ปิดหน้าต่าง" onclick="OcaStudentPortal.closeFamilySwitcher()"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="boxFamilySwitcherList" style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;"></div>
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid #E2E8F0;display:flex;justify-content:flex-end;">
+        <button type="button" class="st-btn-gold" style="padding:8px 14px;font-size:12.5px;" onclick="OcaStudentPortal.switchToFamilyProfile('')">
+          <i class="fa-solid fa-user-plus"></i> <span data-i18n="familyAddAnother">เข้าสู่ระบบด้วยรหัสอื่น</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- HOVER-PREVIEW POPOVER (NOTICE BOARD / COURSES / RECEIPTS) -->
   <div id="ocaStudentHoverPopover" class="oca-custom-scrollbar st-hidden" style="position: fixed; z-index: 99998; background: #FFFFFF; color: #0F172A; border: 1.5px solid #D4AF37; border-radius: 14px; box-shadow: 0 16px 40px rgba(2,44,34,0.22); min-width: 280px; max-width: 440px; max-height: 340px; overflow-y: auto; padding: 14px; text-align: left;"></div>
 
@@ -2131,9 +2159,9 @@
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
-  <script src="./js/oca-slip-guard.js?v=535"></script>
-  <script src="./js/oca-student-ai-photo.js?v=535"></script>
-  <script src="./js/oca-notice-board.js?v=535"></script>
-  <script src="./js/oca-student-portal.js?v=535"></script>
+  <script src="./js/oca-slip-guard.js?v=536"></script>
+  <script src="./js/oca-student-ai-photo.js?v=536"></script>
+  <script src="./js/oca-notice-board.js?v=536"></script>
+  <script src="./js/oca-student-portal.js?v=536"></script>
 </body>
 </html>
