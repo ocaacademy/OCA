@@ -269,6 +269,8 @@
       pushStatusConnected: 'เชื่อมต่อแจ้งเตือนมือถือแล้ว (อุปกรณ์นี้)',
       pushStatusDisconnected: 'ยังไม่เชื่อมต่อแจ้งเตือนนอกแอป — กดปุ่มด้านล่างเพื่อเปิด',
       pushStatusUnsupported: 'เบราว์เซอร์นี้ไม่รองรับ Push นอกแอป (กรุณาเปิดใน Chrome / Safari)',
+      pushApkConnected: 'เชื่อมต่อแจ้งเตือนแอป Android (APK) แล้ว',
+      pushApkDisconnected: 'ยังไม่เปิดสิทธิ์แจ้งเตือนแอป — กดปุ่มด้านล่างเพื่ออนุญาต',
       installPwaBtn: 'ติดตั้งแอป (PWA)',
       currentCourseBadge: 'กำลังเรียนในภาคเรียนนี้',
       lecturerLbl: 'อาจารย์ผู้สอน',
@@ -581,6 +583,8 @@
       pushStatusConnected: 'Mobile Push Connected (This Device)',
       pushStatusDisconnected: 'Push Not Connected Yet — Tap below to enable',
       pushStatusUnsupported: 'In-app browser blocks Push (Open in Chrome / Safari)',
+      pushApkConnected: 'Android App (APK) Notifications Enabled',
+      pushApkDisconnected: 'App Notification Permission Off — Tap below to allow',
       installPwaBtn: 'Install App (PWA)',
       currentCourseBadge: 'Current Active Course',
       lecturerLbl: 'Lecturer',
@@ -893,6 +897,8 @@
       pushStatusConnected: '已连接手机推送通知（当前设备）',
       pushStatusDisconnected: '尚未开启手机通知 — 点击下方按钮开启',
       pushStatusUnsupported: '当前内置浏览器不支持推送（请用 Chrome / Safari 打开）',
+      pushApkConnected: '已连接 Android 应用 (APK) 通知',
+      pushApkDisconnected: '尚未开启应用通知权限 — 点击下方按钮允许',
       installPwaBtn: '安装应用 (PWA)',
       currentCourseBadge: '本学期在读课程',
       lecturerLbl: '授课教师',
@@ -4491,17 +4497,64 @@
     }, 600);
   }
 
+  function getAndroidBridge() {
+    return (global.OcaAndroidBridge && typeof global.OcaAndroidBridge.showNotification === 'function')
+      ? global.OcaAndroidBridge
+      : null;
+  }
+
+  function syncAndroidBridgeContext() {
+    const bridge = getAndroidBridge();
+    if (!bridge || !_student) return;
+    try {
+      const sid = String(_student.student_id || '').trim();
+      if (sid && typeof bridge.setStudentContext === 'function') {
+        bridge.setStudentContext(sid, SUPABASE_URL, SUPABASE_ANON_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function sendAndroidBridgeNotification(title, body) {
+    const bridge = getAndroidBridge();
+    if (!bridge) return false;
+    try {
+      if (typeof bridge.hasNotificationPermission === 'function' && !bridge.hasNotificationPermission()) {
+        return false;
+      }
+      bridge.showNotification(String(title || 'OCA Student'), String(body || ''));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function onAndroidPushPermissionResult(granted) {
+    const bridge = getAndroidBridge();
+    if (granted && bridge) {
+      syncAndroidBridgeContext();
+      sendAndroidBridgeNotification('OCA Student', t('notifActiveBody'));
+      showToast(t('notifEnabledToast'));
+    } else {
+      showToast(t('notifDenied'));
+    }
+    refreshPushStatusUi();
+  }
+
   function subscribeStudentNotifications(forceOpen = false) {
     if (!_sb || !_student || typeof _sb.channel !== 'function') return;
+    syncAndroidBridgeContext();
     const hasPending = Array.isArray(_pendingSlips) && _pendingSlips.length > 0;
+    const hasApkBridge = Boolean(getAndroidBridge());
     const existing = global._activeStudentNotifChannel;
     if (!forceOpen && !hasPending) {
-      if (existing && typeof _sb.removeChannel === 'function') {
-        try { _sb.removeChannel(existing); } catch (_) {}
+      if (!hasApkBridge) {
+        if (existing && typeof _sb.removeChannel === 'function') {
+          try { _sb.removeChannel(existing); } catch (_) {}
+        }
+        global._activeStudentNotifChannel = null;
+        _activeStudentNotifSid = '';
+        return;
       }
-      global._activeStudentNotifChannel = null;
-      _activeStudentNotifSid = '';
-      return;
     }
     const sid = String(_student.student_id || '').trim();
     if (existing && _activeStudentNotifSid === sid && (existing.state === 'joined' || existing.state === 'joining')) {
@@ -4520,12 +4573,14 @@
         showToast(t('rcIssuedToast') + (p.receiptNo || ''));
         await loadStudentAppData();
         if (p.receiptNo) openReceiptDetail(p.receiptNo);
-        if ('Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+        const rcTitle = t('rcIssuedToast') + (p.receiptNo || '');
+        const rcBody = (p.itemName || 'OCA') + ' • ฿' + Number(p.grandTotal || 0).toLocaleString('en-US');
+        if (!sendAndroidBridgeNotification(rcTitle, rcBody) && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
           try {
             const reg = await navigator.serviceWorker.ready;
             if (reg && typeof reg.showNotification === 'function') {
-              await reg.showNotification(t('rcIssuedToast') + (p.receiptNo || ''), {
-                body: (p.itemName || 'OCA') + ' • ฿' + Number(p.grandTotal || 0).toLocaleString('en-US'),
+              await reg.showNotification(rcTitle, {
+                body: rcBody,
                 icon: '../student-icon-192.png',
                 badge: '../student-favicon.png',
                 data: { url: './?tab=finance' }
@@ -4539,6 +4594,7 @@
         if (!p || String(p.student_id || '') !== sid) return;
         if (String(p.mode || '').toUpperCase() === 'SLIP_REJECTED') {
           showToast(`${t('slipRejectedTitle')}: ${p.reason || ''}`);
+          sendAndroidBridgeNotification(t('slipRejectedTitle'), p.reason || '');
         }
         await loadStudentAppData(true);
       })
@@ -4546,6 +4602,7 @@
         const p = (msg && msg.payload) ? msg.payload : msg;
         if (!p || String(p.studentId || '') !== sid) return;
         showToast(`${p.title || 'แจ้งเตือน'}${p.body ? ': ' + p.body : ''}`);
+        sendAndroidBridgeNotification(p.title || 'OCA Student', p.body || '');
         await loadStudentAppData(true);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings', filter: 'key=eq.student_notif:' + sid }, async (payload) => {
@@ -4553,19 +4610,22 @@
         scheduleRealtimeRefresh(false);
         const ev = String(payload && payload.eventType || '').toUpperCase();
         const row = payload && payload.new;
-        if (ev === 'INSERT' && row && String(row.key || '').startsWith('student_notice:') && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
-          try {
-            const reg = await navigator.serviceWorker.ready;
-            if (reg && typeof reg.showNotification === 'function') {
-              await reg.showNotification('ประกาศใหม่จากสถาบัน OCA', {
-                body: row.name || 'มีประกาศใหม่จากสถาบัน',
-                icon: '../student-icon-192.png',
-                badge: '../student-favicon.png',
-                data: { url: './' },
-                vibrate: [150, 80, 150]
-              });
-            }
-          } catch (_) {}
+        if (ev === 'INSERT' && row && String(row.key || '').startsWith('student_notice:')) {
+          const noticeBody = row.name || 'มีประกาศใหม่จากสถาบัน';
+          if (!sendAndroidBridgeNotification('ประกาศใหม่จากสถาบัน OCA', noticeBody) && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+            try {
+              const reg = await navigator.serviceWorker.ready;
+              if (reg && typeof reg.showNotification === 'function') {
+                await reg.showNotification('ประกาศใหม่จากสถาบัน OCA', {
+                  body: noticeBody,
+                  icon: '../student-icon-192.png',
+                  badge: '../student-favicon.png',
+                  data: { url: './' },
+                  vibrate: [150, 80, 150]
+                });
+              }
+            } catch (_) {}
+          }
         }
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'courses' }, () => scheduleRealtimeRefresh(false))
@@ -4602,6 +4662,18 @@
   }
 
   async function enableNotifications() {
+    const apkBridge = getAndroidBridge();
+    if (apkBridge) {
+      if (typeof apkBridge.hasNotificationPermission === 'function' && apkBridge.hasNotificationPermission()) {
+        syncAndroidBridgeContext();
+        sendAndroidBridgeNotification('OCA Student', t('notifActiveBody'));
+        showToast(t('notifEnabledToast'));
+        refreshPushStatusUi();
+      } else if (typeof apkBridge.requestNotificationPermission === 'function') {
+        apkBridge.requestNotificationPermission();
+      }
+      return;
+    }
     if (isIosNonStandalone()) { openNotifModal(); return; }
     if (!('Notification' in global)) {
       const isAndroid = /Android/i.test(navigator.userAgent || '');
@@ -4719,6 +4791,23 @@
     const box = document.getElementById('boxStudentPushStatus');
     if (!box) return;
     box.classList.remove('st-hidden');
+    const apkBridge = getAndroidBridge();
+    if (apkBridge) {
+      const apkPerm = typeof apkBridge.hasNotificationPermission === 'function' && apkBridge.hasNotificationPermission();
+      const apkBadge = '<span style="margin-left:auto;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(15,23,42,0.12);color:inherit;flex-shrink:0;">Android APK</span>';
+      if (apkPerm) {
+        box.style.background = '#ECFDF5';
+        box.style.border = '1px solid #10B981';
+        box.style.color = '#065F46';
+        box.innerHTML = `<i class="fa-solid fa-circle-check"></i><span style="flex:1;">${esc(t('pushApkConnected'))}</span>${apkBadge}`;
+      } else {
+        box.style.background = '#FFFBEB';
+        box.style.border = '1px solid #F59E0B';
+        box.style.color = '#92400E';
+        box.innerHTML = `<i class="fa-solid fa-bell-slash"></i><span style="flex:1;">${esc(t('pushApkDisconnected'))}</span>${apkBadge}`;
+      }
+      return;
+    }
     const ua = (navigator && navigator.userAgent) || '';
     const isStandalone = Boolean((global.matchMedia && global.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true);
     const isWebView = /Android/i.test(ua) && (/\bwv\b|line\/|fban|fbav|instagram|micromessenger/i.test(ua) || !('Notification' in global));
@@ -5592,7 +5681,7 @@
           ],
           note: ''
         },
-        btnApk: 'ดาวน์โหลด .apk สำรอง (ไม่รองรับ Push)',
+        btnApk: 'ดาวน์โหลดแอป Android (.apk v5.1.4 รองรับแจ้งเตือน)',
         btnChrome: 'เปิดใน Google Chrome เพื่อติดตั้ง (แนะนำ)',
         btnIos: 'ติดตั้งโปรไฟล์ iOS สำรอง (.mobileconfig)',
         btnCopy: 'คัดลอกลิงก์',
@@ -5638,7 +5727,7 @@
           ],
           note: ''
         },
-        btnApk: 'Fallback .apk (No Push Support)',
+        btnApk: 'Download Android App (.apk v5.1.4 + Notifications)',
         btnChrome: 'Open in Google Chrome to Install (Recommended)',
         btnIos: 'Fallback iOS Profile (.mobileconfig)',
         btnCopy: 'Copy Link',
@@ -5684,7 +5773,7 @@
           ],
           note: ''
         },
-        btnApk: '备用 .apk 安装包（不支持推送）',
+        btnApk: '下载 Android 应用 (.apk v5.1.4 支持通知)',
         btnChrome: '在 Google Chrome 中打开安装（推荐）',
         btnIos: '备用 iOS 描述文件 (.mobileconfig)',
         btnCopy: '复制链接',
@@ -6176,6 +6265,7 @@
     saveProfile,
     updateAgeDisplay,
     enableNotifications,
+    onAndroidPushPermissionResult,
     openNotifModal,
     closeNotifModal,
     markAllNotifsRead,
