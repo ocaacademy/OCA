@@ -92,7 +92,7 @@
     }
   }
 
-  async function notifyNoticePublished(sb, title, body) {
+  async function notifyNoticePublished(sb, title, body, imageUrl) {
     try {
       if (!sb) return false;
       const { data: pushFlag, error: flagErr } = await sb
@@ -101,13 +101,16 @@
         .eq('key', 'student_push_enabled')
         .maybeSingle();
       if (!flagErr && pushFlag && Number(pushFlag.amount) === 1 && sb.functions && typeof sb.functions.invoke === 'function') {
+        const safeImg = (imageUrl && /^https?:\/\//i.test(String(imageUrl).trim())) ? String(imageUrl).trim() : '';
+        const pushPayload = {
+          studentId: 'ALL',
+          title: String(title || 'ประกาศใหม่จากสถาบัน OCA').slice(0, 100),
+          body: String(body || 'กรุณาเปิดแอปนักศึกษาเพื่อดูรายละเอียด').slice(0, 180),
+          url: './index.html?tab=home'
+        };
+        if (safeImg) pushPayload.image = safeImg;
         const { error: fnErr } = await sb.functions.invoke('send-student-push', {
-          body: {
-            studentId: 'ALL',
-            title: String(title || 'ประกาศใหม่จากสถาบัน OCA').slice(0, 100),
-            body: String(body || 'กรุณาเปิดแอปนักศึกษาเพื่อดูรายละเอียด').slice(0, 180),
-            url: './index.html?tab=home'
-          }
+          body: pushPayload
         });
         if (fnErr) console.warn('[OcaStudentNotify] Notice push warning:', fnErr.message || fnErr);
       }
