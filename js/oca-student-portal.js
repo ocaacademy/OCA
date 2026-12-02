@@ -5590,6 +5590,10 @@
   }
 
   async function syncPwaInstalledState() {
+    if (getAndroidBridge()) {
+      document.documentElement.classList.add('oca-apk-app');
+      return;
+    }
     const isStandalone = (global.matchMedia && global.matchMedia('(display-mode: standalone)').matches) || global.navigator.standalone === true;
     if (isStandalone) {
       document.documentElement.classList.add('oca-standalone');
