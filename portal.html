@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=529"></script>
-<script src="js/oca-student-notify.js?v=529"></script>
+<script src="js/oca-hover-popover.js?v=530"></script>
+<script src="js/oca-student-notify.js?v=530"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=529"></script>
-  <script src="js/oca-offline-queue.js?v=529"></script>
-  <script src="js/oca-rls-guard.js?v=529"></script>
-  <script src="js/oca-backup-ops.js?v=529"></script>
-  <script src="js/oca-i18n-inner.js?v=529"></script>
+  <script src="js/oca-watchdog.js?v=530"></script>
+  <script src="js/oca-offline-queue.js?v=530"></script>
+  <script src="js/oca-rls-guard.js?v=530"></script>
+  <script src="js/oca-backup-ops.js?v=530"></script>
+  <script src="js/oca-i18n-inner.js?v=530"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1104,7 +1104,7 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=529">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=530">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4819,7 +4819,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=529">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=530">
 <style>
     @media (max-width: 640px) {
       #tabReceipts .oca-receipt-ctrl-panel div[style*="grid-template-columns:1fr 1fr"],
@@ -10905,7 +10905,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '529';
+      var LATEST_VERSION = '530';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -24518,6 +24518,26 @@ body.printing-report #printReportContainer {
       return s;
     }
     window.toPublicStorageUrl = toPublicStorageUrl;
+    window._ocaSignedSlipUrlCache = window._ocaSignedSlipUrlCache || new Map();
+    async function resolvePrivateSlipUrl(relPathOrUrl) {
+      if (!relPathOrUrl) return '';
+      const s = String(relPathOrUrl).trim();
+      const clean = s.replace(/^\/+/, '');
+      if (/^payment-slips\//i.test(clean) && typeof _supabase !== 'undefined' && _supabase && _supabase.storage) {
+        const cached = window._ocaSignedSlipUrlCache.get(clean);
+        if (cached && cached.exp > Date.now() && cached.url) return cached.url;
+        try {
+          const objPath = clean.replace(/^payment-slips\//i, '');
+          const { data, error } = await _supabase.storage.from('payment-slips').createSignedUrl(objPath, 3600);
+          if (!error && data && data.signedUrl) {
+            window._ocaSignedSlipUrlCache.set(clean, { url: data.signedUrl, exp: Date.now() + 1800000 });
+            return data.signedUrl;
+          }
+        } catch (_) {}
+      }
+      return toPublicStorageUrl(relPathOrUrl);
+    }
+    window.resolvePrivateSlipUrl = resolvePrivateSlipUrl;
     function cleanTermNumber(termVal, receiptNo) {
       if (receiptNo) {
         const rStr = String(receiptNo).trim();
@@ -36248,7 +36268,7 @@ if (action === 'getDashboardStats') {
         console.warn('Local thai_address_compact fetch note:', fetchErr);
       }
       try {
-        const CDN_BASE = 'https://cdn.jsdelivr.net/gh/kongvut/thai-province-data@master/api/latest/';
+        const CDN_BASE = 'https://cdn.jsdelivr.net/gh/kongvut/thai-province-data@v1.0.0/api/latest/';
         const [pRes, dRes, sRes] = await Promise.all([
           ocaFetchWithTimeout(CDN_BASE + 'province.json', {}, 8000),
           ocaFetchWithTimeout(CDN_BASE + 'district.json', {}, 8000),
@@ -36281,16 +36301,10 @@ if (action === 'getDashboardStats') {
             zipCode: String(s.zip_code || '').trim()
           });
         });
-        thaiAddressDB = {
-          provinces: provList,
-          districtsByProv: distByProv,
-          subdistrictsByDist: subByDist
-        };
+        thaiAddressDB = { provinces: provList, districtsByProv: distByProv, subdistrictsByDist: subByDist };
         pubThaiAddressDB = thaiAddressDB;
         window.pubThaiAddressDB = thaiAddressDB;
-        try {
-          localStorage.setItem('oca_thai_address_cache_v2', JSON.stringify(thaiAddressDB));
-        } catch (e) {}
+        try { localStorage.setItem('oca_thai_address_cache_v2', JSON.stringify(thaiAddressDB)); } catch (e) {}
         initProvinceDropdown();
         return thaiAddressDB;
       } catch (err) {
@@ -59829,20 +59843,20 @@ if (action === 'getDashboardStats') {
         const urlMap = new Map();
         const varMap = new Map();
         const topupMap = new Map();
-        allSlipRows.forEach(u => {
+        for (const u of allSlipRows) {
           if (u.key && u.key.startsWith('pending_slip_url:')) {
             const sid = u.key.replace('pending_slip_url:', '');
-            if (sid && u.name) urlMap.set(sid, toPublicStorageUrl(u.name));
+            if (sid && u.name) urlMap.set(sid, await resolvePrivateSlipUrl(u.name));
           } else if (u.key && u.key.startsWith('pending_slip_var:')) {
             const sid = u.key.replace('pending_slip_var:', '');
             if (sid && Number(u.amount) > 0) varMap.set(sid, Number(u.amount));
           } else if (u.key && u.key.startsWith('pending_slip_topup:')) {
             const sid = u.key.replace('pending_slip_topup:', '');
-            if (sid && u.name) topupMap.set(sid, { url: toPublicStorageUrl(u.name), amount: Number(u.amount || 0) });
+            if (sid && u.name) topupMap.set(sid, { url: await resolvePrivateSlipUrl(u.name), amount: Number(u.amount || 0) });
           }
-        });
+        }
         const pendingRows = allSlipRows.filter(r => r.key && r.key.startsWith(OCA_CONSTANTS.FEE_KEY_PREFIXES.PENDING_SLIP));
-        let pendingList = pendingRows.map(r => {
+        let pendingList = await Promise.all(pendingRows.map(async r => {
           const sid = (r.key || '').replace(OCA_CONSTANTS.FEE_KEY_PREFIXES.PENDING_SLIP, '');
           const item = (typeof parsePendingSlipRows === 'function')
             ? parsePendingSlipRows(sid, r, allSlipRows)
@@ -59856,9 +59870,9 @@ if (action === 'getDashboardStats') {
             item.topupSlipUrl = tu.url;
             item.topupAmount = tu.amount;
           }
-          if (item.slipUrl) item.slipUrl = toPublicStorageUrl(item.slipUrl);
+          if (item.slipUrl) item.slipUrl = await resolvePrivateSlipUrl(item.slipUrl);
           return item;
-        });
+        }));
         const allSidsForFilter = pendingList.map(item => item.studentId).filter(Boolean);
         if (allSidsForFilter.length > 0 && typeof _supabase !== 'undefined' && _supabase) {
           try {
@@ -59996,7 +60010,8 @@ if (action === 'getDashboardStats') {
             </div>`;
         } else {
           html += `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); gap:12px;">`;
-          visibleCheckedSlips.forEach(cs => {
+          const resolvedCheckedUrls = await Promise.all(visibleCheckedSlips.map(cs => resolvePrivateSlipUrl(cs.name || '')));
+          visibleCheckedSlips.forEach((cs, csIdx) => {
             const rcNo = (cs.key || '').replace('receipt_slip:', '');
             const rcFromDb = receiptsMap.get(rcNo);
             const rcFromLog = (!rcFromDb && typeof receiptHistoryCachedLogs !== 'undefined' && Array.isArray(receiptHistoryCachedLogs))
@@ -60007,7 +60022,7 @@ if (action === 'getDashboardStats') {
             const stFromCache = (rcSid && typeof cachedSearchStudentsData !== 'undefined' && Array.isArray(cachedSearchStudentsData))
               ? cachedSearchStudentsData.find(s => String(s.studentId || s.student_id || '').trim() === rcSid)
               : null;
-            let slipUrl = toPublicStorageUrl(cs.name || '');
+            let slipUrl = resolvedCheckedUrls[csIdx] || toPublicStorageUrl(cs.name || '');
             if (slipUrl && slipUrl.startsWith('data:') && slipUrl.length < 120) {
               slipUrl = '';
             }
@@ -87299,32 +87314,34 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           const urlMap = new Map();
           const varMap = new Map();
           const topupMap = new Map();
-          allSlipRows.forEach(u => {
+          for (const u of allSlipRows) {
             if (u.key && u.key.startsWith('pending_slip_url:')) {
               const sid = u.key.replace('pending_slip_url:', '');
-              if (sid && u.name) urlMap.set(sid, toPublicStorageUrl(u.name));
+              if (sid && u.name) urlMap.set(sid, await resolvePrivateSlipUrl(u.name));
             } else if (u.key && u.key.startsWith('pending_slip_var:')) {
               const sid = u.key.replace('pending_slip_var:', '');
               if (sid && Number(u.amount) > 0) varMap.set(sid, Number(u.amount));
             } else if (u.key && u.key.startsWith('pending_slip_topup:')) {
               const sid = u.key.replace('pending_slip_topup:', '');
-              if (sid && u.name) topupMap.set(sid, { url: toPublicStorageUrl(u.name), amount: Number(u.amount || 0) });
+              if (sid && u.name) topupMap.set(sid, { url: await resolvePrivateSlipUrl(u.name), amount: Number(u.amount || 0) });
             }
-          });
+          }
           if (!error && allSlipRows.length > 0) {
             const mainRows = allSlipRows.filter(r => r.key && r.key.startsWith(OCA_CONSTANTS.FEE_KEY_PREFIXES.PENDING_SLIP));
-            pendingList = mainRows.map(r => {
+            pendingList = (await Promise.all(mainRows.map(async r => {
               const sid = (r.key || '').replace(OCA_CONSTANTS.FEE_KEY_PREFIXES.PENDING_SLIP, '');
               const item = parsePendingSlipRows(sid, r, allSlipRows);
-              item.slipUrl = item.slipUrl ? toPublicStorageUrl(item.slipUrl) : (urlMap.get(sid) || '');
+              item.slipUrl = item.slipUrl ? await resolvePrivateSlipUrl(item.slipUrl) : (urlMap.get(sid) || '');
               item.varianceShortfall = varMap.get(sid) || 0;
               const tu = topupMap.get(sid);
               if (tu) {
                 item.topupSlipUrl = tu.url;
                 item.topupAmount = tu.amount;
+              } else if (item.topupSlipUrl) {
+                item.topupSlipUrl = await resolvePrivateSlipUrl(item.topupSlipUrl);
               }
               return item;
-            }).filter(Boolean);
+            }))).filter(Boolean);
           }
           const existingSids = new Set(pendingList.map(item => item.studentId));
           if (Array.isArray(resPendingStudents?.data)) {
@@ -87665,7 +87682,9 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
             info = { ...info, ...parsePendingSlipRows(studentId, fRow, allSidRows) };
           }
           if (!info.slipUrl && urlRow && urlRow.name) {
-            info.slipUrl = toPublicStorageUrl(urlRow.name);
+            info.slipUrl = await resolvePrivateSlipUrl(urlRow.name);
+          } else if (info.slipUrl) {
+            info.slipUrl = await resolvePrivateSlipUrl(info.slipUrl);
           }
           if (stRow) {
             info.fullName = (info.fullName && info.fullName !== '-') ? info.fullName : ((typeof formatStudentNameWithPrefix === 'function' ? formatStudentNameWithPrefix(stRow.prefix, stRow.full_name) : stRow.full_name) || '-');
@@ -88089,9 +88108,6 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           return;
         }
         let info = parsePendingSlipRows(studentId, fRow, allSidRows);
-        if (!info.slipUrl && urlRow && urlRow.name) {
-          info.slipUrl = toPublicStorageUrl(urlRow.name);
-        }
         if (stRow) {
           info.fullName = info.fullName || (typeof formatStudentNameWithPrefix === 'function' ? formatStudentNameWithPrefix(stRow.prefix, stRow.full_name) : stRow.full_name) || '';
           info.phone = info.phone || stRow.phone_number || '';
@@ -88106,6 +88122,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         const derivedTerm = Number(info.term) || (resolvedFallback && resolvedFallback.term) || Number(stRow && stRow.term) || 5;
         const yearBE = derivedYearBE;
         const term = derivedTerm;
+        info.slipUrl = await resolvePrivateSlipUrl(info.slipUrl || (urlRow && urlRow.name) || '');
         // 2. Issue Receipt via saveReceipt FIRST (before mutating students.status so failed receipts never leave student in 'พร้อมเรียน')
         const effectiveCashier = typeof getEffectivePayeeName === 'function' ? getEffectivePayeeName() : 'เจ้าหน้าที่การเงิน OCA';
         const isCorp = !!(info.isCorporate || info.companyName);
@@ -88655,7 +88672,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=529';
+      const swPath = basePath + 'sw.js?v=530';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -88815,7 +88832,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (529):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (530):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
