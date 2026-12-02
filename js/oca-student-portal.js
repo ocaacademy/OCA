@@ -4645,6 +4645,7 @@
       return;
     }
     let pushPersisted = false;
+    let pushErrReason = '';
     if ('serviceWorker' in navigator) {
       try {
         const reg = await navigator.serviceWorker.ready;
@@ -4659,10 +4660,14 @@
           const { data: vapidRow, error: vErr } = await _sb.from('fee_settings').select('name').eq('key', 'student_vapid_public_key').maybeSingle();
           if (!vErr && vapidRow && vapidRow.name) {
             const existingSub = await reg.pushManager.getSubscription();
-            if (existingSub) {
+            let sub = existingSub;
+            if (existingSub && !existingSub.endpoint) {
               try { await existingSub.unsubscribe(); } catch (_) {}
+              sub = null;
             }
-            const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidRow.name.trim()) });
+            if (!sub) {
+              sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidRow.name.trim()) });
+            }
             const jsonStr = JSON.stringify(sub);
             const sid = String(_student.student_id || '').trim();
             const chunks = [];
@@ -4677,6 +4682,7 @@
             }));
             const { error: subErr } = await _sb.from('fee_settings').upsert(upsertRows, { onConflict: 'key' });
             if (subErr) {
+              pushErrReason = String(subErr.message || subErr).slice(0, 60);
               console.warn('[push_sub]', subErr.message || subErr);
             } else {
               pushPersisted = true;
@@ -4693,6 +4699,7 @@
           }
         }
       } catch (pushEx) {
+        pushErrReason = (pushEx && (pushEx.name || pushEx.message)) ? String(pushEx.name || pushEx.message).slice(0, 60) : '';
         console.warn('[enableNotifications]', pushEx && pushEx.message ? pushEx.message : pushEx);
       }
     }
@@ -4700,7 +4707,7 @@
       showToast(t('notifEnabledToast'));
     } else {
       const warnMsg = _currentLang === 'en' ? 'Browser notifications enabled, but push server sync failed.' : (_currentLang === 'zh' ? '已开启浏览器通知，但推送同步失败' : 'เปิดแจ้งเตือนบนเบราว์เซอร์แล้ว แต่ซิงก์เซิร์ฟเวอร์ไม่สำเร็จ');
-      showToast(warnMsg);
+      showToast(pushErrReason ? `${warnMsg} (${pushErrReason})` : warnMsg);
     }
     refreshPushStatusUi();
   }
@@ -4709,12 +4716,17 @@
     const box = document.getElementById('boxStudentPushStatus');
     if (!box) return;
     box.classList.remove('st-hidden');
+    const ua = (navigator && navigator.userAgent) || '';
+    const isStandalone = Boolean((global.matchMedia && global.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true);
+    const isWebView = /Android/i.test(ua) && (/\bwv\b|line\/|fban|fbav|instagram|micromessenger/i.test(ua) || !('Notification' in global));
+    const envLabel = isWebView ? 'WebView / APK' : (isStandalone ? 'PWA' : 'Browser');
+    const envBadge = `<span style="margin-left:auto;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(15,23,42,0.12);color:inherit;flex-shrink:0;">${esc(envLabel)}</span>`;
     const isSupported = ('Notification' in global) && ('serviceWorker' in navigator);
     if (!isSupported) {
       box.style.background = '#FEF3C7';
       box.style.border = '1px solid #F59E0B';
       box.style.color = '#92400E';
-      box.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i><span>${esc(t('pushStatusUnsupported'))}</span>`;
+      box.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i><span style="flex:1;">${esc(t('pushStatusUnsupported'))}</span>${envBadge}`;
       return;
     }
     let hasSub = false;
@@ -4731,12 +4743,12 @@
       box.style.background = '#ECFDF5';
       box.style.border = '1px solid #10B981';
       box.style.color = '#065F46';
-      box.innerHTML = `<i class="fa-solid fa-circle-check"></i><span>${esc(t('pushStatusConnected'))}</span>`;
+      box.innerHTML = `<i class="fa-solid fa-circle-check"></i><span style="flex:1;">${esc(t('pushStatusConnected'))}</span>${envBadge}`;
     } else {
       box.style.background = '#FFFBEB';
       box.style.border = '1px solid #F59E0B';
       box.style.color = '#92400E';
-      box.innerHTML = `<i class="fa-solid fa-bell-slash"></i><span>${esc(t('pushStatusDisconnected'))}</span>`;
+      box.innerHTML = `<i class="fa-solid fa-bell-slash"></i><span style="flex:1;">${esc(t('pushStatusDisconnected'))}</span>${envBadge}`;
     }
   }
 
@@ -5539,23 +5551,23 @@
       th: {
         ios: {
           title: 'ติดตั้งแอป OCA Student บน iPhone / iPad',
-          sub: 'เลือกติดตั้งได้ 2 วิธี (ฟรี 100% ไม่ต้องผ่าน App Store)',
+          sub: 'แนะนำติดตั้งผ่าน Safari เพื่อรับแจ้งเตือนมือถือได้เต็มรูปแบบ (iOS 16.4+)',
           steps: [
-            '<b>วิธีที่ 1 (Safari — แนะนำ):</b> เปิดหน้านี้ผ่าน <b>Safari</b> (หากเปิดจาก LINE ให้กด <b>เปิดใน Safari</b> ก่อน) &rarr; แตะปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรชี้ขึ้น) ด้านล่าง',
-            'เลื่อนลงเลือก <b>เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)</b> แล้วแตะ <b>เพิ่ม</b>',
-            '<b>วิธีที่ 2 (โปรไฟล์แอป iOS):</b> กดปุ่ม <b>ติดตั้งโปรไฟล์แอป iOS</b> ด้านล่าง &rarr; แตะ <b>อนุญาต (Allow)</b> &rarr; เปิดแอป <b>การตั้งค่า (Settings)</b> &rarr; แตะ <b>โปรไฟล์ที่ดาวน์โหลดแล้ว</b> &rarr; กด <b>ติดตั้ง</b>'
+            '<b>วิธีที่ 1 (Safari — แนะนำ, รองรับแจ้งเตือน):</b> เปิดหน้านี้ผ่าน <b>Safari</b> (หากเปิดจาก LINE ให้กด <b>เปิดใน Safari</b> ก่อน) &rarr; แตะปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรชี้ขึ้น) ด้านล่าง',
+            'เลื่อนลงเลือก <b>เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)</b> แล้วแตะ <b>เพิ่ม</b> จากนั้นเปิดแอปจากหน้าจอโฮมเพื่อกดรับแจ้งเตือน',
+            '<b>วิธีที่ 2 (โปรไฟล์สำรอง — ไม่รองรับแจ้งเตือน Push):</b> กดปุ่ม <b>ติดตั้งโปรไฟล์แอป iOS</b> ด้านล่าง &rarr; แตะ <b>อนุญาต (Allow)</b> &rarr; เปิด <b>การตั้งค่า (Settings)</b> &rarr; <b>โปรไฟล์ที่ดาวน์โหลดแล้ว</b> &rarr; กด <b>ติดตั้ง</b>'
           ],
-          note: 'หากขึ้นว่า "ไม่ได้เซ็นชื่อ (Unsigned)" ใน Settings เป็นเรื่องปกติของโปรไฟล์เว็บแอปฟรี ปลอดภัย 100% หรือใช้วิธีที่ 1 ผ่าน Safari ได้ทันที'
+          note: 'สำคัญ: บน iPhone/iPad การแจ้งเตือน Push นอกแอปจะทำงานเฉพาะเมื่อเพิ่มลงหน้าจอโฮมผ่าน Safari เท่านั้น'
         },
         android: {
           title: 'ติดตั้งแอป OCA Student บน Android',
-          sub: 'เลือกติดตั้งผ่าน Google Chrome หรือดาวน์โหลดไฟล์แอป (.apk)',
+          sub: 'แนะนำติดตั้งผ่าน Google Chrome (PWA) เพื่อรับแจ้งเตือนมือถือได้ทันที 100%',
           steps: [
-            'เปิดใน Google Chrome แตะเมนู <b>⋮</b> มุมขวาบน &rarr; เลือก <b>ติดตั้งแอป</b> (หรือกดปุ่ม <b>ดาวน์โหลดแอป Android (.apk)</b> ด้านล่าง)',
-            'หากเครื่องขึ้นหน้าต่างถามให้สแกนความปลอดภัย ให้เลือก <b>ไม่สแกน</b> หรือ <b>ติดตั้งต่อไป</b>',
-            'หาก Android ถามสิทธิ์ครั้งแรก ให้กดอนุญาต <b>ติดตั้งแอปที่ไม่รู้จัก</b>'
+            '<b>วิธีที่ 1 (Google Chrome — แนะนำ, รองรับแจ้งเตือน):</b> เปิดหน้านี้ใน <b>Google Chrome</b> &rarr; แตะเมนู <b>⋮</b> มุมขวาบน &rarr; เลือก <b>ติดตั้งแอป (Install app)</b> หรือ <b>เพิ่มลงหน้าจอหลัก</b>',
+            'เมื่อติดตั้งเสร็จ เปิดแอปจากหน้าจอหลัก แล้วแตะรูปกระดิ่ง &rarr; <b>เปิดรับแจ้งเตือนบนมือถือ</b> &rarr; กด <b>อนุญาต</b>',
+            '<b>วิธีที่ 2 (ไฟล์ .apk สำรอง — ไม่รองรับแจ้งเตือน Push):</b> กดปุ่มดาวน์โหลด <code>.apk</code> ด้านล่างได้ แต่จะใช้ดูข้อมูลในแอปได้อย่างเดียว'
           ],
-          note: 'สำคัญ: หากระบบมือถือถามให้สแกนแอป ให้กด "ไม่สแกน / ติดตั้งต่อไป" เพื่อให้ติดตั้งสำเร็จ (หากเปิดจาก LINE ให้กด "เปิดใน Google Chrome")'
+          note: 'สำคัญ: แอปที่ติดตั้งจากไฟล์ .apk (WebView) ไม่สามารถรับแจ้งเตือนนอกแอปได้ แนะนำให้ติดตั้งผ่าน Google Chrome (⋮ → ติดตั้งแอป) แทนครับ'
         },
         inapp: {
           title: 'กรุณาเปิดด้วยเบราว์เซอร์',
@@ -5575,9 +5587,9 @@
           ],
           note: ''
         },
-        btnApk: 'ดาวน์โหลดแอป Android (.apk)',
-        btnChrome: 'เปิดใน Google Chrome เพื่อติดตั้ง',
-        btnIos: 'ติดตั้งโปรไฟล์แอป iOS (.mobileconfig)',
+        btnApk: 'ดาวน์โหลด .apk สำรอง (ไม่รองรับ Push)',
+        btnChrome: 'เปิดใน Google Chrome เพื่อติดตั้ง (แนะนำ)',
+        btnIos: 'ติดตั้งโปรไฟล์ iOS สำรอง (.mobileconfig)',
         btnCopy: 'คัดลอกลิงก์',
         btnCopied: 'คัดลอกแล้ว',
         btnOk: 'เข้าใจแล้ว'
@@ -5621,9 +5633,9 @@
           ],
           note: ''
         },
-        btnApk: 'Download Android App (.apk)',
-        btnChrome: 'Open in Google Chrome to Install',
-        btnIos: 'Install iOS App Profile (.mobileconfig)',
+        btnApk: 'Fallback .apk (No Push Support)',
+        btnChrome: 'Open in Google Chrome to Install (Recommended)',
+        btnIos: 'Fallback iOS Profile (.mobileconfig)',
         btnCopy: 'Copy Link',
         btnCopied: 'Copied',
         btnOk: 'Got it'
@@ -5667,9 +5679,9 @@
           ],
           note: ''
         },
-        btnApk: '下载 Android 应用 (.apk)',
-        btnChrome: '在 Google Chrome 中打开安装',
-        btnIos: '安装 iOS 应用描述文件 (.mobileconfig)',
+        btnApk: '备用 .apk 安装包（不支持推送）',
+        btnChrome: '在 Google Chrome 中打开安装（推荐）',
+        btnIos: '备用 iOS 描述文件 (.mobileconfig)',
         btnCopy: '复制链接',
         btnCopied: '已复制',
         btnOk: '知道了'
@@ -5684,9 +5696,9 @@
       '<ol>' + content.steps.map((s) => '<li>' + s + '</li>').join('') + '</ol>' +
       (content.note ? '<div class="note">' + content.note + '</div>' : '') +
       '<div class="row">' +
-        (isAndroidGuide ? '<a id="btnDownloadAndroidApkStudent" href="https://github.com/ocaacademy/OCA/releases/latest/download/OCA-Student.apk" class="oca-pwa-action-btn primary" style="flex: 1 1 100%;"><i class="fa-brands fa-android"></i><span>' + guideByLang.btnApk + '</span></a>' : '') +
-        (isAndroidGuide ? '<a id="btnOpenAndroidChromePwa" href="https://ocaacademy.github.io/OCA/student/" onclick="OcaStudentPortal.openAndroidChromeIntent(event)" class="oca-pwa-action-btn ghost" style="flex: 1 1 100%;"><i class="fa-brands fa-chrome"></i><span>' + guideByLang.btnChrome + '</span></a>' : '') +
-        (isIosGuide ? '<a id="btnInstallIosProfileStudent" href="./downloads/OCA-Student.mobileconfig" download="OCA-Student.mobileconfig" class="oca-pwa-action-btn primary" style="flex: 1 1 100%;"><i class="fa-brands fa-apple"></i><span>' + guideByLang.btnIos + '</span></a>' : '') +
+        (isAndroidGuide ? '<a id="btnOpenAndroidChromePwa" href="https://ocaacademy.github.io/OCA/student/" onclick="OcaStudentPortal.openAndroidChromeIntent(event)" class="oca-pwa-action-btn primary" style="flex: 1 1 100%;"><i class="fa-brands fa-chrome"></i><span>' + guideByLang.btnChrome + '</span></a>' : '') +
+        (isAndroidGuide ? '<a id="btnDownloadAndroidApkStudent" href="https://github.com/ocaacademy/OCA/releases/latest/download/OCA-Student.apk" class="oca-pwa-action-btn ghost" style="flex: 1 1 100%;"><i class="fa-brands fa-android"></i><span>' + guideByLang.btnApk + '</span></a>' : '') +
+        (isIosGuide ? '<a id="btnInstallIosProfileStudent" href="./downloads/OCA-Student.mobileconfig" download="OCA-Student.mobileconfig" class="oca-pwa-action-btn ghost" style="flex: 1 1 100%;"><i class="fa-brands fa-apple"></i><span>' + guideByLang.btnIos + '</span></a>' : '') +
         (kind === 'inapp' ? '<button type="button" class="ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText(location.href).catch(()=>{});this.textContent=\'' + guideByLang.btnCopied + '\'">' + guideByLang.btnCopy + '</button>' : '') +
         '<button type="button" class="' + ((isAndroidGuide || isIosGuide) ? 'ghost' : 'primary') + '" onclick="OcaStudentPortal.closePwaGuide()">' + guideByLang.btnOk + '</button>' +
       '</div>';
