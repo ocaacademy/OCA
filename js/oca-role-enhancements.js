@@ -212,11 +212,13 @@
     if (!sb) return;
     showRoleModal('วิเคราะห์อัตราการเรียนต่อระหว่างเทอม (Retention)', '<div style="padding:20px;text-align:center;">กำลังคำนวณข้อมูลจริงจากฐานใบเสร็จ...</div>', 680);
     try {
+      const maxValidBE = new Date().getFullYear() + 543 + 1;
       const { data: latestRows, error: err1 } = await sb
         .from('receipts')
         .select('year_be, term')
-        .not('year_be', 'is', null)
-        .not('term', 'is', null)
+        .gte('year_be', 2536)
+        .lte('year_be', maxValidBE)
+        .in('term', [1, 2, 3, 4, 5])
         .order('year_be', { ascending: false })
         .order('term', { ascending: false })
         .limit(200);
@@ -421,7 +423,7 @@
 
   function mountRoleToolbars() {
     try {
-      const searchBar = document.querySelector('#tabSearch .oca-action-toolbar') || document.querySelector('#tabSearch .oca-card > div');
+      const searchBar = document.getElementById('inpSearchQuery')?.parentElement || document.querySelector('#tabSearch .oca-card > div');
       injectBtn(searchBar, 'btnRoleScanQrSearch', '<i class="fa-solid fa-qrcode"></i> สแกน QR บัตร', '#0369A1', '#FFFFFF', () => openQuickCardQrLookup('search'));
 
       const rcptBar = document.querySelector('#tabReceipts .oca-receipt-ctrl-panel > div') || document.querySelector('#tabReceipts .oca-action-toolbar');
