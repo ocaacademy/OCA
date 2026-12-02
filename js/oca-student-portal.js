@@ -1356,8 +1356,10 @@
   }
 
   async function logStudentAudit(action, details, status, overrideSid, overrideName) {
-    if (!_sb) return;
+    if (!_sb || !_sb.auth || typeof _sb.auth.getSession !== 'function') return;
     try {
+      const { data: sessData } = await _sb.auth.getSession();
+      if (!sessData || !sessData.session || !sessData.session.access_token) return;
       const sid = String(overrideSid || (_student && _student.student_id) || 'GUEST').slice(0, 60);
       const name = String(overrideName || (_student && formatStudentDisplayName(_student)) || sid).slice(0, 80);
       const { error } = await _sb.from('security_audit_logs').insert([{
