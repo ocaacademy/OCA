@@ -1496,6 +1496,7 @@
     renderNoticeCards();
     if (_student) {
       renderHeaderAndProfile();
+      renderStudentCoursePathway();
       syncHomePendingBadge();
       renderEnrollCategories();
       renderCoursesGrid();
@@ -1595,6 +1596,9 @@
   function hoverNotice(id, el) {
     const n = _notices.find(x => String(x.id) === String(id));
     if (!n) return;
+    const tgts = Array.isArray(n.targetSids) ? n.targetSids : [];
+    const currentSid = String((_student && _student.student_id) || '').trim();
+    if (tgts.length > 0 && (!currentSid || !tgts.includes(currentSid))) return;
     const dtStr = n.createdMs ? new Date(n.createdMs).toLocaleDateString('th-TH', { day: '2-digit', month: 'long', year: 'numeric' }) : '';
     showHoverPopover(el,
       `<div class="st-accent-text" style="font-size:11px;font-weight:800;margin-bottom:4px;"><i class="fa-solid fa-bullhorn"></i> ${esc(t('noticeBoardTitle'))} • ${esc(dtStr)}</div>` +
@@ -3284,7 +3288,7 @@
               <span class="oca-cart-sheet-code">${esc(cCode)}</span>
               <div style="min-width:0;flex:1;">
                 <div style="font-size:13px;font-weight:700;line-height:1.3;word-break:break-word;">${esc(cName)}</div>
-                <div style="font-size:12.5px;font-weight:800;color:#047857;font-family:monospace;margin-top:2px;">${esc(cPrice)}</div>
+                <div class="st-accent-text" style="font-size:12.5px;font-weight:800;font-family:monospace;margin-top:2px;">${esc(cPrice)}</div>
               </div>
             </div>
             <button type="button" class="oca-cart-sheet-rm" aria-label="Remove" onclick="OcaStudentPortal.toggleCartItem('${esc(cKey)}')">
@@ -3554,7 +3558,7 @@
                 <span>NEXT</span> <i class="fa-solid fa-arrow-right"></i>
               </div>
               <div class="oca-pathway-node next">
-                <div style="font-size:10.5px;font-weight:800;color:#047857;"><i class="fa-solid fa-star" style="color:#F59E0B;"></i> ${esc(t('pathwayNextLbl'))}</div>
+                <div class="st-accent-text" style="font-size:10.5px;font-weight:800;"><i class="fa-solid fa-star" style="color:#F59E0B;"></i> ${esc(t('pathwayNextLbl'))}</div>
                 <div style="font-size:14px;font-weight:900;font-family:monospace;">${esc(nCode)}</div>
                 <div style="font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(nName)}">${esc(nName)}</div>
               </div>
@@ -3576,10 +3580,10 @@
         homeBox.innerHTML = `
           <div class="oca-pathway-card" style="margin-bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
             <div style="min-width:180px;flex:1;">
-              <div style="font-size:11.5px;font-weight:800;color:#92400E;display:inline-flex;align-items:center;gap:5px;">
+              <div class="st-warn-label" style="font-size:11.5px;font-weight:800;display:inline-flex;align-items:center;gap:5px;">
                 <i class="fa-solid fa-route"></i> ${esc(t('homeNextStepLbl'))} (${esc(pw.lastCode)} &rarr; ${esc(nCode)})
               </div>
-              <div style="font-size:14.5px;font-weight:800;margin-top:2px;">${esc(nCode)} — ${esc(nName)} <span style="color:#047857;font-family:monospace;">(${esc(nPrice)})</span></div>
+              <div style="font-size:14.5px;font-weight:800;margin-top:2px;">${esc(nCode)} — ${esc(nName)} <span class="st-accent-text" style="font-family:monospace;">(${esc(nPrice)})</span></div>
             </div>
             <button type="button" class="st-btn-primary" style="padding:8px 14px;font-size:12.5px;" onclick="OcaStudentPortal.openCheckout('${esc(nKey)}')">
               <i class="fa-solid fa-bolt"></i> ${esc(t('pathwayEnrollNow'))}
@@ -4642,7 +4646,7 @@
     if (!badge) return;
     const seenAt = Number(localStorage.getItem('oca_st_notif_seen_' + _student.student_id) || 0);
     const unreadReceipts = _notifs.filter(n => n.updated_at && Date.parse(n.updated_at) > seenAt).length;
-    const unreadNotices = _notices.filter(n => n.createdMs && n.createdMs > seenAt).length;
+    const unreadNotices = getActiveNotices().filter(n => n.createdMs && n.createdMs > seenAt).length;
     const totalUnread = unreadReceipts + unreadNotices;
     badge.textContent = totalUnread > 9 ? '9+' : String(totalUnread);
     badge.classList.toggle('st-hidden', totalUnread === 0);
@@ -5834,8 +5838,15 @@
     _courseAudiences = {};
     _enrollWindow = null;
     _lockedCategories.clear();
+    renderCartBar();
     renderNoticeCards();
     updateNotifBadge();
+    try {
+      const bridge = getAndroidBridge();
+      if (bridge && typeof bridge.setStudentContext === 'function') {
+        bridge.setStudentContext('', SUPABASE_URL, SUPABASE_ANON_KEY);
+      }
+    } catch (_) {}
     sessionStorage.removeItem(SESSION_KEY);
     sessionStorage.removeItem(STUDENT_AUTH_KEY);
     if (_sb && _sb.auth && typeof _sb.auth.signOut === 'function') {
