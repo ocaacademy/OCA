@@ -69,15 +69,15 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=534"></script>
-<script src="js/oca-student-notify.js?v=534"></script>
+<script src="js/oca-hover-popover.js?v=535"></script>
+<script src="js/oca-student-notify.js?v=535"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=534"></script>
-  <script src="js/oca-offline-queue.js?v=534"></script>
-  <script src="js/oca-rls-guard.js?v=534"></script>
-  <script src="js/oca-backup-ops.js?v=534"></script>
-  <script src="js/oca-i18n-inner.js?v=534"></script>
+  <script src="js/oca-watchdog.js?v=535"></script>
+  <script src="js/oca-offline-queue.js?v=535"></script>
+  <script src="js/oca-rls-guard.js?v=535"></script>
+  <script src="js/oca-backup-ops.js?v=535"></script>
+  <script src="js/oca-i18n-inner.js?v=535"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1104,7 +1104,7 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=534">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=535">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4819,7 +4819,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=534">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=535">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -9156,7 +9156,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '534';
+      var LATEST_VERSION = '535';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -22773,15 +22773,24 @@ body.printing-report #printReportContainer {
     async function resolvePrivateSlipUrl(relPathOrUrl) {
       if (!relPathOrUrl) return '';
       const s = String(relPathOrUrl).trim();
+      if (s.startsWith('data:')) return s;
       const clean = s.replace(/^\/+/, '');
-      if (/^payment-slips\//i.test(clean) && typeof _supabase !== 'undefined' && _supabase && _supabase.storage) {
-        const cached = window._ocaSignedSlipUrlCache.get(clean);
+      let objPath = '';
+      if (/^payment-slips\//i.test(clean)) {
+        objPath = clean.replace(/^payment-slips\//i, '').split('?')[0];
+      } else if (/^slips\//i.test(clean)) {
+        objPath = clean.split('?')[0];
+      } else if (/\/(?:payment-slips|student-photos)\/(slips\/[^?#]+)/i.test(s)) {
+        objPath = s.match(/\/(?:payment-slips|student-photos)\/(slips\/[^?#]+)/i)[1];
+      }
+      if (objPath && typeof _supabase !== 'undefined' && _supabase && _supabase.storage) {
+        const cacheKey = 'payment-slips/' + objPath;
+        const cached = window._ocaSignedSlipUrlCache.get(cacheKey);
         if (cached && cached.exp > Date.now() && cached.url) return cached.url;
         try {
-          const objPath = clean.replace(/^payment-slips\//i, '');
           const { data, error } = await _supabase.storage.from('payment-slips').createSignedUrl(objPath, 3600);
           if (!error && data && data.signedUrl) {
-            window._ocaSignedSlipUrlCache.set(clean, { url: data.signedUrl, exp: Date.now() + 1800000 });
+            window._ocaSignedSlipUrlCache.set(cacheKey, { url: data.signedUrl, exp: Date.now() + 1800000 });
             return data.signedUrl;
           }
         } catch (_) {}
@@ -52420,7 +52429,7 @@ if (action === 'getDashboardStats') {
             if (window._pendingEnrollSlipHandover && String(window._pendingEnrollSlipHandover.studentId) === String(buyerId)) {
               const handover = window._pendingEnrollSlipHandover;
               const rawPath = handover.storagePath || handover.slipUrl || '';
-              let slipStoragePath = rawPath.includes('/student-photos/') ? (rawPath.split('/student-photos/')[1] || '').split('?')[0] : rawPath;
+              let slipStoragePath = /\/(?:payment-slips|student-photos)\//.test(rawPath) ? (rawPath.split(/\/(?:payment-slips|student-photos)\//)[1] || '').split('?')[0] : rawPath;
               slipStoragePath = String(slipStoragePath || ('slips/slip_' + buyerId + '.jpg')).slice(0, 90);
               if (typeof _supabase !== 'undefined' && _supabase) {
                 _supabase.from('fee_settings').upsert([{
@@ -54390,30 +54399,28 @@ if (action === 'getDashboardStats') {
           return val.length >= 120 ? { url: val, storagePath: '' } : { url: '', storagePath: '' };
         }
         let storagePath = '';
-        if (val.includes('/student-photos/')) {
-          storagePath = (val.split('/student-photos/')[1] || '').split('?')[0].replace(/^\/+/, '');
+        if (/\/(?:payment-slips|student-photos)\//.test(val)) {
+          storagePath = (val.split(/\/(?:payment-slips|student-photos)\//)[1] || '').split('?')[0].replace(/^\/+/, '');
         } else if (!val.startsWith('http://') && !val.startsWith('https://')) {
-          storagePath = val.replace(/^\/+/, '').replace(/^student-photos\//, '');
-        }
-        if (storagePath && typeof _supabase !== 'undefined' && _supabase?.storage) {
-          const pub = _supabase.storage.from('student-photos').getPublicUrl(storagePath);
-          if (pub?.data?.publicUrl) {
-            return { url: pub.data.publicUrl, storagePath };
-          }
+          storagePath = val.replace(/^\/+/, '').replace(/^(?:payment-slips|student-photos)\//, '');
         }
         return { url: val, storagePath };
       };
       // 3. Render Slip tab
       let resolvedSlip = resolveViewerSlipCandidate(slipRow ? slipRow.name : '');
+      if (resolvedSlip.storagePath) {
+        resolvedSlip.url = await resolvePrivateSlipUrl(resolvedSlip.storagePath);
+      }
       if (!resolvedSlip.url && item && (item.buyerId || item.student_id || item.studentId) && typeof _supabase !== 'undefined' && _supabase?.storage) {
         try {
           const bId = String(item.buyerId || item.student_id || item.studentId).replace(/[^0-9A-Za-z_-]/g, '');
           if (bId) {
-            const { data: listedFiles } = await _supabase.storage.from('student-photos').list('slips', { search: 'slip_' + bId, limit: 5 });
+            const { data: listedFiles } = await _supabase.storage.from('payment-slips').list('slips', { search: 'slip_' + bId, limit: 5 });
             if (Array.isArray(listedFiles) && listedFiles.length > 0) {
               const latest = listedFiles.sort((a, b) => String(b.name || '').localeCompare(String(a.name || '')))[0];
               if (latest && latest.name) {
-                resolvedSlip = resolveViewerSlipCandidate('slips/' + latest.name);
+                const lp = 'slips/' + latest.name;
+                resolvedSlip = { url: await resolvePrivateSlipUrl(lp), storagePath: lp };
               }
             }
           }
@@ -86439,7 +86446,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
                   console.warn('[approvePendingSlip] slip dataURI upload error:', upErr);
                 }
             } else {
-              storageRelativePath = info.slipUrl.includes('/student-photos/') ? (info.slipUrl.split('/student-photos/')[1] || '').split('?')[0] : info.slipUrl;
+              storageRelativePath = /\/(?:payment-slips|student-photos)\//.test(info.slipUrl) ? (info.slipUrl.split(/\/(?:payment-slips|student-photos)\//)[1] || '').split('?')[0] : info.slipUrl;
             }
           }
           if (!storageRelativePath && info.slipPath && !String(info.slipPath).startsWith('data:')) {
@@ -86976,7 +86983,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=534';
+      const swPath = basePath + 'sw.js?v=535';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87136,7 +87143,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (534):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (535):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
