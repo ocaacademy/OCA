@@ -125,7 +125,7 @@
           navigator.clipboard.writeText('sql/oca_rls_security_hardening_v261.sql').catch(() => {});
         }
         if (typeof global.showToast === 'function') {
-          global.showToast(_t('ไฟล์ SQL Hardening', 'SQL Hardening File', 'SQL 安全加固文件'), _t('นำไฟล์ sql/oca_rls_security_hardening_v261.sql ไปรันใน Supabase SQL Editor', 'Run sql/oca_rls_security_hardening_v261.sql in Supabase SQL Editor', '请在 Supabase SQL Editor 中运行 sql/oca_rls_security_hardening_v261.sql'), '🛡️');
+          global.showToast(_t('ไฟล์ SQL Hardening', 'SQL Hardening File', 'SQL 安全加固文件'), _t('นำไฟล์ sql/oca_rls_security_hardening_v261.sql ไปรันใน Supabase SQL Editor', 'Run sql/oca_rls_security_hardening_v261.sql in Supabase SQL Editor', '请在 Supabase SQL Editor 中运行 sql/oca_rls_security_hardening_v261.sql'), 'shield');
         }
       };
     }
@@ -163,7 +163,7 @@
         : ((posture.rlsStaffProtected && posture.auditAppendOnly)
           ? _t('ฐานข้อมูลเปิดใช้งาน RLS & Append-Only Audit ครบถ้วน', 'RLS & Append-Only Audit fully active', '数据库 RLS 与只增审计已全面启用')
           : _t('กรุณารัน sql/oca_rls_security_hardening_v261.sql ใน Supabase SQL Editor', 'Please run sql/oca_rls_security_hardening_v261.sql in Supabase SQL Editor', '请在 Supabase SQL Editor 中运行 sql/oca_rls_security_hardening_v261.sql'));
-      global.showToast(_t('ตรวจสอบ RLS เสร็จสิ้น', 'RLS Check Complete', 'RLS 检查完成'), toastMsg, posture.networkError ? '⚠️' : '🛡️');
+      global.showToast(_t('ตรวจสอบ RLS เสร็จสิ้น', 'RLS Check Complete', 'RLS 检查完成'), toastMsg, posture.networkError ? 'warning' : 'shield');
     }
     return posture;
   }
