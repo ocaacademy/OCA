@@ -788,7 +788,7 @@
     try {
       const ok = await saveFn();
       if (typeof global.showToast === 'function') {
-        global.showToast(ok ? okTitle : 'บันทึกไม่สำเร็จ', ok ? okDesc : 'กรุณาลองใหม่', ok ? '✅' : '❌');
+        global.showToast(ok ? okTitle : 'บันทึกไม่สำเร็จ', ok ? okDesc : 'กรุณาลองใหม่', ok ? 'success' : 'error');
       }
       if (typeof global.showOcaAlert === 'function') {
         global.showOcaAlert(
@@ -812,7 +812,7 @@
     } catch (err) {
       console.error('[OcaEmailAdmin.save]', btnId, err);
       if (typeof global.showToast === 'function') {
-        global.showToast('บันทึกไม่สำเร็จ', (err && err.message) || 'เกิดข้อผิดพลาดระหว่างบันทึก', '❌');
+        global.showToast('บันทึกไม่สำเร็จ', (err && err.message) || 'เกิดข้อผิดพลาดระหว่างบันทึก', 'error');
       }
       if (typeof global.showOcaAlert === 'function') {
         global.showOcaAlert('บันทึกไม่สำเร็จ', (err && err.message) || 'เกิดข้อผิดพลาดระหว่างบันทึก', 'error');
@@ -895,7 +895,7 @@
     const btn = document.getElementById('btnSettingsSendTestEmail');
     const target = inp ? inp.value.trim() : '';
     if (!isValidOcaEmail(target)) {
-      if (typeof global.showToast === 'function') global.showToast(_t('อีเมลไม่ถูกต้อง', 'Invalid email', '邮箱格式无效'), _t('กรุณากรอกอีเมลให้ถูกต้องตามรูปแบบ RFC', 'Please enter a valid RFC email address', '请输入有效的邮箱地址'), '⚠️');
+      if (typeof global.showToast === 'function') global.showToast(_t('อีเมลไม่ถูกต้อง', 'Invalid email', '邮箱格式无效'), _t('กรุณากรอกอีเมลให้ถูกต้องตามรูปแบบ RFC', 'Please enter a valid RFC email address', '请输入有效的邮箱地址'), 'warning');
       if (inp) inp.focus();
       return;
     }
@@ -903,7 +903,7 @@
     try {
       const res = await sendTestEmailFromSettings(target);
       if (typeof global.showToast === 'function') {
-        global.showToast(res.success ? _t('ส่งอีเมลทดสอบสำเร็จ', 'Test email sent', '测试邮件发送成功') : _t('ส่งอีเมลทดสอบไม่สำเร็จ', 'Test email failed', '测试邮件发送失败'), res.message || res.error || '', res.success ? '✅' : '❌');
+        global.showToast(res.success ? _t('ส่งอีเมลทดสอบสำเร็จ', 'Test email sent', '测试邮件发送成功') : _t('ส่งอีเมลทดสอบไม่สำเร็จ', 'Test email failed', '测试邮件发送失败'), res.message || res.error || '', res.success ? 'success' : 'error');
       }
     } finally {
       if (btn) { btn.disabled = false; btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> ${_t('ทดสอบส่งอีเมล', 'Send Test Email', '发送测试邮件')}`; }
@@ -932,7 +932,7 @@
         });
       }
       if (typeof global.showToast === 'function') {
-        global.showToast(ok ? 'ปลดล็อกรายการแล้ว' : 'ปลดล็อกไม่สำเร็จ', key, ok ? '✅' : '❌');
+        global.showToast(ok ? 'ปลดล็อกรายการแล้ว' : 'ปลดล็อกไม่สำเร็จ', key, ok ? 'success' : 'error');
       }
       await renderBlacklistTable();
     } finally {
@@ -955,7 +955,7 @@
         });
       }
       if (typeof global.showToast === 'function') {
-        global.showToast(res.success ? 'ส่งอีเมลซ้ำสำเร็จ' : 'ส่งอีเมลซ้ำไม่สำเร็จ', res.error || 'นำออกจากคิวเรียบร้อย', res.success ? '✅' : '❌');
+        global.showToast(res.success ? 'ส่งอีเมลซ้ำสำเร็จ' : 'ส่งอีเมลซ้ำไม่สำเร็จ', res.error || 'นำออกจากคิวเรียบร้อย', res.success ? 'success' : 'error');
       }
       await renderFailedEmailQueueTable();
     } finally {
@@ -982,7 +982,7 @@
     try {
       const res = await retryAllFailedEmails();
       if (typeof global.showToast === 'function') {
-        global.showToast('ส่งอีเมลซ้ำครบแล้ว', `สำเร็จ ${res.ok} / ไม่สำเร็จ ${res.fail} รายการ`, res.fail === 0 ? '✅' : '⚠️');
+        global.showToast('ส่งอีเมลซ้ำครบแล้ว', `สำเร็จ ${res.ok} / ไม่สำเร็จ ${res.fail} รายการ`, res.fail === 0 ? 'success' : 'warning');
       }
       await renderFailedEmailQueueTable();
     } finally {
@@ -1047,7 +1047,7 @@
         `共 ${Number(meta.totalRecords || 0).toLocaleString()} 条记录（已记录审计日志和备份时间）`
       );
       if (typeof global.showToast === 'function') {
-        global.showToast(_t('สำรองข้อมูลครบ 8 ตารางสำเร็จ!', '8-Table Full Backup Complete!', '8 张表完整备份成功！'), summaryDesc, '✅');
+        global.showToast(_t('สำรองข้อมูลครบ 8 ตารางสำเร็จ!', '8-Table Full Backup Complete!', '8 张表完整备份成功！'), summaryDesc, 'success');
       }
       if (typeof global.showOcaAlert === 'function') {
         global.showOcaAlert(_t('สำรองข้อมูลครบ 8 ตารางสำเร็จ!', '8-Table Full Backup Complete!', '8 张表完整备份成功！'), summaryDesc, 'success');
@@ -1056,7 +1056,7 @@
     } catch (err) {
       const errMsg = (err && err.message) || String(err);
       if (typeof global.showToast === 'function') {
-        global.showToast(_t('สำรองข้อมูลไม่สำเร็จ', 'Backup failed', '备份失败'), errMsg, '❌');
+        global.showToast(_t('สำรองข้อมูลไม่สำเร็จ', 'Backup failed', '备份失败'), errMsg, 'error');
       }
       if (typeof global.showOcaAlert === 'function') {
         global.showOcaAlert(_t('สำรองข้อมูลไม่สำเร็จ', 'Backup failed', '备份失败'), errMsg, 'error');
