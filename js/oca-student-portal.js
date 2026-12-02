@@ -168,6 +168,7 @@
       logout: 'ออกจากระบบ',
       notifBellTitle: 'การแจ้งเตือนและประกาศสถาบัน',
       noticeBoardTitle: 'บอร์ดประชาสัมพันธ์สถาบัน',
+      noticePersonalBadge: 'แจ้งเตือนเฉพาะคุณ',
       noticeNewestFirst: 'เรียงข่าวใหม่ไปเก่า',
       backWelcome: 'กลับหน้าต้อนรับ',
       loginTitle: 'เข้าสู่ระบบนักศึกษา',
@@ -483,6 +484,7 @@
       logout: 'Sign Out',
       notifBellTitle: 'Notifications & Academy Announcements',
       noticeBoardTitle: 'OCA Notice Board',
+      noticePersonalBadge: 'Personal Notice',
       noticeNewestFirst: 'Newest to Oldest',
       backWelcome: 'Back to Welcome',
       loginTitle: 'Student Sign In',
@@ -798,6 +800,7 @@
       logout: '退出登录',
       notifBellTitle: '通知与书院公告',
       noticeBoardTitle: '书院公告栏',
+      noticePersonalBadge: '专属通知',
       noticeNewestFirst: '按最新时间排序',
       backWelcome: '返回欢迎页',
       loginTitle: '学员登录',
@@ -2363,6 +2366,7 @@
     switchTab(defaultTab || 'home');
     await loadStudentAppData();
     subscribeStudentNotifications();
+    loadNoticeBoard().catch(() => {});
   }
 
   function switchTab(tabName) {
@@ -4790,6 +4794,29 @@
         sendAndroidBridgeNotification(p.title || 'OCA Student', p.body || '');
         await loadStudentAppData(true);
       })
+      .on('broadcast', { event: 'student_broadcast_notice' }, async (msg) => {
+        const p = (msg && msg.payload) ? msg.payload : msg;
+        if (!p || (p.studentId && String(p.studentId) !== sid)) return;
+        const bTitle = p.title || 'แจ้งเตือนเฉพาะคุณจากสถาบัน OCA';
+        const bBody = p.body || 'กรุณาเปิดแอปเพื่อดูรายละเอียด';
+        showToast(`${bTitle}${bBody ? ': ' + bBody : ''}`);
+        const sentByBridge = sendAndroidBridgeNotification(bTitle, bBody);
+        if (!sentByBridge && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+          try {
+            const reg = await navigator.serviceWorker.ready;
+            if (reg && typeof reg.showNotification === 'function') {
+              await reg.showNotification(bTitle, {
+                body: bBody,
+                icon: '../student-icon-192.png',
+                badge: '../student-favicon.png',
+                image: p.image || undefined,
+                data: { url: './?tab=home' }
+              });
+            }
+          } catch (_) {}
+        }
+        loadNoticeBoard().catch(() => {});
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings', filter: 'key=eq.student_notif:' + sid }, async (payload) => {
         _feeConfigSwr.ts = 0;
         scheduleRealtimeRefresh(false);
@@ -5035,10 +5062,14 @@
     const noticeHtml = getActiveNotices().map((n) => {
       const dtStr = n.createdMs ? new Date(n.createdMs).toLocaleDateString('th-TH', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
       const hasImg = Boolean(n.imageUrl && /^https?:\/\//i.test(n.imageUrl));
+      const isTargeted = Array.isArray(n.targetSids) && n.targetSids.length > 0;
+      const personalBadge = isTargeted
+        ? ` <span style="background:#EDE9FE;color:#5B21B6;font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:999px;"><i class="fa-solid fa-user-lock"></i> ${esc(t('noticePersonalBadge'))}</span>`
+        : '';
       return `
         <div class="st-notif-notice" onclick="OcaStudentPortal.openNoticeDetail('${esc(n.id)}')">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <span class="st-warn-label" style="font-size:11px;font-weight:800;display:inline-flex;align-items:center;gap:5px;"><i class="fa-solid fa-bullhorn"></i> ${esc(t('noticeBoardTitle'))} ${n.isNew ? '<span class="oca-notice-new-badge" style="background:#DC2626;color:#FFFFFF;font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:999px;">NEW</span>' : ''}</span>
+            <span class="st-warn-label" style="font-size:11px;font-weight:800;display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;"><i class="fa-solid fa-bullhorn"></i> ${esc(t('noticeBoardTitle'))}${personalBadge} ${n.isNew ? '<span class="oca-notice-new-badge" style="background:#DC2626;color:#FFFFFF;font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:999px;">NEW</span>' : ''}</span>
             <span class="st-muted-text" style="font-size:11px;">${esc(dtStr)}</span>
           </div>
           <div style="font-size:13.5px;font-weight:800;margin-top:3px;">${esc(n.title)}</div>
@@ -5305,11 +5336,17 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
-  function getActiveNotices() {
+  function getActiveNotices(opts) {
     const today = todayLocalIso();
+    const publicOnly = Boolean(opts && opts.publicOnly);
+    const currentSid = String((_student && _student.student_id) || '').trim();
     return _notices.filter((n) => {
       if (n.end_date && n.end_date < today) return false;
       if (n.start_date && n.start_date > today) return false;
+      const tgts = Array.isArray(n.targetSids) ? n.targetSids : [];
+      if (tgts.length > 0) {
+        if (publicOnly || !currentSid || !tgts.includes(currentSid)) return false;
+      }
       return true;
     });
   }
@@ -5318,7 +5355,7 @@
     const loginBox = document.getElementById('listStudentNotices');
     if (!loginBox) return;
     const cats = (global.OcaNoticeBoard && global.OcaNoticeBoard.CATEGORIES) || {};
-    const activeList = getActiveNotices();
+    const activeList = getActiveNotices({ publicOnly: true });
     if (activeList.length === 0) {
       const emptyMsg = _currentLang === 'en'
         ? 'No official announcements at this time'
@@ -5386,6 +5423,9 @@
   function openNoticeDetail(id) {
     const n = _notices.find(x => String(x.id) === String(id));
     if (!n) return;
+    const tgts = Array.isArray(n.targetSids) ? n.targetSids : [];
+    const currentSid = String((_student && _student.student_id) || '').trim();
+    if (tgts.length > 0 && (!currentSid || !tgts.includes(currentSid))) return;
     document.getElementById('lblNoticeModalTitle').textContent = n.title || t('noticeBoardTitle');
     const dtStr = n.createdMs ? new Date(n.createdMs).toLocaleDateString('th-TH', { day: '2-digit', month: 'long', year: 'numeric' }) : '';
     const validStr = (n.start_date || n.end_date)
@@ -5769,6 +5809,8 @@
     _courseAudiences = {};
     _enrollWindow = null;
     _lockedCategories.clear();
+    renderNoticeCards();
+    updateNotifBadge();
     sessionStorage.removeItem(SESSION_KEY);
     sessionStorage.removeItem(STUDENT_AUTH_KEY);
     if (_sb && _sb.auth && typeof _sb.auth.signOut === 'function') {
