@@ -5782,9 +5782,7 @@
   }
 
   function logout(fromStorageSync) {
-    if (_student) {
-      logStudentAudit('STUDENT_LOGOUT', `Student ${_student.student_id} signed out`, 'SUCCESS');
-    }
+    const auditPromise = _student ? logStudentAudit('STUDENT_LOGOUT', `Student ${_student.student_id} signed out`, 'SUCCESS', _student.student_id, formatStudentDisplayName(_student)) : null;
     stopCamera();
     if (_idleTimer) { clearTimeout(_idleTimer); _idleTimer = null; }
     if (_realtimeSyncTimer) { clearTimeout(_realtimeSyncTimer); _realtimeSyncTimer = null; }
@@ -5849,8 +5847,15 @@
     } catch (_) {}
     sessionStorage.removeItem(SESSION_KEY);
     sessionStorage.removeItem(STUDENT_AUTH_KEY);
-    if (_sb && _sb.auth && typeof _sb.auth.signOut === 'function') {
-      _sb.auth.signOut().catch(() => {});
+    const doSignOut = () => {
+      if (_sb && _sb.auth && typeof _sb.auth.signOut === 'function') {
+        _sb.auth.signOut().catch(() => {});
+      }
+    };
+    if (auditPromise) {
+      Promise.race([auditPromise, new Promise((r) => setTimeout(r, 450))]).then(doSignOut, doSignOut);
+    } else {
+      doSignOut();
     }
     try {
       sessionStorage.removeItem(ACTIVE_TAB_KEY);
