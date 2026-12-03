@@ -143,7 +143,38 @@
     return true;
   }
 
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+    const ms = Math.max(500, Number(timeoutMs) || 15000);
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, ms) : null;
+    try {
+      const opts = (ctrl && !(options && options.signal))
+        ? Object.assign({}, options || {}, { signal: ctrl.signal })
+        : (options || {});
+      return await fetch(url, opts);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   const _signedSlipCache = new Map();
+  async function resolvePrivateStorageUrl(supabaseClient, bucket, objPath, ttlSec = 3600) {
+    const cleanBucket = String(bucket || '').trim();
+    const cleanPath = String(objPath || '').trim().replace(/^\/+/, '');
+    if (!cleanBucket || !cleanPath || !supabaseClient || !supabaseClient.storage) return '';
+    const cacheKey = cleanBucket + '/' + cleanPath;
+    const cached = _signedSlipCache.get(cacheKey);
+    if (cached && cached.exp > Date.now() && cached.url) return cached.url;
+    try {
+      const { data, error } = await supabaseClient.storage.from(cleanBucket).createSignedUrl(cleanPath, Number(ttlSec) || 3600);
+      if (!error && data && data.signedUrl) {
+        _signedSlipCache.set(cacheKey, { url: data.signedUrl, exp: Date.now() + 1800000 });
+        return data.signedUrl;
+      }
+    } catch (_) {}
+    return '';
+  }
+
   async function resolvePrivateSlipUrl(supabaseClient, relPathOrUrl, publicFallbackFn) {
     if (!relPathOrUrl) return '';
     const s = String(relPathOrUrl).trim();
@@ -160,17 +191,8 @@
       objPath = s.match(/\/(?:payment-slips|student-photos)\/((?:slips\/|student_slip_)[^?#]+)/i)[1];
     }
     if (objPath && supabaseClient && supabaseClient.storage) {
-      const bucket = CONFIG.BUCKETS.PAYMENT_SLIPS;
-      const cacheKey = bucket + '/' + objPath;
-      const cached = _signedSlipCache.get(cacheKey);
-      if (cached && cached.exp > Date.now() && cached.url) return cached.url;
-      try {
-        const { data, error } = await supabaseClient.storage.from(bucket).createSignedUrl(objPath, 3600);
-        if (!error && data && data.signedUrl) {
-          _signedSlipCache.set(cacheKey, { url: data.signedUrl, exp: Date.now() + 1800000 });
-          return data.signedUrl;
-        }
-      } catch (_) {}
+      const signed = await resolvePrivateStorageUrl(supabaseClient, CONFIG.BUCKETS.PAYMENT_SLIPS, objPath, 3600);
+      if (signed) return signed;
     }
     return typeof publicFallbackFn === 'function' ? publicFallbackFn(relPathOrUrl) : s;
   }
@@ -184,6 +206,8 @@
     detectCourseCategory,
     sanitizeCsvCell,
     downloadCsv,
+    fetchWithTimeout,
+    resolvePrivateStorageUrl,
     resolvePrivateSlipUrl
   };
 });
