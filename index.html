@@ -68,19 +68,19 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=555"></script>
-  <script src="js/oca-shared-utils.js?v=555"></script>
+  <script src="js/oca-pricing-engine.js?v=556"></script>
+  <script src="js/oca-shared-utils.js?v=556"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=555"></script>
-<script src="js/oca-student-notify.js?v=555"></script>
+<script src="js/oca-hover-popover.js?v=556"></script>
+<script src="js/oca-student-notify.js?v=556"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=555"></script>
-  <script src="js/oca-offline-queue.js?v=555"></script>
-  <script src="js/oca-rls-guard.js?v=555"></script>
-  <script src="js/oca-backup-ops.js?v=555"></script>
-  <script src="js/oca-i18n-inner.js?v=555"></script>
-  <script src="js/oca-role-enhancements.js?v=555"></script>
+  <script src="js/oca-watchdog.js?v=556"></script>
+  <script src="js/oca-offline-queue.js?v=556"></script>
+  <script src="js/oca-rls-guard.js?v=556"></script>
+  <script src="js/oca-backup-ops.js?v=556"></script>
+  <script src="js/oca-i18n-inner.js?v=556"></script>
+  <script src="js/oca-role-enhancements.js?v=556"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1107,8 +1107,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=555">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=555">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=556">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=556">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4823,7 +4823,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=555">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=556">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -9323,7 +9323,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '555';
+      var LATEST_VERSION = '556';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -23157,8 +23157,8 @@ body.printing-report #printReportContainer {
     // OCA 100% PURE SUPABASE CLOUD ADAPTER (PostgreSQL Singapore)
     // 100% ZERO GOOGLE APPS SCRIPT & ZERO GOOGLE SHEETS DEPENDENCY
     // =========================================================================
-    const SUPABASE_URL = 'https://bapsvgjgexjhqnykilse.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_LLxdgD2RTMYpl8ygAK3v9w_vRAbqpWQ';
+    const SUPABASE_URL = (window.OcaSharedUtils && window.OcaSharedUtils.CONFIG && window.OcaSharedUtils.CONFIG.SUPABASE_URL) || 'https://bapsvgjgexjhqnykilse.supabase.co';
+    const SUPABASE_ANON_KEY = (window.OcaSharedUtils && window.OcaSharedUtils.CONFIG && window.OcaSharedUtils.CONFIG.SUPABASE_ANON_KEY) || 'sb_publishable_LLxdgD2RTMYpl8ygAK3v9w_vRAbqpWQ';
     let _supabase = null;
     let _ocaRealtimeChannel = null;
     let _realtimePulseTimer = null;
@@ -40316,6 +40316,12 @@ if (action === 'getDashboardStats') {
           color: 'red'
         };
       }
+      const isActiveCentral = (window.OcaPricingEngine && typeof window.OcaPricingEngine.isFeeRuleActive === 'function')
+        ? window.OcaPricingEngine.isFeeRuleActive(item)
+        : true;
+      if (!isActiveCentral) {
+        return { active: false, mode: 'period', label: 'ปิดใช้งาน', badgeText: 'ปิดใช้งาน', color: 'gray' };
+      }
       const endLabel = end ? `ถึง ${formatThaiShortDate(end)}` : (start ? `เริ่มตั้งแต่ ${formatThaiShortDate(start)}` : 'มีผลบังคับใช้');
       const badgePeriodTxt = end ? `ถึง ${formatThaiShortDate(end)}` : (start ? `เริ่มตั้งแต่ ${formatThaiShortDate(start)}` : 'มีผลบังคับใช้');
       return {
@@ -51794,7 +51800,9 @@ if (action === 'getDashboardStats') {
         const discOtherSt = (typeof getFeeItemStatus === 'function') ? getFeeItemStatus(discOtherItem) : { active: true };
         otherDiscount = (chkOther && chkOther.checked && discOtherSt.active) ? Math.max(0, Number(document.getElementById('inpRcptDiscountOther')?.value) || Number(document.getElementById('inpRcptDiscount')?.value) || 0) : 0;
         // Course discount applies ONLY to tuition baseAmount; extra textbooks are billed at full catalog price
-        grandTotal = Math.max(0, baseAmount - normalDiscount - otherDiscount) + regFee + cardFee + otherRegFee + transferFee + shippingFee;
+        grandTotal = (window.OcaPricingEngine && typeof window.OcaPricingEngine.calculateOrderGrandTotal === 'function')
+          ? window.OcaPricingEngine.calculateOrderGrandTotal({ baseAmount, normalDiscount, otherDiscount, regFee, cardFee, otherRegFee, transferFee, shippingFee })
+          : (Math.max(0, baseAmount - normalDiscount - otherDiscount) + regFee + cardFee + otherRegFee + transferFee + shippingFee);
         const tuitionBadge = document.getElementById('badgeAmount_tuitionFee');
         if (tuitionBadge) {
           const fmtBase = Number(baseAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -73078,7 +73086,9 @@ function openPublicRegisterView() {
         ? window.OcaPricingEngine.calculateShippingFee({ isShipping, isExamOnly, unitRate: shipRate, units: shipUnits, calcMode: shipCalcMode })
         : ((isShipping && shipUnits > 0) ? (shipCalcMode === 'per_order' ? shipRate : (shipRate * Math.max(1, shipUnits))) : 0);
       const netTuitionAfterDisc = hasCourseFee ? Math.max(0, totalCourseTuition - totalCourseDisc) : 0;
-      const grandTotal = Math.max(0, netTuitionAfterDisc + pubRegFee + totalLatePenalty + extraBooksTotal + extraExamsTotal + pubShippingFee);
+      const grandTotal = (window.OcaPricingEngine && typeof window.OcaPricingEngine.calculateOrderGrandTotal === 'function')
+        ? window.OcaPricingEngine.calculateOrderGrandTotal({ baseAmount: netTuitionAfterDisc, regFee: pubRegFee, latePenalty: totalLatePenalty, extraBooksTotal, extraExamsTotal, shippingFee: pubShippingFee })
+        : Math.max(0, netTuitionAfterDisc + pubRegFee + totalLatePenalty + extraBooksTotal + extraExamsTotal + pubShippingFee);
       return {
         mode,
         isReturning,
@@ -75182,7 +75192,9 @@ function openPublicRegisterView() {
               const pubShippingFee = (window.OcaPricingEngine && typeof window.OcaPricingEngine.calculateShippingFee === 'function')
                 ? window.OcaPricingEngine.calculateShippingFee({ isShipping: isPubShipping, isExamOnly: isExamsOnlyOrder, unitRate: pubShipRate, units: pubShipUnits, calcMode: pubShipCalcMode })
                 : ((isPubShipping && pubShipUnits > 0) ? (pubShipCalcMode === 'per_order' ? pubShipRate : (pubShipRate * Math.max(1, pubShipUnits))) : 0);
-              const expectedFee = Math.max(0, regBaseFee - regDiscAmt) + pubRegFee + regLatePenAmt + extraBooksTotal + extraExamsTotal + pubShippingFee;
+              const expectedFee = (window.OcaPricingEngine && typeof window.OcaPricingEngine.calculateOrderGrandTotal === 'function')
+                ? window.OcaPricingEngine.calculateOrderGrandTotal({ baseAmount: regBaseFee, normalDiscount: regDiscAmt, regFee: pubRegFee, latePenalty: regLatePenAmt, extraBooksTotal, extraExamsTotal, shippingFee: pubShippingFee })
+                : (Math.max(0, regBaseFee - regDiscAmt) + pubRegFee + regLatePenAmt + extraBooksTotal + extraExamsTotal + pubShippingFee);
               // 3. 5-Layer Anti-Fraud: Save Pending Verification & Record Anti-Replay Locks
               try {
                 if (typeof _supabase !== 'undefined' && _supabase) {
@@ -87529,7 +87541,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=555';
+      const swPath = basePath + 'sw.js?v=556';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87689,7 +87701,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (555):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (556):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
