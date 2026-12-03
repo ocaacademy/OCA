@@ -2723,6 +2723,9 @@
   }
 
   function isStudentShippingDelivery(deliveryMethod) {
+    if (global.OcaPricingEngine && typeof global.OcaPricingEngine.isShippingDelivery === 'function') {
+      return global.OcaPricingEngine.isShippingDelivery(deliveryMethod);
+    }
     const dm = String(deliveryMethod || '').trim();
     return ['ส่งตำรา', 'ส่งไปรษณีย์', 'ส่งไปตามที่อยู่', 'จัดส่งตามที่อยู่', 'จัดส่งพัสดุ', 'ส่งพัสดุ', 'จัดส่ง'].includes(dm);
   }
@@ -2815,15 +2818,24 @@
       const cat = detectCategory(c);
       return cat !== 'BOOKS' && cat !== 'EXAM';
     });
-    const latePenalty = !isNonTuitionOnly ? tuitionItems.reduce((acc, c) => {
-      const lp = _courseLatePenalties['course_late_penalty_' + c.id] || _courseLatePenalties['course_late_penalty_' + c.code];
-      const lpMode = String((lp && lp.name) || '').trim().toLowerCase();
-      if (lpMode === 'none') return acc;
-      if (lp && Number(lp.amount || 0) > 0 && isFeeRuleActive(lp)) return acc + Number(lp.amount);
-      if (lpMode === 'kids') return acc + baseKidsLate;
-      if (lpMode === 'adult') return acc + baseAdultLate;
-      return acc + (isCourseKids(c) ? baseKidsLate : baseAdultLate);
-    }, 0) : 0;
+    const latePenalty = (global.OcaPricingEngine && typeof global.OcaPricingEngine.resolveLatePenalty === 'function')
+      ? global.OcaPricingEngine.resolveLatePenalty({
+          isNonTuitionOnly,
+          tuitionItems,
+          feeRules: _feeRules,
+          courseLatePenalties: _courseLatePenalties,
+          customLatePenaltyRules: _customLatePenaltyRules,
+          isCourseKidsFn: isCourseKids
+        })
+      : (!isNonTuitionOnly ? tuitionItems.reduce((acc, c) => {
+          const lp = _courseLatePenalties['course_late_penalty_' + c.id] || _courseLatePenalties['course_late_penalty_' + c.code];
+          const lpMode = String((lp && lp.name) || '').trim().toLowerCase();
+          if (lpMode === 'none') return acc;
+          if (lp && Number(lp.amount || 0) > 0 && isFeeRuleActive(lp)) return acc + Number(lp.amount);
+          if (lpMode === 'kids') return acc + baseKidsLate;
+          if (lpMode === 'adult') return acc + baseAdultLate;
+          return acc + (isCourseKids(c) ? baseKidsLate : baseAdultLate);
+        }, 0) : 0);
     const shipUnitRate = (!isExamOnly && isStudentShippingDelivery(deliveryMethod))
       ? (_feeRules.shippingFee ? (isFeeRuleActive(_feeRules.shippingFee) ? Number(_feeRules.shippingFee.amount) : 0) : _shippingFee)
       : 0;
@@ -6680,10 +6692,10 @@
     } else {
       box.innerHTML = list.map(p => {
         const isCur = p.sid === curSid;
-        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:10px;border:1px solid ${isCur ? '#047857' : '#E2E8F0'};background:${isCur ? 'rgba(4,120,87,0.08)' : '#F8FAFC'};">
+        return `<div class="oca-family-profile-row${isCur ? ' is-current' : ''}">
           <div style="min-width:0;flex:1;cursor:pointer;" onclick="OcaStudentPortal.switchToFamilyProfile('${esc(p.sid)}')">
-            <div style="font-size:13.5px;font-weight:800;color:#0F172A;">${esc(p.name)}</div>
-            <div style="font-size:12px;color:#475569;font-family:monospace;">ID: ${esc(p.sid)} ${isCur ? '<i class="fa-solid fa-check" style="color:#047857;"></i>' : ''}</div>
+            <div class="oca-family-profile-name">${esc(p.name)}</div>
+            <div class="oca-family-profile-id">ID: ${esc(p.sid)} ${isCur ? '<i class="fa-solid fa-check" style="color:#10B981;"></i>' : ''}</div>
           </div>
           ${!isCur ? `<button type="button" onclick="OcaStudentPortal.removeFamilyProfile('${esc(p.sid)}')" aria-label="Remove" style="background:transparent;border:none;color:#94A3B8;cursor:pointer;padding:4px 6px;"><i class="fa-solid fa-trash-can"></i></button>` : ''}
         </div>`;
