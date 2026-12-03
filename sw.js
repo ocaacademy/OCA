@@ -1,4 +1,4 @@
-const CACHE_NAME = '542';
+const CACHE_NAME = '543';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -229,7 +229,7 @@ self.addEventListener('push', (event) => {
     try { if (event.data) payload.body = event.data.text(); } catch (__) {}
   }
   const targetUrl = String(payload.url || './index.html#dashboard');
-  const isStaff = payload.portal === 'staff' || !targetUrl.includes('/student');
+  const isStaff = payload.portal ? payload.portal === 'staff' : !targetUrl.includes('/student');
   const notifOpts = {
     body: payload.body,
     icon: isStaff ? './icon-192.png' : './student-icon-192.png',
@@ -250,7 +250,7 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = (event.notification && event.notification.data) || {};
   const targetUrl = String(data.url || (data.portal === 'staff' ? './index.html#dashboard' : './student/?tab=finance'));
-  const isStaff = data.portal === 'staff' || !targetUrl.includes('/student');
+  const isStaff = data.portal ? data.portal === 'staff' : !targetUrl.includes('/student');
   event.waitUntil(
     self.clients.matchAll({ includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
