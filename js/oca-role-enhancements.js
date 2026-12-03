@@ -7,6 +7,9 @@
   'use strict';
 
   function esc(val) {
+    if (global.OcaSharedUtils && typeof global.OcaSharedUtils.escapeHtml === 'function') {
+      return global.OcaSharedUtils.escapeHtml(val);
+    }
     return String(val == null ? '' : val)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
