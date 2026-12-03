@@ -186,7 +186,7 @@
         ? (global.getCourseGroupInstructorList(c.code || code, sc.id, tVal, yVal) || [])
         : [];
       const grpText = groups.length > 0
-        ? groups.map(g => [g.section ? 'กลุ่ม ' + g.section : '', g.lecturerName || '', g.room ? 'ห้อง ' + g.room : ''].filter(Boolean).join(' • ')).join('<br>')
+        ? groups.map(g => [g.section ? 'กลุ่ม ' + esc(g.section) : '', g.lecturerName ? esc(g.lecturerName) : '', g.room ? 'ห้อง ' + esc(g.room) : ''].filter(Boolean).join(' • ')).join('<br>')
         : '-';
       rowsHtml += '<tr style="border-bottom:1px solid #e2e8f0;"><td style="padding:5px 7px; font-weight:700; white-space:nowrap;">' + esc(sc.name || sc.id) + '</td><td style="padding:5px 7px; font-size:11.5px; color:#334155;">' + grpText + '</td></tr>';
     });
