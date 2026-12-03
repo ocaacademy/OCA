@@ -121,7 +121,8 @@
   let _pendingSlips = [];
   let _pendingShortfall = null;
   let _pendingTopupSlip = null;
-  let _shippingFee = 50;
+  let _shippingFee = 100;
+  let _shippingCalcMode = 'per_item';
   let _feeRules = {};
   let _customFees = [];
   let _courseDiscounts = {};
@@ -2823,8 +2824,12 @@
       if (lpMode === 'adult') return acc + baseAdultLate;
       return acc + (isCourseKids(c) ? baseKidsLate : baseAdultLate);
     }, 0) : 0;
-    const shipping = (!isExamOnly && isStudentShippingDelivery(deliveryMethod))
+    const shipUnitRate = (!isExamOnly && isStudentShippingDelivery(deliveryMethod))
       ? (_feeRules.shippingFee ? (isFeeRuleActive(_feeRules.shippingFee) ? Number(_feeRules.shippingFee.amount) : 0) : _shippingFee)
+      : 0;
+    const shipUnits = Math.max(1, items.filter(c => detectCategory(c) !== 'EXAM').length || 1);
+    const shipping = shipUnitRate > 0
+      ? (_shippingCalcMode === 'per_order' ? shipUnitRate : (shipUnitRate * shipUnits))
       : 0;
     const kidsRow = _feeRules.disc_rule_kids || _feeRules.discountKids || _feeRules.discount_kids;
     const artRow = _feeRules.disc_rule_art;
@@ -2877,7 +2882,7 @@
       }
     }
     const staticKeys = [
-      'regFee', 'otherRegFee', 'shippingFee', 'discountNormal', 'discountKids', 'discount_kids',
+      'regFee', 'otherRegFee', 'shippingFee', 'shippingFeeCalcMode', 'discountNormal', 'discountKids', 'discount_kids',
       'discountOther', 'lateRegPenalty', 'lateRegPenaltyKids', 'shipping_fee', 'textbook_shipping',
       'idle_timeout_minutes', 'cfg_cashier_payee', 'online_enroll_schedule'
     ];
@@ -3177,6 +3182,8 @@
     if (bankEl) bankEl.textContent = _bankAccountInfo;
     const shipRow = _feeRules.shippingFee || _feeRules.shipping_fee || _feeRules.textbook_shipping;
     _shippingFee = (shipRow && isFeeRuleActive(shipRow)) ? Number(shipRow.amount) : 0;
+    const shipCalcRow = _feeRules.shippingFeeCalcMode;
+    _shippingCalcMode = (shipCalcRow && shipCalcRow.mode === 'per_order') ? 'per_order' : 'per_item';
 
     const activeTerm = await resolveActiveYearTerm();
     _activeYearTerm = { yearBE: Number(activeTerm && activeTerm.yearBE) || 0, term: Number(activeTerm && activeTerm.term) || 0 };
@@ -4441,13 +4448,25 @@
     rcBox.innerHTML = _receipts.map(r => {
       const trk = String(r.tracking_number || '').trim();
       const trkUrl = trk ? buildTrackingUrl(trk) : '';
+      const isShipDeliv = isStudentShippingDelivery(r.delivery_method);
+      const claimUp = String(r.claim_status || '').trim().toUpperCase();
+      let shipPillHtml = '';
+      if (isShipDeliv) {
+        if (trk) {
+          shipPillHtml = `<span style="display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;background:#ECFDF5;color:#065F46;font-weight:700;font-size:11px;border:1px solid #A7F3D0;"><i class="fa-solid fa-circle-check"></i> จัดส่งแล้ว</span>`;
+        } else if (claimUp === 'CLAIMED') {
+          shipPillHtml = `<span style="display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;background:#EFF6FF;color:#1D4ED8;font-weight:700;font-size:11px;border:1px solid #BFDBFE;"><i class="fa-solid fa-box-open"></i> เตรียมจัดส่งแล้ว</span>`;
+        } else {
+          shipPillHtml = `<span style="display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;background:#FEF3C7;color:#92400E;font-weight:700;font-size:11px;border:1px solid #FDE68A;"><i class="fa-solid fa-clock"></i> รอจัดส่งพัสดุ</span>`;
+        }
+      }
       return `
       <div class="st-receipt-item" onmouseenter="OcaStudentPortal.hoverReceipt('${esc(r.receipt_no)}', this)" onmouseleave="OcaStudentPortal.scheduleHideHoverPopover()">
         <div>
           <div data-i18n-locked="true" style="font-size:14px;font-weight:800;">#${esc(r.receipt_no)} • ${esc(r.item_name || r.item_code || '-')}</div>
           <div class="st-muted-text" style="font-size:12px;margin-top:2px;">
-            ฿${Number(r.grand_total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} • ${esc(formatDeliveryMethodLabel(r.delivery_method))}
-            ${trk ? ` • <strong class="st-link-accent">Tracking: ${esc(trk)}</strong> <a href="${esc(trkUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding:2px 8px;border-radius:999px;background:#E0F2FE;color:#0369A1;font-weight:700;font-size:11px;text-decoration:none;border:1px solid #BAE6FD;"><i class="fa-solid fa-truck-fast"></i> ${esc(t('btnTrackParcel'))}</a>` : ''}
+            ฿${Number(r.grand_total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} • ${esc(formatDeliveryMethodLabel(r.delivery_method))}${shipPillHtml}
+            ${trk ? ` • <strong class="st-link-accent">Tracking: ${esc(trk)}</strong> <button type="button" onclick="OcaStudentPortal.copyTrackingNumber('${esc(trk)}')" style="display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding:2px 8px;border-radius:999px;background:#F1F5F9;color:#0F172A;font-weight:700;font-size:11px;border:1px solid #CBD5E1;cursor:pointer;"><i class="fa-regular fa-copy"></i> คัดลอก</button> <a href="${esc(trkUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding:2px 8px;border-radius:999px;background:#E0F2FE;color:#0369A1;font-weight:700;font-size:11px;text-decoration:none;border:1px solid #BAE6FD;"><i class="fa-solid fa-truck-fast"></i> ${esc(t('btnTrackParcel'))}</a>` : ''}
           </div>
         </div>
         <button type="button" class="st-btn-gold" style="font-size:12px;padding:6px 12px;" onclick="OcaStudentPortal.openReceiptDetail('${esc(r.receipt_no)}')">
@@ -4455,6 +4474,32 @@
         </button>
       </div>
     `; }).join('');
+  }
+
+  function copyTrackingNumber(code) {
+    const val = String(code || '').trim();
+    if (!val) return;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(val).then(() => {
+        showToast('คัดลอกเลขพัสดุแล้ว: ' + val);
+      }).catch(() => {
+        showToast('เลขพัสดุ: ' + val);
+      });
+    } else {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = val;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('คัดลอกเลขพัสดุแล้ว: ' + val);
+      } catch (_) {
+        showToast('เลขพัสดุ: ' + val);
+      }
+    }
   }
 
   async function onProfilePhotoSelected(input) {
@@ -6727,7 +6772,8 @@
     closeFamilySwitcher,
     switchToFamilyProfile,
     removeFamilyProfile,
-    buildTrackingUrl
+    buildTrackingUrl,
+    copyTrackingNumber
   };
   if (global.__ocaPendingEnterLogin) {
     global.__ocaPendingEnterLogin = false;
