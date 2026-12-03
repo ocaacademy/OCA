@@ -110,6 +110,15 @@
     return 'OTHER';
   }
 
+  function escapeHtml(raw) {
+    return String(raw === null || raw === undefined ? '' : raw)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function sanitizeCsvCell(val) {
     let s = String(val === null || val === undefined ? '' : val).replace(/\r?\n/g, ' ').trim();
     if (/^[=+\-@\t\r]/.test(s)) {
@@ -204,6 +213,7 @@
     validateThaiCitizenId,
     normalizeDobToIso,
     detectCourseCategory,
+    escapeHtml,
     sanitizeCsvCell,
     downloadCsv,
     fetchWithTimeout,
