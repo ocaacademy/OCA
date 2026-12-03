@@ -2556,7 +2556,7 @@
     setVal('profEmergName', _student.emergency_name || '');
     setVal('profEmergRelation', _student.emergency_relation || '');
     setVal('profEmergPhone', spPhoneProf.emergency || '');
-    setVal('profNotes', String(_student.notes || '').replace(/\s*\[EXT:\{[\s\S]*?\}\]\s*/g, '').trim());
+    setVal('profNotes', decodeStudentExtNotes(_student.notes || '').cleanText);
     applyProfileFieldLocks(ext);
 
     const sumBox = document.getElementById('boxProfileDbSummary');
@@ -2993,7 +2993,7 @@
       Array.isArray(cachedScheds)
         ? Promise.resolve({ data: cachedScheds, error: null })
         : _sb.from('schedules').select('id,name,day_time,is_active').eq('is_active', true).order('id', { ascending: true }).then((r) => { if (!r.error && Array.isArray(r.data)) writeLsSwr('schedules_v1', r.data); return r; }),
-      _sb.from('receipts').select('id,receipt_no,student_id,buyer_name,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,card_fee,other_reg_fee,discount_normal,discount_other,grand_total,payment_method,payment_ref,claim_status,edit_notes,created_at', { count: 'exact' }).eq('student_id', sid).order('created_at', { ascending: false }).limit(100),
+      _sb.from('receipts').select('id,receipt_no,student_id,buyer_name,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,card_fee,other_reg_fee,discount_normal,discount_other,grand_total,payment_method,payment_ref,delivery_method,tracking_number,schedule,schedule_info,learning_mode,teacher_name,room,class_group,status,claim_status,edit_notes,created_at', { count: 'exact' }).eq('student_id', sid).order('created_at', { ascending: false }).limit(100),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').like('key', 'pending_slip%:' + sid),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').eq('key', 'student_notif:' + sid).maybeSingle(),
       fetchBatchedConfigFeeSettings(forceRefresh),
@@ -3028,9 +3028,14 @@
 
     _courses = Array.isArray(resC.data) ? resC.data : [];
     _schedules = Array.isArray(resSc.data) ? resSc.data : [];
-    _receiptsTotalCount = (resRc && typeof resRc.count === 'number') ? resRc.count : 0;
-    _receipts = Array.isArray(resRc.data) ? resRc.data.filter(r => String(r.claim_status || '').toUpperCase() !== 'VOIDED' && !String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) : [];
-    _receiptsLoaded = true;
+    if (!resRc.error) {
+      _receiptsTotalCount = (resRc && typeof resRc.count === 'number') ? resRc.count : 0;
+      _receipts = Array.isArray(resRc.data) ? resRc.data.filter(r => String(r.claim_status || '').toUpperCase() !== 'VOIDED' && !String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) : [];
+      _receiptsLoaded = true;
+    } else {
+      console.warn('[loadStudentAppData] receipts query failed:', resRc.error.message || resRc.error);
+      _receiptsLoaded = false;
+    }
     const pendAll = Array.isArray(resPend.data) ? resPend.data : [];
     _pendingSlips = pendAll.filter(r => r.key && r.key.startsWith('pending_slip:'));
     _pendingShortfall = pendAll.find(r => r.key === 'pending_slip_var:' + sid && Number(r.amount) > 0) || null;
@@ -4225,6 +4230,11 @@
     const inp = document.getElementById('inpStudentTopupSlipFile');
     const file = inp && inp.files && inp.files[0];
     if (!file) { showToast(t('errNeedSlip') || 'กรุณาแนบรูปสลิปโอนส่วนต่าง'); return; }
+    if (typeof validateImageFile === 'function' && !validateImageFile(file)) return;
+    if (typeof verifyImageMagicBytes === 'function') {
+      const validMagic = await verifyImageMagicBytes(file);
+      if (!validMagic) { showToast(t('errImgType')); return; }
+    }
     const btn = document.getElementById('btnSubmitStudentTopup');
     if (btn) btn.disabled = true;
     try {
@@ -4667,8 +4677,9 @@
         }
         _needsDobSetup = false;
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: false }));
-        if (localStorage.getItem(REM_KEY) && dobRaw && /^\d{8}$/.test(dobRaw)) {
-          saveRememberedStudentCreds(sid, dobRaw);
+        const dob8 = dobIso ? formatIsoToThaiDob(dobIso).replace(/\D/g, '') : '';
+        if (localStorage.getItem(REM_KEY) && /^\d{8}$/.test(dob8)) {
+          saveRememberedStudentCreds(sid, dob8);
         }
         renderHeaderAndProfile();
         if (newlyLocked.length > 0) {
@@ -6628,7 +6639,7 @@
       const inp = document.getElementById('inpLoginSid');
       if (inp) {
         inp.value = String(sid || '');
-        const dobInp = document.getElementById('inpLoginDob');
+        const dobInp = document.getElementById('inpLoginSecret');
         if (sid && dobInp) dobInp.focus();
         else inp.focus();
       }
