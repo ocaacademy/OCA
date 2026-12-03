@@ -107,6 +107,65 @@
     return Math.max(0, netBase + extras);
   }
 
+  function resolveCategoryDiscount(opts) {
+    const p = opts || {};
+    if (Number(p.latePenalty) > 0 || p.isNonTuitionOnly) return 0;
+    if (Number(p.customCourseDisc) > 0) return Math.max(0, Number(p.customCourseDisc));
+    const rules = p.feeRules || {};
+    const nowDate = p.nowDate;
+    const kidsRow = rules.disc_rule_kids || rules.discountKids || rules.discount_kids;
+    const artRow = rules.disc_rule_art;
+    const musicRow = rules.disc_rule_music;
+    const adult3Row = rules.disc_rule_adult3;
+    const adult5Row = rules.disc_rule_adult5 || rules.discountNormal;
+    if (p.hasKids && isFeeRuleActive(kidsRow, nowDate)) return Math.max(0, Number(kidsRow.amount) || 0);
+    if (p.hasArt && isFeeRuleActive(artRow, nowDate)) return Math.max(0, Number(artRow.amount) || 0);
+    if (p.hasMusic && isFeeRuleActive(musicRow, nowDate)) return Math.max(0, Number(musicRow.amount) || 0);
+    if (p.is3HrAdult && isFeeRuleActive(adult3Row, nowDate)) return Math.max(0, Number(adult3Row.amount) || 0);
+    if (isFeeRuleActive(adult5Row, nowDate)) return Math.max(0, Number(adult5Row.amount) || 0);
+    return 0;
+  }
+
+  function resolveLatePenalty(opts) {
+    const p = opts || {};
+    if (p.isNonTuitionOnly) return 0;
+    const items = Array.isArray(p.tuitionItems) ? p.tuitionItems : [];
+    if (!items.length) return 0;
+    const rules = p.feeRules || {};
+    const nowDate = p.nowDate;
+    const lateRuleKids = Object.prototype.hasOwnProperty.call(rules, 'lateRegPenaltyKids')
+      ? rules.lateRegPenaltyKids
+      : rules.lateRegPenalty;
+    const lateRuleAdult = rules.lateRegPenalty;
+    let baseKidsLate = isFeeRuleActive(lateRuleKids, nowDate) ? Math.max(0, Number(lateRuleKids.amount) || 0) : 0;
+    let baseAdultLate = isFeeRuleActive(lateRuleAdult, nowDate) ? Math.max(0, Number(lateRuleAdult.amount) || 0) : 0;
+    const customRules = Array.isArray(p.customLatePenaltyRules) ? p.customLatePenaltyRules : [];
+    for (const cr of customRules) {
+      if (!cr || String(cr.mode || 'always').toLowerCase() === 'disabled') continue;
+      const parts = String(cr.name || '').split('|');
+      const kAmt = Math.max(0, Number(parts[1] || 0));
+      const aAmt = Math.max(0, Number(parts[2] ?? cr.amount ?? 0));
+      const activeKids = kAmt > 0 && isFeeRuleActive({ mode: cr.mode, start_date: cr.start_date, end_date: cr.end_date, amount: kAmt }, nowDate);
+      const activeAdult = aAmt > 0 && isFeeRuleActive({ mode: cr.mode, start_date: cr.start_date, end_date: cr.end_date, amount: aAmt }, nowDate);
+      if (activeKids || activeAdult) {
+        if (activeKids) baseKidsLate = kAmt;
+        if (activeAdult) baseAdultLate = aAmt;
+        break;
+      }
+    }
+    const courseLateMap = p.courseLatePenalties || {};
+    const isKidsFn = typeof p.isCourseKidsFn === 'function' ? p.isCourseKidsFn : (() => false);
+    return items.reduce((acc, c) => {
+      const lp = courseLateMap['course_late_penalty_' + c.id] || courseLateMap['course_late_penalty_' + c.code];
+      const lpMode = String((lp && lp.name) || '').trim().toLowerCase();
+      if (lpMode === 'none') return acc;
+      if (lp && Number(lp.amount || 0) > 0 && isFeeRuleActive(lp, nowDate)) return acc + Number(lp.amount);
+      if (lpMode === 'kids') return acc + baseKidsLate;
+      if (lpMode === 'adult') return acc + baseAdultLate;
+      return acc + (isKidsFn(c) ? baseKidsLate : baseAdultLate);
+    }, 0);
+  }
+
   return {
     DEFAULTS,
     FEE_KEYS,
@@ -114,6 +173,8 @@
     isFeeRuleActive,
     resolveShippingCalcMode,
     calculateShippingFee,
-    calculateOrderGrandTotal
+    calculateOrderGrandTotal,
+    resolveCategoryDiscount,
+    resolveLatePenalty
   };
 });
