@@ -69,16 +69,16 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=543"></script>
-<script src="js/oca-student-notify.js?v=543"></script>
+<script src="js/oca-hover-popover.js?v=544"></script>
+<script src="js/oca-student-notify.js?v=544"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=543"></script>
-  <script src="js/oca-offline-queue.js?v=543"></script>
-  <script src="js/oca-rls-guard.js?v=543"></script>
-  <script src="js/oca-backup-ops.js?v=543"></script>
-  <script src="js/oca-i18n-inner.js?v=543"></script>
-  <script src="js/oca-role-enhancements.js?v=543"></script>
+  <script src="js/oca-watchdog.js?v=544"></script>
+  <script src="js/oca-offline-queue.js?v=544"></script>
+  <script src="js/oca-rls-guard.js?v=544"></script>
+  <script src="js/oca-backup-ops.js?v=544"></script>
+  <script src="js/oca-i18n-inner.js?v=544"></script>
+  <script src="js/oca-role-enhancements.js?v=544"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1105,7 +1105,7 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=543">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=544">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4820,7 +4820,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=543">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=544">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -9157,7 +9157,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '543';
+      var LATEST_VERSION = '544';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -14247,6 +14247,28 @@ body.printing-report #printReportContainer {
                     <span>รีเฟรชคิวสลิป</span>
                   </button>
                 </div>
+              </div>
+
+              <!-- Finance Slips Filter, Sort & Search Toolbar -->
+              <div id="finSlipsToolbar" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; padding:10px 12px; background:var(--bg-app); border:1px solid var(--border-soft); border-radius:8px;">
+                <select id="selFinSlipsStatusFilter" class="oca-input" onchange="renderFinancialEmbeddedSlipsQueue(true)" style="height:34px; font-size:12px; min-width:165px; flex:0 1 auto;">
+                  <option value="ALL">ทั้งหมด (รอตรวจ + ตรวจแล้ว)</option>
+                  <option value="PENDING">รอตรวจสอบทั้งหมด</option>
+                  <option value="PENDING_NORMAL">รอตรวจปกติ</option>
+                  <option value="SHORTFALL">โอนขาดรอโอนเพิ่ม</option>
+                  <option value="TOPUP">แนบสลิปโอนเพิ่มแล้ว</option>
+                  <option value="VERIFIED">ตรวจแล้วเท่านั้น</option>
+                </select>
+                <select id="selFinSlipsSortOrder" class="oca-input" onchange="renderFinancialEmbeddedSlipsQueue(true)" style="height:34px; font-size:12px; min-width:170px; flex:0 1 auto;">
+                  <option value="DESC">ใหม่ → เก่า (ล่าสุดขึ้นก่อน)</option>
+                  <option value="ASC">เก่า → ใหม่ (มาก่อนตรวจก่อน FIFO)</option>
+                </select>
+                <select id="selFinSlipsVerifiedLimit" class="oca-input" onchange="renderFinancialEmbeddedSlipsQueue(false)" style="height:34px; font-size:12px; min-width:155px; flex:0 1 auto;">
+                  <option value="30">ตรวจแล้วล่าสุด 30 ใบ</option>
+                  <option value="100">ตรวจแล้วล่าสุด 100 ใบ</option>
+                  <option value="TODAY">ตรวจแล้วทั้งหมดของวันนี้</option>
+                </select>
+                <input type="text" id="inpFinSlipsSearch" class="oca-input" oninput="renderFinancialEmbeddedSlipsQueue(true)" placeholder="ค้นหารหัส / ชื่อ / เลขใบเสร็จ / คอร์ส..." style="height:34px; font-size:12px; flex:1 1 180px; min-width:160px;" />
               </div>
 
               <!-- Embedded Pending & Verified Slips Queue Container -->
@@ -58082,253 +58104,287 @@ if (action === 'getDashboardStats') {
     // =========================================================================
     // FINANCIAL HUB: EMBEDDED SLIPS QUEUE CONTROLLER
     // =========================================================================
-    async function renderFinancialEmbeddedSlipsQueue() {
+    function formatSlipThaiDateTime(isoVal) {
+      if (!isoVal) return '-';
+      const d = new Date(isoVal);
+      if (isNaN(d.getTime())) return '-';
+      const bkk = new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Bangkok' }));
+      const dd = String(bkk.getDate()).padStart(2, '0');
+      const mm = String(bkk.getMonth() + 1).padStart(2, '0');
+      const yyyyBE = String(bkk.getFullYear() + 543);
+      const hh = String(bkk.getHours()).padStart(2, '0');
+      const min = String(bkk.getMinutes()).padStart(2, '0');
+      return `${dd}/${mm}/${yyyyBE} ${hh}:${min} น.`;
+    }
+
+    function buildFinPendingSlipCardHtml(item) {
+      const sid = escapeHtml(item.studentId || '-');
+      const name = escapeHtml(item.fullName || '-');
+      const course = typeof formatPendingSlipItemLabel === 'function' ? formatPendingSlipItemLabel(item) : (item.course || '-');
+      const expectedFee = Number(item.expectedFee || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+      const slipUrl = item.slipUrl || '';
+      const timeStr = formatSlipThaiDateTime(item.updatedAt || item.createdAt);
+      const slipThumb = slipUrl
+        ? `<img src="${escapeHtml(slipUrl)}" data-url="${escapeHtml(slipUrl)}" alt="Slip" style="width:72px; height:84px; object-fit:cover; border-radius:6px; border:1px solid var(--border-soft); cursor:pointer;" onclick="zoomSlipModal(this.dataset.url)" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';" title="คลิกเพื่อขยายภาพสลิป" /><div style="display:none; width:72px; height:84px; background:var(--bg-subcard); border-radius:6px; align-items:center; justify-content:center; color:var(--text-muted); font-size:10px; text-align:center; padding:4px;">ไม่พบภาพสลิป</div>`
+        : `<div style="width:72px; height:84px; background:var(--bg-app); border-radius:6px; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:10px; text-align:center; padding:4px;">ไม่มีสลิป</div>`;
+      const lmHtml = item.learningMode ? (() => {
+        const lmU = String(item.learningMode).toUpperCase();
+        const lmBadge = lmU === 'ONLINE' ? '<i class="fa-solid fa-globe"></i> ONLINE' : (lmU === 'HYBRID' ? '<i class="fa-solid fa-arrows-rotate"></i> HYBRID' : '<i class="fa-solid fa-school"></i> ONSITE');
+        const lmColor = lmU === 'ONLINE' ? '#38BDF8' : (lmU === 'HYBRID' ? '#A855F7' : '#10B981');
+        return `<span style="background:rgba(56,189,248,0.14); color:${lmColor}; border:1px solid ${lmColor}; padding:1px 6px; border-radius:5px; font-size:10.5px; font-weight:800;">${lmBadge}</span>`;
+      })() : '';
+      const grpHtml = (item.groupSection === 'WAIT_ASSIGN' || (item.instructorName && item.instructorName.indexOf('รอเจ้าหน้าที่จัดกลุ่ม') !== -1))
+        ? `<span style="background:rgba(245,158,11,0.18); color:var(--accent-amber); border:1px solid #F59E0B; padding:1px 7px; border-radius:5px; font-size:10.5px; font-weight:800;"><i class="fa-solid fa-hourglass-half"></i> รอเจ้าหน้าที่จัดกลุ่มเรียน</span>`
+        : ((item.groupSection || item.instructorName) ? `<span style="background:rgba(16,185,129,0.16); color:var(--accent-emerald); border:1px solid #10B981; padding:1px 6px; border-radius:5px; font-size:10.5px; font-weight:700;"><i class="fa-solid fa-users"></i> กลุ่ม: ${escapeHtml(item.groupSection || '-')}${item.instructorName ? ' (อ.' + escapeHtml(item.instructorName) + ')' : ''}</span>` : '');
+      return `
+        <div style="background:var(--bg-app); border:1px solid #F59E0B; border-radius:10px; padding:12px 14px; display:flex; gap:12px; align-items:center;">
+          <div style="flex-shrink:0;">${slipThumb}</div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+                <span style="display:inline-flex; align-items:center; gap:4px; background:rgba(245,158,11,0.15); border:1px solid #F59E0B; color:var(--accent-amber); font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:4px;"><i class="fa-solid fa-hourglass-half"></i> รอตรวจสอบ</span>
+                ${item.varianceShortfall > 0 ? `<span style="display:inline-flex; align-items:center; gap:4px; background:#FEF3C7; border:1px solid #D97706; color:#78350F; font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:4px;"><i class="fa-solid fa-triangle-exclamation"></i> โอนขาด -฿${Number(item.varianceShortfall).toLocaleString('th-TH', { minimumFractionDigits: 2 })} รอโอนเพิ่ม</span>` : ''}
+                ${item.topupSlipUrl ? `<span style="display:inline-flex; align-items:center; gap:4px; background:#DCFCE7; border:1px solid #16A34A; color:#14532D; font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:4px;">✓ แนบสลิปโอนเพิ่มแล้ว (+฿${Number(item.topupAmount || item.varianceShortfall || 0).toLocaleString('th-TH')})</span>` : ''}
+              </div>
+              <strong style="font-size:14px; font-weight:800; color:var(--accent-amber); font-family:monospace;">฿${expectedFee}</strong>
+            </div>
+            <div style="font-size:13px; font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><span style="color:var(--accent-amber); font-family:monospace;">[${sid}]</span> ${name}</div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:2px;"><i class="fa-regular fa-clock"></i> ส่งเมื่อ: ${escapeHtml(timeStr)}</div>
+            <div style="font-size:11.5px; color:var(--text-muted); display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin-top:2px;"><span><i class="fa-solid fa-book"></i> ${renderCourseCodeBadgeHtml(course, item.courseCode || '')}</span>${lmHtml}${grpHtml}</div>
+            <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn-approve-slip oca-btn-success" data-action="approve" data-sid="${sid}" onclick="openVerifySlipVarianceModal(this.dataset.sid)" style="flex:1; border-radius:6px; padding:6px 10px; font-size:11.5px;"><i class="fa-solid fa-check-circle"></i> อนุมัติ / ออกใบเสร็จ</button>
+              <button type="button" class="oca-btn-danger" data-sid="${sid}" onclick="rejectPendingSlip(this.dataset.sid)" style="border-radius:6px; padding:6px 10px; font-size:11.5px;"><i class="fa-solid fa-circle-xmark"></i> ปฏิเสธสลิป</button>
+              <button type="button" class="oca-btn-danger" data-sid="${sid}" onclick="deletePendingSlipWithPin(this.dataset.sid)" style="background:#991B1B; color:#FFFFFF; border:1px solid #7F1D1D; border-radius:6px; padding:6px 10px; font-size:11.5px;" title="ลบสลิป (ต้องยืนยัน PIN)"><i class="fa-solid fa-trash-can"></i> ลบสลิป</button>
+              ${slipUrl ? `<button type="button" class="oca-btn-secondary" data-url="${escapeHtml(slipUrl)}" onclick="zoomSlipModal(this.dataset.url)" style="border-radius:6px; padding:6px 8px; font-size:11.5px;" title="ขยายรูป"><i class="fa-solid fa-magnifying-glass-plus"></i></button>` : ''}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    async function renderFinancialEmbeddedSlipsQueue(useCachedOnly = false) {
       const container = document.getElementById('boxFinancialEmbeddedSlipsQueue');
       const countBadge = document.getElementById('badgeFinancialEmbeddedPendingCount');
       if (!container) return;
-      container.innerHTML = `
-        <div style="text-align:center; padding:32px 10px; color:#64748B;">
-          <i class="fa-solid fa-spinner fa-spin" style="font-size:22px; color:#F59E0B; margin-bottom:8px;"></i>
-          <div>กำลังโหลดข้อมูลคิวสลิป...</div>
-        </div>`;
+      const statusFilter = (document.getElementById('selFinSlipsStatusFilter')?.value || 'ALL').trim();
+      const sortOrder = (document.getElementById('selFinSlipsSortOrder')?.value || 'DESC').trim();
+      const verifiedLimit = (document.getElementById('selFinSlipsVerifiedLimit')?.value || '30').trim();
+      const searchQ = (document.getElementById('inpFinSlipsSearch')?.value || '').trim().toLowerCase();
+      const cache = window._ocaFinSlipsCache;
+      const canUseCache = Boolean(useCachedOnly && cache && cache.verifiedLimit === verifiedLimit);
+      if (!canUseCache) {
+        container.innerHTML = `<div style="text-align:center; padding:32px 10px; color:#64748B;"><i class="fa-solid fa-spinner fa-spin" style="font-size:22px; color:#F59E0B; margin-bottom:8px;"></i><div>กำลังโหลดข้อมูลคิวสลิป...</div></div>`;
+      }
       try {
-        let allSlipRows = [];
-        let checkedSlips = [];
-        if (typeof _supabase !== 'undefined' && _supabase) {
-          const [fetchedAllSlips, resChecked] = await Promise.all([
-            (async () => {
-              try {
-                return await fetchAllPaginatedSupabaseRows(() =>
-                  _supabase.from('fee_settings').select('*').like('key', 'pending_slip%').order('updated_at', { ascending: false })
-                );
-              } catch (_) {
-                return [];
+        let data = cache;
+        if (!canUseCache) {
+          let allSlipRows = [], checkedSlips = [];
+          if (typeof _supabase !== 'undefined' && _supabase) {
+            const fetchCheckedPromise = (() => {
+              if (verifiedLimit === 'TODAY') {
+                const nowBkk = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Bangkok' }));
+                const y = nowBkk.getFullYear(), m = String(nowBkk.getMonth() + 1).padStart(2, '0'), d = String(nowBkk.getDate()).padStart(2, '0');
+                return _supabase.from('fee_settings').select('*').like('key', 'receipt_slip:%').gte('updated_at', `${y}-${m}-${d}T00:00:00+07:00`).order('updated_at', { ascending: false }).limit(500);
               }
-            })(),
-            _supabase.from('fee_settings').select('*').like('key', 'receipt_slip:%').order('updated_at', { ascending: false }).limit(30)
-          ]);
-          if (Array.isArray(fetchedAllSlips)) allSlipRows = fetchedAllSlips;
-          if (resChecked && Array.isArray(resChecked.data)) checkedSlips = resChecked.data;
-        }
-        const urlMap = new Map();
-        const varMap = new Map();
-        const topupMap = new Map();
-        for (const u of allSlipRows) {
-          if (u.key && u.key.startsWith('pending_slip_url:')) {
-            const sid = u.key.replace('pending_slip_url:', '');
-            if (sid && u.name) urlMap.set(sid, await resolvePrivateSlipUrl(u.name));
-          } else if (u.key && u.key.startsWith('pending_slip_var:')) {
-            const sid = u.key.replace('pending_slip_var:', '');
-            if (sid && Number(u.amount) > 0) varMap.set(sid, Number(u.amount));
-          } else if (u.key && u.key.startsWith('pending_slip_topup:')) {
-            const sid = u.key.replace('pending_slip_topup:', '');
-            if (sid && u.name) topupMap.set(sid, { url: await resolvePrivateSlipUrl(u.name), amount: Number(u.amount || 0) });
+              return _supabase.from('fee_settings').select('*').like('key', 'receipt_slip:%').order('updated_at', { ascending: false }).limit(Math.min(Math.max(Number(verifiedLimit) || 30, 10), 500));
+            })();
+            const [fetchedAllSlips, resChecked] = await Promise.all([
+              (async () => { try { return await fetchAllPaginatedSupabaseRows(() => _supabase.from('fee_settings').select('*').like('key', 'pending_slip%').order('updated_at', { ascending: false })); } catch (_) { return []; } })(),
+              fetchCheckedPromise
+            ]);
+            if (Array.isArray(fetchedAllSlips)) allSlipRows = fetchedAllSlips;
+            if (resChecked && Array.isArray(resChecked.data)) checkedSlips = resChecked.data;
           }
-        }
-        const pendingRows = allSlipRows.filter(r => r.key && r.key.startsWith(OCA_CONSTANTS.FEE_KEY_PREFIXES.PENDING_SLIP));
-        let pendingList = await Promise.all(pendingRows.map(async r => {
-          const sid = (r.key || '').replace(OCA_CONSTANTS.FEE_KEY_PREFIXES.PENDING_SLIP, '');
-          const item = (typeof parsePendingSlipRows === 'function')
-            ? parsePendingSlipRows(sid, r, allSlipRows)
-            : { studentId: sid, slipRef: r.name, expectedFee: r.amount || 0, status: 'PENDING_VERIFICATION', createdAt: r.updated_at };
-          if (!item.slipUrl && urlMap.has(sid)) {
-            item.slipUrl = urlMap.get(sid);
+          const urlMap = new Map(), varMap = new Map(), topupMap = new Map();
+          for (const u of allSlipRows) {
+            if (u.key && u.key.startsWith('pending_slip_url:')) {
+              const sid = u.key.replace('pending_slip_url:', '');
+              if (sid && u.name) urlMap.set(sid, await resolvePrivateSlipUrl(u.name));
+            } else if (u.key && u.key.startsWith('pending_slip_var:')) {
+              const sid = u.key.replace('pending_slip_var:', '');
+              if (sid && Number(u.amount) > 0) varMap.set(sid, Number(u.amount));
+            } else if (u.key && u.key.startsWith('pending_slip_topup:')) {
+              const sid = u.key.replace('pending_slip_topup:', '');
+              if (sid && u.name) topupMap.set(sid, { url: await resolvePrivateSlipUrl(u.name), amount: Number(u.amount || 0) });
+            }
           }
-          item.varianceShortfall = varMap.get(sid) || 0;
-          const tu = topupMap.get(sid);
-          if (tu) {
-            item.topupSlipUrl = tu.url;
-            item.topupAmount = tu.amount;
-          }
-          if (item.slipUrl) item.slipUrl = await resolvePrivateSlipUrl(item.slipUrl);
-          return item;
-        }));
-        const allSidsForFilter = pendingList.map(item => item.studentId).filter(Boolean);
-        if (allSidsForFilter.length > 0 && typeof _supabase !== 'undefined' && _supabase) {
-          try {
-            const { data: stRows, error: stFilterErr } = await _supabase.from('students').select('student_id, prefix, full_name, phone_number, email, current_course, current_schedule, line_id, status').in('student_id', allSidsForFilter.slice(0, 500));
-            if (!stFilterErr && Array.isArray(stRows)) {
-              const stMap = new Map(stRows.map(s => [String(s.student_id).trim(), s]));
-              pendingList = pendingList.filter(item => {
-                const s = stMap.get(item.studentId);
-                if (!s) return true;
-                const stStatus = String(s.status || '').trim().toUpperCase();
-                if (stStatus === 'DELETED' || stStatus === 'SLIP_REJECTED') {
-                  return false;
-                }
-                return true;
-              });
-              pendingList.forEach(item => {
-                if (stMap.has(item.studentId)) {
+          let pendingList = await Promise.all(allSlipRows.filter(r => r.key && r.key.startsWith(OCA_CONSTANTS.FEE_KEY_PREFIXES.PENDING_SLIP)).map(async r => {
+            const sid = (r.key || '').replace(OCA_CONSTANTS.FEE_KEY_PREFIXES.PENDING_SLIP, '');
+            const item = (typeof parsePendingSlipRows === 'function')
+              ? parsePendingSlipRows(sid, r, allSlipRows)
+              : { studentId: sid, slipRef: r.name, expectedFee: r.amount || 0, status: 'PENDING_VERIFICATION', createdAt: r.updated_at };
+            if (!item.createdAt) item.createdAt = r.updated_at || '';
+            item.updatedAt = r.updated_at || item.createdAt || '';
+            if (!item.slipUrl && urlMap.has(sid)) item.slipUrl = urlMap.get(sid);
+            item.varianceShortfall = varMap.get(sid) || 0;
+            const tu = topupMap.get(sid);
+            if (tu) { item.topupSlipUrl = tu.url; item.topupAmount = tu.amount; }
+            if (item.slipUrl) item.slipUrl = await resolvePrivateSlipUrl(item.slipUrl);
+            return item;
+          }));
+          const allSidsForFilter = pendingList.map(item => item.studentId).filter(Boolean);
+          if (allSidsForFilter.length > 0 && typeof _supabase !== 'undefined' && _supabase) {
+            try {
+              const { data: stRows, error: stFilterErr } = await _supabase.from('students').select('student_id, prefix, full_name, phone_number, email, current_course, current_schedule, line_id, status').in('student_id', allSidsForFilter.slice(0, 500));
+              if (!stFilterErr && Array.isArray(stRows)) {
+                const stMap = new Map(stRows.map(s => [String(s.student_id).trim(), s]));
+                pendingList = pendingList.filter(item => {
                   const s = stMap.get(item.studentId);
-                  item.fullName = (item.fullName && item.fullName !== '-') ? item.fullName : ((typeof formatStudentNameWithPrefix === 'function' ? formatStudentNameWithPrefix(s.prefix, s.full_name) : s.full_name) || '-');
-                  item.phone = (item.phone && item.phone !== '-') ? item.phone : (s.phone_number || '-');
-                  item.email = item.email || s.email || '';
-                  item.course = (item.course && item.course !== '-') ? item.course : (s.current_course || '-');
-                  item.schedule = (item.schedule && item.schedule !== '-') ? item.schedule : (s.current_schedule || '-');
-                }
-              });
-            }
-          } catch (_) {}
+                  if (!s) return true;
+                  const stStatus = String(s.status || '').trim().toUpperCase();
+                  return stStatus !== 'DELETED' && stStatus !== 'SLIP_REJECTED';
+                });
+                pendingList.forEach(item => {
+                  if (stMap.has(item.studentId)) {
+                    const s = stMap.get(item.studentId);
+                    item.fullName = (item.fullName && item.fullName !== '-') ? item.fullName : ((typeof formatStudentNameWithPrefix === 'function' ? formatStudentNameWithPrefix(s.prefix, s.full_name) : s.full_name) || '-');
+                    item.phone = (item.phone && item.phone !== '-') ? item.phone : (s.phone_number || '-');
+                    item.email = item.email || s.email || '';
+                    item.course = (item.course && item.course !== '-') ? item.course : (s.current_course || '-');
+                    item.schedule = (item.schedule && item.schedule !== '-') ? item.schedule : (s.current_schedule || '-');
+                  }
+                });
+              }
+            } catch (_) {}
+          }
+          const rcNos = checkedSlips.map(cs => (cs.key || '').replace('receipt_slip:', '').trim()).filter(id => /^[a-zA-Z0-9_-]+$/.test(id));
+          const receiptsMap = new Map();
+          if (rcNos.length > 0 && typeof _supabase !== 'undefined' && _supabase) {
+            try {
+              for (let i = 0; i < rcNos.length; i += 100) {
+                const { data: rcRows } = await _supabase.from('receipts').select('receipt_no, student_id, buyer_name, item_code, item_name, grand_total, created_at, claim_status, edit_notes').in('receipt_no', rcNos.slice(i, i + 100));
+                if (Array.isArray(rcRows)) rcRows.forEach(r => receiptsMap.set(String(r.receipt_no), r));
+              }
+            } catch (_) {}
+          }
+          const visibleCheckedSlips = checkedSlips.filter(cs => {
+            const rc = receiptsMap.get((cs.key || '').replace('receipt_slip:', ''));
+            return !(rc && typeof isReceiptVoided === 'function' && isReceiptVoided(rc));
+          });
+          const resolvedCheckedUrls = await Promise.all(visibleCheckedSlips.map(cs => resolvePrivateSlipUrl(cs.name || '')));
+          data = { pendingList, visibleCheckedSlips, receiptsMap, resolvedCheckedUrls, verifiedLimit };
+          window._ocaFinSlipsCache = data;
         }
-        const rcNos = checkedSlips.map(cs => (cs.key || '').replace('receipt_slip:', '').trim()).filter(id => /^[a-zA-Z0-9_-]+$/.test(id));
-        let receiptsMap = new Map();
-        if (rcNos.length > 0 && typeof _supabase !== 'undefined' && _supabase) {
-          try {
-            const { data: rcRows } = await _supabase.from('receipts').select('receipt_no, student_id, buyer_name, item_code, item_name, grand_total, created_at, claim_status, edit_notes').in('receipt_no', rcNos.slice(0, 30));
-            if (Array.isArray(rcRows)) {
-              rcRows.forEach(r => receiptsMap.set(String(r.receipt_no), r));
-            }
-          } catch (_) {}
-        }
-        const visibleCheckedSlips = checkedSlips.filter(cs => {
-          const rcNo = (cs.key || '').replace('receipt_slip:', '');
-          const rc = receiptsMap.get(rcNo);
-          if (rc && typeof isReceiptVoided === 'function' && isReceiptVoided(rc)) return false;
-          return true;
-        });
+        const pendingList = [...data.pendingList];
+        const visibleCheckedSlips = [...data.visibleCheckedSlips];
+        const receiptsMap = data.receiptsMap;
+        const resolvedCheckedUrls = data.resolvedCheckedUrls;
+        const totalPendingCount = pendingList.length;
         if (countBadge) {
-          countBadge.textContent = pendingList.length;
-          countBadge.style.display = pendingList.length > 0 ? 'inline-block' : 'none';
+          countBadge.textContent = totalPendingCount;
+          countBadge.style.display = totalPendingCount > 0 ? 'inline-block' : 'none';
         }
+        const sortMul = sortOrder === 'ASC' ? 1 : -1;
+        const filteredPending = pendingList.filter(item => {
+          if (statusFilter === 'VERIFIED') return false;
+          if (statusFilter === 'PENDING_NORMAL' && (item.varianceShortfall > 0 || item.topupSlipUrl)) return false;
+          if (statusFilter === 'SHORTFALL' && !(item.varianceShortfall > 0)) return false;
+          if (statusFilter === 'TOPUP' && !item.topupSlipUrl) return false;
+          if (searchQ && !`${item.studentId || ''} ${item.fullName || ''} ${item.course || ''} ${item.courseCode || ''}`.toLowerCase().includes(searchQ)) return false;
+          return true;
+        }).sort((a, b) => ((Date.parse(a.updatedAt || a.createdAt || '') || 0) - (Date.parse(b.updatedAt || b.createdAt || '') || 0)) * sortMul);
+        const checkedPairs = visibleCheckedSlips.map((cs, idx) => ({ cs, resolvedUrl: resolvedCheckedUrls[idx] || '' })).filter(({ cs }) => {
+          if (statusFilter !== 'ALL' && statusFilter !== 'VERIFIED') return false;
+          if (searchQ) {
+            const rcNo = (cs.key || '').replace('receipt_slip:', '');
+            const rc = receiptsMap.get(rcNo) || {};
+            if (!`${rcNo} ${rc.student_id || ''} ${rc.buyer_name || ''} ${rc.item_code || ''} ${rc.item_name || ''}`.toLowerCase().includes(searchQ)) return false;
+          }
+          return true;
+        }).sort((a, b) => ((Date.parse(a.cs.updated_at || '') || 0) - (Date.parse(b.cs.updated_at || '') || 0)) * sortMul);
+
         let html = '';
         // SECTION 1:  รอตรวจสอบ (Pending Verification)
-        html += `<div style="margin-bottom:20px;">
-          <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
-            <span style="display:inline-flex; align-items:center; gap:5px; background:rgba(245,158,11,0.18); border:1px solid #F59E0B; color:var(--accent-amber); font-weight:800; font-size:12.5px; padding:3px 10px; border-radius:999px;">
-              <i class="fa-solid fa-hourglass-half"></i> รายการรอตรวจสอบ (${pendingList.length})
-            </span>
-            <span style="font-size:12px; color:var(--text-muted);">สลิปโอนเงินที่นักศึกษาแนบเข้ามา รอการตรวจสอบและอนุมัติออกใบเสร็จ</span>
-          </div>`;
-        if (pendingList.length === 0) {
-          html += `
-            <div style="background:var(--bg-app); border:1px dashed rgba(16,185,129,0.4); border-radius:10px; padding:22px; text-align:center; color:var(--text-muted);">
-              <i class="fa-solid fa-circle-check" style="font-size:22px; color:#10B981; margin-bottom:6px;"></i>
-              <div style="font-size:13.5px; font-weight:700; color:var(--text-main);">ไม่มีสลิปรอตรวจสอบในขณะนี้</div>
-              <div style="font-size:12px; color:var(--text-muted);">การสมัครเรียนออนไลน์และออฟไลน์ทั้งหมดได้รับการอนุมัติเรียบร้อยแล้ว</div>
+        if (statusFilter !== 'VERIFIED') {
+          html += `<div style="margin-bottom:20px;">
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+              <span style="display:inline-flex; align-items:center; gap:5px; background:rgba(245,158,11,0.18); border:1px solid #F59E0B; color:var(--accent-amber); font-weight:800; font-size:12.5px; padding:3px 10px; border-radius:999px;">
+                <i class="fa-solid fa-hourglass-half"></i> รายการรอตรวจสอบ (${filteredPending.length}${filteredPending.length !== totalPendingCount ? ' / ' + totalPendingCount : ''})
+              </span>
+              <span style="font-size:12px; color:var(--text-muted);">สลิปโอนเงินที่นักศึกษาแนบเข้ามา รอการตรวจสอบและอนุมัติออกใบเสร็จ</span>
             </div>`;
-        } else {
-          html += `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); gap:12px;">`;
-          pendingList.forEach(item => {
-            const sid = item.studentId || '-';
-            const name = item.fullName || '-';
-            const course = typeof formatPendingSlipItemLabel === 'function' ? formatPendingSlipItemLabel(item) : (item.course || '-');
-            const expectedFee = Number(item.expectedFee || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 });
-            const slipUrl = item.slipUrl || '';
-            const slipThumb = slipUrl
-              ? `<img src="${slipUrl}" data-url="${slipUrl}" alt="Slip" style="width:72px; height:84px; object-fit:cover; border-radius:6px; border:1px solid var(--border-soft); cursor:pointer;" onclick="zoomSlipModal(this.dataset.url)" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';" title="คลิกเพื่อขยายภาพสลิป" /><div style="display:none; width:72px; height:84px; background:var(--bg-subcard); border-radius:6px; align-items:center; justify-content:center; color:var(--text-muted); font-size:10px; text-align:center; padding:4px;">ไม่พบภาพสลิป</div>`
-              : `<div style="width:72px; height:84px; background:var(--bg-app); border-radius:6px; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:10px; text-align:center; padding:4px;">ไม่มีสลิป</div>`;
+          if (filteredPending.length === 0) {
             html += `
-              <div style="background:var(--bg-app); border:1px solid #F59E0B; border-radius:10px; padding:12px 14px; display:flex; gap:12px; align-items:center;">
-                <div style="flex-shrink:0;">${slipThumb}</div>
-                <div style="flex:1; min-width:0;">
-                  <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px; flex-wrap:wrap;">
-                    <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-                      <span style="display:inline-flex; align-items:center; gap:4px; background:rgba(245,158,11,0.15); border:1px solid #F59E0B; color:var(--accent-amber); font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:4px;">
-                        <i class="fa-solid fa-hourglass-half"></i> รอตรวจสอบ
-                      </span>
-                      ${item.varianceShortfall > 0 ? `<span style="display:inline-flex; align-items:center; gap:4px; background:#FEF3C7; border:1px solid #D97706; color:#78350F; font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:4px;"><i class="fa-solid fa-triangle-exclamation"></i> โอนขาด -฿${Number(item.varianceShortfall).toLocaleString('th-TH', { minimumFractionDigits: 2 })} รอโอนเพิ่ม</span>` : ''}
-                      ${item.topupSlipUrl ? `<span style="display:inline-flex; align-items:center; gap:4px; background:#DCFCE7; border:1px solid #16A34A; color:#14532D; font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:4px;">✓ แนบสลิปโอนเพิ่มแล้ว (+฿${Number(item.topupAmount || item.varianceShortfall || 0).toLocaleString('th-TH')})</span>` : ''}
-                    </div>
-                    <strong style="font-size:14px; font-weight:800; color:var(--accent-amber); font-family:monospace;">฿${expectedFee}</strong>
-                  </div>
-                  <div style="font-size:13px; font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                    <span style="color:var(--accent-amber); font-family:monospace;">[${sid}]</span> ${name}
-                  </div>
-                  <div style="font-size:11.5px; color:var(--text-muted); display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin-top:2px;">
-                    <span><i class="fa-solid fa-book"></i> ${renderCourseCodeBadgeHtml(course, item.courseCode || '')}</span>
-                    ${item.learningMode ? (() => {
-                      const lmU = String(item.learningMode).toUpperCase();
-                      const lmBadge = lmU === 'ONLINE' ? '<i class="fa-solid fa-globe"></i> ONLINE' : (lmU === 'HYBRID' ? '<i class="fa-solid fa-arrows-rotate"></i> HYBRID' : '<i class="fa-solid fa-school"></i> ONSITE');
-                      const lmColor = lmU === 'ONLINE' ? '#38BDF8' : (lmU === 'HYBRID' ? '#A855F7' : '#10B981');
-                      return `<span style="background:rgba(56,189,248,0.14); color:${lmColor}; border:1px solid ${lmColor}; padding:1px 6px; border-radius:5px; font-size:10.5px; font-weight:800;">${lmBadge}</span>`;
-                    })() : ''}
-                    ${(item.groupSection === 'WAIT_ASSIGN' || (item.instructorName && item.instructorName.indexOf('รอเจ้าหน้าที่จัดกลุ่ม') !== -1))
-                      ? `<span style="background:rgba(245,158,11,0.18); color:var(--accent-amber); border:1px solid #F59E0B; padding:1px 7px; border-radius:5px; font-size:10.5px; font-weight:800;"><i class="fa-solid fa-hourglass-half"></i> รอเจ้าหน้าที่จัดกลุ่มเรียน</span>`
-                      : ((item.groupSection || item.instructorName) ? `<span style="background:rgba(16,185,129,0.16); color:var(--accent-emerald); border:1px solid #10B981; padding:1px 6px; border-radius:5px; font-size:10.5px; font-weight:700;"><i class="fa-solid fa-users"></i> กลุ่ม: ${escapeHtml(item.groupSection || '-')}${item.instructorName ? ' (อ.' + escapeHtml(item.instructorName) + ')' : ''}</span>` : '')}
-                  </div>
-                  <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
-                    <button type="button" class="btn-approve-slip oca-btn-success" data-action="approve" data-sid="${sid}" onclick="openVerifySlipVarianceModal(this.dataset.sid)" style="flex:1; border-radius:6px; padding:6px 10px; font-size:11.5px;">
-                      <i class="fa-solid fa-check-circle"></i> อนุมัติ / ออกใบเสร็จ
-                    </button>
-                    <button type="button" class="oca-btn-danger" data-sid="${sid}" onclick="rejectPendingSlip(this.dataset.sid)" style="border-radius:6px; padding:6px 10px; font-size:11.5px;">
-                      <i class="fa-solid fa-circle-xmark"></i> ปฏิเสธสลิป
-                    </button>
-                    <button type="button" class="oca-btn-danger" data-sid="${sid}" onclick="deletePendingSlipWithPin(this.dataset.sid)" style="background:#991B1B; color:#FFFFFF; border:1px solid #7F1D1D; border-radius:6px; padding:6px 10px; font-size:11.5px;" title="ลบสลิป (ต้องยืนยัน PIN)">
-                      <i class="fa-solid fa-trash-can"></i> ลบสลิป
-                    </button>
-                    ${slipUrl ? `<button type="button" class="oca-btn-secondary" data-url="${slipUrl}" onclick="zoomSlipModal(this.dataset.url)" style="border-radius:6px; padding:6px 8px; font-size:11.5px;" title="ขยายรูป"><i class="fa-solid fa-magnifying-glass-plus"></i></button>` : ''}
-                  </div>
-                </div>
+              <div style="background:var(--bg-app); border:1px dashed rgba(16,185,129,0.4); border-radius:10px; padding:22px; text-align:center; color:var(--text-muted);">
+                <i class="fa-solid fa-circle-check" style="font-size:22px; color:#10B981; margin-bottom:6px;"></i>
+                <div style="font-size:13.5px; font-weight:700; color:var(--text-main);">${totalPendingCount === 0 ? 'ไม่มีสลิปรอตรวจสอบในขณะนี้' : 'ไม่พบสลิปรอตรวจสอบที่ตรงกับตัวกรอง'}</div>
+                <div style="font-size:12px; color:var(--text-muted);">${totalPendingCount === 0 ? 'การสมัครเรียนออนไลน์และออฟไลน์ทั้งหมดได้รับการอนุมัติเรียบร้อยแล้ว' : 'ลองเปลี่ยนตัวกรองสถานะหรือล้างคำค้นหา'}</div>
               </div>`;
-          });
+          } else {
+            html += `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); gap:12px;">` + filteredPending.map(buildFinPendingSlipCardHtml).join('') + `</div>`;
+          }
           html += `</div>`;
         }
-        html += `</div>`;
+
         // SECTION 2: ✓ ตรวจแล้ว (Recently Verified Slips coupled to Receipts)
-        html += `<div>
-          <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
-            <span style="display:inline-flex; align-items:center; gap:5px; background:rgba(16,185,129,0.18); border:1px solid #10B981; color:var(--accent-emerald); font-weight:800; font-size:12.5px; padding:3px 10px; border-radius:999px;">
-              ✓ สลิปที่ตรวจแล้ว (${visibleCheckedSlips.length})
-            </span>
-            <span style="font-size:12px; color:var(--text-muted);">รายการสลิปที่ผ่านการอนุมัติและผูกกับใบเสร็จรับเงินอย่างเป็นทางการแล้ว</span>
-          </div>`;
-        if (visibleCheckedSlips.length === 0) {
-          html += `
-            <div style="background:rgba(2,44,34,0.2); border:1px dashed rgba(255,255,255,0.1); border-radius:10px; padding:20px; text-align:center; color:#64748B; font-size:12.5px;">
-              ยังไม่มีประวัติสลิปที่ตรวจแล้วในระบบ
+        if (statusFilter === 'ALL' || statusFilter === 'VERIFIED') {
+          html += `<div>
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+              <span style="display:inline-flex; align-items:center; gap:5px; background:rgba(16,185,129,0.18); border:1px solid #10B981; color:var(--accent-emerald); font-weight:800; font-size:12.5px; padding:3px 10px; border-radius:999px;">
+                ✓ สลิปที่ตรวจแล้ว (${checkedPairs.length})
+              </span>
+              <span style="font-size:12px; color:var(--text-muted);">รายการสลิปที่ผ่านการอนุมัติและผูกกับใบเสร็จรับเงินอย่างเป็นทางการแล้ว</span>
             </div>`;
-        } else {
-          html += `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); gap:12px;">`;
-          const resolvedCheckedUrls = await Promise.all(visibleCheckedSlips.map(cs => resolvePrivateSlipUrl(cs.name || '')));
-          visibleCheckedSlips.forEach((cs, csIdx) => {
-            const rcNo = (cs.key || '').replace('receipt_slip:', '');
-            const rcFromDb = receiptsMap.get(rcNo);
-            const rcFromLog = (!rcFromDb && typeof receiptHistoryCachedLogs !== 'undefined' && Array.isArray(receiptHistoryCachedLogs))
-              ? receiptHistoryCachedLogs.find(r => String(r.receiptNo || r.receipt_no || '') === rcNo)
-              : null;
-            const rc = rcFromDb || rcFromLog || {};
-            const rcSid = String(rc.student_id || rc.studentId || '').trim();
-            const stFromCache = (rcSid && typeof cachedSearchStudentsData !== 'undefined' && Array.isArray(cachedSearchStudentsData))
-              ? cachedSearchStudentsData.find(s => String(s.studentId || s.student_id || '').trim() === rcSid)
-              : null;
-            let slipUrl = resolvedCheckedUrls[csIdx] || toPublicStorageUrl(cs.name || '');
-            if (slipUrl && slipUrl.startsWith('data:') && slipUrl.length < 120) {
-              slipUrl = '';
-            }
-            const amount = Number(cs.amount || rc.grand_total || rc.grandTotal || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 });
-            const buyer = rc.full_name || rc.buyer_name || rc.buyerName || rc.fullName || (stFromCache ? (typeof formatStudentNameWithPrefix === 'function' ? formatStudentNameWithPrefix(stFromCache.prefix, stFromCache.fullName || stFromCache.full_name) : (stFromCache.fullName || stFromCache.full_name)) : '') || '-';
-            const course = rc.course_name || rc.item_name || rc.courseName || rc.itemName || (stFromCache ? (stFromCache.currentCourse || stFromCache.current_course || '') : '') || '-';
-            const slipThumb = slipUrl
-              ? `<img src="${slipUrl}" data-url="${slipUrl}" alt="Slip" style="width:72px; height:84px; object-fit:cover; border-radius:6px; border:1px solid #10B981; cursor:pointer;" onclick="zoomSlipModal(this.dataset.url)" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';" title="คลิกเพื่อขยายภาพสลิป" /><div style="display:none; width:72px; height:84px; background:var(--bg-subcard); border-radius:6px; align-items:center; justify-content:center; color:#64748B; font-size:10px; text-align:center; padding:4px;">ไม่พบภาพสลิป</div>`
-              : `<div style="width:72px; height:84px; background:var(--bg-subcard); border-radius:6px; display:flex; align-items:center; justify-content:center; color:#64748B; font-size:10px; text-align:center; padding:4px;">ไม่พบภาพสลิป</div>`;
+          if (checkedPairs.length === 0) {
             html += `
-              <div style="background:var(--bg-subcard); border:1px solid rgba(16,185,129,0.4); border-radius:10px; padding:12px 14px; display:flex; gap:12px; align-items:center;">
-                <div style="flex-shrink:0;">${slipThumb}</div>
-                <div style="flex:1; min-width:0;">
-                  <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px;">
-                    <span style="display:inline-flex; align-items:center; gap:4px; background:rgba(16,185,129,0.15); border:1px solid #10B981; color:var(--accent-emerald); font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:4px;">
-                      ✓ ตรวจแล้ว
-                    </span>
-                    <strong style="font-size:14px; font-weight:800; color:var(--accent-emerald); font-family:monospace;">฿${amount}</strong>
-                  </div>
-                  <div style="font-size:12.5px; font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                    ${buyer}
-                  </div>
-                  <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">
-                    ${renderCourseCodeBadgeHtml(course, rc.item_code || rc.itemCode || '')}
-                  </div>
-                  <div style="margin-top:8px;">
-                    <button type="button" onclick="openReceiptDetailViewer('${rcNo}')" style="background:rgba(215,166,0,0.15); border:1px solid rgba(215,166,0,0.4); color:var(--color-gold); border-radius:6px; padding:4px 10px; font-size:11px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; font-family:monospace;">
-                      <i class="fa-solid fa-receipt"></i> เลขที่ ${rcNo}
-                    </button>
-                  </div>
-                </div>
+              <div style="background:rgba(2,44,34,0.2); border:1px dashed rgba(255,255,255,0.1); border-radius:10px; padding:20px; text-align:center; color:#64748B; font-size:12.5px;">
+                ไม่พบประวัติสลิปที่ตรวจแล้วตามเงื่อนไขที่เลือก
               </div>`;
-          });
+          } else {
+            html += `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); gap:12px;">`;
+            checkedPairs.forEach(({ cs, resolvedUrl }) => {
+              const rcNo = (cs.key || '').replace('receipt_slip:', '');
+              const safeRcNo = escapeHtml(rcNo);
+              const rcFromDb = receiptsMap.get(rcNo);
+              const rcFromLog = (!rcFromDb && typeof receiptHistoryCachedLogs !== 'undefined' && Array.isArray(receiptHistoryCachedLogs))
+                ? receiptHistoryCachedLogs.find(r => String(r.receiptNo || r.receipt_no || '') === rcNo)
+                : null;
+              const rc = rcFromDb || rcFromLog || {};
+              const rcSid = String(rc.student_id || rc.studentId || '').trim();
+              const stFromCache = (rcSid && typeof cachedSearchStudentsData !== 'undefined' && Array.isArray(cachedSearchStudentsData))
+                ? cachedSearchStudentsData.find(s => String(s.studentId || s.student_id || '').trim() === rcSid)
+                : null;
+              let slipUrl = resolvedUrl || toPublicStorageUrl(cs.name || '');
+              if (slipUrl && slipUrl.startsWith('data:') && slipUrl.length < 120) {
+                slipUrl = '';
+              }
+              const amount = Number(cs.amount || rc.grand_total || rc.grandTotal || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+              const buyer = escapeHtml(rc.full_name || rc.buyer_name || rc.buyerName || rc.fullName || (stFromCache ? (typeof formatStudentNameWithPrefix === 'function' ? formatStudentNameWithPrefix(stFromCache.prefix, stFromCache.fullName || stFromCache.full_name) : (stFromCache.fullName || stFromCache.full_name)) : '') || '-');
+              const course = rc.course_name || rc.item_name || rc.courseName || rc.itemName || (stFromCache ? (stFromCache.currentCourse || stFromCache.current_course || '') : '') || '-';
+              const timeStr = formatSlipThaiDateTime(cs.updated_at || rc.created_at);
+              const slipThumb = slipUrl
+                ? `<img src="${escapeHtml(slipUrl)}" data-url="${escapeHtml(slipUrl)}" alt="Slip" style="width:72px; height:84px; object-fit:cover; border-radius:6px; border:1px solid #10B981; cursor:pointer;" onclick="zoomSlipModal(this.dataset.url)" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';" title="คลิกเพื่อขยายภาพสลิป" /><div style="display:none; width:72px; height:84px; background:var(--bg-subcard); border-radius:6px; align-items:center; justify-content:center; color:#64748B; font-size:10px; text-align:center; padding:4px;">ไม่พบภาพสลิป</div>`
+                : `<div style="width:72px; height:84px; background:var(--bg-subcard); border-radius:6px; display:flex; align-items:center; justify-content:center; color:#64748B; font-size:10px; text-align:center; padding:4px;">ไม่พบภาพสลิป</div>`;
+              html += `
+                <div style="background:var(--bg-subcard); border:1px solid rgba(16,185,129,0.4); border-radius:10px; padding:12px 14px; display:flex; gap:12px; align-items:center;">
+                  <div style="flex-shrink:0;">${slipThumb}</div>
+                  <div style="flex:1; min-width:0;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px;">
+                      <span style="display:inline-flex; align-items:center; gap:4px; background:rgba(16,185,129,0.15); border:1px solid #10B981; color:var(--accent-emerald); font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:4px;">
+                        ✓ ตรวจแล้ว
+                      </span>
+                      <strong style="font-size:14px; font-weight:800; color:var(--accent-emerald); font-family:monospace;">฿${amount}</strong>
+                    </div>
+                    <div style="font-size:12.5px; font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                      ${buyer}
+                    </div>
+                    <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">
+                      <i class="fa-regular fa-clock"></i> ตรวจเมื่อ: ${escapeHtml(timeStr)}
+                    </div>
+                    <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">
+                      ${renderCourseCodeBadgeHtml(course, rc.item_code || rc.itemCode || '')}
+                    </div>
+                    <div style="margin-top:8px;">
+                      <button type="button" onclick="openReceiptDetailViewer('${safeRcNo}')" style="background:rgba(215,166,0,0.15); border:1px solid rgba(215,166,0,0.4); color:var(--color-gold); border-radius:6px; padding:4px 10px; font-size:11px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; font-family:monospace;">
+                        <i class="fa-solid fa-receipt"></i> เลขที่ ${safeRcNo}
+                      </button>
+                    </div>
+                  </div>
+                </div>`;
+            });
+            html += `</div>`;
+          }
           html += `</div>`;
         }
-        html += `</div>`;
         container.innerHTML = html;
         if (typeof translateContainerTree === 'function') {
           translateContainerTree(container, window._currentSystemLang || 'th');
@@ -86996,7 +87052,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=543';
+      const swPath = basePath + 'sw.js?v=544';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87156,7 +87212,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (543):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (544):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
