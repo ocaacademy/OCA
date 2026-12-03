@@ -67,18 +67,20 @@
       };
     })();
   </script>
-  <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
+  <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
+  <script src="js/oca-pricing-engine.js?v=550"></script>
+  <script src="js/oca-shared-utils.js?v=550"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=549"></script>
-<script src="js/oca-student-notify.js?v=549"></script>
+<script src="js/oca-hover-popover.js?v=550"></script>
+<script src="js/oca-student-notify.js?v=550"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=549"></script>
-  <script src="js/oca-offline-queue.js?v=549"></script>
-  <script src="js/oca-rls-guard.js?v=549"></script>
-  <script src="js/oca-backup-ops.js?v=549"></script>
-  <script src="js/oca-i18n-inner.js?v=549"></script>
-  <script src="js/oca-role-enhancements.js?v=549"></script>
+  <script src="js/oca-watchdog.js?v=550"></script>
+  <script src="js/oca-offline-queue.js?v=550"></script>
+  <script src="js/oca-rls-guard.js?v=550"></script>
+  <script src="js/oca-backup-ops.js?v=550"></script>
+  <script src="js/oca-i18n-inner.js?v=550"></script>
+  <script src="js/oca-role-enhancements.js?v=550"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1105,7 +1107,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=549">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=550">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=550">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4820,7 +4823,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=549">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=550">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -9313,7 +9316,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '549';
+      var LATEST_VERSION = '550';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -51721,7 +51724,10 @@ if (action === 'getDashboardStats') {
         }
         transferFee = Math.max(0, feeTransfer.amount);
         if (isShippingDel) {
-          shippingFee = shipRate * (1 + extraBooksQty);
+          const calcModeCash = typeof getEffectiveShippingCalcMode === 'function' ? getEffectiveShippingCalcMode() : 'per_item';
+          shippingFee = (window.OcaPricingEngine && typeof window.OcaPricingEngine.calculateShippingFee === 'function')
+            ? window.OcaPricingEngine.calculateShippingFee({ isShipping: true, isExamOnly: false, unitRate: shipRate, units: 1 + extraBooksQty, calcMode: calcModeCash })
+            : (calcModeCash === 'per_order' ? shipRate : (shipRate * (1 + extraBooksQty)));
         }
         subTotal = Math.max(0, baseAmount + regFee + cardFee + otherRegFee + transferFee + shippingFee);
         const chkNorm = document.getElementById('chkRcptApplyDiscountNormal');
@@ -51766,7 +51772,10 @@ if (action === 'getDashboardStats') {
           baseAmount = bookPrice * bookOnlyQty;
         }
         if (isShippingDel) {
-          shippingFee = shipRate * Math.max(1, bookOnlyQty);
+          const calcModeBook = typeof getEffectiveShippingCalcMode === 'function' ? getEffectiveShippingCalcMode() : 'per_item';
+          shippingFee = (window.OcaPricingEngine && typeof window.OcaPricingEngine.calculateShippingFee === 'function')
+            ? window.OcaPricingEngine.calculateShippingFee({ isShipping: true, isExamOnly: false, unitRate: shipRate, units: Math.max(1, bookOnlyQty), calcMode: calcModeBook })
+            : (calcModeBook === 'per_order' ? shipRate : (shipRate * Math.max(1, bookOnlyQty)));
         }
         subTotal = baseAmount + shippingFee;
         const chkNorm = document.getElementById('chkRcptApplyDiscountNormal');
@@ -70048,6 +70057,9 @@ function openPublicRegisterView() {
     window.getEffectivePublicShippingFee = getEffectivePublicShippingFee;
     function getEffectiveShippingCalcMode() {
       const presets = (typeof globalFeePresets === 'object' && globalFeePresets) ? globalFeePresets : {};
+      if (window.OcaPricingEngine && typeof window.OcaPricingEngine.resolveShippingCalcMode === 'function') {
+        return window.OcaPricingEngine.resolveShippingCalcMode(presets);
+      }
       const item = presets.items && presets.items.shippingFeeCalcMode;
       if (item && item.mode === 'per_order') return 'per_order';
       if (presets.shippingFeeCalcMode && presets.shippingFeeCalcMode.mode === 'per_order') return 'per_order';
@@ -70081,7 +70093,9 @@ function openPublicRegisterView() {
       const coursesQtyShip = coursesListShip.reduce((s, c) => s + Math.max(1, Number(c.qty) || 1), 0);
       const hasCourseShip = coursesQtyShip > 0 || Boolean((window._pubKioskContext && window._pubKioskContext.selectedCourse) || (document.getElementById('selPubCourse')?.value || '').trim());
       const shipUnits = (coursesQtyShip > 0 ? coursesQtyShip : (hasCourseShip ? 1 : 0)) + extraBooksQty;
-      const shipFee = getEffectiveShippingCalcMode() === 'per_order' ? (shipUnits > 0 ? shipRate : 0) : (shipRate * Math.max(1, shipUnits));
+      const shipFee = (window.OcaPricingEngine && typeof window.OcaPricingEngine.calculateShippingFee === 'function')
+        ? window.OcaPricingEngine.calculateShippingFee({ isShipping: true, isExamOnly: false, unitRate: shipRate, units: shipUnits, calcMode: getEffectiveShippingCalcMode() })
+        : (getEffectiveShippingCalcMode() === 'per_order' ? (shipUnits > 0 ? shipRate : 0) : (shipRate * Math.max(1, shipUnits)));
       const badge = document.getElementById('lblPubDeliveryShipFeeBadge');
       if (badge) badge.textContent = shipFee > 0 ? `+฿${shipFee.toLocaleString()}` : '฿0';
       const btnPick = document.getElementById('btnPubDeliveryPickup');
@@ -73006,7 +73020,9 @@ function openPublicRegisterView() {
       const shipRate = typeof getEffectivePublicShippingFee === 'function' ? getEffectivePublicShippingFee() : 0;
       const shipUnits = totalCourseQty + extraBooksQty;
       const shipCalcMode = typeof getEffectiveShippingCalcMode === 'function' ? getEffectiveShippingCalcMode() : 'per_item';
-      const pubShippingFee = (isShipping && shipUnits > 0) ? (shipCalcMode === 'per_order' ? shipRate : (shipRate * Math.max(1, shipUnits))) : 0;
+      const pubShippingFee = (window.OcaPricingEngine && typeof window.OcaPricingEngine.calculateShippingFee === 'function')
+        ? window.OcaPricingEngine.calculateShippingFee({ isShipping, isExamOnly, unitRate: shipRate, units: shipUnits, calcMode: shipCalcMode })
+        : ((isShipping && shipUnits > 0) ? (shipCalcMode === 'per_order' ? shipRate : (shipRate * Math.max(1, shipUnits))) : 0);
       const netTuitionAfterDisc = hasCourseFee ? Math.max(0, totalCourseTuition - totalCourseDisc) : 0;
       const grandTotal = Math.max(0, netTuitionAfterDisc + pubRegFee + totalLatePenalty + extraBooksTotal + extraExamsTotal + pubShippingFee);
       return {
@@ -75109,7 +75125,9 @@ function openPublicRegisterView() {
               const pubShipRate = typeof getEffectivePublicShippingFee === 'function' ? getEffectivePublicShippingFee() : 0;
               const pubShipUnits = resolvedCourseQty + extraBooksQty;
               const pubShipCalcMode = typeof getEffectiveShippingCalcMode === 'function' ? getEffectiveShippingCalcMode() : 'per_item';
-              const pubShippingFee = (isPubShipping && pubShipUnits > 0) ? (pubShipCalcMode === 'per_order' ? pubShipRate : (pubShipRate * Math.max(1, pubShipUnits))) : 0;
+              const pubShippingFee = (window.OcaPricingEngine && typeof window.OcaPricingEngine.calculateShippingFee === 'function')
+                ? window.OcaPricingEngine.calculateShippingFee({ isShipping: isPubShipping, isExamOnly: isExamsOnlyOrder, unitRate: pubShipRate, units: pubShipUnits, calcMode: pubShipCalcMode })
+                : ((isPubShipping && pubShipUnits > 0) ? (pubShipCalcMode === 'per_order' ? pubShipRate : (pubShipRate * Math.max(1, pubShipUnits))) : 0);
               const expectedFee = Math.max(0, regBaseFee - regDiscAmt) + pubRegFee + regLatePenAmt + extraBooksTotal + extraExamsTotal + pubShippingFee;
               // 3. 5-Layer Anti-Fraud: Save Pending Verification & Record Anti-Replay Locks
               try {
@@ -87457,7 +87475,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=549';
+      const swPath = basePath + 'sw.js?v=550';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87617,7 +87635,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (549):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (550):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
