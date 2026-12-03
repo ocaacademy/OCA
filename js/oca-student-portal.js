@@ -2909,7 +2909,7 @@
           latePenalty,
           shippingFee: shipping
         })
-      : Math.max(0, base + regFee + otherFee + latePenalty + shipping - discount);
+      : Math.max(0, Math.max(0, base - discount) + regFee + otherFee + latePenalty + shipping);
     return { base, regFee, otherFee, latePenalty, shipping, discount, total };
   }
 
@@ -4083,12 +4083,7 @@
       const upOpts = { contentType: file.type || 'image/jpeg', cacheControl: '31536000', upsert: true };
       let storedPath = path;
       const { error: privErr } = await _sb.storage.from('payment-slips').upload(privName, file, upOpts);
-      if (privErr) {
-        const fbPath = `slips/${privName}`;
-        const { error: fbErr } = await _sb.storage.from('student-photos').upload(fbPath, file, upOpts);
-        if (fbErr) throw privErr;
-        storedPath = fbPath;
-      }
+      if (privErr) throw privErr;
 
       const firstItem = items[0] || {};
       const codesStr = items.map(c => c.code || c.name).filter(Boolean).join('+');
@@ -4318,14 +4313,9 @@
       const safeExt = /^(jpg|jpeg|png|webp)$/.test(ext) ? ext : 'jpg';
       const topupPrivName = `student_slip_${sid}_topup_${Date.now()}.${safeExt}`;
       const upOpts = { upsert: true, contentType: file.type || 'image/jpeg' };
-      let path = 'payment-slips/' + topupPrivName;
+      const path = 'payment-slips/' + topupPrivName;
       const { error: privErr } = await _sb.storage.from('payment-slips').upload(topupPrivName, file, upOpts);
-      if (privErr) {
-        const fbPath = `slips/${topupPrivName}`;
-        const { error: fbErr } = await _sb.storage.from('student-photos').upload(fbPath, file, upOpts);
-        if (fbErr) throw privErr;
-        path = fbPath;
-      }
+      if (privErr) throw privErr;
       const sfAmt = Math.max(0, Number(_pendingShortfall.amount || 0));
       const { error: fsErr } = await _sb.from('fee_settings').upsert([{
         key: 'pending_slip_topup:' + sid,
