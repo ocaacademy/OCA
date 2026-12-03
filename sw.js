@@ -1,4 +1,4 @@
-const CACHE_NAME = '567';
+const CACHE_NAME = '568';
 const IMMUTABLE_MEDIA_CACHE = 'oca-static-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
@@ -31,6 +31,7 @@ const ASSETS_TO_CACHE = [
   './js/oca-rls-guard.js',
   './js/oca-backup-ops.js',
   './js/oca-i18n-inner.js',
+  './js/oca-role-enhancements.js',
   './js/oca-system-manual.js',
   './js/oca-camera-capture.js',
   'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js',
@@ -66,8 +67,15 @@ const ASSETS_TO_CACHE = [
   'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
-  'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js'
+  'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/selfie_segmentation.js'
 ];
+
+function fetchWithSwTimeout(req, opts = {}, ms = 10000) {
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, ms) : null;
+  const finalOpts = (ctrl && !opts.signal) ? Object.assign({}, opts, { signal: ctrl.signal }) : opts;
+  return fetch(req, finalOpts).finally(() => { if (timer) clearTimeout(timer); });
+}
 
 // Handle direct skipWaiting message from client
 self.addEventListener('message', (event) => {
@@ -76,12 +84,30 @@ self.addEventListener('message', (event) => {
   }
 });
 
-// Install Event - Resilient Individual Caching with Immutable Media Cache Split (v558)
+// Install Event - Resilient Individual Caching with Single-Fetch HTML & Immutable Media Cache Split (v568)
 self.addEventListener('install', (event) => {
   event.waitUntil(
     Promise.all([caches.open(CACHE_NAME), caches.open(IMMUTABLE_MEDIA_CACHE)]).then(([cache, mediaCache]) => {
       return Promise.allSettled(
         ASSETS_TO_CACHE.map((url) => {
+          if (url === './' || url === './portal.html') {
+            return Promise.resolve();
+          }
+          if (url === './index.html') {
+            return fetch('./index.html', { cache: 'reload' })
+              .then((res) => {
+                if (res && (res.ok || res.type === 'opaque')) {
+                  return Promise.all([
+                    cache.put('./index.html', res.clone()),
+                    cache.put('./', res.clone()),
+                    cache.put('./portal.html', res),
+                  ]);
+                }
+              })
+              .catch((err) => {
+                console.warn('[SW Precache Skip]', url, err);
+              });
+          }
           if (isImmutableMediaUrl(url)) {
             return mediaCache.match(url, { ignoreSearch: true }).then((existing) => {
               if (existing) return existing;
@@ -114,7 +140,6 @@ self.addEventListener('activate', (event) => {
       return Promise.all(
         keys.map((key) => {
           if (key !== CACHE_NAME && key !== 'oca-ai-models-v1' && key !== IMMUTABLE_MEDIA_CACHE && !key.startsWith('oca-student-')) {
-            console.log('[SW] Deleting stale cache:', key);
             return caches.delete(key);
           }
         })
@@ -146,16 +171,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-function fetchWithSwTimeout(req, opts = {}, ms = 6000) {
-  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, ms) : null;
-  const finalOpts = (ctrl && !opts.signal) ? Object.assign({}, opts, { signal: ctrl.signal }) : opts;
-  return fetch(req, finalOpts).finally(() => { if (timer) clearTimeout(timer); });
-}
-
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetchWithSwTimeout(event.request, { cache: 'reload' }, 6000)
+      fetchWithSwTimeout(event.request, { cache: 'reload' }, 10000)
         .then((response) => {
           if (response && response.status === 200) {
             const clone = response.clone();
