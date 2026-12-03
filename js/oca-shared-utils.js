@@ -110,12 +110,80 @@
     return 'OTHER';
   }
 
+  function sanitizeCsvCell(val) {
+    let s = String(val === null || val === undefined ? '' : val).replace(/\r?\n/g, ' ').trim();
+    if (/^[=+\-@\t\r]/.test(s)) {
+      s = "'" + s;
+    }
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+
+  function downloadCsv(filename, headers, rows) {
+    if (typeof document === 'undefined' || typeof Blob === 'undefined') return false;
+    const lines = [];
+    if (Array.isArray(headers) && headers.length) {
+      lines.push(headers.map(sanitizeCsvCell).join(','));
+    }
+    (Array.isArray(rows) ? rows : []).forEach((row) => {
+      lines.push((Array.isArray(row) ? row : []).map(sanitizeCsvCell).join(','));
+    });
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = String(filename || 'export.csv');
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      try {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (_) {}
+    }, 200);
+    return true;
+  }
+
+  const _signedSlipCache = new Map();
+  async function resolvePrivateSlipUrl(supabaseClient, relPathOrUrl, publicFallbackFn) {
+    if (!relPathOrUrl) return '';
+    const s = String(relPathOrUrl).trim();
+    if (s.startsWith('data:')) return s;
+    const clean = s.replace(/^\/+/, '');
+    let objPath = '';
+    if (/^payment-slips\//i.test(clean)) {
+      objPath = clean.replace(/^payment-slips\//i, '').split('?')[0];
+    } else if (/^slips\//i.test(clean)) {
+      objPath = clean.split('?')[0];
+    } else if (/^student_slip_/i.test(clean)) {
+      objPath = clean.split('?')[0];
+    } else if (/\/(?:payment-slips|student-photos)\/((?:slips\/|student_slip_)[^?#]+)/i.test(s)) {
+      objPath = s.match(/\/(?:payment-slips|student-photos)\/((?:slips\/|student_slip_)[^?#]+)/i)[1];
+    }
+    if (objPath && supabaseClient && supabaseClient.storage) {
+      const bucket = CONFIG.BUCKETS.PAYMENT_SLIPS;
+      const cacheKey = bucket + '/' + objPath;
+      const cached = _signedSlipCache.get(cacheKey);
+      if (cached && cached.exp > Date.now() && cached.url) return cached.url;
+      try {
+        const { data, error } = await supabaseClient.storage.from(bucket).createSignedUrl(objPath, 3600);
+        if (!error && data && data.signedUrl) {
+          _signedSlipCache.set(cacheKey, { url: data.signedUrl, exp: Date.now() + 1800000 });
+          return data.signedUrl;
+        }
+      } catch (_) {}
+    }
+    return typeof publicFallbackFn === 'function' ? publicFallbackFn(relPathOrUrl) : s;
+  }
+
   return {
     CONFIG,
     buildTrackingUrl,
     validatePhone,
     validateThaiCitizenId,
     normalizeDobToIso,
-    detectCourseCategory
+    detectCourseCategory,
+    sanitizeCsvCell,
+    downloadCsv,
+    resolvePrivateSlipUrl
   };
 });
