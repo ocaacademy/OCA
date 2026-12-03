@@ -1666,7 +1666,7 @@
     showHoverPopover(el,
       `<div class="st-accent-text" style="font-size:12px;font-weight:800;">#${esc(r.receipt_no)}</div>` +
       `<div style="font-size:14px;font-weight:800;margin:3px 0;">${esc(r.item_name || r.item_code || '-')}</div>` +
-      `<div class="st-muted-text" style="font-size:12.5px;">${esc(r.schedule_info || '-')} • ${esc(r.learning_mode || 'Onsite')}</div>` +
+      `<div class="st-muted-text" style="font-size:12.5px;">${esc(r.schedule || r.schedule_info || '-')} • ${esc(r.learning_mode || 'Onsite')}</div>` +
       `<div class="st-muted-text" style="font-size:12.5px;margin-top:4px;">฿${Number(r.grand_total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} • ${esc(formatDeliveryMethodLabel(r.delivery_method))} (${esc(r.claim_status || 'PENDING')})</div>` +
       (r.tracking_number ? `<div class="st-link-accent" style="font-size:12px;font-weight:700;margin-top:3px;">Tracking: ${esc(r.tracking_number)}</div>` : '')
     );
@@ -2993,7 +2993,7 @@
       Array.isArray(cachedScheds)
         ? Promise.resolve({ data: cachedScheds, error: null })
         : _sb.from('schedules').select('id,name,day_time,is_active').eq('is_active', true).order('id', { ascending: true }).then((r) => { if (!r.error && Array.isArray(r.data)) writeLsSwr('schedules_v1', r.data); return r; }),
-      _sb.from('receipts').select('id,receipt_no,student_id,buyer_name,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,card_fee,other_reg_fee,discount_normal,discount_other,grand_total,payment_method,payment_ref,delivery_method,tracking_number,schedule,schedule_info,learning_mode,teacher_name,room,class_group,status,claim_status,edit_notes,created_at', { count: 'exact' }).eq('student_id', sid).order('created_at', { ascending: false }).limit(100),
+      _sb.from('receipts').select('id,receipt_no,student_id,buyer_name,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,card_fee,other_reg_fee,discount_normal,discount_other,grand_total,payment_method,payment_ref,delivery_method,tracking_number,schedule,learning_mode,teacher_name,room,class_group,claim_status,edit_notes,created_at', { count: 'exact' }).eq('student_id', sid).order('created_at', { ascending: false }).limit(100),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').like('key', 'pending_slip%:' + sid),
       _sb.from('fee_settings').select('key,name,amount,mode,updated_at').eq('key', 'student_notif:' + sid).maybeSingle(),
       fetchBatchedConfigFeeSettings(forceRefresh),
@@ -4230,7 +4230,10 @@
     const inp = document.getElementById('inpStudentTopupSlipFile');
     const file = inp && inp.files && inp.files[0];
     if (!file) { showToast(t('errNeedSlip') || 'กรุณาแนบรูปสลิปโอนส่วนต่าง'); return; }
-    if (typeof validateImageFile === 'function' && !validateImageFile(file)) return;
+    if (typeof validateImageFile === 'function') {
+      const fileErr = validateImageFile(file);
+      if (fileErr) { showToast(fileErr); return; }
+    }
     if (typeof verifyImageMagicBytes === 'function') {
       const validMagic = await verifyImageMagicBytes(file);
       if (!validMagic) { showToast(t('errImgType')); return; }
