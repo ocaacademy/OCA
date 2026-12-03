@@ -79,8 +79,9 @@
       const inp = document.getElementById('inpSearchQuery');
       if (inp) {
         inp.value = sid;
-        if (typeof global.runSearchStatus === 'function') global.runSearchStatus();
-        else if (typeof global.loadStudentSearch === 'function') global.loadStudentSearch();
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        if (typeof global.onSearchQueryInput === 'function') global.onSearchQueryInput(sid);
+        if (typeof global.doSearchStatus === 'function') global.doSearchStatus();
       }
     }
     if (typeof global.showToast === 'function') global.showToast('พบเลขประจำตัวนักศึกษา ' + sid, 'success');
