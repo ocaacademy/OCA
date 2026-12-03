@@ -11,6 +11,9 @@
   let _activeTrigger = null;
 
   function esc(v) {
+    if (global.OcaSharedUtils && typeof global.OcaSharedUtils.escapeHtml === 'function') {
+      return global.OcaSharedUtils.escapeHtml(v);
+    }
     return String(v === undefined || v === null ? '' : v)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
