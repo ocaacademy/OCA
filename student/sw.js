@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oca-student-542';
+const CACHE_NAME = 'oca-student-543';
 const ASSETS_TO_CACHE = [
   './',
   './manifest.json',
@@ -162,7 +162,7 @@ self.addEventListener('notificationclick', (event) => {
     self.clients.matchAll({ includeUncontrolled: true }).then((clientsList) => {
       for (const client of clientsList) {
         if (client.url && client.url.includes('/student') && 'focus' in client) {
-          if ('navigate' in client && typeof client.navigate === 'function') {
+          if ('navigate' in client && typeof client.navigate === 'function' && !String(client.url || '').endsWith(targetUrl.replace(/^\./, ''))) {
             return client.navigate(targetUrl).then((c) => (c && c.focus ? c.focus() : client.focus())).catch(() => client.focus());
           }
           return client.focus();
