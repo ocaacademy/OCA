@@ -71,16 +71,16 @@
   <script src="js/oca-pricing-engine.js?v=550"></script>
   <script src="js/oca-shared-utils.js?v=550"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=551"></script>
-<script src="js/oca-student-notify.js?v=551"></script>
+<script src="js/oca-hover-popover.js?v=552"></script>
+<script src="js/oca-student-notify.js?v=552"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=551"></script>
-  <script src="js/oca-offline-queue.js?v=551"></script>
-  <script src="js/oca-rls-guard.js?v=551"></script>
-  <script src="js/oca-backup-ops.js?v=551"></script>
-  <script src="js/oca-i18n-inner.js?v=551"></script>
-  <script src="js/oca-role-enhancements.js?v=551"></script>
+  <script src="js/oca-watchdog.js?v=552"></script>
+  <script src="js/oca-offline-queue.js?v=552"></script>
+  <script src="js/oca-rls-guard.js?v=552"></script>
+  <script src="js/oca-backup-ops.js?v=552"></script>
+  <script src="js/oca-i18n-inner.js?v=552"></script>
+  <script src="js/oca-role-enhancements.js?v=552"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1108,7 +1108,7 @@
   }
 </style>
 <link rel="stylesheet" href="css/oca-design-tokens.css?v=550">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=551">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=552">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4823,7 +4823,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=551">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=552">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -9292,6 +9292,13 @@ body.printing-report #printReportContainer {
     background-color: #063B30 !important;
     color: #F8FAFC !important;
   }
+  html[data-theme="dark"] #btnExportFinSlipsCsv,
+  html[data-theme="dark"] #btnExportShippingCsv,
+  html[data-theme="dark"] #btnExportSearchStudentsCsv {
+    background: rgba(16, 185, 129, 0.2) !important;
+    border-color: #34D399 !important;
+    color: #6EE7B7 !important;
+  }
   @media (max-width: 900px) {
     #oca-app-root .oca-action-toolbar {
       flex-wrap: wrap !important;
@@ -9316,7 +9323,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '551';
+      var LATEST_VERSION = '552';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -11219,6 +11226,11 @@ body.printing-report #printReportContainer {
 
                 <button type="button" class="oca-btn-cancel-custom" style="height:42px; padding:0 16px; font-size:13px; font-weight:600; white-space:nowrap; flex-shrink:0; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; gap:6px;" onclick="resetSearchFilters()">
                   <i class="fa-solid fa-rotate-left"></i> ล้าง
+                </button>
+
+                <button type="button" id="btnExportSearchStudentsCsv" class="oca-btn" style="height:42px; padding:0 16px; font-size:13px; font-weight:700; white-space:nowrap; flex-shrink:0; border-radius:8px; background:rgba(16,185,129,0.14); border:1px solid #10B981; color:#065F46; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;" onclick="exportSearchStudentsCsv()">
+                  <i class="fa-solid fa-file-csv"></i>
+                  <span>ส่งออก CSV รายชื่อ</span>
                 </button>
               </div>
             </div>
@@ -36828,6 +36840,7 @@ if (action === 'getDashboardStats') {
           badgeCount.textContent = `แสดงล่าสุด ${toArabicDigits(filtered.length)} จากทั้งหมด ${toArabicDigits(totalDisplay)} คน`;
         }
       }
+      window._ocaLastFilteredSearchStudents = Array.isArray(filtered) ? filtered : [];
       renderSearchStudentsTable(filtered);
       // หากมีคำค้นหาและตรงเพียง 1 คน ให้เปิดการ์ดแสดงรายละเอียดทันที
       if (q && filtered.length === 1 && window._searchTriggerExplicit) {
@@ -36835,6 +36848,47 @@ if (action === 'getDashboardStats') {
         viewStudentDetailFromSearch(filtered[0].studentId);
       }
     }
+
+    /**
+     * ส่งออกรายชื่อนักศึกษาที่กรองอยู่เป็นไฟล์ CSV (UTF-8 BOM)
+     */
+    window.exportSearchStudentsCsv = function () {
+      const rows = Array.isArray(window._ocaLastFilteredSearchStudents) ? window._ocaLastFilteredSearchStudents : [];
+      if (!rows.length) {
+        if (typeof toast === 'function') toast('แจ้งเตือน', 'ไม่พบรายชื่อนักศึกษาสำหรับส่งออก CSV', '!');
+        return;
+      }
+      const csvCell = (val) => {
+        const s = String(val === null || val === undefined ? '' : val).replace(/\r?\n/g, ' ').trim();
+        return '"' + s.replace(/"/g, '""') + '"';
+      };
+      const headers = ['รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'เบอร์โทรศัพท์', 'คอร์สเรียน', 'รูปแบบเรียน', 'วิธีรับตำรา', 'สถานะ', 'ปีการศึกษา', 'ภาคเรียน'];
+      const lines = [headers.map(csvCell).join(',')];
+      rows.forEach(st => {
+        lines.push([
+          st.studentId || st.student_id || '',
+          st.fullName || st.full_name || '',
+          st.phone || '',
+          st.courseCode || st.courseName || st.course || '',
+          st.learningMode || st.learning_mode || '',
+          st.deliveryMethod || st.delivery_method || '',
+          st.status || '',
+          st.academicYear || st.year_be || '',
+          st.term || ''
+        ].map(csvCell).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const d = new Date();
+      const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+      a.href = url;
+      a.download = `oca_students_filtered_${stamp}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (_) {} }, 200);
+      if (typeof toast === 'function') toast('ส่งออกสำเร็จ', `ส่งออกรายชื่อนักศึกษา ${rows.length} รายการเรียบร้อยแล้ว`, '✓');
+    };
     /**
      * เรียกใช้งานเมื่อผู้ใช้กดปุ่มค้นหาหรือ Enter ในกล่องค้นหา
      */
@@ -39635,17 +39689,15 @@ if (action === 'getDashboardStats') {
               hasStaffJwt = Boolean(sessData && sessData.session && sessData.session.access_token);
             }
           } catch (_) {}
-          const [resC, resTier, resStAll, resRcAll, resCloudRpc, resExactCounts] = await Promise.allSettled([
+          const [resC, resTier, resStAll, resRcAll, resCloudRpc] = await Promise.allSettled([
             _supabase.from('courses').select('*', { count: 'exact', head: true }),
             _supabase.from('fee_settings').select('*').eq('key', 'cloud_infra_tier').maybeSingle(),
             _supabase.from('students').select('student_id', { count: 'estimated', head: true }),
             _supabase.from('receipts').select('id', { count: 'estimated', head: true }),
-            hasStaffJwt ? _supabase.rpc('get_oca_cloud_storage_metrics') : Promise.resolve({ data: null, error: null }),
-            hasStaffJwt ? _supabase.rpc('get_oca_exact_table_counts') : Promise.resolve({ data: null, error: null })
+            hasStaffJwt ? _supabase.rpc('get_oca_cloud_storage_metrics') : Promise.resolve({ data: null, error: null })
           ]);
-          const exactCfg = (resExactCounts.status === 'fulfilled' && resExactCounts.value && !resExactCounts.value.error && resExactCounts.value.data) ? resExactCounts.value.data : null;
-          const stCount = (exactCfg && Number(exactCfg.students_all) > 0) ? Number(exactCfg.students_all) : ((resStAll.status === 'fulfilled' && resStAll.value && typeof resStAll.value.count === 'number') ? resStAll.value.count : 0);
-          const rcCount = (exactCfg && Number(exactCfg.receipts_all) > 0) ? Number(exactCfg.receipts_all) : ((resRcAll.status === 'fulfilled' && resRcAll.value && typeof resRcAll.value.count === 'number') ? resRcAll.value.count : 0);
+          const stCount = (resStAll.status === 'fulfilled' && resStAll.value && typeof resStAll.value.count === 'number') ? resStAll.value.count : 0;
+          const rcCount = (resRcAll.status === 'fulfilled' && resRcAll.value && typeof resRcAll.value.count === 'number') ? resRcAll.value.count : 0;
           const cCount = (resC.status === 'fulfilled' && resC.value && resC.value.count) || 28;
           const rpcMetrics = (resCloudRpc.status === 'fulfilled' && resCloudRpc.value && !resCloudRpc.value.error && resCloudRpc.value.data) ? resCloudRpc.value.data : null;
           let isPro = true;
@@ -62607,7 +62659,7 @@ if (action === 'getDashboardStats') {
         const s = String(val === null || val === undefined ? '' : val).replace(/\r?\n/g, ' ').trim();
         return '"' + s.replace(/"/g, '""') + '"';
       };
-      const headers = ['เลขใบเสร็จ', 'รหัสนักศึกษา', 'ชื่อผู้รับ', 'เบอร์โทรศัพท์', 'ที่อยู่จัดส่ง', 'คอร์ส/ตำรา', 'สถานะจัดส่ง', 'เลขพัสดุ'];
+      const headers = ['เลขใบเสร็จ', 'รหัสนักศึกษา', 'ชื่อผู้รับ', 'เบอร์โทรศัพท์', 'ที่อยู่จัดส่ง', 'คอร์ส/ตำรา', 'สถานะจัดส่ง'];
       const lines = [headers.map(csvCell).join(',')];
       rows.forEach(item => {
         const st = item.status === 'SHIPPED' ? 'จัดส่งแล้ว' : (item.status === 'PRINTED' ? 'พิมพ์แล้ว' : 'รอพิมพ์ใบปะหน้า');
@@ -62618,8 +62670,7 @@ if (action === 'getDashboardStats') {
           item.phoneNumber || item.phone || '',
           item.address || '',
           item.itemName || item.courseName || item.itemCode || '',
-          st,
-          item.trackingNumber || item.tracking_number || ''
+          st
         ].map(csvCell).join(','));
       });
       const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
@@ -87475,7 +87526,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=551';
+      const swPath = basePath + 'sw.js?v=552';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87635,7 +87686,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (551):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (552):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
