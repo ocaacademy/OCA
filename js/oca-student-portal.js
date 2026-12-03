@@ -121,8 +121,8 @@
   let _pendingSlips = [];
   let _pendingShortfall = null;
   let _pendingTopupSlip = null;
-  let _shippingFee = 100;
-  let _shippingCalcMode = 'per_item';
+  let _shippingFee = (global.OcaPricingEngine && global.OcaPricingEngine.DEFAULTS) ? global.OcaPricingEngine.DEFAULTS.shippingFee : 100;
+  let _shippingCalcMode = (global.OcaPricingEngine && global.OcaPricingEngine.DEFAULTS) ? global.OcaPricingEngine.DEFAULTS.shippingCalcMode : 'per_item';
   let _feeRules = {};
   let _customFees = [];
   let _courseDiscounts = {};
@@ -2828,9 +2828,15 @@
       ? (_feeRules.shippingFee ? (isFeeRuleActive(_feeRules.shippingFee) ? Number(_feeRules.shippingFee.amount) : 0) : _shippingFee)
       : 0;
     const shipUnits = Math.max(1, items.filter(c => detectCategory(c) !== 'EXAM').length || 1);
-    const shipping = shipUnitRate > 0
-      ? (_shippingCalcMode === 'per_order' ? shipUnitRate : (shipUnitRate * shipUnits))
-      : 0;
+    const shipping = (global.OcaPricingEngine && typeof global.OcaPricingEngine.calculateShippingFee === 'function')
+      ? global.OcaPricingEngine.calculateShippingFee({
+          isShipping: isStudentShippingDelivery(deliveryMethod),
+          isExamOnly,
+          unitRate: shipUnitRate,
+          units: shipUnits,
+          calcMode: _shippingCalcMode
+        })
+      : (shipUnitRate > 0 ? (_shippingCalcMode === 'per_order' ? shipUnitRate : (shipUnitRate * shipUnits)) : 0);
     const kidsRow = _feeRules.disc_rule_kids || _feeRules.discountKids || _feeRules.discount_kids;
     const artRow = _feeRules.disc_rule_art;
     const musicRow = _feeRules.disc_rule_music;
@@ -3183,7 +3189,9 @@
     const shipRow = _feeRules.shippingFee || _feeRules.shipping_fee || _feeRules.textbook_shipping;
     _shippingFee = (shipRow && isFeeRuleActive(shipRow)) ? Number(shipRow.amount) : 0;
     const shipCalcRow = _feeRules.shippingFeeCalcMode;
-    _shippingCalcMode = (shipCalcRow && shipCalcRow.mode === 'per_order') ? 'per_order' : 'per_item';
+    _shippingCalcMode = (global.OcaPricingEngine && typeof global.OcaPricingEngine.resolveShippingCalcMode === 'function')
+      ? global.OcaPricingEngine.resolveShippingCalcMode(_feeRules)
+      : ((shipCalcRow && shipCalcRow.mode === 'per_order') ? 'per_order' : 'per_item');
 
     const activeTerm = await resolveActiveYearTerm();
     _activeYearTerm = { yearBE: Number(activeTerm && activeTerm.yearBE) || 0, term: Number(activeTerm && activeTerm.term) || 0 };
@@ -6630,6 +6638,9 @@
 
   const FAMILY_PROFILES_KEY = 'oca_st_family_profiles';
   function buildTrackingUrl(trackingNo) {
+    if (global.OcaSharedUtils && typeof global.OcaSharedUtils.buildTrackingUrl === 'function') {
+      return global.OcaSharedUtils.buildTrackingUrl(trackingNo);
+    }
     const code = String(trackingNo || '').trim().toUpperCase();
     if (!code) return '';
     if (/^[A-Z]{2}\d+TH$/.test(code)) return 'https://track.thailandpost.co.th/?trackNumber=' + encodeURIComponent(code);
