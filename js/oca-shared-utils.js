@@ -9,9 +9,27 @@
   }
   if (root) {
     root.OcaSharedUtils = api;
+    root.OCA_CENTRAL_CONFIG = api.CONFIG;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
   'use strict';
+
+  const CONFIG = Object.freeze({
+    SUPABASE_URL: 'https://bapsvgjgexjhqnykilse.supabase.co',
+    SUPABASE_ANON_KEY: 'sb_publishable_LLxdgD2RTMYpl8ygAK3v9w_vRAbqpWQ',
+    BUCKETS: Object.freeze({
+      PAYMENT_SLIPS: 'payment-slips',
+      STUDENT_PHOTOS: 'student-photos'
+    }),
+    SETTINGS_KEYS: Object.freeze({
+      ACTIVE_TERM: 'active_academic_term',
+      ENROLL_SCHEDULE: 'online_enroll_schedule',
+      CASHIER_PAYEE: 'cfg_cashier_payee',
+      SHIPPING_FEE: 'shippingFee',
+      SHIPPING_CALC_MODE: 'shippingFeeCalcMode'
+    }),
+    TERMS_PER_YEAR: 5
+  });
 
   function buildTrackingUrl(trackingNo) {
     const code = String(trackingNo || '').trim().toUpperCase();
@@ -76,22 +94,24 @@
 
   function detectCourseCategory(course) {
     if (!course) return 'OTHER';
-    const code = String(course.code || '').toUpperCase();
-    const name = String(course.name || '').toUpperCase();
-    const joined = code + ' ' + name;
-    if (/^(TB|BK|BOOK)|ตำรา|หนังสือ|สมุดคัด/.test(joined)) return 'BOOKS';
-    if (/HSK|YCT|สอบวัดระดับ|EXAM/.test(joined)) return 'EXAM';
-    if (/KID|เด็ก|KIDS|เยาวชน/.test(joined)) return 'KIDS';
-    if (/ART|วาด|ศิลป|พู่กัน/.test(joined)) return 'ART';
-    if (/MUSIC|ดนตรี|กู่เจิง|ขลุ่ย|เอ้อหู|หยางฉิน/.test(joined)) return 'MUSIC';
-    if (/CONVO|สนทนา/.test(joined)) return 'CONVO';
-    if (/ADV|สูง|ระดับสูง/.test(joined)) return 'ADV';
-    if (/INT|กลาง|ระดับกลาง/.test(joined)) return 'INT';
-    if (/BEG|ต้น|พื้นฐาน/.test(joined)) return 'BEG';
+    if (course._isBookItem) return 'BOOKS';
+    const codeUp = String(course.code || '').toUpperCase().trim();
+    const txt = ((course.code || '') + ' ' + (course.name || '') + ' ' + (course.level || '')).toLowerCase();
+    if (txt.includes('ตำรา') || txt.includes('หนังสือ') || txt.includes('book') || txt.includes('สมุดคัด') || /^(TB|BK|BOOK)/.test(codeUp)) return 'BOOKS';
+    if (txt.includes('hsk') || txt.includes('yct')) return 'HSK';
+    if (txt.includes('สอบ') || txt.includes('exam') || txt.includes('test')) return 'EXAM';
+    if (txt.includes('เด็ก') || txt.includes('kid') || txt.includes('เยาวชน') || /^K\d/.test(codeUp)) return 'KIDS';
+    if (txt.includes('สนทนา') || txt.includes('convo') || txt.includes('สื่อสาร')) return 'CONVO';
+    if (txt.includes('ศิลป') || txt.includes('วาด') || txt.includes('พู่กัน') || txt.includes('เขียนอักษร')) return 'ART';
+    if (txt.includes('ดนตรี') || txt.includes('กู่เจิง') || txt.includes('ขลุ่ย') || txt.includes('ผีผา') || txt.includes('เอ้อหู') || txt.includes('หยางฉิน')) return 'MUSIC';
+    if (txt.includes('ขั้นสูง') || txt.includes('ระดับสูง') || txt.includes('advanced') || /^OC3|^C3/.test(codeUp)) return 'ADV';
+    if (txt.includes('ขั้นกลาง') || txt.includes('ระดับกลาง') || txt.includes('intermediate') || /^OC2|^C2/.test(codeUp)) return 'INT';
+    if (txt.includes('ขั้นต้น') || txt.includes('ระดับต้น') || txt.includes('beginner') || txt.includes('พื้นฐาน') || txt.includes('พินอิน') || /^OC1|^C1/.test(codeUp)) return 'BEG';
     return 'OTHER';
   }
 
   return {
+    CONFIG,
     buildTrackingUrl,
     validatePhone,
     validateThaiCitizenId,
