@@ -65,20 +65,13 @@
   }
 
   async function callStudentAuthBridge(payload, timeoutMs = 8000) {
-    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, timeoutMs) : null;
-    try {
-      const res = await fetch(SUPABASE_URL + '/functions/v1/student-auth-bridge', {
-        method: 'POST',
-        headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload || {}),
-        ...(ctrl ? { signal: ctrl.signal } : {})
-      });
-      const json = await res.json().catch(() => null);
-      return { ok: res.ok, status: res.status, data: json };
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
+    const res = await fetchWithTimeout(SUPABASE_URL + '/functions/v1/student-auth-bridge', {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {})
+    }, timeoutMs);
+    const json = await res.json().catch(() => null);
+    return { ok: res.ok, status: res.status, data: json };
   }
   const PREAUTH_VIEW_KEY = 'oca_student_preauth_view';
   const ACTIVE_TAB_KEY = 'oca_student_active_tab';
@@ -1680,6 +1673,9 @@
   let _thaiAddrData = null;
 
   async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+    if (global.OcaSharedUtils && typeof global.OcaSharedUtils.fetchWithTimeout === 'function') {
+      return global.OcaSharedUtils.fetchWithTimeout(url, options, timeoutMs);
+    }
     const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, Math.max(500, Number(timeoutMs) || 8000)) : null;
     try {
@@ -2145,14 +2141,11 @@
       // Phase 4 Student JWT Bridge (with 1 retry on transient network/timeout; never enter broken anon state)
       for (let attempt = 0; attempt < 2 && !studentRow; attempt++) {
         try {
-          const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-          const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 8000) : null;
-          const bridgeRes = await fetch(SUPABASE_URL + '/functions/v1/student-auth-bridge', {
+          const bridgeRes = await fetchWithTimeout(SUPABASE_URL + '/functions/v1/student-auth-bridge', {
             method: 'POST',
             headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ student_id: sid, secret }),
-            ...(ctrl ? { signal: ctrl.signal } : {})
-          }).finally(() => { if (timer) clearTimeout(timer); });
+            body: JSON.stringify({ student_id: sid, secret })
+          }, 8000);
           if (bridgeRes) {
             const bridgeJson = await bridgeRes.json().catch(() => null);
             if (bridgeRes.ok && bridgeJson && bridgeJson.success && bridgeJson.access_token && bridgeJson.student) {
@@ -2263,6 +2256,14 @@
     const companyTaxId = (document.getElementById('regCompanyTaxId')?.value || '').trim().replace(/\D/g, '');
     if (companyTaxId && companyTaxId.length !== 13) {
       if (errEl) { errEl.textContent = t('errBadTaxId'); errEl.classList.remove('st-hidden'); }
+      return;
+    }
+    const regPhoneRaw = (document.getElementById('regPhone')?.value || '').trim();
+    if (regPhoneRaw && global.OcaSharedUtils && typeof global.OcaSharedUtils.validatePhone === 'function' && !global.OcaSharedUtils.validatePhone(regPhoneRaw)) {
+      if (errEl) {
+        errEl.textContent = _currentLang === 'en' ? 'Phone number must be 8–15 digits.' : (_currentLang === 'zh' ? '电话号码需为 8–15 位数字。' : 'กรุณากรอกเบอร์โทรศัพท์ 8–15 หลัก');
+        errEl.classList.remove('st-hidden');
+      }
       return;
     }
 
@@ -6620,6 +6621,9 @@
       return;
     }
     try {
+      if (global.OcaWatchdog && typeof global.OcaWatchdog.installRuntimeErrorTelemetry === 'function') {
+        global.OcaWatchdog.installRuntimeErrorTelemetry(() => _sb, 'StudentPortal');
+      }
       syncThemeIcons();
       initRealtimeI18nObserver();
       initIdleMonitor();
