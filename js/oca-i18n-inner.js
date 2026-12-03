@@ -2729,7 +2729,8 @@ const OCA_INNER_CONTENT_I18N = {
     "ส่งออก CSV รายชื่อจัดส่ง": "导出邮寄名单",
     "ช่วงวันที่ด่วน:": "快捷日期：",
     "7 วัน": "最近七天",
-    "เทอมนี้": "本学期"
+    "เทอมนี้": "本学期",
+    "ส่งออก CSV รายชื่อ": "导出学生名单"
   },
   en: {
     "ปีการศึกษา พ.ศ. รายงานเลื่อนภาคเรียน": "Deferral Report Academic Year (B.E.)",
@@ -5435,7 +5436,8 @@ const OCA_INNER_CONTENT_I18N = {
     "ส่งออก CSV รายชื่อจัดส่ง": "Export Shipping CSV",
     "ช่วงวันที่ด่วน:": "Quick Date Range:",
     "7 วัน": "7 Days",
-    "เทอมนี้": "This Term"
+    "เทอมนี้": "This Term",
+    "ส่งออก CSV รายชื่อ": "Export Students CSV"
   }
 };
 window.OCA_INNER_CONTENT_I18N = OCA_INNER_CONTENT_I18N;
