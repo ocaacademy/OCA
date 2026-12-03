@@ -147,7 +147,7 @@
             studentId: chSid,
             title: safeTitle,
             body: safeBody,
-            url: './index.html?tab=home'
+            url: './student/?tab=home'
           };
           if (safeImg) pushPayload.image = safeImg;
           const { error: fnErr } = await sb.functions.invoke('send-student-push', {
@@ -195,7 +195,7 @@
               studentId: sid,
               title: 'แจ้งเตือนการตรวจสลิป (OCA)',
               body: `สลิปไม่ผ่าน: ${shortReason}`.slice(0, 180),
-              url: './index.html?tab=finance'
+              url: './student/?tab=finance'
             }
           });
           if (fnErr) console.warn('[OcaStudentNotify] Reject push warning:', fnErr.message || fnErr);
