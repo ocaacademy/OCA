@@ -158,8 +158,44 @@
     }
   }
 
+  let _telemetryInstalled = false;
+  let _telemetryCount = 0;
+  function installRuntimeErrorTelemetry(getSupabaseClientFn, portalName) {
+    if (_telemetryInstalled || typeof global.addEventListener !== 'function') return;
+    _telemetryInstalled = true;
+    const reportErr = async (kind, msg, src) => {
+      if (_telemetryCount >= 3) return;
+      const cleanMsg = String(msg || '').trim();
+      if (!cleanMsg || cleanMsg === 'Script error.' || cleanMsg.includes('ResizeObserver')) return;
+      _telemetryCount += 1;
+      try {
+        const sb = typeof getSupabaseClientFn === 'function' ? getSupabaseClientFn() : null;
+        if (!sb || !sb.auth || typeof sb.auth.getSession !== 'function') return;
+        const sess = await sb.auth.getSession();
+        if (!sess || !sess.data || !sess.data.session || !sess.data.session.access_token) return;
+        const details = `[${kind}] ${cleanMsg}${src ? ' @ ' + String(src) : ''}`.slice(0, 450);
+        const { error } = await sb.from('security_audit_logs').insert({
+          action: 'CLIENT_RUNTIME_ERROR',
+          status: 'FAILED',
+          teacher_name: String(portalName || 'StaffPortal').slice(0, 80),
+          details
+        });
+        if (error) console.warn('[OcaWatchdog] telemetry insert warning:', error.message);
+      } catch (_) {}
+    };
+    global.addEventListener('error', (ev) => {
+      reportErr('JS_ERROR', ev && ev.message, ev && ev.filename ? `${ev.filename}:${ev.lineno || 0}` : '');
+    });
+    global.addEventListener('unhandledrejection', (ev) => {
+      const r = ev && ev.reason;
+      const msg = (r && r.message) ? r.message : String(r || '');
+      reportErr('PROMISE_REJECTION', msg, '');
+    });
+  }
+
   global.OcaWatchdog = {
     runCheck,
-    isPrivilegedFinanceRole
+    isPrivilegedFinanceRole,
+    installRuntimeErrorTelemetry
   };
 })(window);
