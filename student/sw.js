@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oca-student-549';
+const CACHE_NAME = 'oca-student-550';
 const ASSETS_TO_CACHE = [
   './',
   './manifest.json',
@@ -6,6 +6,9 @@ const ASSETS_TO_CACHE = [
   '../student-icon-512.png',
   '../student-favicon.png',
   '../oca_logo.png',
+  '../css/oca-design-tokens.css',
+  '../js/oca-pricing-engine.js',
+  '../js/oca-shared-utils.js',
   '../js/oca-slip-guard.js',
   '../js/oca-student-ai-photo.js',
   '../js/oca-notice-board.js',
