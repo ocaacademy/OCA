@@ -33,19 +33,19 @@ jobs:
 
       - name: Run Central Modules Unit Tests (OcaPricingEngine & OcaSharedUtils)
         run: |
-          node -e "
-            const assert = require('assert');
-            const P = require('./js/oca-pricing-engine.js');
-            const U = require('./js/oca-shared-utils.js');
-            assert.strictEqual(P.resolveShippingFee(50, 3, 'per_item'), 150);
-            assert.strictEqual(P.resolveShippingFee(50, 3, 'per_order'), 50);
-            assert.strictEqual(P.calculateOrderGrandTotal({ baseAmount: 1000, discountAmount: 2000 }).grandTotal, 0);
-            assert.strictEqual(U.escapeHtml('<script>\"&\\''), '&lt;script&gt;&quot;&amp;&#39;');
-            assert.strictEqual(U.sanitizeCsvCell('=CMD()'), '\"\\'=CMD()\"');
-            assert.strictEqual(U.validatePhone('0812345678'), true);
-            assert.strictEqual(U.normalizeDobToIso('15/05/2540'), '1997-05-15');
-            console.log('Node unit tests PASSED 100%');
-          "
+          node - <<'EOF'
+          const assert = require('assert');
+          const P = require('./js/oca-pricing-engine.js');
+          const U = require('./js/oca-shared-utils.js');
+          assert.strictEqual(P.calculateShippingFee({ isShipping: true, unitRate: 50, units: 3, calcMode: 'per_item' }), 150);
+          assert.strictEqual(P.calculateShippingFee({ isShipping: true, unitRate: 50, units: 3, calcMode: 'per_order' }), 50);
+          assert.strictEqual(P.calculateOrderGrandTotal({ baseAmount: 1000, normalDiscount: 2000 }), 0);
+          assert.strictEqual(U.escapeHtml('<script>"&\''), '&lt;script&gt;&quot;&amp;&#39;');
+          assert.strictEqual(U.sanitizeCsvCell('=CMD()'), '"\'=CMD()"');
+          assert.strictEqual(U.validatePhone('0812345678'), true);
+          assert.strictEqual(U.normalizeDobToIso('15/05/2540'), '1997-05-15');
+          console.log('Node unit tests PASSED 100%');
+          EOF
 
       - name: Verify HTML Headroom, CSS Braces, JSON & Security Invariants
         run: |
