@@ -69,16 +69,16 @@
   </script>
   <!-- OCA Modular Engines (v217): Slip Anti-Fraud Guard & Email/Admin Config -->
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=539"></script>
-<script src="js/oca-student-notify.js?v=539"></script>
+<script src="js/oca-hover-popover.js?v=540"></script>
+<script src="js/oca-student-notify.js?v=540"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=539"></script>
-  <script src="js/oca-offline-queue.js?v=539"></script>
-  <script src="js/oca-rls-guard.js?v=539"></script>
-  <script src="js/oca-backup-ops.js?v=539"></script>
-  <script src="js/oca-i18n-inner.js?v=539"></script>
-  <script src="js/oca-role-enhancements.js?v=539"></script>
+  <script src="js/oca-watchdog.js?v=540"></script>
+  <script src="js/oca-offline-queue.js?v=540"></script>
+  <script src="js/oca-rls-guard.js?v=540"></script>
+  <script src="js/oca-backup-ops.js?v=540"></script>
+  <script src="js/oca-i18n-inner.js?v=540"></script>
+  <script src="js/oca-role-enhancements.js?v=540"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1105,7 +1105,7 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-core-part1.css?v=539">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=540">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4820,7 +4820,7 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-core-part2.css?v=539">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=540">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -9157,7 +9157,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '539';
+      var LATEST_VERSION = '540';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -24482,7 +24482,7 @@ body.printing-report #printReportContainer {
               const vStamp = payload.new.updated_at ? new Date(payload.new.updated_at).getTime() : Date.now();
               pubUrl = pubData.publicUrl + (pubData.publicUrl.includes('?') ? '&' : '?') + 't=' + vStamp;
             }
-          } else if (rawName.startsWith('http://') || rawName.startsWith('https://') || rawName.startsWith('data:image')) {
+          } else if (rawName.startsWith('http://') || rawName.startsWith('https://') || /^data:image\/(?:png|jpe?g|webp|gif);/i.test(rawName)) {
             pubUrl = rawName;
           }
           if (pubUrl) {
@@ -24494,7 +24494,7 @@ body.printing-report #printReportContainer {
               if (typeof applyUserPermissions === 'function') applyUserPermissions(updatedCurU);
               const topbarAvatarEl = document.getElementById('topbarUserAvatar');
               const sidebarAvatarEl = document.getElementById('sidebarUserAvatar');
-              const imgHtml = `<img src="${pubUrl}" alt="${escapeHtml(curU.username || uK)}" style="width:100%; height:100%; border-radius:50%; object-fit:cover; display:block;">`;
+              const imgHtml = `<img src="${escapeHtml(pubUrl)}" alt="${escapeHtml(curU.username || uK)}" style="width:100%; height:100%; border-radius:50%; object-fit:cover; display:block;">`;
               if (topbarAvatarEl) topbarAvatarEl.innerHTML = imgHtml;
               if (sidebarAvatarEl) sidebarAvatarEl.innerHTML = imgHtml;
             }
@@ -27656,10 +27656,11 @@ if (action === 'getDashboardStats') {
             return { success: true, found: false, isDuplicate: false, duplicates: [] };
           }
           const selectCols = (action === 'checkStudentDuplicate')
-            ? 'student_id, full_name, citizen_id, phone_number'
-            : 'student_id, full_name, citizen_id, phone_number, smart_card_uid';
+            ? 'student_id, prefix, full_name, citizen_id, phone_number, current_course, current_schedule, year_be, term, delivery_method, status, line_id, email, notes, photo_url'
+            : 'student_id, prefix, full_name, citizen_id, phone_number, smart_card_uid, current_course, current_schedule, year_be, term, delivery_method, status, address, line_id, email, notes, photo_url';
           const { data: found, error: foundErr } = await _supabase.from('students')
             .select(selectCols)
+            .neq('status', 'DELETED')
             .or(orList.join(','))
             .limit(5);
           if (foundErr) {
@@ -29601,7 +29602,11 @@ if (action === 'getDashboardStats') {
               status: error ? 'FAILED' : 'SUCCESS'
             }]); if (wErr) console.warn('[Supabase write failed] security_audit_logs:', wErr.message); }
           } catch (_) {}
-          // Protocol 4: Atomically persist course metadata to fee_settings
+          if (error) {
+            console.error('[Supabase saveCourse error]', error);
+            return { success: false, message: error.message };
+          }
+          // Protocol 4: Atomically persist course metadata to fee_settings only after courses upsert succeeds
           try {
             const audVal = String(params.target_audience || params.targetAudience || 'adult').slice(0, 90);
             const lvlVal = String(params.level || 'คอร์สขั้นต้น').slice(0, 90);
@@ -34439,7 +34444,8 @@ if (action === 'getDashboardStats') {
       input.value = res;
     }
     function formatPhone(input) {
-      let v = input.value.replace(/\D/g, '').slice(0, 10);
+      const maxLen = (typeof window._ocaEnrollIdType === 'string' && window._ocaEnrollIdType === 'passport') ? 15 : 15;
+      let v = input.value.replace(/\D/g, '').slice(0, maxLen);
       input.value = v;
     }
     // =========================================================================
@@ -36776,7 +36782,7 @@ if (action === 'getDashboardStats') {
       const photo = s.photoUrl || s.photo || s.photo_url || '';
       const hasPhoto = Boolean(photo && (photo.startsWith('http://') || photo.startsWith('https://') || photo.startsWith('data:image/')));
       const photoThumb = hasPhoto
-        ? '<img src="' + escapeHtml(photo) + '" alt="" onerror="this.onerror=null; this.src=\'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22%23d7a600%22%3E%3Cpath d=%22M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z%22/%3E%3C/svg%3E\'; this.style.padding=\'4px\'; this.style.background=\'rgba(215,166,0,0.15)\';" style="width:32px; height:32px; border-radius:50%; object-fit:cover; border:1.5px solid var(--color-gold); flex-shrink:0; cursor:pointer;" onclick="viewStudentDetailFromSearch(\\\'' + escapeHtml(studentId) + '\\\')">'
+        ? '<img src="' + escapeHtml(photo) + '" alt="" onerror="this.onerror=null; this.src=\'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22%23d7a600%22%3E%3Cpath d=%22M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z%22/%3E%3C/svg%3E\'; this.style.padding=\'4px\'; this.style.background=\'rgba(215,166,0,0.15)\';" style="width:32px; height:32px; border-radius:50%; object-fit:cover; border:1.5px solid var(--color-gold); flex-shrink:0; cursor:pointer;" onclick="viewStudentDetailFromSearch(\'' + escapeHtml(studentId) + '\')">'
         : '<div style="width:32px; height:32px; border-radius:50%; background:rgba(215,166,0,0.15); border:1.5px solid rgba(215,166,0,0.4); display:flex; align-items:center; justify-content:center; color:var(--color-gold); font-size:12px; flex-shrink:0;"><i class="fa-solid fa-user"></i></div>';
       return '<tr style="border-bottom:1px solid rgba(255,255,255,0.06); transition:background 0.2s;" onmouseover="this.style.background=\'rgba(255,255,255,0.03)\'" onmouseout="this.style.background=\'transparent\'">' +
         '  <td style="padding:10px 5px; white-space:nowrap;"><strong style="font-family:monospace; color:var(--text-main); font-size:12.5px; cursor:pointer;" onclick="viewStudentDetailFromSearch(\'' + escapeHtml(studentId) + '\')">' + toArabicDigits(studentId) + '</strong></td>' +
@@ -38279,11 +38285,11 @@ if (action === 'getDashboardStats') {
         console.error('openDailyShiftClosingModal error:', err);
         showToast('โหลดยอดปิดกะไม่สำเร็จ', err.message || '', 'error');
         window._ocaShiftClosingState = null;
-        const btnSave = document.getElementById('btnSaveShiftClosing');
+        const btnSave = document.getElementById('btnSaveDailyShiftClosing');
         if (btnSave) btnSave.disabled = true;
         return;
       }
-      const btnSave = document.getElementById('btnSaveShiftClosing');
+      const btnSave = document.getElementById('btnSaveDailyShiftClosing');
       if (btnSave) btnSave.disabled = false;
       const netRevenue = cashTotal + transferTotal + creditCardTotal;
       window._ocaShiftClosingState = { todayIso, yyyymmdd, cashTotal, transferTotal, creditCardTotal, netRevenue, voidCount, voidAmount, activeCount };
@@ -43622,7 +43628,7 @@ if (action === 'getDashboardStats') {
       let msg = '';
       const ym = val.match(/(25\d{2})/);
       if (val && ym && /^25\d{2}$/.test(rcptYear) && ym[1] !== rcptYear) {
-        msg = `<i class="fa-solid fa-triangle-exclamation"></i> วันเปิดเรียนเป็นปี พ.ศ. ${ym[1]} ไม่ตรงกับปีการศึกษาที่เลือก (${rcptYear}) กรุณาตรวจสอบ`;
+        msg = `วันเปิดเรียนเป็นปี พ.ศ. ${ym[1]} ไม่ตรงกับปีการศึกษาที่เลือก (${rcptYear}) กรุณาตรวจสอบ`;
       } else if (val && typeof parseThaiDateToIso === 'function') {
         const iso = parseThaiDateToIso(val);
         if (iso) {
@@ -43630,7 +43636,7 @@ if (action === 'getDashboardStats') {
           const today = new Date();
           today.setHours(0, 0, 0, 0);
           if (!isNaN(d.getTime()) && d.getTime() < today.getTime()) {
-            msg = '<i class="fa-solid fa-triangle-exclamation"></i> วันเปิดเรียนนี้เป็นวันที่ผ่านมาแล้ว กรุณาตรวจสอบ';
+            msg = 'วันเปิดเรียนนี้เป็นวันที่ผ่านมาแล้ว กรุณาตรวจสอบ';
           }
         }
       }
@@ -45503,7 +45509,7 @@ if (action === 'getDashboardStats') {
         previewBox.innerHTML = '<span style="color:var(--text-muted);">เลือก ' + count + ' คอร์สแล้ว กรุณาพิมพ์หรือเลือกชื่อครูผู้สอนเพื่อดูผลจำลอง</span>';
         return;
       }
-      summaryText.textContent = 'พร้อมดำเนินการ: ' + count + ' คอร์ส -> ครู "' + escapeHtml(teacher) + '"';
+      summaryText.textContent = 'พร้อมดำเนินการ: ' + count + ' คอร์ส -> ครู "' + teacher + '"';
       const schedLabel = schedVal === 'ALL' ? 'ทุกรอบเวลา (All SCH)' : schedVal;
       const secLabel = secVal === 'ALL' ? 'ทุกกลุ่ม (All SEC)' : ('กลุ่ม ' + secVal);
       let html = '<div style="margin-bottom:6px; color:var(--accent-emerald); font-weight:700;"><i class="fa-solid fa-circle-check"></i> กำหนดครู: <strong style="color:var(--text-main);">' + escapeHtml(teacher) + '</strong> | รอบเวลา: <strong style="color:var(--color-gold);">' + escapeHtml(schedLabel) + '</strong> | กลุ่ม: <strong style="color:var(--color-gold);">' + escapeHtml(secLabel) + '</strong></div>';
@@ -52698,7 +52704,10 @@ if (action === 'getDashboardStats') {
     }
     function showConfirmModal(options) {
       return new Promise((resolve) => {
-        const opts = (typeof options === 'string' ? { message: options } : (options || {}));
+        const secondArg = arguments.length > 1 ? arguments[1] : undefined;
+        const opts = (typeof options === 'string')
+          ? (typeof secondArg === 'string' ? { title: options, message: secondArg } : { message: options })
+          : (options || {});
         const curL = window._currentSystemLang || 'th';
         const defaultTitle = (curL === 'zh') ? '确认执行操作' : (curL === 'en' ? 'Confirm Action' : 'ยืนยันการดำเนินการ');
         const defaultSub = (curL === 'zh') ? '需要操作确认' : (curL === 'en' ? 'Confirmation Required' : 'ต้องการยืนยันการทำรายการ');
@@ -55746,7 +55755,7 @@ if (action === 'getDashboardStats') {
               {
                 statusType: 'preview',
                 isHtml: true,
-                subtitle: '<i class="fa-solid fa-clipboard"></i> กรุณาตรวจสอบรายการหนังสือให้ถูกต้องก่อนกดยืนยันตัดสิทธิ์',
+                subtitle: 'กรุณาตรวจสอบรายการหนังสือให้ถูกต้องก่อนกดยืนยันตัดสิทธิ์',
                 confirmText: 'ยืนยันจ่ายตำราเรียน',
                 cancelText: 'ยกเลิก',
                 onConfirm: () => handleScannedQrToken(res.claimToken || res.receiptNo || cleanToken, { confirmCommit: true })
@@ -55844,7 +55853,7 @@ if (action === 'getDashboardStats') {
               {
                 statusType: 'delivery',
                 isHtml: true,
-                subtitle: '<i class="fa-solid fa-box"></i> จัดส่งทางพัสดุตามที่อยู่ (Delivery By Post)',
+                subtitle: 'จัดส่งทางพัสดุตามที่อยู่ (Delivery By Post)',
                 confirmText: 'รับทราบ (จัดส่งทางพัสดุ)'
               }
             );
@@ -55897,14 +55906,14 @@ if (action === 'getDashboardStats') {
               '  </div>' +
               '</div>';
             showClaimAlertPopup(
-              '<i class="fa-solid fa-triangle-exclamation"></i> ตำราเรียนนี้ถูกรับไปแล้ว! (สแกนซ้ำ)',
+              'ตำราเรียนนี้ถูกรับไปแล้ว! (สแกนซ้ำ)',
               alreadyClaimedModalBody,
               'fa-circle-xmark',
               '#ef4444',
               {
                 statusType: 'alreadyClaimed',
                 isHtml: true,
-                subtitle: '<i class="fa-solid fa-circle-xmark"></i> สแกนซ้ำ: สิทธิ์นี้ถูกใช้ไปแล้ว (Already Claimed - Duplicate Scan)',
+                subtitle: 'สแกนซ้ำ: สิทธิ์นี้ถูกใช้ไปแล้ว (Already Claimed - Duplicate Scan)',
                 confirmText: 'รับทราบ (ห้ามส่งมอบซ้ำ)'
               }
             );
@@ -61854,17 +61863,17 @@ if (action === 'getDashboardStats') {
       for (const slot of (data.slots || [])) {
         tableRows += `<tr><td colspan="5" style="background:#f3f4f6; font-weight:bold; padding:4px 8px; border:1px solid #111;">
 
-          ${slot.slotLabel || ''} (เวลา ${slot.timeBegin || ''} – ${slot.timeEnd || ''} น.)
+          ${escapeHtml(slot.slotLabel || '')} (เวลา ${escapeHtml(slot.timeBegin || '')} – ${escapeHtml(slot.timeEnd || '')} น.)
 
         </td></tr>`;
         for (const cls of [...(slot.classes || [])].sort((a, b) => naturalCompareCode(a.courseCode, b.courseCode) || naturalCompareCode(a.section, b.section))) {
           tableRows += `<tr>
 
-            <td style="padding:3px 8px; border:1px solid #ccc; text-align:center;">${cls.courseCode || ''}</td>
-            <td style="padding:3px 8px; border:1px solid #ccc; text-align:center;">${cls.section || ''}</td>
-            <td style="padding:3px 8px; border:1px solid #ccc;">${cls.lecturerName || ''}</td>
+            <td style="padding:3px 8px; border:1px solid #ccc; text-align:center;">${escapeHtml(cls.courseCode || '')}</td>
+            <td style="padding:3px 8px; border:1px solid #ccc; text-align:center;">${escapeHtml(cls.section || '')}</td>
+            <td style="padding:3px 8px; border:1px solid #ccc;">${escapeHtml(cls.lecturerName || '')}</td>
             <td style="padding:3px 8px; border:1px solid #ccc; text-align:center;">${cls.studentCount || 0}</td>
-            <td style="padding:3px 8px; border:1px solid #ccc; text-align:center;">${cls.room ? 'ห้อง ' + cls.room : ''}</td>
+            <td style="padding:3px 8px; border:1px solid #ccc; text-align:center;">${cls.room ? 'ห้อง ' + escapeHtml(cls.room) : ''}</td>
           </tr>`;
         }
         tableRows += `<tr><td colspan="3" style="text-align:right; padding:3px 8px; border:1px solid #ccc; font-weight:bold;">รวมเฉพาะช่วงเวลา ${slot.slotLabel || ''}:</td>
@@ -80296,7 +80305,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       if (typeof _supabase !== 'undefined' && _supabase && user && user.username) {
         try {
           const fiveMinAgoIso = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-          const targetDbAction = checkType === 'IN' ? 'TEACHER_CHECKIN_IN' : 'TEACHER_CHECKIN_OUT';
+          const targetDbAction = checkType === 'IN' ? 'TEACHER_CLOCK_IN' : 'TEACHER_CLOCK_OUT';
           const { data: recentDbRows } = await _supabase
             .from('security_audit_logs')
             .select('id, created_at')
@@ -84471,15 +84480,15 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
             .select('key, name')
             .or(`key.like.sched_chunk_${tKey}_%,key.like.cg_chunk_${tKey}_%`);
           if (!chunkErr && Array.isArray(chunkRows) && chunkRows.length > 0 && typeof reassembleChunkedFeeMap === 'function') {
-            const schedMap = reassembleChunkedFeeMap(chunkRows, 'sched_chunk_', yBE, tNo);
-            if (schedMap && Object.keys(schedMap).length > 0) {
+            const schedMap = reassembleChunkedFeeMap('sched_chunk_', chunkRows);
+            if (schedMap && schedMap[tKey] && Object.keys(schedMap[tKey]).length > 0) {
               window._ocaScheduleCoursesByTermMap = window._ocaScheduleCoursesByTermMap || {};
-              window._ocaScheduleCoursesByTermMap[tKey] = schedMap;
+              window._ocaScheduleCoursesByTermMap[tKey] = schedMap[tKey];
             }
-            const cgMap = reassembleChunkedFeeMap(chunkRows, 'cg_chunk_', yBE, tNo);
-            if (cgMap && Object.keys(cgMap).length > 0) {
+            const cgMap = reassembleChunkedFeeMap('cg_chunk_', chunkRows);
+            if (cgMap && cgMap[tKey] && Object.keys(cgMap[tKey]).length > 0) {
               window._courseGroupInstructorByTermMap = window._courseGroupInstructorByTermMap || {};
-              window._courseGroupInstructorByTermMap[tKey] = cgMap;
+              window._courseGroupInstructorByTermMap[tKey] = cgMap[tKey];
             }
           }
         } catch (err) {
@@ -85714,19 +85723,20 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         const cleanPhone = phone.replace(/[^0-9]/g, '');
         let slipImgHtml = '<div style="width:130px; height:150px; background:var(--bg-subcard); border-radius:8px; display:flex; align-items:center; justify-content:center; color:#64748B; font-size:12px;">ไม่มีรูปสลิป</div>';
         if (slipUrl) {
-          slipImgHtml = '<img src="' + slipUrl + '" data-url="' + slipUrl + '" alt="Slip" style="width:130px; height:150px; object-fit:cover; border-radius:8px; border:1px solid #475569; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,0.3);" onclick="zoomSlipModal(this.dataset.url)" onerror="this.style.display=\'none\'; if(this.nextElementSibling) this.nextElementSibling.style.display=\'flex\';" title="คลิกเพื่อขยายภาพสลิป" />' +
+          const safeSlipUrl = escapeHtml(slipUrl);
+          slipImgHtml = '<img src="' + safeSlipUrl + '" data-url="' + safeSlipUrl + '" alt="Slip" style="width:130px; height:150px; object-fit:cover; border-radius:8px; border:1px solid #475569; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,0.3);" onclick="zoomSlipModal(this.dataset.url)" onerror="this.style.display=\'none\'; if(this.nextElementSibling) this.nextElementSibling.style.display=\'flex\';" title="คลิกเพื่อขยายภาพสลิป" />' +
             '<div style="display:none; width:130px; height:150px; background:var(--bg-subcard); border-radius:8px; align-items:center; justify-content:center; color:var(--text-muted); font-size:12px;">ไม่พบภาพสลิป</div>' +
-            '<div style="font-size:11px; color:var(--accent-sky); margin-top:4px; cursor:pointer;" data-url="' + slipUrl + '" onclick="zoomSlipModal(this.dataset.url)"><i class="fa-solid fa-magnifying-glass"></i> คลิกขยายรูปสลิป</div>';
+            '<div style="font-size:11px; color:var(--accent-sky); margin-top:4px; cursor:pointer;" data-url="' + safeSlipUrl + '" onclick="zoomSlipModal(this.dataset.url)"><i class="fa-solid fa-magnifying-glass"></i> คลิกขยายรูปสลิป</div>';
         }
         let phoneActionHtml = '';
         if (cleanPhone) {
-          phoneActionHtml = '<a href="tel:' + cleanPhone + '" style="display:inline-flex; align-items:center; gap:5px; background:rgba(16,185,129,0.15); border:1px solid #10B981; color:var(--accent-emerald); padding:5px 12px; border-radius:8px; font-size:12px; font-weight:700; text-decoration:none;"><i class="fa-solid fa-phone"></i> โทร ' + phone + '</a>' +
-            '<button type="button" data-phone="' + cleanPhone + '" onclick="copyPendingPhone(this.dataset.phone)" style="background:var(--bg-subcard); color:var(--text-main); border:none; border-radius:8px; padding:5px 10px; font-size:11.5px; cursor:pointer; font-weight:600;">คัดลอกเบอร์</button>';
+          phoneActionHtml = '<a href="tel:' + escapeHtml(cleanPhone) + '" style="display:inline-flex; align-items:center; gap:5px; background:rgba(16,185,129,0.15); border:1px solid #10B981; color:var(--accent-emerald); padding:5px 12px; border-radius:8px; font-size:12px; font-weight:700; text-decoration:none;"><i class="fa-solid fa-phone"></i> โทร ' + escapeHtml(phone) + '</a>' +
+            '<button type="button" data-phone="' + escapeHtml(cleanPhone) + '" onclick="copyPendingPhone(this.dataset.phone)" style="background:var(--bg-subcard); color:var(--text-main); border:none; border-radius:8px; padding:5px 10px; font-size:11.5px; cursor:pointer; font-weight:600;">คัดลอกเบอร์</button>';
         }
         let lineActionHtml = '<span style="font-size:11.5px; color:#64748B;">ไม่มี LINE ID</span>';
         if (lineId) {
-          lineActionHtml = '<a href="https://line.me/R/ti/p/~' + encodeURIComponent(lineId) + '" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:5px; background:#06C755; color:#FFFFFF; padding:5px 12px; border-radius:8px; font-size:12px; font-weight:700; text-decoration:none;"><i class="fa-brands fa-line"></i> เปิด LINE: ' + lineId + '</a>' +
-            '<button type="button" data-line="' + lineId + '" onclick="copyPendingLine(this.dataset.line)" style="background:var(--bg-subcard); color:var(--text-main); border:none; border-radius:8px; padding:5px 10px; font-size:11.5px; cursor:pointer; font-weight:600;">คัดลอก ID</button>';
+          lineActionHtml = '<a href="https://line.me/R/ti/p/~' + encodeURIComponent(lineId) + '" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:5px; background:#06C755; color:#FFFFFF; padding:5px 12px; border-radius:8px; font-size:12px; font-weight:700; text-decoration:none;"><i class="fa-brands fa-line"></i> เปิด LINE: ' + escapeHtml(lineId) + '</a>' +
+            '<button type="button" data-line="' + escapeHtml(lineId) + '" onclick="copyPendingLine(this.dataset.line)" style="background:var(--bg-subcard); color:var(--text-main); border:none; border-radius:8px; padding:5px 10px; font-size:11.5px; cursor:pointer; font-weight:600;">คัดลอก ID</button>';
         }
         html += `
 
@@ -85734,12 +85744,12 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
             <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; border-bottom:1px solid #334155; padding-bottom:12px;">
               <div>
                 <div style="font-size:16px; font-weight:800; color:var(--text-main);">
-                  <span style="color:var(--accent-amber); font-family:monospace; margin-right:6px;">[` + sid + `]</span>` + name + (item.companyName ? ` <span style="background:rgba(147,51,234,0.2); color:var(--accent-purple); border:1px solid #A855F7; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; margin-left:6px;"><i class="fa-solid fa-building"></i> ในนาม: ` + item.companyName + (item.companyBranch ? ` (` + item.companyBranch + `)` : ` (สำนักงานใหญ่)`) + `</span>` : ``) + `
+                  <span style="color:var(--accent-amber); font-family:monospace; margin-right:6px;">[` + escapeHtml(sid) + `]</span>` + escapeHtml(name) + (item.companyName ? ` <span style="background:rgba(147,51,234,0.2); color:var(--accent-purple); border:1px solid #A855F7; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; margin-left:6px;"><i class="fa-solid fa-building"></i> ในนาม: ` + escapeHtml(item.companyName) + (item.companyBranch ? ` (` + escapeHtml(item.companyBranch) + `)` : ` (สำนักงานใหญ่)`) + `</span>` : ``) + `
                 </div>
 
                 <div style="font-size:12.5px; color:var(--text-muted); margin-top:3px;">
                   <span><i class="fa-solid fa-book"></i> หลักสูตร: <strong style="color:var(--accent-sky);">` + course + `</strong></span> |
-                  <span> รอบ: <strong style="color:var(--text-muted);">` + schedule + `</strong></span>` + (item.learningMode ? (() => {
+                  <span> รอบ: <strong style="color:var(--text-muted);">` + escapeHtml(schedule) + `</strong></span>` + (item.learningMode ? (() => {
                     const lmU = String(item.learningMode).toUpperCase();
                     const lmBadge = lmU === 'ONLINE' ? '<i class="fa-solid fa-globe"></i> ONLINE' : (lmU === 'HYBRID' ? '<i class="fa-solid fa-arrows-rotate"></i> HYBRID' : '<i class="fa-solid fa-school"></i> ONSITE');
                     const lmColor = lmU === 'ONLINE' ? 'var(--accent-sky)' : (lmU === 'HYBRID' ? 'var(--accent-purple)' : 'var(--accent-emerald)');
@@ -85768,9 +85778,9 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
                     </div>
                   </div>
 
-                  <div style="font-size:12px; color:var(--text-main);">` + reason + `</div>
+                  <div style="font-size:12px; color:var(--text-main);">` + escapeHtml(reason) + `</div>
 
-                  ` + (item.slipRef ? `<div style="font-size:10.5px; color:var(--text-muted); font-family:monospace; margin-top:4px;">Ref: <span style="color:var(--accent-gold);">` + item.slipRef + `</span> | Hash: <span style="color:var(--text-muted);">` + (item.slipSha256 ? item.slipSha256.slice(0, 14) + '...' : '-') + `</span></div>` : ``) + `
+                  ` + (item.slipRef ? `<div style="font-size:10.5px; color:var(--text-muted); font-family:monospace; margin-top:4px;">Ref: <span style="color:var(--accent-gold);">` + escapeHtml(item.slipRef) + `</span> | Hash: <span style="color:var(--text-muted);">` + escapeHtml(item.slipSha256 ? item.slipSha256.slice(0, 14) + '...' : '-') + `</span></div>` : ``) + `
 
                 </div>
 
@@ -86986,7 +86996,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=539';
+      const swPath = basePath + 'sw.js?v=540';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -87146,7 +87156,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (539):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (540):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
