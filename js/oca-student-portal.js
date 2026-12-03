@@ -65,9 +65,19 @@
   }
 
   async function callStudentAuthBridge(payload, timeoutMs = 8000) {
+    const hdrs = { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' };
+    try {
+      const rawSess = sessionStorage.getItem(STUDENT_AUTH_KEY);
+      if (rawSess) {
+        const parsedSess = JSON.parse(rawSess);
+        if (parsedSess && parsedSess.access_token) {
+          hdrs['Authorization'] = 'Bearer ' + parsedSess.access_token;
+        }
+      }
+    } catch (_) {}
     const res = await fetchWithTimeout(SUPABASE_URL + '/functions/v1/student-auth-bridge', {
       method: 'POST',
-      headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      headers: hdrs,
       body: JSON.stringify(payload || {})
     }, timeoutMs);
     const json = await res.json().catch(() => null);
