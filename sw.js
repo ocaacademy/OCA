@@ -1,4 +1,11 @@
-const CACHE_NAME = '557';
+const CACHE_NAME = '558';
+const IMMUTABLE_MEDIA_CACHE = 'oca-static-media-v1';
+function isImmutableMediaUrl(url) {
+  const s = String(url || '').toLowerCase();
+  if (s.includes('thai_address_compact.json')) return true;
+  if (s.includes('cdn.jsdelivr.net') || s.includes('cdnjs.cloudflare.com') || s.includes('fonts.googleapis.com')) return true;
+  return /\.(?:jpg|jpeg|png|webp|svg|ico)(?:\?|$)/i.test(s);
+}
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -17,6 +24,7 @@ const ASSETS_TO_CACHE = [
   './js/oca-email-admin.js',
   './css/oca-modular-v261.css',
   './css/oca-core-part1.css',
+  './css/oca-staff-extracted.css',
   './css/oca-core-part2.css',
   './js/oca-watchdog.js',
   './js/oca-offline-queue.js',
@@ -24,6 +32,7 @@ const ASSETS_TO_CACHE = [
   './js/oca-backup-ops.js',
   './js/oca-i18n-inner.js',
   './js/oca-system-manual.js',
+  './js/oca-camera-capture.js',
   'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js',
   'https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js',
   './icon-192.png',
@@ -67,12 +76,22 @@ self.addEventListener('message', (event) => {
   }
 });
 
-// Install Event - Resilient Individual Caching (Prevents 404 from aborting installation)
+// Install Event - Resilient Individual Caching with Immutable Media Cache Split (v558)
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
+    Promise.all([caches.open(CACHE_NAME), caches.open(IMMUTABLE_MEDIA_CACHE)]).then(([cache, mediaCache]) => {
       return Promise.allSettled(
         ASSETS_TO_CACHE.map((url) => {
+          if (isImmutableMediaUrl(url)) {
+            return mediaCache.match(url, { ignoreSearch: true }).then((existing) => {
+              if (existing) return existing;
+              return fetch(url)
+                .then((res) => {
+                  if (res && (res.ok || res.type === 'opaque')) return mediaCache.put(url, res);
+                })
+                .catch((err) => { console.warn('[SW Media Precache Skip]', url, err); });
+            });
+          }
           return fetch(url, { cache: 'reload' })
             .then((res) => {
               if (res.ok || res.type === 'opaque') {
@@ -94,7 +113,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME && key !== 'oca-ai-models-v1' && !key.startsWith('oca-student-')) {
+          if (key !== CACHE_NAME && key !== 'oca-ai-models-v1' && key !== IMMUTABLE_MEDIA_CACHE && !key.startsWith('oca-student-')) {
             console.log('[SW] Deleting stale cache:', key);
             return caches.delete(key);
           }
@@ -186,7 +205,7 @@ const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charse
           .then((res) => {
             if (res && res.status === 200) {
               const clone = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+              caches.open(IMMUTABLE_MEDIA_CACHE).then((cache) => cache.put(event.request, clone));
             }
             return res;
           })
