@@ -76,6 +76,11 @@
         if (typeof global.searchReceiptStudent === 'function') global.searchReceiptStudent(sid);
       }
     } else {
+      const selYear = document.getElementById('selSearchYear');
+      if (selYear && selYear.value !== 'ALL') {
+        selYear.value = 'ALL';
+        global._userExplicitlySelectedAllYears = true;
+      }
       const inp = document.getElementById('inpSearchQuery');
       if (inp) {
         inp.value = sid;
