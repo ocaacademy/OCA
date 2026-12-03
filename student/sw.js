@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oca-student-567';
+const CACHE_NAME = 'oca-student-568';
 const IMMUTABLE_MEDIA_CACHE = 'oca-student-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
@@ -75,18 +75,18 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  const url = event.request.url || '';
-  if (!url.startsWith(self.location.origin)) return;
-  if (url.includes('supabase.co') || url.includes('script.google.com')) return;
-
 function fetchWithSwTimeout(req, opts = {}, ms = 6000) {
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, ms) : null;
   const finalOpts = (ctrl && !opts.signal) ? Object.assign({}, opts, { signal: ctrl.signal }) : opts;
   return fetch(req, finalOpts).finally(() => { if (timer) clearTimeout(timer); });
 }
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  const url = event.request.url || '';
+  if (!url.startsWith(self.location.origin)) return;
+  if (url.includes('supabase.co') || url.includes('script.google.com')) return;
 
   if (event.request.mode === 'navigate') {
     event.respondWith(
@@ -132,10 +132,13 @@ const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charse
 
   event.respondWith(
     fetchWithSwTimeout(fetchTarget, {}, 6000)
-      .then((res) => {
+      .then(async (res) => {
         if (res && res.status === 200) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
+        } else if (res && res.status >= 500) {
+          const cached = await caches.match(event.request) || await caches.match(event.request, { ignoreSearch: true });
+          if (cached) return cached;
         }
         return res;
       })
