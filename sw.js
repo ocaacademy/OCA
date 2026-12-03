@@ -1,10 +1,13 @@
-const CACHE_NAME = '549';
+const CACHE_NAME = '550';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './portal.html',
   './student.html',
   './manifest.json',
+  './css/oca-design-tokens.css',
+  './js/oca-pricing-engine.js',
+  './js/oca-shared-utils.js',
   './js/oca-slip-guard.js',
   './js/oca-hover-popover.js',
   './js/oca-student-ai-photo.js',
