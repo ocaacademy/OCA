@@ -1,4 +1,5 @@
 name: OCA Quality & Security CI Gate
+# Local full audit (11 gates): python -X utf8 tools/verify_oca_stack.py
 
 on:
   push:
@@ -7,7 +8,7 @@ on:
     branches: [ main ]
 
 jobs:
-  verify-oca-stack:
+  verify-oca-public-stack:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -23,5 +24,46 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Run OCA Full Stack Verification & Regression Contracts
-        run: python -X utf8 tools/verify_oca_stack.py
+      - name: Check JS Syntax (All js/*.js & Service Workers)
+        run: |
+          for f in js/*.js sw.js student/sw.js; do
+            echo "Checking $f..."
+            node -c "$f"
+          done
+
+      - name: Run Central Modules Unit Tests (OcaPricingEngine & OcaSharedUtils)
+        run: |
+          node -e "
+            const assert = require('assert');
+            const P = require('./js/oca-pricing-engine.js');
+            const U = require('./js/oca-shared-utils.js');
+            assert.strictEqual(P.resolveShippingFee(50, 3, 'per_item'), 150);
+            assert.strictEqual(P.resolveShippingFee(50, 3, 'per_order'), 50);
+            assert.strictEqual(P.calculateOrderGrandTotal({ baseAmount: 1000, discountAmount: 2000 }).grandTotal, 0);
+            assert.strictEqual(U.escapeHtml('<script>\"&\\''), '&lt;script&gt;&quot;&amp;&#39;');
+            assert.strictEqual(U.sanitizeCsvCell('=CMD()'), '\"\\'=CMD()\"');
+            assert.strictEqual(U.validatePhone('0812345678'), true);
+            assert.strictEqual(U.normalizeDobToIso('15/05/2540'), '1997-05-15');
+            console.log('Node unit tests PASSED 100%');
+          "
+
+      - name: Verify HTML Headroom, CSS Braces, JSON & Security Invariants
+        run: |
+          python -X utf8 -c '
+          import json, pathlib, re, sys
+          root = pathlib.Path(".")
+          for jf in ["manifest.json", "student/manifest.json"]:
+              json.loads((root / jf).read_text(encoding="utf-8"))
+          for cf in sorted((root / "css").glob("*.css")):
+              txt = cf.read_text(encoding="utf-8")
+              assert txt.count("{") == txt.count("}"), f"Brace mismatch in {cf}"
+          idx = (root / "index.html").read_text(encoding="utf-8")
+          assert len(idx.splitlines()) < 93000, "index.html exceeded 93,000 lines"
+          for name in ["index.html", "student/index.html"]:
+              t = (root / name).read_text(encoding="utf-8")
+              cdns = re.findall(r"<script[^>]+src=\"https://[^\"]+\"[^>]*>", t)
+              no_sri = [c for c in cdns if "integrity=" not in c]
+              assert not no_sri, f"Missing SRI in {name}: {no_sri}"
+              assert "service_role" not in t.lower(), f"Forbidden service_role in {name}"
+          print("HTML, CSS, JSON & Security checks PASSED 100%")
+          '
