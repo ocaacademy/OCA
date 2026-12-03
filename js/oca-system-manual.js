@@ -18,5 +18,44 @@
     return true;
   }
 
-  global.OcaSystemManual = { hydrate };
+  function getStaffExtrasHtml(lang) {
+    const l = String(lang || 'th').toLowerCase();
+    const isEn = l === 'en';
+    const isZh = l === 'zh';
+    const title = isEn ? 'Additional Staff Operations Features' : (isZh ? '教职工实用辅助功能' : 'ฟีเจอร์ช่วยงานเพิ่มเติมสำหรับเจ้าหน้าที่');
+    const sub = isEn ? 'File export, textbook shipping fee mode, and slip verification queue' : (isZh ? '文件导出、教材运费计算模式与汇款凭证审核队列' : 'การใช้งานปุ่มส่งออกไฟล์ การตั้งค่าค่าจัดส่ง และคิวตรวจสลิป');
+    const c1t = isEn ? 'Export Data to Excel / CSV' : (isZh ? '导出数据为 Excel / CSV' : 'ส่งออกข้อมูลเป็นไฟล์ Excel / CSV');
+    const c1d = isEn ? 'Export filtered lists directly from Student Search, Textbook Shipping, and Finance tabs for immediate use in Excel.' : (isZh ? '可在学员查询、教材寄送及财务页面一键导出筛选名单，直接在 Excel 中使用。' : 'กดปุ่มส่งออกข้อมูลได้จากหน้า <strong>ค้นหาสถานะนักเรียน</strong>, <strong>จัดส่งตำรา</strong> และ <strong>การเงิน</strong> เพื่อนำไปเปิดใช้งานในโปรแกรม Excel ได้ทันที');
+    const c2t = isEn ? 'Textbook Shipping Fee Setup' : (isZh ? '教材运费计算设置' : 'การตั้งค่าค่าจัดส่งตำราเรียน');
+    const c2d = isEn ? 'Choose per-book or flat per-receipt shipping calculation in System Settings; totals stay consistent across all channels.' : (isZh ? '可在系统设置中选择按本计费或按单统一计费，各渠道金额计算自动保持一致。' : 'เลือกวิธีคิดค่าจัดส่งได้ทั้งแบบ <strong>คิดตามจำนวนเล่ม</strong> หรือ <strong>เหมาต่อใบเสร็จ</strong> ที่เมนูตั้งค่าระบบ โดยยอดจะคำนวณตรงกันทุกช่องทาง');
+    const c3t = isEn ? 'Slip Queue & Quick Date Presets' : (isZh ? '凭证审核队列与快捷日期筛选' : 'คิวตรวจสลิป &amp; ตัวกรองช่วงเวลาด่วน');
+    const c3d = isEn ? 'Pending slips are ordered first-in, first-out (FIFO), and Reports include quick presets for Today, 7 Days, This Month, and This Term.' : (isZh ? '待审核凭证按先到先审顺序排列，报表页支持今天 / 7天 / 本月 / 本学期快捷筛选。' : 'หน้าตรวจสลิปเรียงตามลำดับผู้โอนก่อน–หลัง (มาก่อนตรวจก่อน) และในหน้ารายงานมีปุ่มเลือกช่วงเวลาด่วน <strong>วันนี้ / 7 วัน / เดือนนี้ / เทอมนี้</strong>');
+    return (
+      '<div id="sectionManualV560Updates" class="manual-section-card" style="margin-top:18px; margin-bottom:10px;">' +
+        '<div style="display:flex; align-items:center; gap:10px; margin-bottom:14px; border-bottom:1.5px solid rgba(212,175,55,0.35); padding-bottom:10px;">' +
+          '<span style="display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:9px; background:#0F3D2E; color:#FDE68A; font-size:15px;"><i class="fa-solid fa-book-open"></i></span>' +
+          '<div>' +
+            '<h3 style="margin:0; font-size:16px; font-weight:800;">' + title + '</h3>' +
+            '<p style="margin:2px 0 0; font-size:12.5px; opacity:0.82;">' + sub + '</p>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">' +
+          '<div style="padding:12px 14px; border-radius:10px; border:1px solid rgba(148,163,184,0.35);">' +
+            '<div style="font-weight:800; font-size:13.5px; margin-bottom:6px;"><i class="fa-solid fa-file-csv" style="color:#047857; margin-right:6px;"></i>' + c1t + '</div>' +
+            '<p style="margin:0; font-size:12.5px; line-height:1.55;">' + c1d + '</p>' +
+          '</div>' +
+          '<div style="padding:12px 14px; border-radius:10px; border:1px solid rgba(148,163,184,0.35);">' +
+            '<div style="font-weight:800; font-size:13.5px; margin-bottom:6px;"><i class="fa-solid fa-truck-fast" style="color:#B45309; margin-right:6px;"></i>' + c2t + '</div>' +
+            '<p style="margin:0; font-size:12.5px; line-height:1.55;">' + c2d + '</p>' +
+          '</div>' +
+          '<div style="padding:12px 14px; border-radius:10px; border:1px solid rgba(148,163,184,0.35);">' +
+            '<div style="font-weight:800; font-size:13.5px; margin-bottom:6px;"><i class="fa-solid fa-list-check" style="color:#0369A1; margin-right:6px;"></i>' + c3t + '</div>' +
+            '<p style="margin:0; font-size:12.5px; line-height:1.55;">' + c3d + '</p>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  global.OcaSystemManual = { hydrate, getStaffExtrasHtml };
 })(window);
