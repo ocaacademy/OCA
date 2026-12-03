@@ -690,7 +690,7 @@
 
   async function verifySlipBeforeUpload(file, sb) {
     if (!file || !(file instanceof Blob)) return { blocked: false };
-    const cfg = await loadSlipGuardConfig(sb).catch(() => ({ ...DEFAULT_SLIP_GUARD_CONFIG }));
+    const cfg = await loadSlipGuardConfig(false).catch(() => ({ ...DEFAULT_SLIP_GUARD_CONFIG }));
     const result = { blocked: false, reason: '', sha256: '', dhash: '', transRef: '', qrRaw: '' };
     try {
       if (global.crypto && global.crypto.subtle && typeof file.arrayBuffer === 'function') {
