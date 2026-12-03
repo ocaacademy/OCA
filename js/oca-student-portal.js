@@ -11,8 +11,8 @@
 (function (global) {
   'use strict';
 
-  const SUPABASE_URL = 'https://bapsvgjgexjhqnykilse.supabase.co';
-  const SUPABASE_ANON_KEY = 'sb_publishable_LLxdgD2RTMYpl8ygAK3v9w_vRAbqpWQ';
+  const SUPABASE_URL = (global.OcaSharedUtils && global.OcaSharedUtils.CONFIG && global.OcaSharedUtils.CONFIG.SUPABASE_URL) || 'https://bapsvgjgexjhqnykilse.supabase.co';
+  const SUPABASE_ANON_KEY = (global.OcaSharedUtils && global.OcaSharedUtils.CONFIG && global.OcaSharedUtils.CONFIG.SUPABASE_ANON_KEY) || 'sb_publishable_LLxdgD2RTMYpl8ygAK3v9w_vRAbqpWQ';
   const SESSION_KEY = 'oca_student_session';
   const STUDENT_AUTH_KEY = 'oca_student_sb_auth';
   const LS_SWR_TTL_MS = 5 * 60 * 1000;
@@ -1417,6 +1417,9 @@
   }
 
   function normalizeDobIso(raw) {
+    if (global.OcaSharedUtils && typeof global.OcaSharedUtils.normalizeDobToIso === 'function') {
+      return global.OcaSharedUtils.normalizeDobToIso(raw);
+    }
     const clean = String(raw || '').trim();
     if (!clean) return '';
     let y = 0, m = 0, d = 0;
@@ -2732,6 +2735,9 @@
 
   function isFeeRuleActive(row) {
     if (!row || Number(row.amount || 0) <= 0) return false;
+    if (global.OcaPricingEngine && typeof global.OcaPricingEngine.isFeeRuleActive === 'function') {
+      return global.OcaPricingEngine.isFeeRuleActive(row);
+    }
     const mode = String(row.mode || 'ALWAYS').toUpperCase();
     if (mode === 'OFF' || mode === 'DISABLED') return false;
     if (mode === 'PERIOD' || mode === 'DATERANGE' || mode === 'DATE_RANGE' || mode === 'RANGE') {
@@ -2889,7 +2895,17 @@
     }
     const otherDisc = (!isNonTuitionOnly && isFeeRuleActive(_feeRules.discountOther)) ? Number(_feeRules.discountOther.amount) : 0;
     const discount = baseDisc + otherDisc;
-    const total = Math.max(0, base + regFee + otherFee + latePenalty + shipping - discount);
+    const total = (global.OcaPricingEngine && typeof global.OcaPricingEngine.calculateOrderGrandTotal === 'function')
+      ? global.OcaPricingEngine.calculateOrderGrandTotal({
+          baseAmount: base,
+          normalDiscount: baseDisc,
+          otherDiscount: otherDisc,
+          regFee,
+          otherRegFee: otherFee,
+          latePenalty,
+          shippingFee: shipping
+        })
+      : Math.max(0, base + regFee + otherFee + latePenalty + shipping - discount);
     return { base, regFee, otherFee, latePenalty, shipping, discount, total };
   }
 
@@ -3275,6 +3291,9 @@
   }
 
   function detectCategory(c) {
+    if (global.OcaSharedUtils && typeof global.OcaSharedUtils.detectCourseCategory === 'function') {
+      return global.OcaSharedUtils.detectCourseCategory(c);
+    }
     if (c && c._isBookItem) return 'BOOKS';
     const codeUp = String((c && c.code) || '').toUpperCase().trim();
     const txt = ((c && c.code || '') + ' ' + (c && c.name || '') + ' ' + (c && c.level || '')).toLowerCase();
