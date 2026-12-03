@@ -54,10 +54,13 @@
   }
 
   async function fetchWithProgress(url, onProgress, timeoutMs = 25000) {
+    const ms = Math.max(5000, Number(timeoutMs) || 25000);
     const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, Math.max(5000, Number(timeoutMs) || 25000)) : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, ms) : null;
     try {
-      const res = await fetch(url, ctrl ? { mode: 'cors', signal: ctrl.signal } : { mode: 'cors' });
+      const res = (global.OcaSharedUtils && typeof global.OcaSharedUtils.fetchWithTimeout === 'function')
+        ? await global.OcaSharedUtils.fetchWithTimeout(url, { mode: 'cors' }, ms)
+        : await fetch(url, ctrl ? { mode: 'cors', signal: ctrl.signal } : { mode: 'cors' });
       if (!res.ok) throw new Error('RMBG-1.4 HTTP ' + res.status);
       if (!res.body || typeof res.body.getReader !== 'function') {
         return res;
