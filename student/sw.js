@@ -1,4 +1,10 @@
-const CACHE_NAME = 'oca-student-557';
+const CACHE_NAME = 'oca-student-558';
+const IMMUTABLE_MEDIA_CACHE = 'oca-student-media-v1';
+function isImmutableMediaUrl(url) {
+  const s = String(url || '').toLowerCase();
+  if (s.includes('thai_address_compact.json')) return true;
+  return /\.(?:jpg|jpeg|png|webp|svg|ico)(?:\?|$)/i.test(s);
+}
 const ASSETS_TO_CACHE = [
   './',
   './manifest.json',
@@ -9,6 +15,7 @@ const ASSETS_TO_CACHE = [
   '../css/oca-design-tokens.css',
   '../js/oca-pricing-engine.js',
   '../js/oca-shared-utils.js',
+  '../js/oca-watchdog.js',
   '../js/oca-slip-guard.js',
   '../js/oca-student-ai-photo.js',
   '../js/oca-notice-board.js',
@@ -30,15 +37,25 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
+    Promise.all([caches.open(CACHE_NAME), caches.open(IMMUTABLE_MEDIA_CACHE)]).then(([cache, mediaCache]) => {
       return Promise.allSettled(
-        ASSETS_TO_CACHE.map((url) =>
-          fetch(url, { cache: 'reload' })
+        ASSETS_TO_CACHE.map((url) => {
+          if (isImmutableMediaUrl(url)) {
+            return mediaCache.match(url, { ignoreSearch: true }).then((existing) => {
+              if (existing) return existing;
+              return fetch(url)
+                .then((res) => {
+                  if (res && (res.ok || res.type === 'opaque')) return mediaCache.put(url, res);
+                })
+                .catch(() => {});
+            });
+          }
+          return fetch(url, { cache: 'reload' })
             .then((res) => {
               if (res.ok || res.type === 'opaque') return cache.put(url, res);
             })
-            .catch(() => {})
-        )
+            .catch(() => {});
+        })
       );
     }).then(() => self.skipWaiting())
   );
@@ -49,7 +66,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys.map((key) => {
-          if (key.startsWith('oca-student-') && key !== CACHE_NAME) {
+          if (key.startsWith('oca-student-') && key !== CACHE_NAME && key !== IMMUTABLE_MEDIA_CACHE) {
             return caches.delete(key);
           }
         })
@@ -100,7 +117,7 @@ const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charse
           .then((res) => {
             if (res && res.status === 200) {
               const clone = res.clone();
-              caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
+              caches.open(IMMUTABLE_MEDIA_CACHE).then((c) => c.put(event.request, clone));
             }
             return res;
           })
