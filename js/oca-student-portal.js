@@ -2851,7 +2851,18 @@
       return acc + (cd && isFeeRuleActive(cd) ? Number(cd.amount) : 0);
     }, 0);
     let baseDisc = 0;
-    if (latePenalty > 0) {
+    if (global.OcaPricingEngine && typeof global.OcaPricingEngine.resolveCategoryDiscount === 'function') {
+      baseDisc = global.OcaPricingEngine.resolveCategoryDiscount({
+        isNonTuitionOnly,
+        latePenalty,
+        customCourseDisc,
+        hasKids,
+        hasArt,
+        hasMusic,
+        is3HrAdult,
+        feeRules: _feeRules
+      });
+    } else if (latePenalty > 0) {
       baseDisc = 0;
     } else if (isNonTuitionOnly) {
       baseDisc = 0;
@@ -4460,12 +4471,10 @@
       const claimUp = String(r.claim_status || '').trim().toUpperCase();
       let shipPillHtml = '';
       if (isShipDeliv) {
-        if (trk) {
-          shipPillHtml = `<span style="display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;background:#ECFDF5;color:#065F46;font-weight:700;font-size:11px;border:1px solid #A7F3D0;"><i class="fa-solid fa-circle-check"></i> จัดส่งแล้ว</span>`;
-        } else if (claimUp === 'CLAIMED') {
-          shipPillHtml = `<span style="display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;background:#EFF6FF;color:#1D4ED8;font-weight:700;font-size:11px;border:1px solid #BFDBFE;"><i class="fa-solid fa-box-open"></i> เตรียมจัดส่งแล้ว</span>`;
+        if (claimUp === 'CLAIMED' || trk) {
+          shipPillHtml = `<span class="oca-ship-pill-sent" style="margin-left:6px;"><i class="fa-solid fa-circle-check"></i> จัดส่งแล้ว</span>`;
         } else {
-          shipPillHtml = `<span style="display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;background:#FEF3C7;color:#92400E;font-weight:700;font-size:11px;border:1px solid #FDE68A;"><i class="fa-solid fa-clock"></i> รอจัดส่งพัสดุ</span>`;
+          shipPillHtml = `<span class="oca-ship-pill-wait" style="margin-left:6px;"><i class="fa-solid fa-clock"></i> รอจัดส่งพัสดุ</span>`;
         }
       }
       return `
