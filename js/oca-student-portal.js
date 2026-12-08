@@ -1964,7 +1964,7 @@
     const logoutBtn = document.getElementById('btnStudentLogout');
     if (logoutBtn) logoutBtn.classList.toggle('st-hidden', viewId !== 'viewStudentApp');
     const famBtn = document.getElementById('btnStudentFamilySwitch');
-    if (famBtn) famBtn.classList.toggle('st-hidden', viewId !== 'viewStudentApp');
+    if (famBtn) famBtn.classList.add('st-hidden');
     const bellBtn = document.getElementById('btnStudentNotifBell');
     if (bellBtn) bellBtn.classList.toggle('st-hidden', viewId !== 'viewStudentApp');
     const mobNav = document.getElementById('stMobileBottomNav');
@@ -6701,13 +6701,13 @@
     } catch (_) { return []; }
   }
   function saveFamilyProfile(sid, name) {
-    const s = String(sid || '').trim();
-    if (!s) return;
-    const list = loadFamilyProfiles().filter(p => p.sid !== s);
-    list.unshift({ sid: s, name: String(name || s).slice(0, 80) });
-    try { localStorage.setItem(FAMILY_PROFILES_KEY, JSON.stringify(list.slice(0, 8))); } catch (_) {}
+    return;
   }
   function openFamilySwitcher() {
+    closeFamilySwitcher();
+    return;
+    // Disabled per user request (v570): keep DOM template intact for Contract 468 parity
+    // eslint-disable-next-line no-unreachable
     const modal = document.getElementById('modalFamilySwitcher');
     const box = document.getElementById('boxFamilySwitcherList');
     if (!modal || !box) return;
