@@ -2752,6 +2752,7 @@ const OCA_INNER_CONTENT_I18N = {
     "สลับเป็นโหมดมืด": "切换深色模式",
     "สลับเป็นโหมดสว่าง": "切换浅色模式",
     "พิมพ์ชื่อ-นามสกุล, ชื่อเล่น, รหัสนักศึกษา, เบอร์โทร...": "输入姓名、昵称、学号或手机号...",
+    "ค้นหาชื่ออาจารย์ / รหัสวิชา / ห้องเรียน...": "搜索教师姓名 / 课程代码 / 教室...",
     "ส่งออก CSV รายชื่อ": "导出学生名单"
   },
   en: {
@@ -5481,7 +5482,8 @@ const OCA_INNER_CONTENT_I18N = {
     "จัดการบอร์ดประชาสัมพันธ์นักศึกษา": "Manage Student Notice Board",
     "สลับเป็นโหมดมืด": "Switch to Dark Mode",
     "สลับเป็นโหมดสว่าง": "Switch to Light Mode",
-    "พิมพ์ชื่อ-นามสกุล, ชื่อเล่น, รหัสนักศึกษา, เบอร์โทร...": "Search full name, nickname, student ID, phone..."
+    "พิมพ์ชื่อ-นามสกุล, ชื่อเล่น, รหัสนักศึกษา, เบอร์โทร...": "Search full name, nickname, student ID, phone...",
+    "ค้นหาชื่ออาจารย์ / รหัสวิชา / ห้องเรียน...": "Search instructor / course code / room..."
   }
 };
 window.OCA_INNER_CONTENT_I18N = OCA_INNER_CONTENT_I18N;
