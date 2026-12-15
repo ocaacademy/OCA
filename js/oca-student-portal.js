@@ -4238,10 +4238,12 @@
   function renderSlipRejectedBannerHtml() {
     if (!_student || String(_student.status || '').trim().toUpperCase() !== 'SLIP_REJECTED' || _pendingSlips.length > 0) return '';
     const reasonLine = _latestRejectReason ? `<div style="font-size:12.5px;margin-top:4px;opacity:0.92;">${esc(_latestRejectReason)}</div>` : '';
+    const isDarkTheme = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark';
+    const rejectColor = isDarkTheme ? '#FCA5A5' : '#DC2626';
     return `
       <div class="st-card st-warn-card" style="padding:14px 16px;border-left:4px solid #DC2626;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <div style="flex:1;min-width:200px;">
-          <div style="font-size:13.5px;font-weight:800;color:#DC2626;"><i class="fa-solid fa-circle-exclamation"></i> ${esc(t('slipRejectedTitle'))}</div>
+          <div style="font-size:13.5px;font-weight:800;color:${rejectColor};"><i class="fa-solid fa-circle-exclamation"></i> ${esc(t('slipRejectedTitle'))}</div>
           ${reasonLine}
         </div>
         <button type="button" class="st-btn-primary" style="font-size:12.5px;padding:8px 14px;white-space:nowrap;" onclick="OcaStudentPortal.switchTab('enroll')">
@@ -4267,10 +4269,10 @@
       ? `<span style="background:#DCFCE7;color:#14532D;border:1px solid #16A34A;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;white-space:nowrap;"><i class="fa-solid fa-check-circle"></i> ${_currentLang === 'en' ? 'Top-up Slip Sent' : (_currentLang === 'zh' ? '已提交补款水单' : 'ส่งสลิปโอนเพิ่มแล้ว (รอตรวจ)')}</span>`
       : `<button type="button" onclick="OcaStudentPortal.openTopupSlipModal()" style="background:#B45309;color:#FFFFFF;border:none;border-radius:8px;padding:8px 14px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;"><i class="fa-solid fa-qrcode"></i> ${_currentLang === 'en' ? `Pay Shortfall ฿${sfFmt}` : (_currentLang === 'zh' ? `补缴差额 ฿${sfFmt}` : `โอนส่วนต่าง ฿${sfFmt} & แนบสลิป`)}</button>`;
     return `
-      <div class="st-card" style="padding:14px 16px;border:1.5px solid #F59E0B;background:#FFFBEB;color:#78350F;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+      <div class="st-card st-warn-card" style="padding:14px 16px;border:1.5px solid #F59E0B;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
         <div style="flex:1;min-width:200px;">
-          <div style="font-size:13.5px;font-weight:800;color:#92400E;"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(lblTitle)}</div>
-          <div style="font-size:12.5px;margin-top:3px;color:#78350F;">${esc(lblDesc)}</div>
+          <div class="st-warn-label" style="font-size:13.5px;font-weight:800;"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(lblTitle)}</div>
+          <div style="font-size:12.5px;margin-top:3px;opacity:0.92;">${esc(lblDesc)}</div>
         </div>
         ${btnHtml}
       </div>`;
