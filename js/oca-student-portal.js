@@ -2734,13 +2734,26 @@
     const roundOpenPrefix = `round_open_date_${yStr}_${tStr}_`;
     const roundCustomPrefix = `round_open_custom_${yStr}_${tStr}_`;
 
-    // 1. Authoritative Live DB Load (Staff Settings in fee_settings)
+    const cgMetaKey = `cg_chunk_meta_${yStr}_${tStr}`;
+    const schedMetaKey = `sched_chunk_meta_${yStr}_${tStr}`;
+
+    // 1. Authoritative Live DB Load (Staff Settings in fee_settings, paginated & meta-aware)
     if (_sb) {
       try {
-        const [resDates, resChunks] = await Promise.all([
-          _sb.from('fee_settings').select('key,name').in('key', [openYearKey, closeYearKey, openTermKey, closeTermKey]),
-          _sb.from('fee_settings').select('key,name').or(`key.like.${chunkPrefix}%,key.like.${schedChunkPrefix}%,key.like.${roundOpenPrefix}%,key.like.${roundCustomPrefix}%`)
-        ]);
+        const resDates = await _sb.from('fee_settings').select('key,name').in('key', [openYearKey, closeYearKey, openTermKey, closeTermKey]);
+        const chunkData = [];
+        for (let page = 0; page < 5; page++) {
+          const from = page * 1000;
+          const resPage = await _sb.from('fee_settings')
+            .select('key,name,amount')
+            .or(`key.eq.${cgMetaKey},key.eq.${schedMetaKey},key.like.${chunkPrefix}%,key.like.${schedChunkPrefix}%,key.like.${roundOpenPrefix}%,key.like.${roundCustomPrefix}%`)
+            .order('key', { ascending: true })
+            .range(from, from + 999);
+          if (resPage.error || !Array.isArray(resPage.data) || resPage.data.length === 0) break;
+          chunkData.push(...resPage.data);
+          if (resPage.data.length < 1000) break;
+        }
+        const resChunks = { error: null, data: chunkData };
         const dateMap = {};
         if (!resDates.error && Array.isArray(resDates.data)) {
           resDates.data.forEach(r => { if (r && r.key && r.name) dateMap[r.key] = String(r.name).trim(); });
@@ -2762,19 +2775,26 @@
             }
           });
         }
-        const reassembleChunks = (prefix) => {
+        const reassembleChunks = (prefix, metaKey) => {
           if (resChunks.error || !Array.isArray(resChunks.data)) return null;
+          const metaRow = resChunks.data.find(r => r && r.key === metaKey);
+          const expected = metaRow ? Number(metaRow.amount || metaRow.name || 0) : 0;
           const rows = resChunks.data.filter(r => r && String(r.key || '').startsWith(prefix));
           if (!rows.length) return null;
-          const sorted = rows.slice().sort((a, b) => {
-            const na = parseInt(String(a.key).split('_').pop(), 10) || 0;
-            const nb = parseInt(String(b.key).split('_').pop(), 10) || 0;
-            return na - nb;
-          });
-          try { return JSON.parse(sorted.map(r => r.name || '').join('')); } catch (_) { return null; }
+          const partsMap = {};
+          rows.forEach(r => { partsMap[parseInt(String(r.key).split('_').pop(), 10) || 0] = r.name || ''; });
+          const indices = Object.keys(partsMap).map(Number).sort((a, b) => a - b);
+          const maxIdx = indices.length > 0 ? Math.max(...indices) : 0;
+          const count = (expected > 0 && expected <= maxIdx + 1) ? expected : (maxIdx + 1);
+          let joined = '';
+          for (let i = 0; i < count; i++) {
+            if (partsMap[i] === undefined) return null;
+            joined += partsMap[i];
+          }
+          try { return JSON.parse(joined); } catch (_) { return null; }
         };
-        const cgMap = reassembleChunks(chunkPrefix);
-        const schedMap = reassembleChunks(schedChunkPrefix);
+        const cgMap = reassembleChunks(chunkPrefix, cgMetaKey);
+        const schedMap = reassembleChunks(schedChunkPrefix, schedMetaKey);
         _dbTermMeta = {
           yearBE: Number(yearBE) || 0,
           term: Number(term) || 0,
