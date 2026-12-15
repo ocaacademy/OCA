@@ -765,11 +765,11 @@
           <div style="display:flex; align-items:center; gap:10px; min-width:0;">
             <i class="fa-solid fa-calendar-check" style="color:#FDE047; font-size:18px;"></i>
             <div>
-              <div id="lblLeaveModalTitle" style="font-size:16px; font-weight:800; color:#ffffff;">ลางานเจ้าหน้าที่</div>
-              <div style="font-size:11.5px; color:#cbd5e1;">ระบบยื่นใบลาและอนุมัติตามลำดับ 2 ขั้นตอน</div>
+              <div id="lblLeaveModalTitle" style="font-size:16px; font-weight:800; color:#ffffff !important;">ลางานเจ้าหน้าที่</div>
+              <div style="font-size:11.5px; color:#E2E8F0 !important;">ระบบยื่นใบลาและอนุมัติตามลำดับ 2 ขั้นตอน</div>
             </div>
           </div>
-          <button type="button" onclick="window.OcaStaffLeave.closeModal()" aria-label="ปิด" style="width:34px; height:34px; border-radius:8px; border:1px solid rgba(255,255,255,0.25); background:rgba(255,255,255,0.1); color:#ffffff; font-size:16px; cursor:pointer;">✕</button>
+          <button type="button" onclick="window.OcaStaffLeave.closeModal()" aria-label="ปิด" style="width:34px; height:34px; border-radius:8px; border:1px solid rgba(255,255,255,0.25); background:rgba(255,255,255,0.1); color:#ffffff !important; font-size:16px; cursor:pointer;">✕</button>
         </div>
         <div id="ocaLeaveModalTabs" style="display:flex; gap:8px; padding:10px 18px; border-bottom:1px solid var(--border-soft,#e2e8f0); background:var(--bg-subcard,#f8fafc); flex-wrap:wrap;"></div>
         <div id="ocaLeaveModalBody" class="oca-custom-scrollbar" style="padding:18px; overflow-y:auto; flex:1 1 auto;"></div>
