@@ -439,9 +439,6 @@
       injectBtn(finBar, 'btnRoleChannelCsv', '<i class="fa-solid fa-cash-register"></i> สรุปเงินสด vs โอน (CSV)', '#047857', '#FFFFFF', exportDailyChannelReconciliation);
       injectBtn(finBar, 'btnRoleRetentionReport', '<i class="fa-solid fa-chart-line"></i> วิเคราะห์อัตราเรียนต่อ', '#0F172A', '#FDE68A', openTermRetentionModal);
 
-      const courseBar = document.querySelector('#tabCourses .oca-subnav-bar') || document.querySelector('#tabCourses > div:first-child');
-      injectBtn(courseBar, 'btnRoleSeatCapMgr', '<i class="fa-solid fa-chair"></i> ตั้งค่า Seat Cap', '#0369A1', '#FFFFFF', openSeatCapManager);
-
       const teacherBar = document.querySelector('#tabTeacher .oca-tp-control-ribbon') || document.querySelector('#tabTeacher > div:first-child');
       injectBtn(teacherBar, 'btnRoleTeacherHours', '<i class="fa-solid fa-clock"></i> สรุปชั่วโมงสอนเดือนนี้', '#047857', '#FFFFFF', openTeacherMonthlySummary);
     } catch (_) {}
