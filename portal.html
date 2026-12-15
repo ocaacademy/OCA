@@ -74,21 +74,21 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=578"></script>
-  <script src="js/oca-shared-utils.js?v=578"></script>
+  <script src="js/oca-pricing-engine.js?v=579"></script>
+  <script src="js/oca-shared-utils.js?v=579"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=578"></script>
-<script src="js/oca-student-notify.js?v=578"></script>
+<script src="js/oca-hover-popover.js?v=579"></script>
+<script src="js/oca-student-notify.js?v=579"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=578"></script>
-  <script src="js/oca-offline-queue.js?v=578"></script>
-  <script src="js/oca-rls-guard.js?v=578"></script>
-  <script src="js/oca-backup-ops.js?v=578"></script>
-  <script src="js/oca-i18n-inner.js?v=578"></script>
-  <script src="js/oca-role-enhancements.js?v=578"></script>
-  <script src="js/oca-system-manual.js?v=578"></script>
-  <script src="js/oca-camera-capture.js?v=578"></script>
+  <script src="js/oca-watchdog.js?v=579"></script>
+  <script src="js/oca-offline-queue.js?v=579"></script>
+  <script src="js/oca-rls-guard.js?v=579"></script>
+  <script src="js/oca-backup-ops.js?v=579"></script>
+  <script src="js/oca-i18n-inner.js?v=579"></script>
+  <script src="js/oca-role-enhancements.js?v=579"></script>
+  <script src="js/oca-system-manual.js?v=579"></script>
+  <script src="js/oca-camera-capture.js?v=579"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1115,8 +1115,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=578">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=578">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=579">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=579">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4258,8 +4258,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=578">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=578">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=579">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=579">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8862,7 +8862,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '578';
+      var LATEST_VERSION = '579';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -45061,11 +45061,16 @@ if (action === 'getDashboardStats') {
       const { error } = await _supabase.from('fee_settings').upsert(rows, { onConflict: 'key' });
       if (error) throw error;
       try {
-        const staleKeys = [];
-        for (let s = chunks.length; s < chunks.length + 50; s++) {
-          staleKeys.push(`${prefix}${tKey}_${s}`);
+        const { data: existChunks } = await _supabase.from('fee_settings').select('key').like('key', `${prefix}${tKey}_%`);
+        const staleKeys = (existChunks || []).map(r => r && r.key).filter(k => {
+          if (!k) return false;
+          const idx = parseInt(String(k).split('_').pop(), 10);
+          return Number.isFinite(idx) && idx >= chunks.length;
+        });
+        for (let i = 0; i < staleKeys.length; i += 100) {
+          const { error: wErr } = await _supabase.from('fee_settings').delete().in('key', staleKeys.slice(i, i + 100));
+          if (wErr) console.warn('[Supabase write failed] fee_settings:', wErr.message);
         }
-        { const { error: wErr } = await _supabase.from('fee_settings').delete().in('key', staleKeys); if (wErr) console.warn('[Supabase write failed] fee_settings:', wErr.message); }
       } catch (_) {}
     }
     window.saveChunkedFeeMapTerm = saveChunkedFeeMapTerm;
@@ -77129,6 +77134,7 @@ function openPublicRegisterView() {
         }
         res = res.replace(/\s*น\.(?=\s|$|\))/g, '');
       }
+      if (typeof window.ocaTranslateDynamicPattern === 'function') res = window.ocaTranslateDynamicPattern(res, lang);
       if (res !== trimmed) {
         return str.replace(trimmed, res);
       }
@@ -80393,7 +80399,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
         activeSched = 'SCH-01';
       }
-      const schedThaiName = scheduleMap[activeSched] || activeSched;
+      const _matchedContactSched = (typeof cachedSchedulesList !== 'undefined' && Array.isArray(cachedSchedulesList)) ? cachedSchedulesList.find(s => s && String(s.id || '').toUpperCase() === String(activeSched || '').toUpperCase()) : null;
+      const schedThaiName = (_matchedContactSched && (_matchedContactSched.name || _matchedContactSched.day_time)) || scheduleMap[activeSched] || activeSched;
       const teacherCourse = (user?.assignedCourse || user?.course_code || user?.subject || '').trim();
       // Update Header Filter Badge
       const filterBadge = document.getElementById('lblTeacherContactsFilterBadge');
@@ -85932,7 +85939,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=578';
+      const swPath = basePath + 'sw.js?v=579';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86092,7 +86099,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (578):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (579):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
