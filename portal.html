@@ -74,21 +74,21 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=576"></script>
-  <script src="js/oca-shared-utils.js?v=576"></script>
+  <script src="js/oca-pricing-engine.js?v=577"></script>
+  <script src="js/oca-shared-utils.js?v=577"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=576"></script>
-<script src="js/oca-student-notify.js?v=576"></script>
+<script src="js/oca-hover-popover.js?v=577"></script>
+<script src="js/oca-student-notify.js?v=577"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=576"></script>
-  <script src="js/oca-offline-queue.js?v=576"></script>
-  <script src="js/oca-rls-guard.js?v=576"></script>
-  <script src="js/oca-backup-ops.js?v=576"></script>
-  <script src="js/oca-i18n-inner.js?v=576"></script>
-  <script src="js/oca-role-enhancements.js?v=576"></script>
-  <script src="js/oca-system-manual.js?v=576"></script>
-  <script src="js/oca-camera-capture.js?v=576"></script>
+  <script src="js/oca-watchdog.js?v=577"></script>
+  <script src="js/oca-offline-queue.js?v=577"></script>
+  <script src="js/oca-rls-guard.js?v=577"></script>
+  <script src="js/oca-backup-ops.js?v=577"></script>
+  <script src="js/oca-i18n-inner.js?v=577"></script>
+  <script src="js/oca-role-enhancements.js?v=577"></script>
+  <script src="js/oca-system-manual.js?v=577"></script>
+  <script src="js/oca-camera-capture.js?v=577"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1115,8 +1115,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=576">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=576">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=577">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=577">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4258,8 +4258,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=576">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=576">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=577">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=577">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8862,7 +8862,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '576';
+      var LATEST_VERSION = '577';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -47928,10 +47928,10 @@ if (action === 'getDashboardStats') {
       const holder = document.getElementById('toastHolder');
       if (!holder) return;
       const curLang = window._currentSystemLang || 'th';
+      const rawTitle = title;
       title = (typeof translateSingleString === 'function') ? translateSingleString(title, curLang) : localizeToastText(title, curLang);
-      if (desc && typeof desc === 'string') {
-        desc = (typeof translateSingleString === 'function') ? translateSingleString(desc, curLang) : localizeToastText(desc, curLang);
-      }
+      if (curLang !== 'th' && title === rawTitle) title = localizeToastText(rawTitle, curLang);
+      if (desc && typeof desc === 'string') { const rawDesc = desc; desc = (typeof translateSingleString === 'function') ? translateSingleString(desc, curLang) : localizeToastText(desc, curLang); if (curLang !== 'th' && desc === rawDesc) desc = localizeToastText(rawDesc, curLang); }
       // Formal Institutional Toast: Zero icons / Zero emojis
       const el = document.createElement('div');
       el.className = 'oca-toast-box oca-formal-toast';
@@ -77020,8 +77020,10 @@ function openPublicRegisterView() {
       res = res.replace(/^Term\s*(\d+)\s*\((?:Term\s*\d+)\)$/, 'ภาคเรียนที่ $1 (Term $1)');
       res = res.replace(/^佛历\s*(25\d{2})\s*学年\s*\/\s*第\s*(\d+)\s*学期$/, 'ปีการศึกษา $1 / เทอม $2');
       res = res.replace(/^Academic Year\s*(25\d{2})\s*\/\s*Term\s*(\d+)$/, 'ปีการศึกษา $1 / เทอม $2');
-      res = res.replace(/^佛历\s*(25\d{2})\s*学年$/, 'ปีการศึกษา $1');
-      res = res.replace(/^Academic Year\s*(25\d{2})$/, 'ปีการศึกษา $1');
+      res = res.replace(/^佛历\s*(25\d{2})\s*学年（最新）$/, 'ปีการศึกษา $1 (ปีล่าสุด)').replace(/^Academic Year\s*(25\d{2})\s*\(Latest\)$/, 'ปีการศึกษา $1 (ปีล่าสุด)');
+      res = res.replace(/^佛历\s*(25\d{2})\s*学年$/, 'ปีการศึกษา $1').replace(/^Academic Year\s*(25\d{2})$/, 'ปีการศึกษา $1');
+      res = res.replace(/^已绑定学员卡\s*\(([^)]+)\)$/, 'ผูกบัตรแล้ว ($1)').replace(/^Card Bound\s*\(([^)]+)\)$/, 'ผูกบัตรแล้ว ($1)');
+      res = res.replace(/^共\s*([0-9,]+)\s*人$/, 'ทั้งหมด $1 คน').replace(/^Total\s*([0-9,]+)\s*students$/, 'ทั้งหมด $1 คน');
       res = res.replace(/^佛历\s*(25\d{2})\s*年$/, 'ปี พ.ศ. $1');
       res = res.replace(/^B\.E\.\s*(25\d{2})$/, 'ปี พ.ศ. $1');
       res = res.replace(/^第\s*(\d+)\s*学期$/, 'เทอม $1');
@@ -77075,10 +77077,10 @@ function openPublicRegisterView() {
       res = res.replace(/^ปีการศึกษา\s*(25\d{2})\s*\/\s*เทอม\s*(\d+)$/, (m, y, t) => {
         return (lang === 'zh') ? `佛历 ${y} 学年 / 第 ${t} 学期` : `Academic Year ${y} / Term ${t}`;
       });
-      // Academic Year
-      res = res.replace(/^ปีการศึกษา\s*(25\d{2})$/, (m, y) => {
-        return (lang === 'zh') ? `佛历 ${y} 学年` : `Academic Year ${y}`;
-      });
+      // Academic Year (including "(ปีล่าสุด)")
+      res = res.replace(/^ปีการศึกษา\s*(25\d{2})\s*\(ปีล่าสุด\)$/, (m, y) => (lang === 'zh') ? `佛历 ${y} 学年（最新）` : `Academic Year ${y} (Latest)`);
+      res = res.replace(/^ปีการศึกษา\s*(25\d{2})$/, (m, y) => (lang === 'zh') ? `佛历 ${y} 学年` : `Academic Year ${y}`);
+      res = res.replace(/^ปี\s*(25\d{2})\s*\(ปีล่าสุด\)$/, (m, y) => (lang === 'zh') ? `${y} 年（最新）` : `Year ${y} (Latest)`);
       // B.E. Year
       res = res.replace(/^ปี\s*พ\.ศ\.\s*(25\d{2})$/, (m, y) => {
         return (lang === 'zh') ? `佛历 ${y} 年` : `B.E. ${y}`;
@@ -77104,6 +77106,16 @@ function openPublicRegisterView() {
       });
       // Units
       res = res.replace(/^([0-9,]+)\s*คน$/, (m, n) => (lang === 'zh' ? `${n} 人` : `${n} students`));
+      res = res.replace(/^ทั้งหมด\s*([0-9,]+)\s*คน$/, (m, n) => (lang === 'zh' ? `共 ${n} 人` : `Total ${n} students`));
+      res = res.replace(/^พบ\s*([0-9,]+)\s*รายการ$/, (m, n) => (lang === 'zh' ? `找到 ${n} 项` : `Found ${n} items`));
+      res = res.replace(/^ผูกบัตรแล้ว\s*\(([^)]+)\)$/, (m, cid) => (lang === 'zh' ? `已绑定学员卡 (${cid})` : `Card Bound (${cid})`));
+      res = res.replace(/^รหัสบัตร\s*RFID:\s*(.+)$/, (m, cid) => (lang === 'zh' ? `RFID 卡号：${cid}` : `RFID Card: ${cid}`));
+      res = res.replace(/^([0-9,]+)\s*\/\s*([0-9,]+)\s*เมนูที่ได้รับอนุญาต$/, (m, a, b) => (lang === 'zh' ? `${a} / ${b} 个已授权菜单` : `${a} / ${b} Permitted Menus`));
+      res = res.replace(/^0\/([0-9,]+)\s*เมนู\s*\(ไม่มีสิทธิ์\)$/, (m, b) => (lang === 'zh' ? `0/${b} 个菜单（无权限）` : `0/${b} Menus (No Access)`));
+      res = res.replace(/^เทอม\s*(\d+)\/(25\d{2})$/, (m, t, y) => (lang === 'zh' ? `第 ${t} 学期/${y}` : `Term ${t}/${y}`));
+      if (/^หลักสูตร ฟัง พูด อ่าน เขียน/.test(res)) {
+        res = res.replace(/^หลักสูตร ฟัง พูด อ่าน เขียน/, lang === 'zh' ? '听说读写综合课程' : 'Listening, Speaking, Reading & Writing');
+      }
       res = res.replace(/^([0-9,]+)\s*บาท$/, (m, n) => (lang === 'zh' ? `${n} 泰铢` : `${n} THB`));
       res = res.replace(/^([0-9,]+)\s*รายการ$/, (m, n) => (lang === 'zh' ? `${n} 项` : `${n} items`));
       res = res.replace(/^ทั้งหมด\s*([0-9,]+)\s*รายการ$/, (m, n) => (lang === 'zh' ? `共 ${n} 项` : `Total ${n} items`));
@@ -77445,7 +77457,7 @@ function openPublicRegisterView() {
               if (targetEl && targetEl.nodeType === 1) {
                 const tag = targetEl.tagName;
                 if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SCRIPT' && tag !== 'STYLE' && !targetEl.isContentEditable && !targetEl.closest('.chinese-calligraphy, [data-i18n-locked]')) {
-                  const scopeRoot = targetEl.closest('#ocaCourseSchedPopover, #listNotifications, #viewMainApp, #viewPublicRegister, #oca-app-root, .oca-custom-modal-backdrop, [id^="modal"]');
+                  const scopeRoot = targetEl.closest('#ocaCourseSchedPopover, #ocaUniversalHoverPopover, #ocaOfflineQueuePill, #ocaRoleSuiteModal, #listNotifications, #viewMainApp, #viewPublicRegister, #oca-app-root, .oca-custom-modal-backdrop, [id^="modal"]');
                   if (scopeRoot) {
                     const isLargeShell = (scopeRoot.id === 'viewMainApp' || scopeRoot.id === 'viewPublicRegister' || scopeRoot.id === 'oca-app-root');
                     pendingRoots.add(isLargeShell ? targetEl : scopeRoot);
@@ -78488,14 +78500,10 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           }
         }
       }
-      // Reactive DOM Inner Content Translation across all 15 views
-      if (typeof translateContainerTree === 'function') {
-        try {
-          translateContainerTree(document.body, lang);
-        } catch(e) {
-          console.warn('translateContainerTree warning:', e);
-        }
-      }
+      if (typeof translateContainerTree === 'function') { try { translateContainerTree(document.body, lang); } catch(e) { console.warn('translateContainerTree warning:', e); } }
+      // Re-apply explicit placeholders & topbar titles AFTER translateContainerTree so missing dictionary entries never revert to Thai
+      if (typeof searchPlaceholders === 'object' && searchPlaceholders) { Object.keys(searchPlaceholders).forEach(id => { const el = document.getElementById(id); if (el && searchPlaceholders[id] && searchPlaceholders[id][lang]) el.placeholder = searchPlaceholders[id][lang]; }); }
+      if (topDict) { const _setT = (sel, val, byId) => { const el = byId ? document.getElementById(sel) : document.querySelector(sel); if (el && val) el.title = val; }; _setT('.oca-btn-welcome', topDict.welcomeTitle, false); _setT('btnTopbarLogout', topDict.logoutTitle, true); _setT('btnTopbarNoticeBoard', topDict.noticeTitle, true); _setT('btnTopbarNotification', topDict.notifTitle, true); }
       // 7. Dispatch custom event for reactive trilingual engine
       try {
         window.dispatchEvent(new CustomEvent('oca-system-language-changed', { detail: { lang } }));
@@ -85944,7 +85952,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=576';
+      const swPath = basePath + 'sw.js?v=577';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86104,7 +86112,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (576):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (577):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
