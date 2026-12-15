@@ -430,6 +430,28 @@
       prefixOther: 'อื่นๆ',
       optSelectProvince: '-- เลือกจังหวัด --',
       optSelectDistrict: '-- เลือกอำเภอ / เขต --',
+      offlineErr: 'ไม่สามารถเชื่อมต่อระบบยืนยันตัวตนได้ กรุณาลองใหม่อีกครั้ง',
+      errNeedSlip: 'กรุณาแนบรูปสลิปโอนส่วนต่าง',
+      errImgType: 'รองรับเฉพาะไฟล์ภาพ JPG / PNG / WebP เท่านั้น',
+      errDuplicateSlip: 'สลิปนี้ถูกใช้ไปแล้ว กรุณาใช้สลิปโอนส่วนต่างใบใหม่',
+      errTopupSubmitFailed: 'ไม่สามารถส่งสลิปโอนเพิ่มได้',
+      btnCloseModal: 'ปิดหน้าต่าง',
+      btnDialogCancel: 'ยกเลิก',
+      btnDialogConfirm: 'ตกลง',
+      pwaInstallTitle: 'ติดตั้งแอป OCA Student',
+      pwaInstallSub: 'เลือกดาวน์โหลดไฟล์แอป (.apk) หรือติดตั้งผ่าน Google Chrome',
+      pwaInstallChromeBtn: 'เปิดใน Google Chrome เพื่อติดตั้ง',
+      pwaInstallGotIt: 'เข้าใจแล้ว',
+      topupTitle: 'โอนส่วนต่าง & แนบสลิปเพิ่ม',
+      topupSub: 'กรุณาโอนยอดส่วนต่างที่ค้างชำระเข้าบัญชีสถาบัน แล้วแนบสลิปใบที่ 2 เพื่อออกใบเสร็จรับเงิน',
+      topupAmountLbl: 'ยอดที่ต้องโอนเพิ่ม:',
+      topupFileLbl: 'แนบสลิปโอนส่วนต่าง (JPG/PNG) *',
+      topupSubmitBtn: 'ส่งสลิปโอนเพิ่ม',
+      shipStatusShipped: 'จัดส่งแล้ว',
+      shipStatusPending: 'รอจัดส่งพัสดุ',
+      btnCopyTracking: 'คัดลอก',
+      toastCopiedTracking: 'คัดลอกเลขพัสดุแล้ว: ',
+      lblTrackingPrefix: 'เลขพัสดุ: ',
       optSelectSubdistrict: '-- เลือกตำบล / แขวง --',
       badgeOptional: 'ไม่บังคับ',
       phFullNameEn: 'ชื่อ นามสกุล (ภาษาอังกฤษ)',
@@ -753,6 +775,28 @@
       prefixOther: 'Other',
       optSelectProvince: '-- Select Province --',
       optSelectDistrict: '-- Select District --',
+      offlineErr: 'Unable to connect to authentication service. Please try again.',
+      errNeedSlip: 'Please attach the balance transfer slip image.',
+      errImgType: 'Only JPG / PNG / WebP image files are supported.',
+      errDuplicateSlip: 'This payment slip has already been used. Please upload a new slip.',
+      errTopupSubmitFailed: 'Unable to submit top-up slip.',
+      btnCloseModal: 'Close',
+      btnDialogCancel: 'Cancel',
+      btnDialogConfirm: 'Confirm',
+      pwaInstallTitle: 'Install OCA Student App',
+      pwaInstallSub: 'Download the app package (.apk) or install via Google Chrome',
+      pwaInstallChromeBtn: 'Open in Google Chrome to Install',
+      pwaInstallGotIt: 'Got It',
+      topupTitle: 'Transfer Balance & Attach Slip',
+      topupSub: 'Please transfer the remaining balance to the academy account and attach the 2nd slip for receipt issuance.',
+      topupAmountLbl: 'Remaining Balance Due:',
+      topupFileLbl: 'Attach Balance Transfer Slip (JPG/PNG) *',
+      topupSubmitBtn: 'Submit Balance Slip',
+      shipStatusShipped: 'Shipped',
+      shipStatusPending: 'Pending Dispatch',
+      btnCopyTracking: 'Copy',
+      toastCopiedTracking: 'Tracking number copied: ',
+      lblTrackingPrefix: 'Tracking: ',
       optSelectSubdistrict: '-- Select Sub-district --',
       badgeOptional: 'Optional',
       phFullNameEn: 'First Last (English)',
@@ -1076,6 +1120,28 @@
       prefixOther: '其他',
       optSelectProvince: '-- 请选择府/省 --',
       optSelectDistrict: '-- 请选择区/县 --',
+      offlineErr: '无法连接身份验证服务器，请稍后再试',
+      errNeedSlip: '请上传补款转账水单图片',
+      errImgType: '仅支持 JPG / PNG / WebP 格式图片',
+      errDuplicateSlip: '该转账水单已被使用，请上传新的补款水单',
+      errTopupSubmitFailed: '无法提交补款水单，请稍后再试',
+      btnCloseModal: '关闭窗口',
+      btnDialogCancel: '取消',
+      btnDialogConfirm: '确定',
+      pwaInstallTitle: '安装 OCA Student 应用',
+      pwaInstallSub: '请选择下载安装包 (.apk) 或通过 Google Chrome 安装',
+      pwaInstallChromeBtn: '在 Google Chrome 中打开并安装',
+      pwaInstallGotIt: '我知道了',
+      topupTitle: '补转差额并上传水单',
+      topupSub: '请将差额款项转入书院账户并上传第 2 张水单以便开具收据',
+      topupAmountLbl: '需补款金额：',
+      topupFileLbl: '上传补款转账水单 (JPG/PNG) *',
+      topupSubmitBtn: '提交补款水单',
+      shipStatusShipped: '已寄出',
+      shipStatusPending: '待寄出',
+      btnCopyTracking: '复制',
+      toastCopiedTracking: '已复制快递单号：',
+      lblTrackingPrefix: '快递单号：',
       optSelectSubdistrict: '-- 请选择分区/镇 --',
       badgeOptional: '选填',
       phFullNameEn: '英文姓名 (First Last)',
@@ -1550,6 +1616,14 @@
       renderFinanceTab();
       renderNotifModalList();
       refreshPushStatusUi();
+    }
+    const pwaGuideEl = document.getElementById('modalStudentPwaGuide');
+    if (pwaGuideEl && !pwaGuideEl.classList.contains('st-hidden') && typeof renderPwaGuideModal === 'function') {
+      renderPwaGuideModal();
+    }
+    const chkModalEl = document.getElementById('modalStudentCheckout');
+    if (chkModalEl && !chkModalEl.classList.contains('st-hidden') && typeof recalcCheckout === 'function') {
+      recalcCheckout();
     }
   }
 
@@ -4316,7 +4390,7 @@
         if (sha && typeof slipGuard.checkDuplicateSlipHash === 'function') {
           const dup = await slipGuard.checkDuplicateSlipHash(_sb, sha, sid);
           if (dup && dup.isDuplicate) {
-            showToast(dup.message || 'สลิปนี้ถูกใช้ไปแล้ว กรุณาใช้สลิปโอนส่วนต่างใบใหม่');
+            showToast(dup.message || t('errDuplicateSlip'));
             return;
           }
         }
@@ -4355,7 +4429,7 @@
       await loadStudentAppData(true);
     } catch (err) {
       console.error('[submitTopupSlip] error:', err);
-      showToast((err && err.message) || 'ไม่สามารถส่งสลิปโอนเพิ่มได้');
+      showToast((err && err.message) || t('errTopupSubmitFailed'));
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -4509,9 +4583,9 @@
       let shipPillHtml = '';
       if (isShipDeliv) {
         if (claimUp === 'CLAIMED' || trk) {
-          shipPillHtml = `<span class="oca-ship-pill-sent" style="margin-left:6px;"><i class="fa-solid fa-circle-check"></i> จัดส่งแล้ว</span>`;
+          shipPillHtml = `<span class="oca-ship-pill-sent" style="margin-left:6px;"><i class="fa-solid fa-circle-check"></i> ${esc(t('shipStatusShipped'))}</span>`;
         } else {
-          shipPillHtml = `<span class="oca-ship-pill-wait" style="margin-left:6px;"><i class="fa-solid fa-clock"></i> รอจัดส่งพัสดุ</span>`;
+          shipPillHtml = `<span class="oca-ship-pill-wait" style="margin-left:6px;"><i class="fa-solid fa-clock"></i> ${esc(t('shipStatusPending'))}</span>`;
         }
       }
       return `
@@ -4520,7 +4594,7 @@
           <div data-i18n-locked="true" style="font-size:14px;font-weight:800;">#${esc(r.receipt_no)} • ${esc(r.item_name || r.item_code || '-')}</div>
           <div class="st-muted-text" style="font-size:12px;margin-top:2px;">
             ฿${Number(r.grand_total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} • ${esc(formatDeliveryMethodLabel(r.delivery_method))}${shipPillHtml}
-            ${trk ? ` • <strong class="st-link-accent">Tracking: ${esc(trk)}</strong> <button type="button" onclick="OcaStudentPortal.copyTrackingNumber('${esc(trk)}')" style="display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding:2px 8px;border-radius:999px;background:#F1F5F9;color:#0F172A;font-weight:700;font-size:11px;border:1px solid #CBD5E1;cursor:pointer;"><i class="fa-regular fa-copy"></i> คัดลอก</button> <a href="${esc(trkUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding:2px 8px;border-radius:999px;background:#E0F2FE;color:#0369A1;font-weight:700;font-size:11px;text-decoration:none;border:1px solid #BAE6FD;"><i class="fa-solid fa-truck-fast"></i> ${esc(t('btnTrackParcel'))}</a>` : ''}
+            ${trk ? ` • <strong class="st-link-accent">${esc(t('lblTrackingPrefix'))}${esc(trk)}</strong> <button type="button" onclick="OcaStudentPortal.copyTrackingNumber('${esc(trk)}')" style="display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding:2px 8px;border-radius:999px;background:#F1F5F9;color:#0F172A;font-weight:700;font-size:11px;border:1px solid #CBD5E1;cursor:pointer;"><i class="fa-regular fa-copy"></i> ${esc(t('btnCopyTracking'))}</button> <a href="${esc(trkUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding:2px 8px;border-radius:999px;background:#E0F2FE;color:#0369A1;font-weight:700;font-size:11px;text-decoration:none;border:1px solid #BAE6FD;"><i class="fa-solid fa-truck-fast"></i> ${esc(t('btnTrackParcel'))}</a>` : ''}
           </div>
         </div>
         <button type="button" class="st-btn-gold" style="font-size:12px;padding:6px 12px;" onclick="OcaStudentPortal.openReceiptDetail('${esc(r.receipt_no)}')">
@@ -4535,9 +4609,9 @@
     if (!val) return;
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       navigator.clipboard.writeText(val).then(() => {
-        showToast('คัดลอกเลขพัสดุแล้ว: ' + val);
+        showToast(t('toastCopiedTracking') + val);
       }).catch(() => {
-        showToast('เลขพัสดุ: ' + val);
+        showToast(t('lblTrackingPrefix') + val);
       });
     } else {
       try {
@@ -4549,9 +4623,9 @@
         ta.select();
         document.execCommand('copy');
         document.body.removeChild(ta);
-        showToast('คัดลอกเลขพัสดุแล้ว: ' + val);
+        showToast(t('toastCopiedTracking') + val);
       } catch (_) {
-        showToast('เลขพัสดุ: ' + val);
+        showToast(t('lblTrackingPrefix') + val);
       }
     }
   }
