@@ -206,6 +206,131 @@
     return typeof publicFallbackFn === 'function' ? publicFallbackFn(relPathOrUrl) : s;
   }
 
+  if (typeof window !== 'undefined') {
+    window.ocaRunButtonAction = async function (btnOrId, asyncFn, opts) {
+      const cfg = opts || {};
+      const btn = typeof btnOrId === 'string' ? document.getElementById(btnOrId) : btnOrId;
+      if (btn && btn.dataset && btn.dataset.ocaBusy === '1') return false;
+      const origHtml = btn ? btn.innerHTML : '';
+      const origDisabled = btn ? btn.disabled : false;
+      if (btn) {
+        btn.dataset.ocaBusy = '1';
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ' + escapeHtml(cfg.loadingText || 'กำลังดำเนินการ...');
+      }
+      try {
+        const res = await asyncFn();
+        if (res !== false) {
+          if (cfg.successTitle && typeof window.showToast === 'function') {
+            window.showToast(cfg.successTitle, cfg.successMsg || '', 'success');
+          }
+          if (btn) {
+            btn.innerHTML = '<i class="fa-solid fa-circle-check"></i> ' + escapeHtml(cfg.doneText || 'บันทึกสำเร็จแล้ว!');
+            setTimeout(() => {
+              if (btn) {
+                btn.innerHTML = origHtml;
+                btn.disabled = origDisabled;
+                if (btn.dataset) delete btn.dataset.ocaBusy;
+              }
+            }, 2200);
+            return res;
+          }
+        }
+        if (btn) {
+          btn.innerHTML = origHtml;
+          btn.disabled = origDisabled;
+          if (btn.dataset) delete btn.dataset.ocaBusy;
+        }
+        return res;
+      } catch (err) {
+        console.error('[ocaRunButtonAction]', err);
+        if (typeof window.showToast === 'function') {
+          window.showToast(cfg.errorTitle || 'ดำเนินการไม่สำเร็จ', (err && err.message) ? err.message : 'เกิดข้อผิดพลาด', 'error');
+        }
+        if (btn) {
+          btn.innerHTML = origHtml;
+          btn.disabled = origDisabled;
+          if (btn.dataset) delete btn.dataset.ocaBusy;
+        }
+        return false;
+      }
+    };
+
+    const _queuedMenus = [];
+    window.registerOcaSystemMenu = function (menuDef) {
+      if (!menuDef || !menuDef.key) return;
+      const list = Array.isArray(window.OCA_SYSTEM_MENUS) ? window.OCA_SYSTEM_MENUS : _queuedMenus;
+      if (!list.some(m => m && m.key === menuDef.key)) {
+        list.push(Object.assign({ no: list.length + 1, icon: 'fa-circle-dot', color: '#10b981' }, menuDef));
+      }
+    };
+
+    window.discoverOcaSystemMenus = function () {
+      const list = window.OCA_SYSTEM_MENUS;
+      if (!Array.isArray(list)) return;
+      while (_queuedMenus.length > 0) {
+        const item = _queuedMenus.shift();
+        if (item && !list.some(m => m && m.key === item.key)) list.push(item);
+      }
+      document.querySelectorAll('#ocaSidebarMenu button[id^="btnNav"]').forEach(btn => {
+        const oc = btn.getAttribute('onclick') || '';
+        const m = oc.match(/switchNav\(\s*'([^']+)'\s*\)/);
+        if (!m || !m[1]) return;
+        const key = m[1].trim();
+        if (!list.some(x => x && x.key === key)) {
+          const label = (btn.textContent || '').replace(/\s+/g, ' ').trim() || key;
+          list.push({ key, no: list.length + 1, name: label, desc: label, icon: 'fa-circle-dot', color: '#10b981' });
+        }
+      });
+    };
+
+    window.syncReportHubModuleCount = function () {
+      const badge = document.getElementById('badgeReportHubModules');
+      const count = document.querySelectorAll('#subcatReports .oca-sub-item-btn').length;
+      if (badge && count > 0) {
+        badge.textContent = count + ' โมดูลวิเคราะห์หลัก';
+      }
+    };
+
+    window.syncAuditActionFilterOptions = function () {
+      const sel = document.getElementById('selAuditActionFilter');
+      if (!sel) return;
+      const known = {
+        STAFF_LEAVE_SUBMITTED: 'ยื่นใบลางาน (STAFF_LEAVE_SUBMITTED)',
+        STAFF_LEAVE_STEP1_APPROVED: 'อนุมัติลางานขั้น 1 (STEP1)',
+        STAFF_LEAVE_APPROVED: 'อนุมัติลางานสมบูรณ์ (APPROVED)',
+        STAFF_LEAVE_REJECTED: 'ไม่อนุมัติลางาน (REJECTED)',
+        STAFF_LEAVE_ATTACHMENT_ADDED: 'แนบเอกสารลางานเพิ่ม (ATTACHMENT)',
+        LEAVE_APPROVERS_SAVED: 'ตั้งค่าสายอนุมัติลางาน (APPROVERS)',
+        LEAVE_APPROVAL_UNAUTHORIZED: 'บล็อกการอนุมัติผิดสิทธิ์ (UNAUTHORIZED)',
+        LEAVE_RETENTION_PURGE: 'ล้างประวัติลางานครบ 3 ปี (RETENTION)'
+      };
+      const existing = new Set(Array.from(sel.options).map(o => o.value));
+      Object.keys(known).forEach(code => {
+        if (!existing.has(code)) {
+          const opt = document.createElement('option');
+          opt.value = code;
+          opt.textContent = known[code];
+          sel.appendChild(opt);
+          existing.add(code);
+        }
+      });
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      window.discoverOcaSystemMenus();
+      window.syncReportHubModuleCount();
+      window.syncAuditActionFilterOptions();
+      if (typeof window.syncDynamicSubmenuPermissions === 'function') {
+        const origSync = window.syncDynamicSubmenuPermissions;
+        window.syncDynamicSubmenuPermissions = function () {
+          window.discoverOcaSystemMenus();
+          return origSync.apply(this, arguments);
+        };
+      }
+    });
+  }
+
   return {
     CONFIG,
     buildTrackingUrl,
