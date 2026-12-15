@@ -239,41 +239,58 @@
     return state.approvers;
   }
 
+  const _busyLeaveIds = new Set();
+
   async function saveApproversConfig(u1, u2) {
-    const client = sb();
-    const u = curUser();
-    if (!isAdminUser(u)) {
-      toast('ไม่มีสิทธิ์', 'เฉพาะผู้ดูแลระบบเท่านั้นที่ตั้งค่าสายอนุมัติได้', 'error');
+    try {
+      const client = sb();
+      const u = curUser();
+      if (!isAdminUser(u)) {
+        toast('ไม่มีสิทธิ์', 'เฉพาะผู้ดูแลระบบเท่านั้นที่ตั้งค่าสายอนุมัติได้', 'error');
+        return false;
+      }
+      const a1 = normU(u1);
+      const a2 = normU(u2);
+      if (!a1 || !a2) {
+        toast('ข้อมูลไม่ครบ', 'กรุณาเลือกผู้อนุมัติลำดับที่ 1 และลำดับที่ 2 ให้ครบถ้วน', 'warning');
+        return false;
+      }
+      if (a1 === a2) {
+        toast('ผู้อนุมัติซ้ำกัน', 'ผู้อนุมัติลำดับที่ 1 และลำดับที่ 2 ต้องเป็นคนละคนกัน', 'warning');
+        return false;
+      }
+      if (!client) {
+        toast('ยังไม่ได้เชื่อมต่อฐานข้อมูล', 'กรุณารีเฟรชหน้าเว็บแล้วลองใหม่อีกครั้ง', 'error');
+        return false;
+      }
+      const packed = `${a1}|${a2}`.slice(0, 90);
+      const { error } = await client.from('fee_settings').upsert([{
+        key: APPROVER_CFG_KEY,
+        name: packed,
+        amount: 2,
+        mode: 'SEQ_2',
+        updated_at: new Date().toISOString()
+      }], { onConflict: 'key' });
+      if (error) {
+        toast('บันทึกไม่สำเร็จ', error.message || 'Database error', 'error');
+        return false;
+      }
+      state.approvers = { approver1: a1, approver2: a2, loaded: true };
+      const stEl = document.getElementById('lblLeaveApproversStatus');
+      if (stEl) {
+        stEl.textContent = `สายอนุมัติปัจจุบัน: ลำดับ 1: ${staffDisplayName(a1)} → ลำดับ 2: ${staffDisplayName(a2)}`;
+        stEl.style.color = '#047857';
+      }
+      toast('บันทึกสายอนุมัติแล้ว', `ลำดับ 1: ${staffDisplayName(a1)} → ลำดับ 2: ${staffDisplayName(a2)}`, 'success');
+      logAudit('LEAVE_APPROVERS_SAVED', `ตั้งค่าสายอนุมัติ: 1=${a1}, 2=${a2}`, { approver1: a1, approver2: a2 }, 'INFO').catch(() => {});
+      updatePendingBadge();
+      if (document.getElementById('tabStaffLeave')?.classList.contains('active')) renderModalBody();
+      return true;
+    } catch (err) {
+      console.error('[saveApproversConfig]', err);
+      toast('บันทึกสายอนุมัติไม่สำเร็จ', (err && err.message) ? err.message : 'เกิดข้อผิดพลาด', 'error');
       return false;
     }
-    const a1 = normU(u1);
-    const a2 = normU(u2);
-    if (!a1 || !a2) {
-      toast('ข้อมูลไม่ครบ', 'กรุณาเลือกผู้อนุมัติลำดับที่ 1 และลำดับที่ 2 ให้ครบถ้วน', 'warning');
-      return false;
-    }
-    if (a1 === a2) {
-      toast('ผู้อนุมัติซ้ำกัน', 'ผู้อนุมัติลำดับที่ 1 และลำดับที่ 2 ต้องเป็นคนละคนกัน', 'warning');
-      return false;
-    }
-    if (!client) return false;
-    const packed = `${a1}|${a2}`.slice(0, 90);
-    const { error } = await client.from('fee_settings').upsert([{
-      key: APPROVER_CFG_KEY,
-      name: packed,
-      amount: 2,
-      mode: 'SEQ_2',
-      updated_at: new Date().toISOString()
-    }], { onConflict: 'key' });
-    if (error) {
-      toast('บันทึกไม่สำเร็จ', error.message || 'Database error', 'error');
-      return false;
-    }
-    state.approvers = { approver1: a1, approver2: a2, loaded: true };
-    await logAudit('LEAVE_APPROVERS_SAVED', `ตั้งค่าสายอนุมัติ: 1=${a1}, 2=${a2}`, { approver1: a1, approver2: a2 }, 'INFO');
-    toast('บันทึกสายอนุมัติแล้ว', `ลำดับ 1: ${staffDisplayName(a1)} → ลำดับ 2: ${staffDisplayName(a2)}`, 'success');
-    updatePendingBadge();
-    return true;
   }
 
   async function fetchAllLeaveRows() {
@@ -623,68 +640,76 @@
 
   async function actOnLeave(leaveId, decision, note) {
     const u = curUser();
-    if (!u || !u.username) return;
-    await fetchApproversConfig(true);
-    await fetchAllLeaveRows();
-    const lv = state.leaves.find(x => x.id === leaveId);
-    if (!lv) {
-      toast('ไม่พบใบลา', 'รายการนี้อาจถูกลบหรือไม่มีอยู่ในระบบ', 'error');
-      return;
-    }
-    const perm = canUserActOnLeave(lv, u.username, state.approvers);
-    if (!perm.allowed) {
-      await logAudit('LEAVE_APPROVAL_UNAUTHORIZED', `บล็อกความพยายามอนุมัติใบลา ${leaveId} โดย ${u.username}`, { leaveId, reason: perm.reason }, 'CRITICAL');
-      toast('ไม่อนุญาตให้ดำเนินการ', perm.reason, 'error');
-      return;
-    }
-    const stamp = {
-      username: normU(u.username),
-      fullName: u.fullName || u.username,
-      role: u.role || 'Staff',
-      actedAt: new Date().toISOString(),
-      note: String(note || '').trim().slice(0, 200),
-      decision
-    };
-    const isApprove = decision === 'APPROVE';
-    const tMeta = getTypeMeta(lv.type);
-    const pushJobs = [];
-
-    if (perm.step === 1) {
-      lv.step1 = stamp;
-      if (!isApprove) {
-        lv.status = 'REJECTED';
-        pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาไม่ได้รับการอนุมัติ (ลำดับ 1)', `${tMeta.th} ${fmtDateTh(lv.startDate)}${stamp.note ? ' • ' + stamp.note : ''}`));
-      } else if (normU(lv.username) === normU(state.approvers.approver2)) {
-        lv.status = 'APPROVED';
-        lv.step2 = { autoSkipped: true, reason: 'ผู้ขอลางานเป็นผู้อนุมัติลำดับ 2 (อนุมัติสมบูรณ์หลังลำดับ 1)', actedAt: stamp.actedAt };
-        pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาอนุมัติสมบูรณ์แล้ว', `${tMeta.th} ${fmtDateTh(lv.startDate)} (${lv.days} วัน)`));
-      } else {
-        lv.status = 'PENDING_2';
-        pushJobs.push(dispatchLeavePush([state.approvers.approver2], `ใบลารออนุมัติขั้นสุดท้าย (${lv.fullName})`, `${tMeta.th} ${lv.days} วัน (${fmtDateTh(lv.startDate)}) • ลำดับ 1 อนุมัติแล้ว`));
-        pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาผ่านลำดับที่ 1 แล้ว', `${tMeta.th} ${fmtDateTh(lv.startDate)} กำลังรอผู้อนุมัติลำดับที่ 2`));
+    if (!u || !u.username || _busyLeaveIds.has(leaveId)) return;
+    _busyLeaveIds.add(leaveId);
+    try {
+      await fetchApproversConfig(true);
+      await fetchAllLeaveRows();
+      const lv = state.leaves.find(x => x.id === leaveId);
+      if (!lv) {
+        toast('ไม่พบใบลา', 'รายการนี้อาจถูกลบหรือไม่มีอยู่ในระบบ', 'error');
+        return;
       }
-    } else if (perm.step === 2) {
-      lv.step2 = stamp;
-      if (!isApprove) {
-        lv.status = 'REJECTED';
-        pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาไม่ได้รับการอนุมัติ (ลำดับ 2)', `${tMeta.th} ${fmtDateTh(lv.startDate)}${stamp.note ? ' • ' + stamp.note : ''}`));
-      } else {
-        lv.status = 'APPROVED';
-        pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาอนุมัติสมบูรณ์ (2/2)', `${tMeta.th} ${fmtDateTh(lv.startDate)} (${lv.days} วัน)`));
+      const perm = canUserActOnLeave(lv, u.username, state.approvers);
+      if (!perm.allowed) {
+        logAudit('LEAVE_APPROVAL_UNAUTHORIZED', `บล็อกความพยายามอนุมัติใบลา ${leaveId} โดย ${u.username}`, { leaveId, reason: perm.reason }, 'CRITICAL').catch(() => {});
+        toast('ไม่อนุญาตให้ดำเนินการ', perm.reason, 'error');
+        return;
       }
-    }
+      const stamp = {
+        username: normU(u.username),
+        fullName: u.fullName || u.username,
+        role: u.role || 'Staff',
+        actedAt: new Date().toISOString(),
+        note: String(note || '').trim().slice(0, 200),
+        decision
+      };
+      const isApprove = decision === 'APPROVE';
+      const tMeta = getTypeMeta(lv.type);
+      const pushJobs = [];
 
-    await persistLeaveRecord(lv);
-    await Promise.allSettled(pushJobs);
-    await logAudit(
-      isApprove ? (lv.status === 'APPROVED' ? 'STAFF_LEAVE_APPROVED' : 'STAFF_LEAVE_STEP1_APPROVED') : 'STAFF_LEAVE_REJECTED',
-      `${isApprove ? 'อนุมัติ' : 'ไม่อนุมัติ'}ใบลา ${lv.id} ขั้นที่ ${perm.step}`,
-      { leaveId: lv.id, status: lv.status },
-      'INFO'
-    );
-    toast(isApprove ? 'อนุมัติเรียบร้อย' : 'บันทึกไม่อนุมัติแล้ว', `${lv.fullName} • ${getStatusMeta(lv.status).th}`, isApprove ? 'success' : 'warning');
-    renderModalBody();
-    updatePendingBadge();
+      if (perm.step === 1) {
+        lv.step1 = stamp;
+        if (!isApprove) {
+          lv.status = 'REJECTED';
+          pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาไม่ได้รับการอนุมัติ (ลำดับ 1)', `${tMeta.th} ${fmtDateTh(lv.startDate)}${stamp.note ? ' • ' + stamp.note : ''}`));
+        } else if (normU(lv.username) === normU(state.approvers.approver2)) {
+          lv.status = 'APPROVED';
+          lv.step2 = { autoSkipped: true, reason: 'ผู้ขอลางานเป็นผู้อนุมัติลำดับ 2 (อนุมัติสมบูรณ์หลังลำดับ 1)', actedAt: stamp.actedAt };
+          pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาอนุมัติสมบูรณ์แล้ว', `${tMeta.th} ${fmtDateTh(lv.startDate)} (${lv.days} วัน)`));
+        } else {
+          lv.status = 'PENDING_2';
+          pushJobs.push(dispatchLeavePush([state.approvers.approver2], `ใบลารออนุมัติขั้นสุดท้าย (${lv.fullName})`, `${tMeta.th} ${lv.days} วัน (${fmtDateTh(lv.startDate)}) • ลำดับ 1 อนุมัติแล้ว`));
+          pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาผ่านลำดับที่ 1 แล้ว', `${tMeta.th} ${fmtDateTh(lv.startDate)} กำลังรอผู้อนุมัติลำดับที่ 2`));
+        }
+      } else if (perm.step === 2) {
+        lv.step2 = stamp;
+        if (!isApprove) {
+          lv.status = 'REJECTED';
+          pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาไม่ได้รับการอนุมัติ (ลำดับ 2)', `${tMeta.th} ${fmtDateTh(lv.startDate)}${stamp.note ? ' • ' + stamp.note : ''}`));
+        } else {
+          lv.status = 'APPROVED';
+          pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาอนุมัติสมบูรณ์ (2/2)', `${tMeta.th} ${fmtDateTh(lv.startDate)} (${lv.days} วัน)`));
+        }
+      }
+
+      await persistLeaveRecord(lv);
+      Promise.allSettled(pushJobs).catch(() => {});
+      logAudit(
+        isApprove ? (lv.status === 'APPROVED' ? 'STAFF_LEAVE_APPROVED' : 'STAFF_LEAVE_STEP1_APPROVED') : 'STAFF_LEAVE_REJECTED',
+        `${isApprove ? 'อนุมัติ' : 'ไม่อนุมัติ'}ใบลา ${lv.id} ขั้นที่ ${perm.step}`,
+        { leaveId: lv.id, status: lv.status },
+        'INFO'
+      ).catch(() => {});
+      toast(isApprove ? 'อนุมัติเรียบร้อย' : 'บันทึกไม่อนุมัติแล้ว', `${lv.fullName} • ${getStatusMeta(lv.status).th}`, isApprove ? 'success' : 'warning');
+      renderModalBody();
+      updatePendingBadge();
+    } catch (err) {
+      console.error('[actOnLeave]', err);
+      toast('ดำเนินการไม่สำเร็จ', (err && err.message) ? err.message : 'เกิดข้อผิดพลาดระหว่างบันทึก', 'error');
+    } finally {
+      _busyLeaveIds.delete(leaveId);
+    }
   }
 
   async function appendAttachmentToLeave(leaveId, file) {
@@ -698,6 +723,7 @@
       return;
     }
     try {
+      toast('กำลังอัปโหลดเอกสาร...', file.name, 'info');
       const uploaded = await uploadLeaveAttachment(leaveId, file);
       if (!uploaded) return;
       lv.attachments = Array.isArray(lv.attachments) ? lv.attachments : [];
@@ -723,20 +749,28 @@
 
   async function cancelOwnLeave(leaveId) {
     const u = curUser();
-    if (!u) return;
-    await fetchAllLeaveRows();
-    const lv = state.leaves.find(x => x.id === leaveId);
-    if (!lv || normU(lv.username) !== normU(u.username)) return;
-    if (!['PENDING_1', 'PENDING_2'].includes(lv.status)) {
-      toast('ยกเลิกไม่ได้', 'สามารถยกเลิกได้เฉพาะใบลาที่ยังรอการอนุมัติเท่านั้น', 'warning');
-      return;
+    if (!u || _busyLeaveIds.has(leaveId)) return;
+    _busyLeaveIds.add(leaveId);
+    try {
+      await fetchAllLeaveRows();
+      const lv = state.leaves.find(x => x.id === leaveId);
+      if (!lv || normU(lv.username) !== normU(u.username)) return;
+      if (!['PENDING_1', 'PENDING_2'].includes(lv.status)) {
+        toast('ยกเลิกไม่ได้', 'สามารถยกเลิกได้เฉพาะใบลาที่ยังรอการอนุมัติเท่านั้น', 'warning');
+        return;
+      }
+      lv.status = 'CANCELLED';
+      await persistLeaveRecord(lv);
+      logAudit('STAFF_LEAVE_CANCELLED', `ผู้ลายกเลิกใบลา ${leaveId}`, { leaveId }, 'INFO').catch(() => {});
+      toast('ยกเลิกใบลาแล้ว', leaveId, 'info');
+      renderModalBody();
+      updatePendingBadge();
+    } catch (err) {
+      console.error('[cancelOwnLeave]', err);
+      toast('ยกเลิกไม่สำเร็จ', (err && err.message) ? err.message : 'เกิดข้อผิดพลาด', 'error');
+    } finally {
+      _busyLeaveIds.delete(leaveId);
     }
-    lv.status = 'CANCELLED';
-    await persistLeaveRecord(lv);
-    await logAudit('STAFF_LEAVE_CANCELLED', `ผู้ลายกเลิกใบลา ${leaveId}`, { leaveId }, 'INFO');
-    toast('ยกเลิกใบลาแล้ว', leaveId, 'info');
-    renderModalBody();
-    updatePendingBadge();
   }
 
   function getPendingCountForUser(u) {
@@ -1001,9 +1035,14 @@
     if (initialTab) state.modalTab = initialTab;
     const bodyEl = document.getElementById('ocaLeavePageBody');
     if (bodyEl && !state.loaded) bodyEl.innerHTML = '<div style="text-align:center; padding:28px; color:var(--text-muted,#64748b);"><i class="fa-solid fa-spinner fa-spin"></i> กำลังโหลดข้อมูล...</div>';
-    await Promise.all([loadStaffDirectory(), fetchApproversConfig(true), fetchAllLeaveRows()]);
-    updatePendingBadge();
-    renderModalBody();
+    try {
+      await Promise.all([loadStaffDirectory(), fetchApproversConfig(true), fetchAllLeaveRows()]);
+      updatePendingBadge();
+      renderModalBody();
+    } catch (err) {
+      console.error('[openPageView]', err);
+      if (bodyEl) bodyEl.innerHTML = `<div style="text-align:center; padding:28px; color:#DC2626;">โหลดข้อมูลไม่สำเร็จ <button type="button" onclick="window.OcaStaffLeave.openPageView()" style="margin-left:8px; padding:6px 14px; border-radius:999px; border:none; background:#047857; color:#ffffff; cursor:pointer;">ลองโหลดใหม่</button></div>`;
+    }
   }
 
   function openModal(initialTab) {
@@ -1081,12 +1120,20 @@
       return;
     }
     card.style.display = '';
-    await Promise.all([loadStaffDirectory(true), fetchApproversConfig(true)]);
+    try {
+      await Promise.all([loadStaffDirectory(true), fetchApproversConfig(true)]);
+    } catch (err) {
+      console.warn('[mountApproverSettingsCard]', err);
+    }
     const optsHtml = (selected) => '<option value="">-- เลือกเจ้าหน้าที่ --</option>' + state.staffList.map(s => {
       const un = normU(s.username);
       const name = esc(`${s.fullName || s.full_name || s.username} (${s.role || 'Staff'})`);
       return `<option value="${esc(un)}" ${un === normU(selected) ? 'selected' : ''}>${name}</option>`;
     }).join('');
+    const hasChain = Boolean(state.approvers.approver1 && state.approvers.approver2);
+    const statusText = hasChain
+      ? `สายอนุมัติปัจจุบัน: ลำดับ 1: ${staffDisplayName(state.approvers.approver1)} → ลำดับ 2: ${staffDisplayName(state.approvers.approver2)}`
+      : 'ยังไม่ได้ตั้งค่าสายอนุมัติ 2 ลำดับ';
 
     card.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
@@ -1115,6 +1162,7 @@
           </button>
         </div>
       </div>
+      <div id="lblLeaveApproversStatus" style="margin-top:10px; font-size:12px; font-weight:700; color:${hasChain ? '#047857' : '#B45309'};">${esc(statusText)}</div>
     `;
   }
 
@@ -1130,7 +1178,14 @@
   async function saveApproversFromUi() {
     const s1 = document.getElementById('selLeaveApprover1')?.value || '';
     const s2 = document.getElementById('selLeaveApprover2')?.value || '';
-    await saveApproversConfig(s1, s2);
+    if (typeof global.ocaRunButtonAction === 'function') {
+      await global.ocaRunButtonAction('btnSaveLeaveApprovers', () => saveApproversConfig(s1, s2), {
+        loadingText: 'กำลังบันทึก...',
+        doneText: 'บันทึกสำเร็จแล้ว!'
+      });
+    } else {
+      try { await saveApproversConfig(s1, s2); } catch (e) { toast('บันทึกไม่สำเร็จ', e && e.message ? e.message : 'Error', 'error'); }
+    }
   }
 
   // --- Report 13: Staff Leave Statistics + Search + Calendar + Notes + Popover ---
@@ -1316,8 +1371,8 @@
             </select>
           </div>
           <div id="wrapLeaveRepRange" style="display:none; gap:8px; align-items:flex-end;">
-            <div><label style="display:block; font-size:11.5px; font-weight:700; margin-bottom:4px;">ตั้งแต่</label><input type="date" id="inpLeaveRepFrom" class="oca-input"></div>
-            <div><label style="display:block; font-size:11.5px; font-weight:700; margin-bottom:4px;">ถึง</label><input type="date" id="inpLeaveRepTo" class="oca-input"></div>
+            <div><label style="display:block; font-size:11.5px; font-weight:700; margin-bottom:4px;">ตั้งแต่</label><input type="date" id="inpLeaveRepFrom" class="oca-input" onchange="window.OcaStaffLeave.renderReportView()"></div>
+            <div><label style="display:block; font-size:11.5px; font-weight:700; margin-bottom:4px;">ถึง</label><input type="date" id="inpLeaveRepTo" class="oca-input" onchange="window.OcaStaffLeave.renderReportView()"></div>
           </div>
           <div>
             <label style="display:block; font-size:11.5px; font-weight:700; margin-bottom:4px;">ประเภทการลา</label>
@@ -1511,12 +1566,21 @@
   async function openReportSubTab() {
     const view = ensureReportContainer();
     if (view) view.style.display = 'block';
-    await Promise.all([loadStaffDirectory(), fetchApproversConfig(), fetchAllLeaveRows()]);
-    renderReportView();
+    try {
+      await Promise.all([loadStaffDirectory(), fetchApproversConfig(), fetchAllLeaveRows()]);
+      renderReportView();
+    } catch (err) {
+      console.error('[openReportSubTab]', err);
+      toast('โหลดรายงานไม่สำเร็จ', (err && err.message) ? err.message : 'กรุณาลองใหม่', 'error');
+    }
   }
 
   function exportReportCsv() {
     const rows = getFilteredLeavesForReport();
+    if (rows.length === 0) {
+      toast('ไม่มีข้อมูล', 'ไม่พบรายการใบลาในช่วงเวลาที่เลือก', 'warning');
+      return;
+    }
     const header = ['รหัสใบลา', 'ชื่อ-นามสกุล', 'ตำแหน่ง', 'ช่องทางติดต่อ', 'ประเภทการลา', 'ช่วงเวลา', 'วันเริ่ม', 'วันสิ้นสุด', 'จำนวนวัน', 'สถานะ', 'ผู้อนุมัติ 1', 'ผู้อนุมัติ 2', 'หมายเหตุ', 'จำนวนเอกสารแนบ'];
     const lines = [header.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')];
     rows.forEach(lv => {
@@ -1540,6 +1604,10 @@
 
   function printReportA4() {
     const rows = getFilteredLeavesForReport();
+    if (rows.length === 0) {
+      toast('ไม่มีข้อมูล', 'ไม่พบรายการใบลาสำหรับสั่งพิมพ์', 'warning');
+      return;
+    }
     const win = window.open('', '_blank', 'width=960,height=720');
     if (!win) return;
     win.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>รายงานสถิติการลางานเจ้าหน้าที่ OCA</title>
@@ -1689,6 +1757,19 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    if (typeof global.registerOcaSystemMenu === 'function') {
+      global.registerOcaSystemMenu({
+        key: 'staff-leave',
+        name: 'ลางานเจ้าหน้าที่ (Staff Leave)',
+        desc: 'ยื่นใบลางาน ประวัติการลา แนบเอกสาร และอนุมัติ 2 ลำดับ',
+        icon: 'fa-calendar-check',
+        color: '#10b981'
+      });
+    }
+    const appCfgBtn = document.getElementById('btnSubSettingsAppConfig');
+    if (appCfgBtn) {
+      appCfgBtn.addEventListener('click', () => { setTimeout(mountApproverSettingsCard, 120); });
+    }
     mountLoginStaySignedInCheckbox();
     setTimeout(() => {
       if (curUser()) onUserLoggedIn(curUser());
