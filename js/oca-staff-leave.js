@@ -1,0 +1,1660 @@
+/**
+ * OCA Staff Leave Management Engine (v581)
+ * - 7 International Leave Types + Full / Half-Day (AM/PM)
+ * - Sequential 2-Approver Workflow (Step 1 -> Step 2), Mode A (electronic stamp)
+ * - 4-Layer Approval Security (Identity Lock, Sequence Lock, Anti-Self-Approval, Fresh DB + JWT + Audit Log)
+ * - Permanent Attachments (within 3-year retention) in Supabase Storage ('student-photos/staff-leave/...') + DB
+ * - 3-Year Auto-Retention Purge (deletes records & storage files > 3 years old)
+ * - Approver Chain Settings mounted in Settings -> App Config (#subviewSettingsAppConfig, Admin only)
+ * - Report 13 (#subviewReportStaffLeave): KPIs, Monthly/Yearly/Calendar filters, Search, Calendar View,
+ *   Individual & Detailed Tables with Notes, OcaHoverPopover preview, Print A4, CSV Export
+ * - Strict Targeted PWA Push (category: 'leave', targetUsernames)
+ * - Mobile Persistent Login ("Stay Signed In" on mobile/PWA)
+ */
+(function (global) {
+  'use strict';
+
+  const APPROVER_CFG_KEY = 'staff_leave_approvers';
+  const LEAVE_MASTER_PREFIX = 'staff_leave:';
+  const LEAVE_DATA_PREFIX = 'staff_leave_d:';
+  const RETENTION_RUN_KEY = 'oca_leave_retention_last_run';
+  const KEEP_SESSION_KEY = 'oca_pwa_keep_session_v1';
+  const CHUNK_LEN = 85;
+  const MAX_FILE_BYTES = 8 * 1024 * 1024;
+  const RETENTION_YEARS = 3;
+  const FOOTER_NOTICE_TH = 'หมายเหตุ: ระบบจัดเก็บประวัติการลาและเอกสารแนบย้อนหลังสูงสุด 3 ปี รายการที่เกินกำหนด 3 ปีจะถูกลบออกจากระบบโดยอัตโนมัติ';
+
+  const LEAVE_TYPES = Object.freeze([
+    { code: 'SICK', th: 'ลาป่วย', en: 'Sick Leave', zh: '病假', bg: '#FEE2E2', fg: '#991B1B', border: '#FCA5A5', icon: 'fa-notes-medical' },
+    { code: 'PERSONAL', th: 'ลากิจ', en: 'Personal Leave', zh: '事假', bg: '#FEF3C7', fg: '#92400E', border: '#FCD34D', icon: 'fa-briefcase' },
+    { code: 'ANNUAL', th: 'ลาพักร้อน', en: 'Annual Leave', zh: '年假', bg: '#DCFCE7', fg: '#166534', border: '#86EFAC', icon: 'fa-umbrella-beach' },
+    { code: 'MATERNITY', th: 'ลาคลอดบุตร', en: 'Maternity Leave', zh: '产假', bg: '#FCE7F3', fg: '#9D174D', border: '#F9A8D4', icon: 'fa-baby-carriage' },
+    { code: 'RELIGIOUS', th: 'ลาอุปสมบท / ศาสนา', en: 'Religious Leave', zh: '宗教假', bg: '#EDE9FE', fg: '#5B21B6', border: '#C4B5FD', icon: 'fa-dharmachakra' },
+    { code: 'TRAINING', th: 'ลาราชการ / ฝึกอบรม', en: 'Official / Training', zh: '公假与培训', bg: '#E0F2FE', fg: '#075985', border: '#7DD3FC', icon: 'fa-graduation-cap' },
+    { code: 'UNPAID', th: 'ลาไม่รับค่าจ้าง', en: 'Unpaid Leave', zh: '无薪假', bg: '#F1F5F9', fg: '#334155', border: '#CBD5E1', icon: 'fa-file-invoice-dollar' }
+  ]);
+
+  const PERIOD_OPTIONS = Object.freeze([
+    { code: 'FULL', th: 'เต็มวัน', en: 'Full Day', zh: '全天' },
+    { code: 'HALF_AM', th: 'ครึ่งวันเช้า', en: 'Half Day (AM)', zh: '上午半天' },
+    { code: 'HALF_PM', th: 'ครึ่งวันบ่าย', en: 'Half Day (PM)', zh: '下午半天' }
+  ]);
+
+  const STATUS_META = Object.freeze({
+    PENDING_1: { th: 'รอลำดับที่ 1', en: 'Pending Step 1', zh: '待第 1 级审批', bg: '#FEF3C7', fg: '#92400E', border: '#F59E0B' },
+    PENDING_2: { th: 'ผ่านขั้น 1 • รอลำดับ 2', en: 'Step 1 OK • Pending Step 2', zh: '第 1 级已批 • 待第 2 级', bg: '#E0F2FE', fg: '#0369A1', border: '#0EA5E9' },
+    APPROVED: { th: 'อนุมัติสมบูรณ์ (2/2)', en: 'Approved (2/2)', zh: '已批准 (2/2)', bg: '#DCFCE7', fg: '#166534', border: '#10B981' },
+    REJECTED: { th: 'ไม่อนุมัติ', en: 'Rejected', zh: '已拒绝', bg: '#FEE2E2', fg: '#991B1B', border: '#EF4444' },
+    CANCELLED: { th: 'ยกเลิกโดยผู้ลา', en: 'Cancelled', zh: '已取消', bg: '#F1F5F9', fg: '#475569', border: '#94A3B8' }
+  });
+
+  const state = {
+    approvers: { approver1: '', approver2: '', loaded: false },
+    staffList: [],
+    leaves: [],
+    loaded: false,
+    modalTab: 'apply',
+    reportMode: 'month',
+    calYear: new Date().getFullYear(),
+    calMonth: new Date().getMonth() + 1,
+    realtimeChannel: null,
+    retentionRan: false
+  };
+
+  function getLang() {
+    try {
+      const l = String(global.currentSystemLang || localStorage.getItem('oca_system_lang') || 'th').toLowerCase();
+      return (l === 'en' || l === 'zh') ? l : 'th';
+    } catch (_) {
+      return 'th';
+    }
+  }
+
+  function esc(v) {
+    if (typeof global.escapeHtml === 'function') return global.escapeHtml(v);
+    return String(v === undefined || v === null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function sb() {
+    return (typeof global._supabase !== 'undefined' && global._supabase) ? global._supabase : null;
+  }
+
+  function curUser() {
+    if (typeof global.getSavedCurrentUser === 'function') {
+      return global.getSavedCurrentUser();
+    }
+    try {
+      const raw = sessionStorage.getItem('oca_current_user');
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function normU(u) {
+    return String(u || '').trim().toLowerCase();
+  }
+
+  function isAdminUser(u) {
+    if (!u) return false;
+    const un = normU(u.username);
+    const r = normU(u.role || u.userRole);
+    return un === 'admin' || un === 'cake' || r === 'admin' || r === 'administrator';
+  }
+
+  function toast(title, msg, type) {
+    if (typeof global.showToast === 'function') global.showToast(title, msg, type || 'info');
+  }
+
+  function todayIso() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function fmtDateTh(iso) {
+    const s = String(iso || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return s || '-';
+    const [y, m, d] = s.split('-').map(Number);
+    const lang = getLang();
+    if (lang === 'en') {
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${d} ${months[m - 1] || m} ${y}`;
+    }
+    if (lang === 'zh') return `${y + 543}年${m}月${d}日`;
+    const thMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    return `${d} ${thMonths[m - 1] || m} ${y + 543}`;
+  }
+
+  function fmtDateTime(iso) {
+    if (!iso) return '-';
+    try {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString('th-TH', { year: '2-digit', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (_) {
+      return String(iso);
+    }
+  }
+
+  function calcDays(startIso, endIso, period) {
+    if (period === 'HALF_AM' || period === 'HALF_PM') return 0.5;
+    if (!startIso || !endIso) return 1;
+    const s = new Date(startIso + 'T00:00:00');
+    const e = new Date(endIso + 'T00:00:00');
+    if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e < s) return 1;
+    return Math.round((e - s) / 86400000) + 1;
+  }
+
+  function getTypeMeta(code) {
+    return LEAVE_TYPES.find(t => t.code === code) || LEAVE_TYPES[0];
+  }
+
+  function getPeriodMeta(code) {
+    return PERIOD_OPTIONS.find(p => p.code === code) || PERIOD_OPTIONS[0];
+  }
+
+  function getStatusMeta(code) {
+    return STATUS_META[code] || STATUS_META.PENDING_1;
+  }
+
+  function labelOf(obj) {
+    const lang = getLang();
+    return (obj && (obj[lang] || obj.th)) || '';
+  }
+
+  function staffDisplayName(uname) {
+    const key = normU(uname);
+    if (!key) return '-';
+    const found = state.staffList.find(s => normU(s.username) === key);
+    if (found) return String(found.fullName || found.full_name || found.username);
+    return uname;
+  }
+
+  function staffRoleLabel(uname) {
+    const key = normU(uname);
+    const found = state.staffList.find(s => normU(s.username) === key);
+    return found ? String(found.role || 'Staff') : 'Staff';
+  }
+
+  async function logAudit(action, summary, detailsObj, severity) {
+    const client = sb();
+    const u = curUser();
+    if (!client) return;
+    try {
+      const { error } = await client.from('security_audit_logs').insert([{
+        action: String(action || 'STAFF_LEAVE_EVENT').slice(0, 64),
+        username: (u && u.username) ? u.username : 'system',
+        full_name: (u && (u.fullName || u.username)) || 'Staff',
+        role: (u && u.role) || 'Staff',
+        device_id: (typeof global.getOrCreateDeviceId === 'function') ? global.getOrCreateDeviceId() : 'OCA-WEB',
+        details: JSON.stringify({ summary, ...(detailsObj || {}), severity: severity || 'INFO' }),
+        records: 1,
+        status: severity === 'CRITICAL' ? 'BLOCKED' : 'SUCCESS'
+      }]);
+      if (error) console.warn('[OcaStaffLeave audit warning]', error.message);
+    } catch (_) {}
+  }
+
+  async function loadStaffDirectory(force) {
+    if (state.staffList.length > 0 && !force) return state.staffList;
+    const client = sb();
+    if (!client) return [];
+    try {
+      const { data, error } = await client.rpc('get_safe_staff_users');
+      if (error) {
+        console.warn('[OcaStaffLeave] get_safe_staff_users error:', error.message);
+        return state.staffList;
+      }
+      if (Array.isArray(data)) {
+        state.staffList = data.filter(r => r && r.is_active !== false && r.isActive !== false);
+      }
+    } catch (_) {}
+    return state.staffList;
+  }
+
+  async function fetchApproversConfig(force) {
+    if (state.approvers.loaded && !force) return state.approvers;
+    const client = sb();
+    if (!client) return state.approvers;
+    try {
+      const { data, error } = await client
+        .from('fee_settings')
+        .select('key,name,mode,updated_at')
+        .eq('key', APPROVER_CFG_KEY)
+        .maybeSingle();
+      if (error) throw error;
+      if (data && data.name) {
+        const parts = String(data.name).split('|');
+        state.approvers.approver1 = normU(parts[0]);
+        state.approvers.approver2 = normU(parts[1]);
+      }
+      state.approvers.loaded = true;
+    } catch (e) {
+      console.warn('[OcaStaffLeave] load approvers warning:', e && e.message ? e.message : e);
+    }
+    return state.approvers;
+  }
+
+  async function saveApproversConfig(u1, u2) {
+    const client = sb();
+    const u = curUser();
+    if (!isAdminUser(u)) {
+      toast('ไม่มีสิทธิ์', 'เฉพาะผู้ดูแลระบบเท่านั้นที่ตั้งค่าสายอนุมัติได้', 'error');
+      return false;
+    }
+    const a1 = normU(u1);
+    const a2 = normU(u2);
+    if (!a1 || !a2) {
+      toast('ข้อมูลไม่ครบ', 'กรุณาเลือกผู้อนุมัติลำดับที่ 1 และลำดับที่ 2 ให้ครบถ้วน', 'warning');
+      return false;
+    }
+    if (a1 === a2) {
+      toast('ผู้อนุมัติซ้ำกัน', 'ผู้อนุมัติลำดับที่ 1 และลำดับที่ 2 ต้องเป็นคนละคนกัน', 'warning');
+      return false;
+    }
+    if (!client) return false;
+    const packed = `${a1}|${a2}`.slice(0, 90);
+    const { error } = await client.from('fee_settings').upsert([{
+      key: APPROVER_CFG_KEY,
+      name: packed,
+      amount: 2,
+      mode: 'SEQ_2',
+      updated_at: new Date().toISOString()
+    }], { onConflict: 'key' });
+    if (error) {
+      toast('บันทึกไม่สำเร็จ', error.message || 'Database error', 'error');
+      return false;
+    }
+    state.approvers = { approver1: a1, approver2: a2, loaded: true };
+    await logAudit('LEAVE_APPROVERS_SAVED', `ตั้งค่าสายอนุมัติ: 1=${a1}, 2=${a2}`, { approver1: a1, approver2: a2 }, 'INFO');
+    toast('บันทึกสายอนุมัติแล้ว', `ลำดับ 1: ${staffDisplayName(a1)} → ลำดับ 2: ${staffDisplayName(a2)}`, 'success');
+    updatePendingBadge();
+    return true;
+  }
+
+  async function fetchAllLeaveRows() {
+    const client = sb();
+    if (!client) return [];
+    const allRows = [];
+    const pageSize = 1000;
+    let offset = 0;
+    while (true) {
+      const { data, error } = await client
+        .from('fee_settings')
+        .select('key,name,amount,mode,start_date,end_date,updated_at')
+        .like('key', 'staff_leave%')
+        .order('key', { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0) break;
+      allRows.push(...data);
+      if (data.length < pageSize) break;
+      offset += pageSize;
+    }
+    const masterMap = new Map();
+    const chunkMap = new Map();
+    for (const row of allRows) {
+      const k = String(row.key || '');
+      if (k.startsWith(LEAVE_MASTER_PREFIX)) {
+        const id = k.slice(LEAVE_MASTER_PREFIX.length);
+        masterMap.set(id, row);
+      } else if (k.startsWith(LEAVE_DATA_PREFIX)) {
+        const rest = k.slice(LEAVE_DATA_PREFIX.length);
+        const sep = rest.lastIndexOf(':');
+        if (sep > 0) {
+          const id = rest.slice(0, sep);
+          const idx = parseInt(rest.slice(sep + 1), 10) || 0;
+          if (!chunkMap.has(id)) chunkMap.set(id, []);
+          chunkMap.get(id).push({ idx, text: String(row.name || '') });
+        }
+      }
+    }
+    const leaves = [];
+    for (const [id, master] of masterMap.entries()) {
+      const chunks = chunkMap.get(id) || [];
+      chunks.sort((a, b) => a.idx - b.idx);
+      const rawJson = chunks.map(c => c.text).join('');
+      let parsed = null;
+      try { parsed = rawJson ? JSON.parse(rawJson) : null; } catch (_) { parsed = null; }
+      if (!parsed || typeof parsed !== 'object') {
+        parsed = {
+          id,
+          username: '',
+          fullName: String(master.name || id),
+          role: 'Staff',
+          type: 'PERSONAL',
+          period: 'FULL',
+          startDate: master.start_date || '',
+          endDate: master.end_date || '',
+          days: Number(master.amount || 1),
+          status: String(master.mode || 'PENDING_1'),
+          reason: '',
+          attachments: [],
+          step1: null,
+          step2: null,
+          createdAt: master.updated_at || ''
+        };
+      }
+      parsed.id = parsed.id || id;
+      parsed.status = String(master.mode || parsed.status || 'PENDING_1');
+      parsed.days = Number(parsed.days || master.amount || 1);
+      parsed.startDate = parsed.startDate || master.start_date || '';
+      parsed.endDate = parsed.endDate || master.end_date || '';
+      parsed.attachments = Array.isArray(parsed.attachments) ? parsed.attachments : [];
+      leaves.push(parsed);
+    }
+    leaves.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    state.leaves = leaves;
+    state.loaded = true;
+    return leaves;
+  }
+
+  async function persistLeaveRecord(leaveObj) {
+    const client = sb();
+    if (!client) throw new Error('Supabase not ready');
+    const id = String(leaveObj.id);
+    const jsonStr = JSON.stringify(leaveObj);
+    const chunks = [];
+    for (let i = 0; i < jsonStr.length; i += CHUNK_LEN) {
+      chunks.push(jsonStr.slice(i, i + CHUNK_LEN));
+    }
+    // Remove excess old chunks if JSON shrank
+    const { data: oldChunks, error: oldErr } = await client
+      .from('fee_settings')
+      .select('key')
+      .like('key', `${LEAVE_DATA_PREFIX}${id}:%`);
+    if (oldErr) throw oldErr;
+    const oldKeys = (Array.isArray(oldChunks) ? oldChunks : []).map(r => r.key);
+    const newKeys = new Set(chunks.map((_, i) => `${LEAVE_DATA_PREFIX}${id}:${i}`));
+    const staleKeys = oldKeys.filter(k => !newKeys.has(k));
+    if (staleKeys.length > 0) {
+      const { error: delErr } = await client.from('fee_settings').delete().in('key', staleKeys);
+      if (delErr) throw delErr;
+    }
+    const nowIso = new Date().toISOString();
+    const rows = [{
+      key: `${LEAVE_MASTER_PREFIX}${id}`,
+      name: `${leaveObj.username}|${leaveObj.type}|${leaveObj.fullName}`.slice(0, 90),
+      amount: Number(leaveObj.days || 1),
+      mode: String(leaveObj.status || 'PENDING_1').slice(0, 90),
+      start_date: leaveObj.startDate || null,
+      end_date: leaveObj.endDate || null,
+      updated_at: nowIso
+    }];
+    chunks.forEach((chunkText, idx) => {
+      rows.push({
+        key: `${LEAVE_DATA_PREFIX}${id}:${idx}`,
+        name: chunkText,
+        amount: idx,
+        mode: String(chunks.length),
+        updated_at: nowIso
+      });
+    });
+    const { error: upErr } = await client.from('fee_settings').upsert(rows, { onConflict: 'key' });
+    if (upErr) throw upErr;
+  }
+
+  async function uploadLeaveAttachment(leaveId, file) {
+    if (!file) return null;
+    const client = sb();
+    if (!client || !client.storage) throw new Error('Storage not ready');
+    if (file.size > MAX_FILE_BYTES) {
+      throw new Error('ไฟล์ขนาดเกิน 8 MB กรุณาย่อขนาดไฟล์ก่อนอัปโหลด');
+    }
+    const ext = String(file.name || '').split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!['jpg', 'jpeg', 'png', 'webp', 'pdf'].includes(ext)) {
+      throw new Error('รองรับเฉพาะไฟล์รูปภาพ (JPG, PNG, WEBP) หรือ PDF เท่านั้น');
+    }
+    const safeName = String(file.name || ('doc.' + ext)).replace(/[^a-zA-Z0-9._-]/g, '_').slice(-40);
+    const upPath = `staff-leave/${leaveId}/${Date.now()}_${safeName}`;
+    const { error: upErr } = await client.storage.from('student-photos').upload(upPath, file, {
+      contentType: file.type || (ext === 'pdf' ? 'application/pdf' : 'image/jpeg'),
+      upsert: false
+    });
+    if (upErr) throw upErr;
+    const pub = client.storage.from('student-photos').getPublicUrl(upPath);
+    const url = (pub && pub.data && pub.data.publicUrl) ? pub.data.publicUrl : '';
+    const u = curUser();
+    return {
+      url,
+      path: upPath,
+      fileName: String(file.name || safeName).slice(0, 80),
+      mime: String(file.type || ext),
+      uploadedAt: new Date().toISOString(),
+      uploadedBy: (u && (u.fullName || u.username)) || 'Staff'
+    };
+  }
+
+  async function dispatchLeavePush(targetUsernames, title, body) {
+    const client = sb();
+    if (!client || !client.functions || typeof client.functions.invoke !== 'function') return;
+    const targets = Array.from(new Set((Array.isArray(targetUsernames) ? targetUsernames : []).map(normU).filter(Boolean)));
+    if (targets.length === 0) return;
+    try {
+      const { error } = await client.functions.invoke('send-staff-push', {
+        body: {
+          category: 'leave',
+          targetUsernames: targets,
+          title: String(title || 'แจ้งเตือนระบบลางาน').slice(0, 120),
+          body: String(body || '').slice(0, 240),
+          url: './index.html#leave'
+        }
+      });
+      if (error) console.warn('[OcaStaffLeave] targeted push warning:', error.message || error);
+    } catch (e) {
+      console.warn('[OcaStaffLeave] targeted push error:', e && e.message ? e.message : e);
+    }
+  }
+
+  async function runThreeYearRetentionPurge() {
+    if (state.retentionRan) return;
+    state.retentionRan = true;
+    try {
+      const lastRun = Number(localStorage.getItem(RETENTION_RUN_KEY) || 0);
+      if (Date.now() - lastRun < 86400000) return;
+      const client = sb();
+      if (!client) return;
+      const cutoff = new Date();
+      cutoff.setFullYear(cutoff.getFullYear() - RETENTION_YEARS);
+      const cutoffIso = cutoff.toISOString().slice(0, 10);
+      if (!state.loaded) await fetchAllLeaveRows();
+      const expired = state.leaves.filter(lv => {
+        const refDate = String(lv.endDate || lv.startDate || lv.createdAt || '').slice(0, 10);
+        return /^\d{4}-\d{2}-\d{2}$/.test(refDate) && refDate < cutoffIso;
+      });
+      if (expired.length === 0) {
+        try { localStorage.setItem(RETENTION_RUN_KEY, String(Date.now())); } catch (_) {}
+        return;
+      }
+      const keysToDelete = [];
+      const storagePaths = [];
+      for (const lv of expired) {
+        keysToDelete.push(`${LEAVE_MASTER_PREFIX}${lv.id}`);
+        if (Array.isArray(lv.attachments)) {
+          lv.attachments.forEach(att => { if (att && att.path) storagePaths.push(att.path); });
+        }
+      }
+      const { data: chunkRows, error: qErr } = await client
+        .from('fee_settings')
+        .select('key')
+        .like('key', `${LEAVE_DATA_PREFIX}%`);
+      if (qErr) throw qErr;
+      const expSet = new Set(expired.map(lv => String(lv.id)));
+      (Array.isArray(chunkRows) ? chunkRows : []).forEach(r => {
+        const rest = String(r.key || '').slice(LEAVE_DATA_PREFIX.length);
+        const sep = rest.lastIndexOf(':');
+        if (sep > 0 && expSet.has(rest.slice(0, sep))) keysToDelete.push(r.key);
+      });
+      for (let i = 0; i < keysToDelete.length; i += 200) {
+        const { error: delErr } = await client.from('fee_settings').delete().in('key', keysToDelete.slice(i, i + 200));
+        if (delErr) throw delErr;
+      }
+      if (storagePaths.length > 0 && client.storage) {
+        await client.storage.from('student-photos').remove(storagePaths);
+      }
+      await logAudit('LEAVE_RETENTION_PURGE', `ลบประวัติการลาที่เกินกำหนด 3 ปี จำนวน ${expired.length} รายการ`, { count: expired.length, cutoffIso }, 'INFO');
+      try { localStorage.setItem(RETENTION_RUN_KEY, String(Date.now())); } catch (_) {}
+      await fetchAllLeaveRows();
+    } catch (e) {
+      console.warn('[OcaStaffLeave] 3-year purge warning:', e && e.message ? e.message : e);
+    }
+  }
+
+  function resolveInitialFlow(requesterUname, cfg) {
+    const req = normU(requesterUname);
+    const a1 = normU(cfg.approver1);
+    const a2 = normU(cfg.approver2);
+    if (req && req === a1 && a2) {
+      return {
+        status: 'PENDING_2',
+        step1: { autoSkipped: true, reason: 'ผู้ขอลางานเป็นผู้อนุมัติลำดับ 1 (ข้ามไปลำดับ 2 อัตโนมัติ)', actedAt: new Date().toISOString() },
+        nextTarget: a2
+      };
+    }
+    return {
+      status: 'PENDING_1',
+      step1: null,
+      nextTarget: a1 || a2
+    };
+  }
+
+  function canUserActOnLeave(leave, uname, cfg) {
+    if (!leave || !uname) return { allowed: false, step: 0, reason: 'ไม่พบข้อมูลผู้ใช้' };
+    const actor = normU(uname);
+    if (actor === normU(leave.username)) {
+      return { allowed: false, step: 0, reason: 'ไม่อนุญาตให้อนุมัติใบลาของตนเอง (Anti-Self-Approval)' };
+    }
+    const a1 = normU(cfg.approver1);
+    const a2 = normU(cfg.approver2);
+    if (leave.status === 'PENDING_1') {
+      if (actor !== a1) return { allowed: false, step: 1, reason: 'อยู่ระหว่างรอลำดับที่ 1 — เฉพาะผู้อนุมัติลำดับที่ 1 เท่านั้นที่ดำเนินการได้' };
+      return { allowed: true, step: 1, reason: '' };
+    }
+    if (leave.status === 'PENDING_2') {
+      if (actor !== a2) return { allowed: false, step: 2, reason: 'อยู่ระหว่างรอลำดับที่ 2 — เฉพาะผู้อนุมัติลำดับที่ 2 เท่านั้นที่ดำเนินการได้' };
+      return { allowed: true, step: 2, reason: '' };
+    }
+    return { allowed: false, step: 0, reason: 'ใบลานี้ดำเนินการเสร็จสิ้นแล้ว' };
+  }
+
+  async function submitLeaveFromModal() {
+    const u = curUser();
+    if (!u || !u.username) return;
+    await fetchApproversConfig(true);
+    if (!state.approvers.approver1 || !state.approvers.approver2) {
+      toast('ยังไม่ได้ตั้งค่าผู้อนุมัติ', 'กรุณาให้ผู้ดูแลระบบตั้งค่าผู้อนุมัติ 2 ลำดับใน ตั้งค่ากลาง & สำรอง ก่อนยื่นใบลา', 'warning');
+      return;
+    }
+    const typeEl = document.getElementById('inpLeaveType');
+    const periodEl = document.getElementById('inpLeavePeriod');
+    const startEl = document.getElementById('inpLeaveStart');
+    const endEl = document.getElementById('inpLeaveEnd');
+    const reasonEl = document.getElementById('inpLeaveReason');
+    const fileEl = document.getElementById('inpLeaveFile');
+    const btn = document.getElementById('btnSubmitLeaveForm');
+
+    const type = typeEl ? typeEl.value : 'SICK';
+    const period = periodEl ? periodEl.value : 'FULL';
+    const startDate = startEl ? startEl.value : todayIso();
+    const endDate = (period === 'FULL' && endEl && endEl.value) ? endEl.value : startDate;
+    const reason = reasonEl ? String(reasonEl.value || '').trim().slice(0, 300) : '';
+    if (!startDate || !endDate || endDate < startDate) {
+      toast('วันที่ไม่ถูกต้อง', 'วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มลา', 'warning');
+      return;
+    }
+    if (btn) btn.disabled = true;
+    try {
+      const leaveId = 'LV' + Date.now() + Math.random().toString(36).slice(2, 5).toUpperCase();
+      const attachments = [];
+      if (fileEl && fileEl.files && fileEl.files[0]) {
+        const uploaded = await uploadLeaveAttachment(leaveId, fileEl.files[0]);
+        if (uploaded) attachments.push(uploaded);
+      }
+      const flow = resolveInitialFlow(u.username, state.approvers);
+      const days = calcDays(startDate, endDate, period);
+      const leaveObj = {
+        id: leaveId,
+        username: normU(u.username),
+        fullName: u.fullName || u.username,
+        role: u.role || 'Staff',
+        type,
+        period,
+        startDate,
+        endDate,
+        days,
+        reason,
+        attachments,
+        status: flow.status,
+        approver1Snapshot: state.approvers.approver1,
+        approver2Snapshot: state.approvers.approver2,
+        step1: flow.step1,
+        step2: null,
+        createdAt: new Date().toISOString()
+      };
+      await persistLeaveRecord(leaveObj);
+      await logAudit('STAFF_LEAVE_SUBMITTED', `ยื่นใบลา ${leaveId} (${getTypeMeta(type).th}, ${days} วัน)`, { leaveId, type, days }, 'INFO');
+      const tMeta = getTypeMeta(type);
+      await dispatchLeavePush(
+        [flow.nextTarget],
+        `ใบลางานใหม่รออนุมัติ (${leaveObj.fullName})`,
+        `${tMeta.th} ${days} วัน (${fmtDateTh(startDate)})`.slice(0, 180)
+      );
+      toast('ยื่นใบลาสำเร็จ', `ส่งคำขอไปยังผู้อนุมัติ${flow.status === 'PENDING_2' ? 'ลำดับที่ 2' : 'ลำดับที่ 1'} แล้ว`, 'success');
+      await fetchAllLeaveRows();
+      state.modalTab = 'mine';
+      renderModalBody();
+      updatePendingBadge();
+    } catch (err) {
+      toast('ยื่นใบลาไม่สำเร็จ', err && err.message ? err.message : 'เกิดข้อผิดพลาด', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function actOnLeave(leaveId, decision, note) {
+    const u = curUser();
+    if (!u || !u.username) return;
+    await fetchApproversConfig(true);
+    await fetchAllLeaveRows();
+    const lv = state.leaves.find(x => x.id === leaveId);
+    if (!lv) {
+      toast('ไม่พบใบลา', 'รายการนี้อาจถูกลบหรือไม่มีอยู่ในระบบ', 'error');
+      return;
+    }
+    const perm = canUserActOnLeave(lv, u.username, state.approvers);
+    if (!perm.allowed) {
+      await logAudit('LEAVE_APPROVAL_UNAUTHORIZED', `บล็อกความพยายามอนุมัติใบลา ${leaveId} โดย ${u.username}`, { leaveId, reason: perm.reason }, 'CRITICAL');
+      toast('ไม่อนุญาตให้ดำเนินการ', perm.reason, 'error');
+      return;
+    }
+    const stamp = {
+      username: normU(u.username),
+      fullName: u.fullName || u.username,
+      role: u.role || 'Staff',
+      actedAt: new Date().toISOString(),
+      note: String(note || '').trim().slice(0, 200),
+      decision
+    };
+    const isApprove = decision === 'APPROVE';
+    const tMeta = getTypeMeta(lv.type);
+    const pushJobs = [];
+
+    if (perm.step === 1) {
+      lv.step1 = stamp;
+      if (!isApprove) {
+        lv.status = 'REJECTED';
+        pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาไม่ได้รับการอนุมัติ (ลำดับ 1)', `${tMeta.th} ${fmtDateTh(lv.startDate)}${stamp.note ? ' • ' + stamp.note : ''}`));
+      } else if (normU(lv.username) === normU(state.approvers.approver2)) {
+        lv.status = 'APPROVED';
+        lv.step2 = { autoSkipped: true, reason: 'ผู้ขอลางานเป็นผู้อนุมัติลำดับ 2 (อนุมัติสมบูรณ์หลังลำดับ 1)', actedAt: stamp.actedAt };
+        pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาอนุมัติสมบูรณ์แล้ว', `${tMeta.th} ${fmtDateTh(lv.startDate)} (${lv.days} วัน)`));
+      } else {
+        lv.status = 'PENDING_2';
+        pushJobs.push(dispatchLeavePush([state.approvers.approver2], `ใบลารออนุมัติขั้นสุดท้าย (${lv.fullName})`, `${tMeta.th} ${lv.days} วัน (${fmtDateTh(lv.startDate)}) • ลำดับ 1 อนุมัติแล้ว`));
+        pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาผ่านลำดับที่ 1 แล้ว', `${tMeta.th} ${fmtDateTh(lv.startDate)} กำลังรอผู้อนุมัติลำดับที่ 2`));
+      }
+    } else if (perm.step === 2) {
+      lv.step2 = stamp;
+      if (!isApprove) {
+        lv.status = 'REJECTED';
+        pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาไม่ได้รับการอนุมัติ (ลำดับ 2)', `${tMeta.th} ${fmtDateTh(lv.startDate)}${stamp.note ? ' • ' + stamp.note : ''}`));
+      } else {
+        lv.status = 'APPROVED';
+        pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาอนุมัติสมบูรณ์ (2/2)', `${tMeta.th} ${fmtDateTh(lv.startDate)} (${lv.days} วัน)`));
+      }
+    }
+
+    await persistLeaveRecord(lv);
+    await Promise.allSettled(pushJobs);
+    await logAudit(
+      isApprove ? (lv.status === 'APPROVED' ? 'STAFF_LEAVE_APPROVED' : 'STAFF_LEAVE_STEP1_APPROVED') : 'STAFF_LEAVE_REJECTED',
+      `${isApprove ? 'อนุมัติ' : 'ไม่อนุมัติ'}ใบลา ${lv.id} ขั้นที่ ${perm.step}`,
+      { leaveId: lv.id, status: lv.status },
+      'INFO'
+    );
+    toast(isApprove ? 'อนุมัติเรียบร้อย' : 'บันทึกไม่อนุมัติแล้ว', `${lv.fullName} • ${getStatusMeta(lv.status).th}`, isApprove ? 'success' : 'warning');
+    renderModalBody();
+    updatePendingBadge();
+  }
+
+  async function appendAttachmentToLeave(leaveId, file) {
+    const u = curUser();
+    if (!u || !file) return;
+    await fetchAllLeaveRows();
+    const lv = state.leaves.find(x => x.id === leaveId);
+    if (!lv) return;
+    if (normU(lv.username) !== normU(u.username) && !isAdminUser(u)) {
+      toast('ไม่มีสิทธิ์', 'แนบเอกสารได้เฉพาะเจ้าของใบลาหรือผู้ดูแลระบบ', 'error');
+      return;
+    }
+    try {
+      const uploaded = await uploadLeaveAttachment(leaveId, file);
+      if (!uploaded) return;
+      lv.attachments = Array.isArray(lv.attachments) ? lv.attachments : [];
+      lv.attachments.push(uploaded);
+      await persistLeaveRecord(lv);
+      await logAudit('STAFF_LEAVE_ATTACHMENT_ADDED', `แนบเอกสารเพิ่มเติมในใบลา ${leaveId}`, { leaveId, fileName: uploaded.fileName }, 'INFO');
+      const targets = [];
+      if (lv.status === 'PENDING_1' && state.approvers.approver1) targets.push(state.approvers.approver1);
+      else if (lv.status === 'PENDING_2' && state.approvers.approver2) targets.push(state.approvers.approver2);
+      else {
+        if (state.approvers.approver1) targets.push(state.approvers.approver1);
+        if (state.approvers.approver2) targets.push(state.approvers.approver2);
+      }
+      await dispatchLeavePush(targets, `แนบเอกสารเพิ่มเติม (${lv.fullName})`, `${getTypeMeta(lv.type).th} • ${uploaded.fileName}`);
+      toast('แนบเอกสารสำเร็จ', `บันทึกไฟล์ ${uploaded.fileName} เข้าประวัติใบลาแล้ว`, 'success');
+      renderModalBody();
+      if (document.getElementById('subviewReportStaffLeave')?.style.display !== 'none') renderReportView();
+    } catch (err) {
+      toast('อัปโหลดไม่สำเร็จ', err && err.message ? err.message : 'Upload error', 'error');
+    }
+  }
+
+  async function cancelOwnLeave(leaveId) {
+    const u = curUser();
+    if (!u) return;
+    await fetchAllLeaveRows();
+    const lv = state.leaves.find(x => x.id === leaveId);
+    if (!lv || normU(lv.username) !== normU(u.username)) return;
+    if (!['PENDING_1', 'PENDING_2'].includes(lv.status)) {
+      toast('ยกเลิกไม่ได้', 'สามารถยกเลิกได้เฉพาะใบลาที่ยังรอการอนุมัติเท่านั้น', 'warning');
+      return;
+    }
+    lv.status = 'CANCELLED';
+    await persistLeaveRecord(lv);
+    await logAudit('STAFF_LEAVE_CANCELLED', `ผู้ลายกเลิกใบลา ${leaveId}`, { leaveId }, 'INFO');
+    toast('ยกเลิกใบลาแล้ว', leaveId, 'info');
+    renderModalBody();
+    updatePendingBadge();
+  }
+
+  function getPendingCountForUser(u) {
+    if (!u || !u.username) return 0;
+    const actor = normU(u.username);
+    const a1 = normU(state.approvers.approver1);
+    const a2 = normU(state.approvers.approver2);
+    return state.leaves.filter(lv => {
+      if (normU(lv.username) === actor) return false;
+      if (lv.status === 'PENDING_1' && actor === a1) return true;
+      if (lv.status === 'PENDING_2' && actor === a2) return true;
+      return false;
+    }).length;
+  }
+
+  function updatePendingBadge() {
+    const badge = document.getElementById('badgeNavStaffLeave');
+    if (!badge) return;
+    const count = getPendingCountForUser(curUser());
+    badge.textContent = String(count);
+    badge.style.display = count > 0 ? 'inline-block' : 'none';
+  }
+
+  function ensureModalExists() {
+    if (document.getElementById('modalOcaStaffLeave')) return;
+    const el = document.createElement('div');
+    el.id = 'modalOcaStaffLeave';
+    el.style.cssText = 'position:fixed; inset:0; z-index:9990; display:none; align-items:center; justify-content:center; background:rgba(15,23,42,0.62); padding:14px; backdrop-filter:blur(3px);';
+    el.innerHTML = `
+      <div class="oca-leave-modal-card" style="width:100%; max-width:920px; max-height:92vh; display:flex; flex-direction:column; background:var(--bg-card,#ffffff); color:var(--text-main,#0f172a); border:1px solid var(--border-soft,#e2e8f0); border-radius:16px; box-shadow:0 24px 60px rgba(0,0,0,0.35); overflow:hidden;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 18px; background:#022c22; color:#ffffff;">
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <i class="fa-solid fa-calendar-check" style="color:#FDE047; font-size:18px;"></i>
+            <div>
+              <div id="lblLeaveModalTitle" style="font-size:16px; font-weight:800; color:#ffffff;">ลางานเจ้าหน้าที่</div>
+              <div style="font-size:11.5px; color:#cbd5e1;">ระบบยื่นใบลาและอนุมัติตามลำดับ 2 ขั้นตอน</div>
+            </div>
+          </div>
+          <button type="button" onclick="window.OcaStaffLeave.closeModal()" aria-label="ปิด" style="width:34px; height:34px; border-radius:8px; border:1px solid rgba(255,255,255,0.25); background:rgba(255,255,255,0.1); color:#ffffff; font-size:16px; cursor:pointer;">✕</button>
+        </div>
+        <div id="ocaLeaveModalTabs" style="display:flex; gap:8px; padding:10px 18px; border-bottom:1px solid var(--border-soft,#e2e8f0); background:var(--bg-subcard,#f8fafc); flex-wrap:wrap;"></div>
+        <div id="ocaLeaveModalBody" class="oca-custom-scrollbar" style="padding:18px; overflow-y:auto; flex:1 1 auto;"></div>
+      </div>
+    `;
+    el.addEventListener('click', (ev) => {
+      if (ev.target === el) closeModal();
+    });
+    document.body.appendChild(el);
+  }
+
+  function renderAttachmentChips(attachments) {
+    if (!Array.isArray(attachments) || attachments.length === 0) return '<span style="color:var(--text-muted,#64748b); font-size:12px;">-</span>';
+    return attachments.map((att, i) => {
+      const safeUrl = esc(att.url || '');
+      const safeName = esc(att.fileName || `เอกสาร ${i + 1}`);
+      return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; margin:2px 4px 2px 0; border-radius:999px; background:#E0F2FE; color:#0369A1; border:1px solid #7DD3FC; font-size:11.5px; font-weight:700; text-decoration:none;"><i class="fa-solid fa-paperclip"></i>${safeName}</a>`;
+    }).join('');
+  }
+
+  function renderModalBody() {
+    const tabsEl = document.getElementById('ocaLeaveModalTabs');
+    const bodyEl = document.getElementById('ocaLeaveModalBody');
+    const u = curUser();
+    if (!tabsEl || !bodyEl || !u) return;
+
+    const actor = normU(u.username);
+    const isApprover = actor === normU(state.approvers.approver1) || actor === normU(state.approvers.approver2);
+    const pendingCount = getPendingCountForUser(u);
+
+    const tabs = [
+      { id: 'apply', icon: 'fa-paper-plane', label: 'ยื่นใบลา' },
+      { id: 'mine', icon: 'fa-clock-rotate-left', label: 'ประวัติการลาของฉัน' }
+    ];
+    if (isApprover || isAdminUser(u)) {
+      tabs.push({ id: 'approve', icon: 'fa-user-check', label: `รออนุมัติ${pendingCount > 0 ? ` (${pendingCount})` : ''}` });
+    }
+    if (!tabs.some(t => t.id === state.modalTab)) state.modalTab = 'apply';
+
+    tabsEl.innerHTML = tabs.map(t => {
+      const active = t.id === state.modalTab;
+      return `<button type="button" onclick="window.OcaStaffLeave.setModalTab('${t.id}')" style="display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:10px; font-size:13px; font-weight:700; cursor:pointer; border:1px solid ${active ? '#047857' : 'var(--border-soft,#cbd5e1)'}; background:${active ? '#047857' : 'var(--bg-card,#ffffff)'}; color:${active ? '#ffffff' : 'var(--text-main,#0f172a)'};"><i class="fa-solid ${t.icon}"></i>${esc(t.label)}</button>`;
+    }).join('');
+
+    if (state.modalTab === 'apply') {
+      const a1Name = staffDisplayName(state.approvers.approver1);
+      const a2Name = staffDisplayName(state.approvers.approver2);
+      const missingChain = !state.approvers.approver1 || !state.approvers.approver2;
+      const today = todayIso();
+      bodyEl.innerHTML = `
+        <div style="margin-bottom:14px; padding:10px 14px; border-radius:10px; background:${missingChain ? '#FEF3C7' : '#ECFDF5'}; border:1px solid ${missingChain ? '#F59E0B' : '#A7F3D0'}; color:#0f172a; font-size:12.5px; font-weight:600; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <div>
+            <i class="fa-solid ${missingChain ? 'fa-triangle-exclamation' : 'fa-route'}" style="margin-right:6px; color:${missingChain ? '#B45309' : '#047857'};"></i>
+            ${missingChain
+              ? 'ยังไม่ได้ตั้งค่าผู้อนุมัติ 2 ลำดับ (กรุณาให้ผู้ดูแลระบบตั้งค่าใน ตั้งค่ากลาง & สำรอง)'
+              : `สายอนุมัติ: <strong>ลำดับ 1:</strong> ${esc(a1Name)} → <strong>ลำดับ 2:</strong> ${esc(a2Name)}`}
+          </div>
+          <span style="font-size:11.5px; color:#047857;">ผู้ลา: ${esc(u.fullName || u.username)}</span>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <label style="display:block; font-size:13px; font-weight:700; margin-bottom:8px;">1. ประเภทการลา (มาตรฐานสากล)</label>
+          <input type="hidden" id="inpLeaveType" value="SICK">
+          <div id="ocaLeaveTypePills" style="display:flex; flex-wrap:wrap; gap:8px;">
+            ${LEAVE_TYPES.map((t, idx) => `
+              <button type="button" data-leave-type="${t.code}" onclick="window.OcaStaffLeave.pickLeaveType('${t.code}')" style="display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:10px; font-size:12.5px; font-weight:700; cursor:pointer; border:2px solid ${idx === 0 ? '#047857' : 'var(--border-soft,#cbd5e1)'}; background:${idx === 0 ? '#ECFDF5' : 'var(--bg-subcard,#f8fafc)'}; color:#0f172a;">
+                <i class="fa-solid ${t.icon}" style="color:${t.fg};"></i>${esc(labelOf(t))}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-bottom:14px;">
+          <div>
+            <label for="inpLeavePeriod" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:5px;">2. ช่วงเวลา</label>
+            <select id="inpLeavePeriod" class="oca-input" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%;">
+              ${PERIOD_OPTIONS.map(p => `<option value="${p.code}">${esc(labelOf(p))}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label for="inpLeaveStart" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:5px;">ตั้งแต่วันที่</label>
+            <input type="date" id="inpLeaveStart" class="oca-input" value="${today}" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%;">
+          </div>
+          <div id="wrapLeaveEndDate">
+            <label for="inpLeaveEnd" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:5px;">ถึงวันที่</label>
+            <input type="date" id="inpLeaveEnd" class="oca-input" value="${today}" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%;">
+          </div>
+          <div style="display:flex; align-items:flex-end;">
+            <div id="lblLeaveComputedDays" style="width:100%; height:38px; display:flex; align-items:center; justify-content:center; border-radius:8px; background:#E0F2FE; color:#0369A1; font-weight:800; font-size:13px; border:1px solid #7DD3FC;">รวม 1 วัน</div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <label for="inpLeaveReason" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:5px;">3. เหตุผล / หมายเหตุสั้นๆ (ไม่บังคับสำหรับลาพักร้อน)</label>
+          <input type="text" id="inpLeaveReason" class="oca-input" maxlength="250" placeholder="เช่น มีไข้ ไปพบแพทย์ / ติดธุระครอบครัว..." style="width:100%;">
+        </div>
+
+        <div style="margin-bottom:16px;">
+          <label for="inpLeaveFile" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:5px;">4. แนบเอกสาร / ใบรับรองแพทย์ (JPG, PNG, PDF — นำมาแนบทีหลังได้)</label>
+          <input type="file" id="inpLeaveFile" accept="image/jpeg,image/png,image/webp,application/pdf" class="oca-input" style="width:100%; padding:6px;">
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" id="btnSubmitLeaveForm" onclick="window.OcaStaffLeave.submitLeaveFromModal()" style="padding:10px 22px; border-radius:10px; border:none; background:#047857; color:#ffffff; font-size:14px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:8px;">
+            <i class="fa-solid fa-paper-plane"></i> ส่งใบลางาน
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    if (state.modalTab === 'mine') {
+      const mine = state.leaves.filter(lv => normU(lv.username) === actor);
+      const totalDays = mine.filter(lv => lv.status === 'APPROVED').reduce((s, lv) => s + Number(lv.days || 0), 0);
+      if (mine.length === 0) {
+        bodyEl.innerHTML = `<div style="text-align:center; padding:32px; color:var(--text-muted,#64748b);">ยังไม่มีประวัติการยื่นใบลา</div>`;
+        return;
+      }
+      bodyEl.innerHTML = `
+        <div style="margin-bottom:12px; font-size:13px; font-weight:700; color:var(--text-main,#0f172a);">
+          ประวัติการลาของฉัน (${mine.length} รายการ) • อนุมัติแล้วรวม <span style="color:#047857;">${totalDays} วัน</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          ${mine.map(lv => {
+            const tm = getTypeMeta(lv.type);
+            const sm = getStatusMeta(lv.status);
+            const canCancel = ['PENDING_1', 'PENDING_2'].includes(lv.status);
+            const needDoc = lv.type === 'SICK' && (!lv.attachments || lv.attachments.length === 0);
+            return `
+              <div style="border:1px solid var(--border-soft,#e2e8f0); border-radius:12px; padding:12px 14px; background:var(--bg-subcard,#f8fafc);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span style="padding:2px 9px; border-radius:999px; font-size:12px; font-weight:800; background:${tm.bg}; color:${tm.fg}; border:1px solid ${tm.border};">${esc(labelOf(tm))}</span>
+                    <strong style="font-size:13.5px;">${esc(fmtDateTh(lv.startDate))}${lv.endDate && lv.endDate !== lv.startDate ? ' – ' + esc(fmtDateTh(lv.endDate)) : ''} (${lv.days} วัน • ${esc(labelOf(getPeriodMeta(lv.period)))})</strong>
+                  </div>
+                  <span style="padding:2px 10px; border-radius:999px; font-size:11.5px; font-weight:800; background:${sm.bg}; color:${sm.fg}; border:1px solid ${sm.border};">${esc(labelOf(sm))}</span>
+                </div>
+                ${lv.reason ? `<div style="font-size:12.5px; color:var(--text-main,#334155); margin-bottom:6px;">เหตุผล: ${esc(lv.reason)}</div>` : ''}
+                <div style="font-size:12px; color:var(--text-muted,#475569); margin-bottom:8px;">
+                  ลำดับ 1: ${lv.step1 ? (lv.step1.autoSkipped ? 'ข้ามอัตโนมัติ' : `${esc(lv.step1.fullName)} (${lv.step1.decision === 'APPROVE' ? '✓' : '✕'})`) : 'รอดำเนินการ'}
+                  &nbsp;|&nbsp;
+                  ลำดับ 2: ${lv.step2 ? (lv.step2.autoSkipped ? 'อนุมัติร่วม' : `${esc(lv.step2.fullName)} (${lv.step2.decision === 'APPROVE' ? '✓' : '✕'})`) : 'รอดำเนินการ'}
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                  <div>
+                    ${renderAttachmentChips(lv.attachments)}
+                    ${needDoc ? '<span style="font-size:11px; font-weight:700; color:#B45309; background:#FEF3C7; padding:2px 8px; border-radius:999px; border:1px solid #F59E0B;">รอแนบใบรับรองแพทย์</span>' : ''}
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <label style="display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:8px; background:#E0F2FE; color:#0369A1; border:1px solid #7DD3FC; font-size:12px; font-weight:700; cursor:pointer;">
+                      <i class="fa-solid fa-paperclip"></i> แนบเอกสารเพิ่มทีหลัง
+                      <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none;" onchange="if(this.files&&this.files[0])window.OcaStaffLeave.appendAttachmentToLeave('${esc(lv.id)}', this.files[0])">
+                    </label>
+                    ${canCancel ? `<button type="button" onclick="window.OcaStaffLeave.cancelOwnLeave('${esc(lv.id)}')" style="padding:5px 10px; border-radius:8px; background:#FEE2E2; color:#991B1B; border:1px solid #FCA5A5; font-size:12px; font-weight:700; cursor:pointer;">ยกเลิกใบลา</button>` : ''}
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      return;
+    }
+
+    // Approve tab
+    const queue = state.leaves.filter(lv => canUserActOnLeave(lv, u.username, state.approvers).allowed);
+    if (queue.length === 0) {
+      bodyEl.innerHTML = `<div style="text-align:center; padding:32px; color:var(--text-muted,#64748b);">ไม่มีใบลารอการอนุมัติในลำดับของคุณ</div>`;
+      return;
+    }
+    bodyEl.innerHTML = `
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        ${queue.map(lv => {
+          const tm = getTypeMeta(lv.type);
+          const sm = getStatusMeta(lv.status);
+          return `
+            <div style="border:1px solid var(--border-soft,#cbd5e1); border-radius:12px; padding:14px; background:var(--bg-subcard,#f8fafc);">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                <div style="font-size:14px; font-weight:800;">${esc(lv.fullName)} <span style="font-size:12px; font-weight:600; color:var(--text-muted,#64748b);">(${esc(lv.role)})</span></div>
+                <span style="padding:2px 10px; border-radius:999px; font-size:11.5px; font-weight:800; background:${sm.bg}; color:${sm.fg}; border:1px solid ${sm.border};">${esc(labelOf(sm))}</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                <span style="padding:2px 9px; border-radius:999px; font-size:12px; font-weight:800; background:${tm.bg}; color:${tm.fg};">${esc(labelOf(tm))}</span>
+                <span style="font-size:13px; font-weight:700;">${esc(fmtDateTh(lv.startDate))}${lv.endDate !== lv.startDate ? ' – ' + esc(fmtDateTh(lv.endDate)) : ''} (${lv.days} วัน)</span>
+              </div>
+              ${lv.reason ? `<div style="font-size:12.5px; margin-bottom:6px;">เหตุผล: ${esc(lv.reason)}</div>` : ''}
+              <div style="margin-bottom:8px;">เอกสารแนบ: ${renderAttachmentChips(lv.attachments)}</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <input type="text" id="inpApproveNote_${esc(lv.id)}" class="oca-input" placeholder="หมายเหตุผู้อนุมัติ (ถ้ามี)" style="flex:1 1 200px; min-width:0; height:36px;">
+                <button type="button" onclick="window.OcaStaffLeave.actOnLeave('${esc(lv.id)}','APPROVE', document.getElementById('inpApproveNote_${esc(lv.id)}').value)" style="height:36px; padding:0 16px; border-radius:8px; border:none; background:#047857; color:#ffffff; font-size:13px; font-weight:800; cursor:pointer;"><i class="fa-solid fa-check"></i> อนุมัติ</button>
+                <button type="button" onclick="window.OcaStaffLeave.actOnLeave('${esc(lv.id)}','REJECT', document.getElementById('inpApproveNote_${esc(lv.id)}').value)" style="height:36px; padding:0 14px; border-radius:8px; border:none; background:#DC2626; color:#ffffff; font-size:13px; font-weight:800; cursor:pointer;"><i class="fa-solid fa-xmark"></i> ไม่อนุมัติ</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  async function openModal(initialTab) {
+    const u = curUser();
+    if (!u || !u.username) return;
+    ensureModalExists();
+    if (initialTab) state.modalTab = initialTab;
+    const modal = document.getElementById('modalOcaStaffLeave');
+    if (modal) modal.style.display = 'flex';
+    const bodyEl = document.getElementById('ocaLeaveModalBody');
+    if (bodyEl) bodyEl.innerHTML = '<div style="text-align:center; padding:28px; color:var(--text-muted,#64748b);"><i class="fa-solid fa-spinner fa-spin"></i> กำลังโหลดข้อมูล...</div>';
+    await Promise.all([loadStaffDirectory(), fetchApproversConfig(true), fetchAllLeaveRows()]);
+    updatePendingBadge();
+    renderModalBody();
+  }
+
+  function closeModal() {
+    const modal = document.getElementById('modalOcaStaffLeave');
+    if (modal) modal.style.display = 'none';
+  }
+
+  function pickLeaveType(code) {
+    const inp = document.getElementById('inpLeaveType');
+    if (inp) inp.value = code;
+    document.querySelectorAll('#ocaLeaveTypePills button[data-leave-type]').forEach(b => {
+      const active = b.getAttribute('data-leave-type') === code;
+      b.style.borderColor = active ? '#047857' : 'var(--border-soft,#cbd5e1)';
+      b.style.background = active ? '#ECFDF5' : 'var(--bg-subcard,#f8fafc)';
+    });
+  }
+
+  function syncFormDays() {
+    const p = document.getElementById('inpLeavePeriod')?.value || 'FULL';
+    const s = document.getElementById('inpLeaveStart')?.value || todayIso();
+    const endWrap = document.getElementById('wrapLeaveEndDate');
+    const endEl = document.getElementById('inpLeaveEnd');
+    if (endWrap) endWrap.style.display = (p === 'FULL') ? '' : 'none';
+    if (endEl && p === 'FULL' && endEl.value < s) endEl.value = s;
+    const e = (p === 'FULL' && endEl) ? endEl.value : s;
+    const days = calcDays(s, e, p);
+    const lbl = document.getElementById('lblLeaveComputedDays');
+    if (lbl) lbl.textContent = `รวม ${days} วัน`;
+  }
+
+  // --- Approver Chain Settings Card inside #subviewSettingsAppConfig (Admin only) ---
+  async function mountApproverSettingsCard() {
+    const host = document.getElementById('subviewSettingsAppConfig');
+    if (!host) return;
+    let card = document.getElementById('cardLeaveApproversConfig');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'cardLeaveApproversConfig';
+      card.style.cssText = 'background:var(--bg-card,#ffffff); border:1px solid var(--border-soft,#e2e8f0); border-radius:14px; padding:20px; margin-bottom:18px;';
+      host.insertBefore(card, host.children[1] || null);
+    }
+    const u = curUser();
+    if (!isAdminUser(u)) {
+      card.style.display = 'none';
+      return;
+    }
+    card.style.display = '';
+    await Promise.all([loadStaffDirectory(true), fetchApproversConfig(true)]);
+    const optsHtml = (selected) => '<option value="">-- เลือกเจ้าหน้าที่ --</option>' + state.staffList.map(s => {
+      const un = normU(s.username);
+      const name = esc(`${s.fullName || s.full_name || s.username} (${s.role || 'Staff'})`);
+      return `<option value="${esc(un)}" ${un === normU(selected) ? 'selected' : ''}>${name}</option>`;
+    }).join('');
+
+    card.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <div>
+          <h3 style="font-size:15.5px; font-weight:800; color:var(--text-main); margin:0 0 4px 0;">
+            <i class="fa-solid fa-user-check" style="color:#047857; margin-right:6px;"></i>ตั้งค่าสายอนุมัติการลางานเจ้าหน้าที่ (2 ลำดับ)
+          </h3>
+          <div style="font-size:12px; color:var(--text-muted);">กำหนดเจ้าหน้าที่ผู้อนุมัติลำดับที่ 1 และลำดับที่ 2 (ระบบส่งแจ้งเตือนเฉพาะผู้เกี่ยวข้องตามลำดับ)</div>
+        </div>
+        <button type="button" onclick="window.OcaStaffLeave.swapApproverDropdowns()" style="height:34px; padding:0 12px; border-radius:8px; border:1px solid var(--border-soft,#cbd5e1); background:var(--bg-subcard,#f8fafc); color:var(--text-main,#0f172a); font-size:12.5px; font-weight:700; cursor:pointer;">
+          <i class="fa-solid fa-right-left"></i> สลับลำดับ 1 ↔ 2
+        </button>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; align-items:end;">
+        <div>
+          <label for="selLeaveApprover1" style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">ผู้อนุมัติลำดับที่ 1 (Step 1)</label>
+          <select id="selLeaveApprover1" class="oca-input" style="width:100%;">${optsHtml(state.approvers.approver1)}</select>
+        </div>
+        <div>
+          <label for="selLeaveApprover2" style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">ผู้อนุมัติลำดับที่ 2 (Step 2 — ขั้นสุดท้าย)</label>
+          <select id="selLeaveApprover2" class="oca-input" style="width:100%;">${optsHtml(state.approvers.approver2)}</select>
+        </div>
+        <div>
+          <button type="button" id="btnSaveLeaveApprovers" onclick="window.OcaStaffLeave.saveApproversFromUi()" style="height:38px; width:100%; padding:0 16px; border-radius:8px; background:#047857; color:#ffffff; border:none; font-size:13px; font-weight:700; cursor:pointer;">
+            <i class="fa-solid fa-floppy-disk"></i> บันทึกสายอนุมัติ
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function swapApproverDropdowns() {
+    const s1 = document.getElementById('selLeaveApprover1');
+    const s2 = document.getElementById('selLeaveApprover2');
+    if (!s1 || !s2) return;
+    const tmp = s1.value;
+    s1.value = s2.value;
+    s2.value = tmp;
+  }
+
+  async function saveApproversFromUi() {
+    const s1 = document.getElementById('selLeaveApprover1')?.value || '';
+    const s2 = document.getElementById('selLeaveApprover2')?.value || '';
+    await saveApproversConfig(s1, s2);
+  }
+
+  // --- Report 13: Staff Leave Statistics + Search + Calendar + Notes + Popover ---
+  function ensureReportContainer() {
+    const tabReport = document.getElementById('tabReport');
+    if (!tabReport) return null;
+    let view = document.getElementById('subviewReportStaffLeave');
+    if (!view) {
+      view = document.createElement('div');
+      view.id = 'subviewReportStaffLeave';
+      view.className = 'oca-report-subview';
+      view.style.display = 'none';
+      tabReport.appendChild(view);
+    }
+    return view;
+  }
+
+  function getFilteredLeavesForReport() {
+    const mode = document.getElementById('selLeaveRepMode')?.value || state.reportMode || 'month';
+    const yearAd = Number(document.getElementById('selLeaveRepYear')?.value || new Date().getFullYear());
+    const month = Number(document.getElementById('selLeaveRepMonth')?.value || (new Date().getMonth() + 1));
+    const dStart = document.getElementById('inpLeaveRepFrom')?.value || '';
+    const dEnd = document.getElementById('inpLeaveRepTo')?.value || '';
+    const fType = document.getElementById('selLeaveRepType')?.value || 'ALL';
+    const fStatus = document.getElementById('selLeaveRepStatus')?.value || 'ALL';
+    const q = String(document.getElementById('inpLeaveRepSearch')?.value || '').trim().toLowerCase();
+
+    return state.leaves.filter(lv => {
+      const sDate = String(lv.startDate || '').slice(0, 10);
+      const eDate = String(lv.endDate || sDate).slice(0, 10);
+      if (mode === 'month') {
+        const ym = `${yearAd}-${String(month).padStart(2, '0')}`;
+        if (!sDate.startsWith(ym) && !eDate.startsWith(ym)) return false;
+      } else if (mode === 'year') {
+        const yStr = String(yearAd);
+        if (!sDate.startsWith(yStr) && !eDate.startsWith(yStr)) return false;
+      } else if (mode === 'range') {
+        if (dStart && eDate < dStart) return false;
+        if (dEnd && sDate > dEnd) return false;
+      }
+      if (fType !== 'ALL' && lv.type !== fType) return false;
+      if (fStatus !== 'ALL' && lv.status !== fStatus) return false;
+      if (q) {
+        const hay = `${lv.id} ${lv.username} ${lv.fullName} ${lv.reason || ''} ${lv.step1?.note || ''} ${lv.step2?.note || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function buildNotesText(lv) {
+    const parts = [];
+    if (lv.reason) parts.push(lv.reason);
+    if (lv.step1 && lv.step1.note) parts.push(`อนุมัติ1: ${lv.step1.note}`);
+    if (lv.step2 && lv.step2.note) parts.push(`อนุมัติ2: ${lv.step2.note}`);
+    if (lv.type === 'SICK' && (!lv.attachments || lv.attachments.length === 0)) parts.push('รอแนบใบรับรองแพทย์');
+    return parts.join(' | ') || '-';
+  }
+
+  function showLeavePopover(triggerEl, leaveId) {
+    const lv = state.leaves.find(x => x.id === leaveId);
+    if (!lv || !triggerEl) return;
+    let pop = document.getElementById('ocaUniversalHoverPopover');
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.id = 'ocaUniversalHoverPopover';
+      pop.style.cssText = 'position:fixed; z-index:99998; display:none; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; border-radius:12px; box-shadow:0 14px 36px rgba(15,23,42,0.22); min-width:300px; max-width:460px; max-height:420px; overflow:auto;';
+      document.body.appendChild(pop);
+    }
+    const tm = getTypeMeta(lv.type);
+    const sm = getStatusMeta(lv.status);
+    const imgs = (lv.attachments || []).filter(a => /\.(jpg|jpeg|png|webp)$/i.test(a.fileName || a.url || ''));
+    pop.innerHTML = `
+      <div style="padding:10px 12px; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div style="font-size:13px; font-weight:800; color:#0f172a;">${esc(lv.fullName)} • ${esc(tm.th)}</div>
+        <button type="button" onclick="document.getElementById('ocaUniversalHoverPopover').style.display='none'" style="background:transparent; border:none; font-size:14px; font-weight:700; color:#64748b; cursor:pointer;">✕</button>
+      </div>
+      <div style="padding:12px; font-size:12.5px; color:#0f172a; display:flex; flex-direction:column; gap:6px;">
+        <div><strong>สถานะ:</strong> <span style="padding:1px 8px; border-radius:999px; background:${sm.bg}; color:${sm.fg}; font-weight:700;">${esc(sm.th)}</span></div>
+        <div><strong>วันที่ลา:</strong> ${esc(fmtDateTh(lv.startDate))}${lv.endDate !== lv.startDate ? ' – ' + esc(fmtDateTh(lv.endDate)) : ''} (${lv.days} วัน)</div>
+        <div><strong>หมายเหตุ:</strong> ${esc(buildNotesText(lv))}</div>
+        <div style="background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #e2e8f0;">
+          <div><strong>ลำดับ 1:</strong> ${lv.step1 ? (lv.step1.autoSkipped ? esc(lv.step1.reason) : `${esc(lv.step1.fullName)} (${fmtDateTime(lv.step1.actedAt)})`) : 'รอดำเนินการ'}</div>
+          <div><strong>ลำดับ 2:</strong> ${lv.step2 ? (lv.step2.autoSkipped ? esc(lv.step2.reason) : `${esc(lv.step2.fullName)} (${fmtDateTime(lv.step2.actedAt)})`) : 'รอดำเนินการ'}</div>
+        </div>
+        <div><strong>เอกสารแนบ (${(lv.attachments || []).length}):</strong> ${renderAttachmentChips(lv.attachments)}</div>
+        ${imgs.length > 0 ? `<img src="${esc(imgs[0].url)}" alt="attachment" style="max-width:100%; max-height:150px; object-fit:contain; border-radius:8px; border:1px solid #e2e8f0; margin-top:4px;">` : ''}
+      </div>
+    `;
+    const rect = triggerEl.getBoundingClientRect();
+    const top = Math.min(window.innerHeight - 360, Math.max(12, rect.bottom + 6));
+    const left = Math.min(window.innerWidth - 360, Math.max(12, rect.left));
+    pop.style.top = top + 'px';
+    pop.style.left = left + 'px';
+    pop.style.display = 'block';
+  }
+
+  function renderMonthlyCalendarHtml(yearAd, month, rows) {
+    const firstDay = new Date(yearAd, month - 1, 1).getDay();
+    const daysInMonth = new Date(yearAd, month, 0).getDate();
+    const ymPrefix = `${yearAd}-${String(month).padStart(2, '0')}`;
+    const byDay = new Map();
+    rows.forEach(lv => {
+      if (lv.status === 'CANCELLED' || lv.status === 'REJECTED') return;
+      const s = String(lv.startDate || '').slice(0, 10);
+      const e = String(lv.endDate || s).slice(0, 10);
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${ymPrefix}-${String(d).padStart(2, '0')}`;
+        if (iso >= s && iso <= e) {
+          if (!byDay.has(d)) byDay.set(d, []);
+          byDay.get(d).push(lv);
+        }
+      }
+    });
+    const thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+    const weekDays = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+    let cells = '';
+    for (let i = 0; i < firstDay; i++) cells += '<div style="min-height:66px; background:var(--bg-subcard,#f8fafc); border-radius:8px;"></div>';
+    for (let d = 1; d <= daysInMonth; d++) {
+      const items = byDay.get(d) || [];
+      cells += `
+        <div style="min-height:66px; padding:5px; border:1px solid var(--border-soft,#e2e8f0); border-radius:8px; background:var(--bg-card,#ffffff);">
+          <div style="font-size:11.5px; font-weight:800; color:var(--text-muted,#64748b); margin-bottom:3px;">${d}</div>
+          ${items.slice(0, 3).map(lv => {
+            const tm = getTypeMeta(lv.type);
+            return `<div onmouseenter="window.OcaStaffLeave.showLeavePopover(this,'${esc(lv.id)}')" onclick="window.OcaStaffLeave.showLeavePopover(this,'${esc(lv.id)}')" style="cursor:pointer; font-size:10.5px; font-weight:700; padding:1px 5px; border-radius:5px; margin-bottom:2px; background:${tm.bg}; color:${tm.fg}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(lv.fullName.split(' ')[0])} (${esc(tm.th)})</div>`;
+          }).join('')}
+          ${items.length > 3 ? `<div style="font-size:10px; color:#0369A1; font-weight:700;">+${items.length - 3} คน</div>` : ''}
+        </div>
+      `;
+    }
+    return `
+      <div style="background:var(--bg-card,#ffffff); border:1px solid var(--border-soft,#e2e8f0); border-radius:14px; padding:16px; margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+          <div style="font-size:14.5px; font-weight:800;"><i class="fa-solid fa-calendar-days" style="color:#047857; margin-right:6px;"></i>ปฏิทินการลาประจำเดือน ${thMonths[month - 1]} ${yearAd + 543}</div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" onclick="window.OcaStaffLeave.shiftCalendarMonth(-1)" style="padding:4px 10px; border-radius:7px; border:1px solid var(--border-soft,#cbd5e1); background:var(--bg-subcard,#f8fafc); color:var(--text-main,#0f172a); font-size:12px; font-weight:700; cursor:pointer;">◀ เดือนก่อน</button>
+            <button type="button" onclick="window.OcaStaffLeave.shiftCalendarMonth(1)" style="padding:4px 10px; border-radius:7px; border:1px solid var(--border-soft,#cbd5e1); background:var(--bg-subcard,#f8fafc); color:var(--text-main,#0f172a); font-size:12px; font-weight:700; cursor:pointer;">เดือนถัดไป ▶</button>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:6px; text-align:center; font-size:11.5px; font-weight:800; color:var(--text-muted,#64748b); margin-bottom:6px;">
+          ${weekDays.map(w => `<div>${w}</div>`).join('')}
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:6px;">${cells}</div>
+      </div>
+    `;
+  }
+
+  function renderReportView() {
+    const view = ensureReportContainer();
+    if (!view) return;
+    if (!document.getElementById('selLeaveRepMode')) {
+      const curY = new Date().getFullYear();
+      const curM = new Date().getMonth() + 1;
+      const years = [curY, curY - 1, curY - 2, curY - 3];
+      const thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+      view.innerHTML = `
+        <div style="margin-bottom:14px;">
+          <div style="font-size:11.5px; font-weight:800; color:#047857; letter-spacing:0.5px;">รายงานและการประเมินผล • OCA STAFF LEAVE ANALYTICS</div>
+          <h2 style="margin:2px 0 4px 0; font-size:21px; font-weight:800; color:var(--text-main);">13. รายงานสถิติการลางานเจ้าหน้าที่</h2>
+          <div style="font-size:12.5px; color:var(--text-muted);">สรุปจำนวนเจ้าหน้าที่ที่ลา ประเภทการลา ปฏิทินย้อนหลัง เอกสารแนบ และหมายเหตุ</div>
+        </div>
+        <div style="background:var(--bg-card,#ffffff); border:1px solid var(--border-soft,#e2e8f0); border-radius:14px; padding:14px; margin-bottom:16px; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:700; margin-bottom:4px;">รูปแบบช่วงเวลา</label>
+            <select id="selLeaveRepMode" class="oca-input" onchange="window.OcaStaffLeave.onReportFilterChange()">
+              <option value="month">รายเดือน</option>
+              <option value="year">ตลอดทั้งปี (พ.ศ.)</option>
+              <option value="range">เลือกช่วงปฏิทินย้อนหลัง</option>
+            </select>
+          </div>
+          <div id="wrapLeaveRepMonth">
+            <label style="display:block; font-size:11.5px; font-weight:700; margin-bottom:4px;">เดือน</label>
+            <select id="selLeaveRepMonth" class="oca-input" onchange="window.OcaStaffLeave.onReportFilterChange()">
+              ${thMonths.map((m, i) => `<option value="${i + 1}" ${i + 1 === curM ? 'selected' : ''}>${m}</option>`).join('')}
+            </select>
+          </div>
+          <div id="wrapLeaveRepYear">
+            <label style="display:block; font-size:11.5px; font-weight:700; margin-bottom:4px;">ปี พ.ศ.</label>
+            <select id="selLeaveRepYear" class="oca-input" onchange="window.OcaStaffLeave.onReportFilterChange()">
+              ${years.map(y => `<option value="${y}">${y + 543}</option>`).join('')}
+            </select>
+          </div>
+          <div id="wrapLeaveRepRange" style="display:none; gap:8px; align-items:flex-end;">
+            <div><label style="display:block; font-size:11.5px; font-weight:700; margin-bottom:4px;">ตั้งแต่</label><input type="date" id="inpLeaveRepFrom" class="oca-input"></div>
+            <div><label style="display:block; font-size:11.5px; font-weight:700; margin-bottom:4px;">ถึง</label><input type="date" id="inpLeaveRepTo" class="oca-input"></div>
+          </div>
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:700; margin-bottom:4px;">ประเภทการลา</label>
+            <select id="selLeaveRepType" class="oca-input" onchange="window.OcaStaffLeave.renderReportView()">
+              <option value="ALL">ทุกประเภท</option>
+              ${LEAVE_TYPES.map(t => `<option value="${t.code}">${t.th}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:700; margin-bottom:4px;">สถานะ</label>
+            <select id="selLeaveRepStatus" class="oca-input" onchange="window.OcaStaffLeave.renderReportView()">
+              <option value="ALL">ทุกสถานะ</option>
+              <option value="APPROVED">อนุมัติสมบูรณ์ (2/2)</option>
+              <option value="PENDING_1">รอลำดับที่ 1</option>
+              <option value="PENDING_2">รอลำดับที่ 2</option>
+              <option value="REJECTED">ไม่อนุมัติ</option>
+            </select>
+          </div>
+          <div style="flex:1 1 200px; min-width:170px;">
+            <label style="display:block; font-size:11.5px; font-weight:700; margin-bottom:4px;">ค้นหาชื่อ / รหัสใบลา / หมายเหตุ</label>
+            <div style="display:flex; gap:6px;">
+              <input type="text" id="inpLeaveRepSearch" class="oca-input" placeholder="พิมพ์คำค้นหา..." oninput="window.OcaStaffLeave.renderReportView()" style="flex:1 1 auto; min-width:0;">
+              <button type="button" id="btnLeaveRepSearch" onclick="window.OcaStaffLeave.renderReportView()" style="height:38px; padding:0 14px; border-radius:8px; border:none; background:#0F766E; color:#ffffff; font-weight:700; font-size:13px; cursor:pointer; white-space:nowrap;"><i class="fa-solid fa-magnifying-glass"></i> ค้นหา</button>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" onclick="window.OcaStaffLeave.printReportA4()" style="height:38px; padding:0 14px; border-radius:8px; border:none; background:#0284C7; color:#ffffff; font-weight:700; font-size:13px; cursor:pointer; white-space:nowrap;"><i class="fa-solid fa-print"></i> พิมพ์ A4</button>
+            <button type="button" onclick="window.OcaStaffLeave.exportReportCsv()" style="height:38px; padding:0 14px; border-radius:8px; border:none; background:#047857; color:#ffffff; font-weight:700; font-size:13px; cursor:pointer; white-space:nowrap;"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV</button>
+          </div>
+        </div>
+        <div id="ocaLeaveReportBody"></div>
+      `;
+    }
+
+    const rows = getFilteredLeavesForReport();
+    const activeRows = rows.filter(r => r.status !== 'CANCELLED' && r.status !== 'REJECTED');
+    const uniquePeople = new Set(activeRows.map(r => normU(r.username))).size;
+    const totalDays = activeRows.reduce((s, r) => s + Number(r.days || 0), 0);
+
+    const byTypeDays = {};
+    LEAVE_TYPES.forEach(t => { byTypeDays[t.code] = 0; });
+    activeRows.forEach(r => { byTypeDays[r.type] = (byTypeDays[r.type] || 0) + Number(r.days || 0); });
+
+    const byPerson = new Map();
+    activeRows.forEach(r => {
+      const k = normU(r.username) || r.fullName;
+      if (!byPerson.has(k)) {
+        const rec = { username: k, fullName: r.fullName, count: 0, totalDays: 0 };
+        LEAVE_TYPES.forEach(t => { rec[t.code] = 0; });
+        byPerson.set(k, rec);
+      }
+      const p = byPerson.get(k);
+      p.count += 1;
+      p.totalDays += Number(r.days || 0);
+      p[r.type] = (p[r.type] || 0) + Number(r.days || 0);
+    });
+
+    const calY = Number(document.getElementById('selLeaveRepYear')?.value || state.calYear);
+    const calM = Number(document.getElementById('selLeaveRepMonth')?.value || state.calMonth);
+    const bodyEl = document.getElementById('ocaLeaveReportBody');
+    if (!bodyEl) return;
+
+    bodyEl.innerHTML = `
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-bottom:14px;">
+        <div style="background:var(--bg-card,#ffffff); border:1px solid var(--border-soft,#e2e8f0); border-radius:12px; padding:14px;">
+          <div style="font-size:12px; color:var(--text-muted); font-weight:700;">เจ้าหน้าที่ที่ลางาน</div>
+          <div style="font-size:24px; font-weight:800; color:#047857;">${uniquePeople} คน</div>
+        </div>
+        <div style="background:var(--bg-card,#ffffff); border:1px solid var(--border-soft,#e2e8f0); border-radius:12px; padding:14px;">
+          <div style="font-size:12px; color:var(--text-muted); font-weight:700;">จำนวนรายการลา</div>
+          <div style="font-size:24px; font-weight:800; color:#0369A1;">${activeRows.length} ใบ</div>
+        </div>
+        <div style="background:var(--bg-card,#ffffff); border:1px solid var(--border-soft,#e2e8f0); border-radius:12px; padding:14px;">
+          <div style="font-size:12px; color:var(--text-muted); font-weight:700;">รวมวันลาทั้งหมด</div>
+          <div style="font-size:24px; font-weight:800; color:#92400E;">${totalDays} วัน</div>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px;">
+        ${LEAVE_TYPES.map(t => `<span style="padding:4px 11px; border-radius:999px; background:${t.bg}; color:${t.fg}; border:1px solid ${t.border}; font-size:12px; font-weight:800;">${t.th}: ${byTypeDays[t.code] || 0} วัน</span>`).join('')}
+      </div>
+
+      ${renderMonthlyCalendarHtml(calY, calM, state.leaves)}
+
+      <div style="background:var(--bg-card,#ffffff); border:1px solid var(--border-soft,#e2e8f0); border-radius:14px; padding:14px; margin-bottom:16px;">
+        <div style="font-size:14px; font-weight:800; margin-bottom:10px;">สรุปยอดวันลาแยกตามรายบุคคล</div>
+        <div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:360px; overflow:auto;">
+          <table class="oca-table" style="width:100%; border-collapse:collapse;">
+            <thead>
+              <tr style="background:var(--bg-subcard,#f8fafc); border-bottom:1px solid var(--border-soft,#e2e8f0);">
+                <th style="padding:8px 10px; text-align:left; font-size:12px; white-space:nowrap;">เจ้าหน้าที่</th>
+                <th style="padding:8px; text-align:center; font-size:12px; white-space:nowrap;">จำนวนครั้ง</th>
+                ${LEAVE_TYPES.map(t => `<th style="padding:8px; text-align:center; font-size:11.5px; white-space:nowrap;">${t.th}</th>`).join('')}
+                <th style="padding:8px 10px; text-align:center; font-size:12px; white-space:nowrap;">รวมวันลา</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${byPerson.size === 0
+                ? `<tr><td colspan="10" style="text-align:center; padding:18px; color:var(--text-muted);">ไม่พบข้อมูลการลาในช่วงเวลาที่เลือก</td></tr>`
+                : Array.from(byPerson.values()).map(p => `
+                  <tr style="border-bottom:1px solid var(--border-soft,#e2e8f0);">
+                    <td style="padding:8px 10px; font-weight:700; font-size:12.5px;">${esc(p.fullName)}</td>
+                    <td style="padding:8px; text-align:center; font-size:12.5px;">${p.count}</td>
+                    ${LEAVE_TYPES.map(t => `<td style="padding:8px; text-align:center; font-size:12.5px;">${p[t.code] || 0}</td>`).join('')}
+                    <td style="padding:8px 10px; text-align:center; font-weight:800; color:#047857;">${p.totalDays}</td>
+                  </tr>
+                `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="background:var(--bg-card,#ffffff); border:1px solid var(--border-soft,#e2e8f0); border-radius:14px; padding:14px;">
+        <div style="font-size:14px; font-weight:800; margin-bottom:10px;">ตารางรายการใบลาทั้งหมด (${rows.length} รายการ) — ชี้หรือแตะที่รายการเพื่อดูรายละเอียด & เอกสารแนบ</div>
+        <div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:460px; overflow:auto;">
+          <table class="oca-table" style="width:100%; border-collapse:collapse;">
+            <thead>
+              <tr style="background:var(--bg-subcard,#f8fafc); border-bottom:1px solid var(--border-soft,#e2e8f0);">
+                <th style="padding:8px 10px; text-align:left; font-size:12px; white-space:nowrap;">เจ้าหน้าที่</th>
+                <th style="padding:8px; text-align:left; font-size:12px; white-space:nowrap;">ประเภท</th>
+                <th style="padding:8px; text-align:left; font-size:12px; white-space:nowrap;">วันที่ลา</th>
+                <th style="padding:8px; text-align:center; font-size:12px; white-space:nowrap;">วัน</th>
+                <th style="padding:8px; text-align:left; font-size:12px; white-space:nowrap;">สถานะ</th>
+                <th style="padding:8px; text-align:left; font-size:12px;">หมายเหตุ</th>
+                <th style="padding:8px; text-align:left; font-size:12px; white-space:nowrap;">เอกสารแนบ</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.length === 0
+                ? `<tr><td colspan="7" style="text-align:center; padding:18px; color:var(--text-muted);">ไม่พบรายการใบลา</td></tr>`
+                : rows.map(lv => {
+                  const tm = getTypeMeta(lv.type);
+                  const sm = getStatusMeta(lv.status);
+                  return `
+                    <tr style="border-bottom:1px solid var(--border-soft,#e2e8f0);" onmouseenter="window.OcaStaffLeave.showLeavePopover(this,'${esc(lv.id)}')" onclick="window.OcaStaffLeave.showLeavePopover(this,'${esc(lv.id)}')">
+                      <td style="padding:8px 10px; font-weight:700; font-size:12.5px; cursor:pointer;">${esc(lv.fullName)}</td>
+                      <td style="padding:8px;"><span style="padding:2px 8px; border-radius:999px; background:${tm.bg}; color:${tm.fg}; font-size:11.5px; font-weight:700;">${esc(tm.th)}</span></td>
+                      <td style="padding:8px; font-size:12px; white-space:nowrap;">${esc(fmtDateTh(lv.startDate))}${lv.endDate !== lv.startDate ? ' – ' + esc(fmtDateTh(lv.endDate)) : ''}</td>
+                      <td style="padding:8px; text-align:center; font-weight:800; font-size:12.5px;">${lv.days}</td>
+                      <td style="padding:8px;"><span style="padding:2px 8px; border-radius:999px; background:${sm.bg}; color:${sm.fg}; font-size:11.5px; font-weight:700;">${esc(sm.th)}</span></td>
+                      <td style="padding:8px; font-size:12px;">${esc(buildNotesText(lv))}</td>
+                      <td style="padding:8px;">${renderAttachmentChips(lv.attachments)}</td>
+                    </tr>
+                  `;
+                }).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div id="lblLeaveReportRetentionNotice" style="margin-top:12px; padding:10px 12px; border-radius:8px; background:#FEF3C7; color:#0f172a; border:1px solid #F59E0B; font-size:12px; font-weight:700;">
+          <i class="fa-solid fa-circle-info" style="color:#B45309; margin-right:6px;"></i>${FOOTER_NOTICE_TH}
+        </div>
+      </div>
+    `;
+  }
+
+  function onReportFilterChange() {
+    const mode = document.getElementById('selLeaveRepMode')?.value || 'month';
+    state.reportMode = mode;
+    const mWrap = document.getElementById('wrapLeaveRepMonth');
+    const yWrap = document.getElementById('wrapLeaveRepYear');
+    const rWrap = document.getElementById('wrapLeaveRepRange');
+    if (mWrap) mWrap.style.display = mode === 'month' ? '' : 'none';
+    if (yWrap) yWrap.style.display = mode === 'range' ? 'none' : '';
+    if (rWrap) rWrap.style.display = mode === 'range' ? 'flex' : 'none';
+    renderReportView();
+  }
+
+  function shiftCalendarMonth(delta) {
+    const selM = document.getElementById('selLeaveRepMonth');
+    const selY = document.getElementById('selLeaveRepYear');
+    let m = Number(selM?.value || state.calMonth) + delta;
+    let y = Number(selY?.value || state.calYear);
+    if (m < 1) { m = 12; y -= 1; }
+    if (m > 12) { m = 1; y += 1; }
+    state.calMonth = m;
+    state.calYear = y;
+    if (selM) selM.value = String(m);
+    if (selY && Array.from(selY.options).some(o => Number(o.value) === y)) selY.value = String(y);
+    renderReportView();
+  }
+
+  async function openReportSubTab() {
+    const view = ensureReportContainer();
+    if (view) view.style.display = 'block';
+    await Promise.all([loadStaffDirectory(), fetchApproversConfig(), fetchAllLeaveRows()]);
+    renderReportView();
+  }
+
+  function exportReportCsv() {
+    const rows = getFilteredLeavesForReport();
+    const header = ['รหัสใบลา', 'ชื่อ-นามสกุล', 'ตำแหน่ง', 'ประเภทการลา', 'ช่วงเวลา', 'วันเริ่ม', 'วันสิ้นสุด', 'จำนวนวัน', 'สถานะ', 'ผู้อนุมัติ 1', 'ผู้อนุมัติ 2', 'หมายเหตุ', 'จำนวนเอกสารแนบ'];
+    const lines = [header.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')];
+    rows.forEach(lv => {
+      const vals = [
+        lv.id, lv.fullName, lv.role, getTypeMeta(lv.type).th, getPeriodMeta(lv.period).th,
+        lv.startDate, lv.endDate, lv.days, getStatusMeta(lv.status).th,
+        lv.step1 ? (lv.step1.fullName || 'ข้ามอัตโนมัติ') : '-',
+        lv.step2 ? (lv.step2.fullName || 'อนุมัติร่วม') : '-',
+        buildNotesText(lv),
+        (lv.attachments || []).length
+      ];
+      lines.push(vals.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+    });
+    lines.push(`"${FOOTER_NOTICE_TH}"`);
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `OCA_Staff_Leave_Report_${todayIso()}.csv`;
+    a.click();
+  }
+
+  function printReportA4() {
+    const rows = getFilteredLeavesForReport();
+    const win = window.open('', '_blank', 'width=960,height=720');
+    if (!win) return;
+    win.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>รายงานสถิติการลางานเจ้าหน้าที่ OCA</title>
+      <style>body{font-family:Prompt,Tahoma,sans-serif;padding:20px;color:#0f172a}h2{margin:0 0 6px}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#f1f5f9}.note{margin-top:14px;font-size:11.5px;padding:8px 10px;border:1px solid #cbd5e1;background:#f8fafc}</style>
+      </head><body><h2>รายงานสถิติการลางานเจ้าหน้าที่ (Oriental Culture Academy)</h2>
+      <div>วันที่พิมพ์: ${esc(fmtDateTh(todayIso()))} • จำนวน ${rows.length} รายการ</div>
+      <table><thead><tr><th>เจ้าหน้าที่</th><th>ประเภท</th><th>วันที่ลา</th><th>วัน</th><th>สถานะ</th><th>ผู้อนุมัติ 1 / 2</th><th>หมายเหตุ</th></tr></thead>
+      <tbody>${rows.map(lv => `<tr><td>${esc(lv.fullName)}</td><td>${esc(getTypeMeta(lv.type).th)}</td><td>${esc(fmtDateTh(lv.startDate))} – ${esc(fmtDateTh(lv.endDate))}</td><td>${lv.days}</td><td>${esc(getStatusMeta(lv.status).th)}</td><td>${esc(lv.step1?.fullName || '-')} / ${esc(lv.step2?.fullName || '-')}</td><td>${esc(buildNotesText(lv))}</td></tr>`).join('')}</tbody></table>
+      <div class="note">${esc(FOOTER_NOTICE_TH)}</div>
+      <script>window.onload=function(){window.print();}</script></body></html>`);
+    win.document.close();
+  }
+
+  // --- Mobile Persistent Login ("Stay Signed In") ---
+  function isMobileOrPwaDevice() {
+    try {
+      const ua = navigator.userAgent || '';
+      const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+      return standalone || /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function isPersistentMobileSessionOptedIn() {
+    try {
+      const raw = localStorage.getItem(KEEP_SESSION_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      return Boolean(parsed && parsed.enabled === true && parsed.username);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function isPersistentMobileSessionActive() {
+    return isPersistentMobileSessionOptedIn() && Boolean(curUser());
+  }
+
+  function savePersistentMobileOptIn(userObj) {
+    const chk = document.getElementById('chkKeepStaffSignedIn');
+    const enabled = chk ? chk.checked : isMobileOrPwaDevice();
+    try {
+      if (enabled && userObj && userObj.username) {
+        localStorage.setItem(KEEP_SESSION_KEY, JSON.stringify({ enabled: true, username: normU(userObj.username), savedAt: Date.now() }));
+      } else {
+        localStorage.removeItem(KEEP_SESSION_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function clearPersistentMobileSession() {
+    try { localStorage.removeItem(KEEP_SESSION_KEY); } catch (_) {}
+  }
+
+  function mountLoginStaySignedInCheckbox() {
+    const btn = document.getElementById('btnLoginSubmit');
+    if (!btn || document.getElementById('wrapKeepStaffSignedIn')) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'wrapKeepStaffSignedIn';
+    wrap.style.cssText = 'margin:8px 0 12px 0; display:flex; align-items:center; gap:8px;';
+    const defChecked = isMobileOrPwaDevice() || isPersistentMobileSessionOptedIn();
+    wrap.innerHTML = `
+      <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px; font-weight:600; color:var(--text-main,#1e293b); user-select:none;">
+        <input type="checkbox" id="chkKeepStaffSignedIn" ${defChecked ? 'checked' : ''} style="width:16px; height:16px; accent-color:#047857; cursor:pointer;">
+        <span>คงสถานะเข้าสู่ระบบบนอุปกรณ์นี้ (Stay Signed In)</span>
+      </label>
+    `;
+    btn.parentNode.insertBefore(wrap, btn);
+  }
+
+  async function tryRestorePersistentMobileSession() {
+    if (!isPersistentMobileSessionOptedIn()) return false;
+    const client = sb();
+    if (!client || !client.auth || typeof client.auth.getSession !== 'function') return false;
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEEP_SESSION_KEY) || '{}');
+      const targetUser = normU(saved.username);
+      if (!targetUser) return false;
+      const { data: sessData, error: sessErr } = await client.auth.getSession();
+      if (sessErr || !sessData || !sessData.session || !sessData.session.user) return false;
+      const appMeta = sessData.session.user.app_metadata || {};
+      if (normU(appMeta.oca_username) !== targetUser) return false;
+      const { data: rpcUsers, error: rpcErr } = await client.rpc('get_safe_staff_users');
+      if (rpcErr || !Array.isArray(rpcUsers)) return false;
+      const found = rpcUsers.find(r => normU(r && r.username) === targetUser && r.is_active !== false && r.isActive !== false);
+      if (!found) {
+        clearPersistentMobileSession();
+        return false;
+      }
+      const perms = (typeof global.resolveUserPerms === 'function')
+        ? global.resolveUserPerms(found)
+        : (Array.isArray(found.permissions) ? found.permissions : (typeof global.getDefaultPermissionsForRole === 'function' ? global.getDefaultPermissionsForRole(found.role, found.username) : ['dashboard']));
+      const restored = {
+        username: found.username,
+        fullName: found.fullName || found.full_name || found.username,
+        email: found.email || `${found.username}@oca.ac.th`,
+        role: found.role || 'Staff',
+        permissions: perms,
+        deviceId: (typeof global.getOrCreateDeviceId === 'function') ? global.getOrCreateDeviceId() : 'OCA-MOBILE-PWA',
+        sessionId: 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8)
+      };
+      sessionStorage.setItem('oca_staff_sb_auth', '1');
+      sessionStorage.setItem('oca_session_alive', '1');
+      if (typeof global.saveCurrentUser === 'function') global.saveCurrentUser(restored);
+      if (typeof global.applyUserPermissions === 'function') global.applyUserPermissions(restored);
+      if (typeof global.checkInitialRoute === 'function') global.checkInitialRoute();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function initRealtime() {
+    const client = sb();
+    if (!client || typeof client.channel !== 'function' || state.realtimeChannel) return;
+    try {
+      state.realtimeChannel = client
+        .channel('oca_staff_leave_realtime')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings', filter: 'key=like.staff_leave%' }, async (payload) => {
+          await fetchApproversConfig(true);
+          await fetchAllLeaveRows();
+          updatePendingBadge();
+          if (document.getElementById('modalOcaStaffLeave')?.style.display === 'flex') renderModalBody();
+          if (document.getElementById('subviewReportStaffLeave')?.style.display !== 'none') renderReportView();
+          if (payload && payload.new && payload.new.key === APPROVER_CFG_KEY) mountApproverSettingsCard();
+        })
+        .subscribe();
+    } catch (_) {}
+  }
+
+  function onUserLoggedIn(user) {
+    if (!user) return;
+    savePersistentMobileOptIn(user);
+    Promise.all([loadStaffDirectory(), fetchApproversConfig(true), fetchAllLeaveRows()])
+      .then(() => {
+        updatePendingBadge();
+        mountApproverSettingsCard();
+        initRealtime();
+        runThreeYearRetentionPurge();
+        if (window.location && window.location.hash === '#leave') {
+          openModal('approve');
+        }
+      })
+      .catch(() => {});
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    mountLoginStaySignedInCheckbox();
+    setTimeout(() => {
+      if (curUser()) onUserLoggedIn(curUser());
+    }, 350);
+  });
+
+  global.OcaStaffLeave = {
+    openModal,
+    closeModal,
+    setModalTab: (tab) => { state.modalTab = tab; renderModalBody(); },
+    pickLeaveType,
+    syncFormDays,
+    submitLeaveFromModal,
+    actOnLeave,
+    appendAttachmentToLeave,
+    cancelOwnLeave,
+    mountApproverSettingsCard,
+    swapApproverDropdowns,
+    saveApproversFromUi,
+    openReportSubTab,
+    renderReportView,
+    onReportFilterChange,
+    shiftCalendarMonth,
+    showLeavePopover,
+    exportReportCsv,
+    printReportA4,
+    onUserLoggedIn,
+    isPersistentMobileSessionOptedIn,
+    isPersistentMobileSessionActive,
+    tryRestorePersistentMobileSession,
+    clearPersistentMobileSession
+  };
+})(window);
