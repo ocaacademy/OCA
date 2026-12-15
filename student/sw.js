@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oca-student-584';
+const CACHE_NAME = 'oca-student-585';
 const IMMUTABLE_MEDIA_CACHE = 'oca-student-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
@@ -170,6 +170,10 @@ self.addEventListener('push', (event) => {
     body: payload.body,
     icon: '../student-icon-192.png',
     badge: '../student-favicon.png',
+    tag: 'oca-student-' + (payload.ts || Date.now()),
+    renotify: true,
+    silent: false,
+    timestamp: Number(payload.ts || Date.now()),
     data: { url: payload.url || './?tab=finance' },
     vibrate: [150, 80, 150]
   };
