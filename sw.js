@@ -1,4 +1,4 @@
-const CACHE_NAME = '584';
+const CACHE_NAME = '585';
 const IMMUTABLE_MEDIA_CACHE = 'oca-static-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
@@ -279,7 +279,10 @@ self.addEventListener('push', (event) => {
     body: payload.body,
     icon: isStaff ? './icon-192.png' : './student-icon-192.png',
     badge: isStaff ? './favicon.png' : './student-favicon.png',
-    tag: String(payload.tag || (isStaff ? 'oca-staff' : 'oca-student')),
+    tag: `${String(payload.tag || (isStaff ? 'oca-staff' : 'oca-student'))}-${payload.ts || Date.now()}`,
+    renotify: true,
+    silent: false,
+    timestamp: Number(payload.ts || Date.now()),
     vibrate: [150, 80, 150],
     data: { url: targetUrl, portal: isStaff ? 'staff' : 'student' }
   };
