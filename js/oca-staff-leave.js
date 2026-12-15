@@ -554,6 +554,7 @@
     const startEl = document.getElementById('inpLeaveStart');
     const endEl = document.getElementById('inpLeaveEnd');
     const reasonEl = document.getElementById('inpLeaveReason');
+    const contactEl = document.getElementById('inpLeaveContact');
     const fileEl = document.getElementById('inpLeaveFile');
     const btn = document.getElementById('btnSubmitLeaveForm');
 
@@ -562,6 +563,10 @@
     const startDate = startEl ? startEl.value : todayIso();
     const endDate = (period === 'FULL' && endEl && endEl.value) ? endEl.value : startDate;
     const reason = reasonEl ? String(reasonEl.value || '').trim().slice(0, 300) : '';
+    const contact = contactEl ? String(contactEl.value || '').trim().slice(0, 120) : '';
+    if (contact) {
+      try { localStorage.setItem('oca_leave_last_contact_' + normU(u.username), contact); } catch (_) {}
+    }
     if (!startDate || !endDate || endDate < startDate) {
       toast('วันที่ไม่ถูกต้อง', 'วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มลา', 'warning');
       return;
@@ -587,6 +592,7 @@
         endDate,
         days,
         reason,
+        contact,
         attachments,
         status: flow.status,
         approver1Snapshot: state.approvers.approver1,
@@ -698,14 +704,15 @@
       lv.attachments.push(uploaded);
       await persistLeaveRecord(lv);
       await logAudit('STAFF_LEAVE_ATTACHMENT_ADDED', `แนบเอกสารเพิ่มเติมในใบลา ${leaveId}`, { leaveId, fileName: uploaded.fileName }, 'INFO');
-      const targets = [];
-      if (lv.status === 'PENDING_1' && state.approvers.approver1) targets.push(state.approvers.approver1);
-      else if (lv.status === 'PENDING_2' && state.approvers.approver2) targets.push(state.approvers.approver2);
-      else {
-        if (state.approvers.approver1) targets.push(state.approvers.approver1);
-        if (state.approvers.approver2) targets.push(state.approvers.approver2);
-      }
-      await dispatchLeavePush(targets, `แนบเอกสารเพิ่มเติม (${lv.fullName})`, `${getTypeMeta(lv.type).th} • ${uploaded.fileName}`);
+      await fetchApproversConfig(true);
+      const targets = [state.approvers.approver1, state.approvers.approver2]
+        .map(normU)
+        .filter(x => x && x !== normU(u.username));
+      await dispatchLeavePush(
+        targets,
+        `แนบเอกสารลางานเพิ่มแล้ว (${lv.fullName})`,
+        `${getTypeMeta(lv.type).th} (${fmtDateTh(lv.startDate)}) แนบไฟล์ "${uploaded.fileName}" เพิ่มเติมแล้ว`
+      );
       toast('แนบเอกสารสำเร็จ', `บันทึกไฟล์ ${uploaded.fileName} เข้าประวัติใบลาแล้ว`, 'success');
       renderModalBody();
       if (document.getElementById('subviewReportStaffLeave')?.style.display !== 'none') renderReportView();
@@ -849,20 +856,26 @@
           </div>
           <div>
             <label for="inpLeaveStart" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">ตั้งแต่วันที่</label>
-            <input type="date" id="inpLeaveStart" class="oca-input" value="${today}" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%; height:44px; border-radius:10px;">
+            <input type="date" id="inpLeaveStart" class="oca-input" value="${today}" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%; height:44px !important; box-sizing:border-box; border-radius:10px;">
           </div>
           <div id="wrapLeaveEndDate">
             <label for="inpLeaveEnd" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">ถึงวันที่</label>
-            <input type="date" id="inpLeaveEnd" class="oca-input" value="${today}" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%; height:44px; border-radius:10px;">
+            <input type="date" id="inpLeaveEnd" class="oca-input" value="${today}" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%; height:44px !important; box-sizing:border-box; border-radius:10px;">
           </div>
           <div>
             <div id="lblLeaveComputedDays" style="width:100%; height:44px; display:flex; align-items:center; justify-content:center; border-radius:10px; background:#E0F2FE; color:#0369A1; font-weight:800; font-size:14px; border:1px solid #7DD3FC;">รวม 1 วัน</div>
           </div>
         </div>
 
-        <div style="margin-bottom:18px;">
-          <label for="inpLeaveReason" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">3. เหตุผล / หมายเหตุสั้นๆ (ไม่บังคับสำหรับลาพักร้อน)</label>
-          <input type="text" id="inpLeaveReason" class="oca-input" maxlength="250" placeholder="เช่น มีไข้ ไปพบแพทย์ / ติดธุระครอบครัว..." style="width:100%; height:44px; border-radius:10px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-bottom:18px;">
+          <div>
+            <label for="inpLeaveReason" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">3. เหตุผล / หมายเหตุสั้นๆ (ไม่บังคับสำหรับลาพักร้อน)</label>
+            <input type="text" id="inpLeaveReason" class="oca-input" maxlength="250" placeholder="เช่น มีไข้ ไปพบแพทย์ / ติดธุระครอบครัว..." style="width:100%; height:44px; border-radius:10px;">
+          </div>
+          <div>
+            <label for="inpLeaveContact" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">ช่องทางติดต่อระหว่างลา (เบอร์โทร / LINE ID)</label>
+            <input type="text" id="inpLeaveContact" class="oca-input" maxlength="120" value="${esc((() => { try { return localStorage.getItem('oca_leave_last_contact_' + actor) || ''; } catch (_) { return ''; } })())}" placeholder="เช่น 089-xxx-xxxx / LINE: @..." style="width:100%; height:44px; border-radius:10px;">
+          </div>
         </div>
 
         <div style="margin-bottom:20px;">
@@ -916,6 +929,7 @@
                   </div>
                   <span style="padding:2px 10px; border-radius:999px; font-size:11.5px; font-weight:800; background:${sm.bg}; color:${sm.fg}; border:1px solid ${sm.border};">${esc(labelOf(sm))}</span>
                 </div>
+                ${lv.contact ? `<div style="font-size:12px; color:#0369A1; font-weight:700; margin-bottom:4px;"><i class="fa-solid fa-phone" style="margin-right:4px;"></i>ติดต่อระหว่างลา: ${esc(lv.contact)}</div>` : ''}
                 ${lv.reason ? `<div style="font-size:12.5px; color:var(--text-main,#334155); margin-bottom:6px;">เหตุผล: ${esc(lv.reason)}</div>` : ''}
                 <div style="font-size:12px; color:var(--text-muted,#475569); margin-bottom:8px;">
                   ลำดับ 1: ${lv.step1 ? (lv.step1.autoSkipped ? 'ข้ามอัตโนมัติ' : `${esc(lv.step1.fullName)} (${lv.step1.decision === 'APPROVE' ? '✓' : '✕'})`) : 'รอดำเนินการ'}
@@ -963,7 +977,9 @@
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
                 <span style="padding:2px 9px; border-radius:999px; font-size:12px; font-weight:800; background:${tm.bg}; color:${tm.fg};">${esc(labelOf(tm))}</span>
                 <span style="font-size:13px; font-weight:700;">${esc(fmtDateTh(lv.startDate))}${lv.endDate !== lv.startDate ? ' – ' + esc(fmtDateTh(lv.endDate)) : ''} (${lv.days} วัน)</span>
+                ${lv.contact ? `<span style="padding:2px 9px; border-radius:999px; background:#E0F2FE; color:#0369A1; border:1px solid #7DD3FC; font-size:11.5px; font-weight:700;"><i class="fa-solid fa-phone" style="margin-right:4px;"></i>ติดต่อ: ${esc(lv.contact)}</span>` : ''}
               </div>
+              ${lv.status === 'PENDING_2' && lv.step1 ? `<div style="margin-bottom:6px; padding:7px 10px; border-radius:8px; background:#ECFDF5; border:1px solid #A7F3D0; color:#065F46; font-size:12px;"><strong>ประวัติลำดับที่ 1:</strong> ${lv.step1.autoSkipped ? esc(lv.step1.reason) : `✓ อนุมัติโดย <strong>${esc(lv.step1.fullName)}</strong> (${fmtDateTime(lv.step1.actedAt)})${lv.step1.note ? ' — หมายเหตุ: ' + esc(lv.step1.note) : ''}`}</div>` : ''}
               ${lv.reason ? `<div style="font-size:12.5px; margin-bottom:6px;">เหตุผล: ${esc(lv.reason)}</div>` : ''}
               <div style="margin-bottom:8px;">เอกสารแนบ: ${renderAttachmentChips(lv.attachments)}</div>
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
@@ -1195,6 +1211,7 @@
       <div style="padding:12px; font-size:12.5px; color:#0f172a; display:flex; flex-direction:column; gap:6px;">
         <div><strong>สถานะ:</strong> <span style="padding:1px 8px; border-radius:999px; background:${sm.bg}; color:${sm.fg}; font-weight:700;">${esc(sm.th)}</span></div>
         <div><strong>วันที่ลา:</strong> ${esc(fmtDateTh(lv.startDate))}${lv.endDate !== lv.startDate ? ' – ' + esc(fmtDateTh(lv.endDate)) : ''} (${lv.days} วัน)</div>
+        <div><strong>ช่องทางติดต่อ:</strong> ${esc(lv.contact || '-')}</div>
         <div><strong>หมายเหตุ:</strong> ${esc(buildNotesText(lv))}</div>
         <div style="background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #e2e8f0;">
           <div><strong>ลำดับ 1:</strong> ${lv.step1 ? (lv.step1.autoSkipped ? esc(lv.step1.reason) : `${esc(lv.step1.fullName)} (${fmtDateTime(lv.step1.actedAt)})`) : 'รอดำเนินการ'}</div>
@@ -1420,6 +1437,7 @@
             <thead>
               <tr style="background:var(--bg-subcard,#f8fafc); border-bottom:1px solid var(--border-soft,#e2e8f0);">
                 <th style="padding:8px 10px; text-align:left; font-size:12px; white-space:nowrap;">เจ้าหน้าที่</th>
+                <th style="padding:8px; text-align:left; font-size:12px; white-space:nowrap;">ช่องทางติดต่อ</th>
                 <th style="padding:8px; text-align:left; font-size:12px; white-space:nowrap;">ประเภท</th>
                 <th style="padding:8px; text-align:left; font-size:12px; white-space:nowrap;">วันที่ลา</th>
                 <th style="padding:8px; text-align:center; font-size:12px; white-space:nowrap;">วัน</th>
@@ -1430,19 +1448,27 @@
             </thead>
             <tbody>
               ${rows.length === 0
-                ? `<tr><td colspan="7" style="text-align:center; padding:18px; color:var(--text-muted);">ไม่พบรายการใบลา</td></tr>`
+                ? `<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">ไม่พบรายการใบลา</td></tr>`
                 : rows.map(lv => {
                   const tm = getTypeMeta(lv.type);
                   const sm = getStatusMeta(lv.status);
+                  const curU = curUser();
+                  const canAttachRep = Boolean(curU && (normU(lv.username) === normU(curU.username) || isAdminUser(curU)));
                   return `
                     <tr style="border-bottom:1px solid var(--border-soft,#e2e8f0);" onmouseenter="window.OcaStaffLeave.showLeavePopover(this,'${esc(lv.id)}')" onclick="window.OcaStaffLeave.showLeavePopover(this,'${esc(lv.id)}')">
                       <td style="padding:8px 10px; font-weight:700; font-size:12.5px; cursor:pointer;">${esc(lv.fullName)}</td>
+                      <td style="padding:8px; font-size:12px; color:#0369A1; font-weight:600;">${esc(lv.contact || '-')}</td>
                       <td style="padding:8px;"><span style="padding:2px 8px; border-radius:999px; background:${tm.bg}; color:${tm.fg}; font-size:11.5px; font-weight:700;">${esc(tm.th)}</span></td>
                       <td style="padding:8px; font-size:12px; white-space:nowrap;">${esc(fmtDateTh(lv.startDate))}${lv.endDate !== lv.startDate ? ' – ' + esc(fmtDateTh(lv.endDate)) : ''}</td>
                       <td style="padding:8px; text-align:center; font-weight:800; font-size:12.5px;">${lv.days}</td>
                       <td style="padding:8px;"><span style="padding:2px 8px; border-radius:999px; background:${sm.bg}; color:${sm.fg}; font-size:11.5px; font-weight:700;">${esc(sm.th)}</span></td>
                       <td style="padding:8px; font-size:12px;">${esc(buildNotesText(lv))}</td>
-                      <td style="padding:8px;">${renderAttachmentChips(lv.attachments)}</td>
+                      <td style="padding:8px;" onclick="event.stopPropagation()">
+                        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:4px;">
+                          ${renderAttachmentChips(lv.attachments)}
+                          ${canAttachRep ? `<label style="display:inline-flex; align-items:center; gap:4px; padding:2px 9px; border-radius:999px; background:#ECFDF5; color:#047857; border:1px solid #A7F3D0; font-size:11px; font-weight:800; cursor:pointer;"><i class="fa-solid fa-plus"></i> แนบเอกสาร<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none;" onchange="if(this.files&&this.files[0])window.OcaStaffLeave.appendAttachmentToLeave('${esc(lv.id)}', this.files[0])"></label>` : ''}
+                        </div>
+                      </td>
                     </tr>
                   `;
                 }).join('')}
@@ -1491,11 +1517,11 @@
 
   function exportReportCsv() {
     const rows = getFilteredLeavesForReport();
-    const header = ['รหัสใบลา', 'ชื่อ-นามสกุล', 'ตำแหน่ง', 'ประเภทการลา', 'ช่วงเวลา', 'วันเริ่ม', 'วันสิ้นสุด', 'จำนวนวัน', 'สถานะ', 'ผู้อนุมัติ 1', 'ผู้อนุมัติ 2', 'หมายเหตุ', 'จำนวนเอกสารแนบ'];
+    const header = ['รหัสใบลา', 'ชื่อ-นามสกุล', 'ตำแหน่ง', 'ช่องทางติดต่อ', 'ประเภทการลา', 'ช่วงเวลา', 'วันเริ่ม', 'วันสิ้นสุด', 'จำนวนวัน', 'สถานะ', 'ผู้อนุมัติ 1', 'ผู้อนุมัติ 2', 'หมายเหตุ', 'จำนวนเอกสารแนบ'];
     const lines = [header.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')];
     rows.forEach(lv => {
       const vals = [
-        lv.id, lv.fullName, lv.role, getTypeMeta(lv.type).th, getPeriodMeta(lv.period).th,
+        lv.id, lv.fullName, lv.role, lv.contact || '-', getTypeMeta(lv.type).th, getPeriodMeta(lv.period).th,
         lv.startDate, lv.endDate, lv.days, getStatusMeta(lv.status).th,
         lv.step1 ? (lv.step1.fullName || 'ข้ามอัตโนมัติ') : '-',
         lv.step2 ? (lv.step2.fullName || 'อนุมัติร่วม') : '-',
@@ -1520,8 +1546,8 @@
       <style>body{font-family:Prompt,Tahoma,sans-serif;padding:20px;color:#0f172a}h2{margin:0 0 6px}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#f1f5f9}.note{margin-top:14px;font-size:11.5px;padding:8px 10px;border:1px solid #cbd5e1;background:#f8fafc}</style>
       </head><body><h2>รายงานสถิติการลางานเจ้าหน้าที่ (Oriental Culture Academy)</h2>
       <div>วันที่พิมพ์: ${esc(fmtDateTh(todayIso()))} • จำนวน ${rows.length} รายการ</div>
-      <table><thead><tr><th>เจ้าหน้าที่</th><th>ประเภท</th><th>วันที่ลา</th><th>วัน</th><th>สถานะ</th><th>ผู้อนุมัติ 1 / 2</th><th>หมายเหตุ</th></tr></thead>
-      <tbody>${rows.map(lv => `<tr><td>${esc(lv.fullName)}</td><td>${esc(getTypeMeta(lv.type).th)}</td><td>${esc(fmtDateTh(lv.startDate))} – ${esc(fmtDateTh(lv.endDate))}</td><td>${lv.days}</td><td>${esc(getStatusMeta(lv.status).th)}</td><td>${esc(lv.step1?.fullName || '-')} / ${esc(lv.step2?.fullName || '-')}</td><td>${esc(buildNotesText(lv))}</td></tr>`).join('')}</tbody></table>
+      <table><thead><tr><th>เจ้าหน้าที่</th><th>ติดต่อ</th><th>ประเภท</th><th>วันที่ลา</th><th>วัน</th><th>สถานะ</th><th>ผู้อนุมัติ 1 / 2</th><th>หมายเหตุ</th></tr></thead>
+      <tbody>${rows.map(lv => `<tr><td>${esc(lv.fullName)}</td><td>${esc(lv.contact || '-')}</td><td>${esc(getTypeMeta(lv.type).th)}</td><td>${esc(fmtDateTh(lv.startDate))} – ${esc(fmtDateTh(lv.endDate))}</td><td>${lv.days}</td><td>${esc(getStatusMeta(lv.status).th)}</td><td>${esc(lv.step1?.fullName || '-')} / ${esc(lv.step2?.fullName || '-')}</td><td>${esc(buildNotesText(lv))}</td></tr>`).join('')}</tbody></table>
       <div class="note">${esc(FOOTER_NOTICE_TH)}</div>
       <script>window.onload=function(){window.print();}</script></body></html>`);
     win.document.close();
