@@ -30,8 +30,7 @@
     { code: 'ANNUAL', th: 'ลาพักร้อน', en: 'Annual Leave', zh: '年假', bg: '#DCFCE7', fg: '#166534', border: '#86EFAC', icon: 'fa-umbrella-beach' },
     { code: 'MATERNITY', th: 'ลาคลอดบุตร', en: 'Maternity Leave', zh: '产假', bg: '#FCE7F3', fg: '#9D174D', border: '#F9A8D4', icon: 'fa-baby-carriage' },
     { code: 'RELIGIOUS', th: 'ลาอุปสมบท / ศาสนา', en: 'Religious Leave', zh: '宗教假', bg: '#EDE9FE', fg: '#5B21B6', border: '#C4B5FD', icon: 'fa-dharmachakra' },
-    { code: 'TRAINING', th: 'ลาราชการ / ฝึกอบรม', en: 'Official / Training', zh: '公假与培训', bg: '#E0F2FE', fg: '#075985', border: '#7DD3FC', icon: 'fa-graduation-cap' },
-    { code: 'UNPAID', th: 'ลาไม่รับค่าจ้าง', en: 'Unpaid Leave', zh: '无薪假', bg: '#F1F5F9', fg: '#334155', border: '#CBD5E1', icon: 'fa-file-invoice-dollar' }
+    { code: 'TRAINING', th: 'ลาราชการ / ฝึกอบรม', en: 'Official / Training', zh: '公假与培训', bg: '#E0F2FE', fg: '#075985', border: '#7DD3FC', icon: 'fa-graduation-cap' }
   ]);
 
   const PERIOD_OPTIONS = Object.freeze([
@@ -754,31 +753,28 @@
     badge.style.display = count > 0 ? 'inline-block' : 'none';
   }
 
-  function ensureModalExists() {
-    if (document.getElementById('modalOcaStaffLeave')) return;
-    const el = document.createElement('div');
-    el.id = 'modalOcaStaffLeave';
-    el.style.cssText = 'position:fixed; inset:0; z-index:9990; display:none; align-items:center; justify-content:center; background:rgba(15,23,42,0.62); padding:14px; backdrop-filter:blur(3px);';
-    el.innerHTML = `
-      <div class="oca-leave-modal-card" style="width:100%; max-width:920px; max-height:92vh; display:flex; flex-direction:column; background:var(--bg-card,#ffffff); color:var(--text-main,#0f172a); border:1px solid var(--border-soft,#e2e8f0); border-radius:16px; box-shadow:0 24px 60px rgba(0,0,0,0.35); overflow:hidden;">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 18px; background:#022c22; color:#ffffff;">
-          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-            <i class="fa-solid fa-calendar-check" style="color:#FDE047; font-size:18px;"></i>
-            <div>
-              <div id="lblLeaveModalTitle" style="font-size:16px; font-weight:800; color:#ffffff !important;">ลางานเจ้าหน้าที่</div>
-              <div style="font-size:11.5px; color:#E2E8F0 !important;">ระบบยื่นใบลาและอนุมัติตามลำดับ 2 ขั้นตอน</div>
-            </div>
-          </div>
-          <button type="button" onclick="window.OcaStaffLeave.closeModal()" aria-label="ปิด" style="width:34px; height:34px; border-radius:8px; border:1px solid rgba(255,255,255,0.25); background:rgba(255,255,255,0.1); color:#ffffff !important; font-size:16px; cursor:pointer;">✕</button>
+  function ensurePageViewExists() {
+    let view = document.getElementById('tabStaffLeave');
+    if (view) return view;
+    const anchor = document.getElementById('tabReport') || document.getElementById('tabEnroll');
+    const host = (anchor && anchor.parentNode) ? anchor.parentNode : document.querySelector('.oca-main-content, main');
+    if (!host) return null;
+    view = document.createElement('section');
+    view.id = 'tabStaffLeave';
+    view.className = 'oca-view-tab';
+    view.innerHTML = `
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px;">
+        <div>
+          <div style="font-size:12px; font-weight:800; letter-spacing:0.6px; color:#B45309; text-transform:uppercase;">ระบบบริหารงานบุคคล • OCA STAFF LEAVE</div>
+          <h2 id="lblLeavePageTitle" style="margin:2px 0 4px 0; font-size:22px; font-weight:800; color:var(--text-main,#0f172a);">ระบบลางานเจ้าหน้าที่</h2>
+          <div style="font-size:13px; color:var(--text-muted,#475569);">ยื่นใบลางาน ตรวจสอบประวัติการลา แนบใบรับรองแพทย์ และอนุมัติตามลำดับ 2 ขั้นตอน</div>
         </div>
-        <div id="ocaLeaveModalTabs" style="display:flex; gap:8px; padding:10px 18px; border-bottom:1px solid var(--border-soft,#e2e8f0); background:var(--bg-subcard,#f8fafc); flex-wrap:wrap;"></div>
-        <div id="ocaLeaveModalBody" class="oca-custom-scrollbar" style="padding:18px; overflow-y:auto; flex:1 1 auto;"></div>
+        <div id="ocaLeavePageTabs" class="oca-subnav-bar" style="display:inline-flex; gap:6px; padding:6px; border-radius:999px; background:var(--bg-card,#ffffff); border:1px solid var(--border-soft,#e2e8f0); box-shadow:0 2px 8px rgba(15,23,42,0.06); flex-wrap:wrap;"></div>
       </div>
+      <div id="ocaLeavePageBody" style="background:var(--bg-card,#ffffff); color:var(--text-main,#0f172a); border:1px solid var(--border-soft,#e2e8f0); border-radius:16px; padding:22px; box-shadow:0 4px 16px rgba(15,23,42,0.05);"></div>
     `;
-    el.addEventListener('click', (ev) => {
-      if (ev.target === el) closeModal();
-    });
-    document.body.appendChild(el);
+    host.appendChild(view);
+    return view;
   }
 
   function renderAttachmentChips(attachments) {
@@ -791,8 +787,9 @@
   }
 
   function renderModalBody() {
-    const tabsEl = document.getElementById('ocaLeaveModalTabs');
-    const bodyEl = document.getElementById('ocaLeaveModalBody');
+    ensurePageViewExists();
+    const tabsEl = document.getElementById('ocaLeavePageTabs');
+    const bodyEl = document.getElementById('ocaLeavePageBody');
     const u = curUser();
     if (!tabsEl || !bodyEl || !u) return;
 
@@ -811,7 +808,7 @@
 
     tabsEl.innerHTML = tabs.map(t => {
       const active = t.id === state.modalTab;
-      return `<button type="button" onclick="window.OcaStaffLeave.setModalTab('${t.id}')" style="display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:10px; font-size:13px; font-weight:700; cursor:pointer; border:1px solid ${active ? '#047857' : 'var(--border-soft,#cbd5e1)'}; background:${active ? '#047857' : 'var(--bg-card,#ffffff)'}; color:${active ? '#ffffff' : 'var(--text-main,#0f172a)'};"><i class="fa-solid ${t.icon}"></i>${esc(t.label)}</button>`;
+      return `<button type="button" class="oca-type-toggle-btn${active ? ' active' : ''}" onclick="window.OcaStaffLeave.setModalTab('${t.id}')" style="display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:999px; font-size:13px; font-weight:800; cursor:pointer; border:none; background:${active ? '#047857' : 'transparent'}; color:${active ? '#ffffff' : 'var(--text-main,#334155)'};"><i class="fa-solid ${t.icon}"></i>${esc(t.label)}</button>`;
     }).join('');
 
     if (state.modalTab === 'apply') {
@@ -820,60 +817,72 @@
       const missingChain = !state.approvers.approver1 || !state.approvers.approver2;
       const today = todayIso();
       bodyEl.innerHTML = `
-        <div style="margin-bottom:14px; padding:10px 14px; border-radius:10px; background:${missingChain ? '#FEF3C7' : '#ECFDF5'}; border:1px solid ${missingChain ? '#F59E0B' : '#A7F3D0'}; color:#0f172a; font-size:12.5px; font-weight:600; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <div style="margin-bottom:18px; padding:12px 16px; border-radius:12px; background:${missingChain ? '#FEF3C7' : '#ECFDF5'}; border:1px solid ${missingChain ? '#F59E0B' : '#A7F3D0'}; color:#0f172a; font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
           <div>
             <i class="fa-solid ${missingChain ? 'fa-triangle-exclamation' : 'fa-route'}" style="margin-right:6px; color:${missingChain ? '#B45309' : '#047857'};"></i>
             ${missingChain
               ? 'ยังไม่ได้ตั้งค่าผู้อนุมัติ 2 ลำดับ (กรุณาให้ผู้ดูแลระบบตั้งค่าใน ตั้งค่ากลาง & สำรอง)'
               : `สายอนุมัติ: <strong>ลำดับ 1:</strong> ${esc(a1Name)} → <strong>ลำดับ 2:</strong> ${esc(a2Name)}`}
           </div>
-          <span style="font-size:11.5px; color:#047857;">ผู้ลา: ${esc(u.fullName || u.username)}</span>
+          <span style="padding:3px 10px; border-radius:999px; background:#ffffff; border:1px solid #A7F3D0; font-size:12px; font-weight:800; color:#047857;">ผู้ลา: ${esc(u.fullName || u.username)}</span>
         </div>
 
-        <div style="margin-bottom:14px;">
-          <label style="display:block; font-size:13px; font-weight:700; margin-bottom:8px;">1. ประเภทการลา (มาตรฐานสากล)</label>
+        <div style="margin-bottom:18px;">
+          <label class="oca-label" style="display:block; font-size:13.5px; font-weight:800; margin-bottom:10px;">1. ประเภทการลา</label>
           <input type="hidden" id="inpLeaveType" value="SICK">
-          <div id="ocaLeaveTypePills" style="display:flex; flex-wrap:wrap; gap:8px;">
+          <div id="ocaLeaveTypePills" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
             ${LEAVE_TYPES.map((t, idx) => `
-              <button type="button" data-leave-type="${t.code}" onclick="window.OcaStaffLeave.pickLeaveType('${t.code}')" style="display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:10px; font-size:12.5px; font-weight:700; cursor:pointer; border:2px solid ${idx === 0 ? '#047857' : 'var(--border-soft,#cbd5e1)'}; background:${idx === 0 ? '#ECFDF5' : 'var(--bg-subcard,#f8fafc)'}; color:#0f172a;">
-                <i class="fa-solid ${t.icon}" style="color:${t.fg};"></i>${esc(labelOf(t))}
+              <button type="button" data-leave-type="${t.code}" onclick="window.OcaStaffLeave.pickLeaveType('${t.code}')" style="display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:12px; font-size:13px; font-weight:700; cursor:pointer; text-align:left; border:2px solid ${idx === 0 ? '#047857' : 'var(--border-soft,#e2e8f0)'}; background:${idx === 0 ? '#ECFDF5' : 'var(--bg-subcard,#f8fafc)'}; color:#0f172a;">
+                <span style="width:32px; height:32px; border-radius:8px; background:${t.bg}; color:${t.fg}; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;"><i class="fa-solid ${t.icon}"></i></span>
+                <span>${esc(labelOf(t))}</span>
               </button>
             `).join('')}
           </div>
         </div>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-bottom:14px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:14px; margin-bottom:18px; align-items:end;">
           <div>
-            <label for="inpLeavePeriod" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:5px;">2. ช่วงเวลา</label>
-            <select id="inpLeavePeriod" class="oca-input" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%;">
+            <label for="inpLeavePeriod" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">2. ช่วงเวลา</label>
+            <select id="inpLeavePeriod" class="oca-input" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%; height:44px; border-radius:10px;">
               ${PERIOD_OPTIONS.map(p => `<option value="${p.code}">${esc(labelOf(p))}</option>`).join('')}
             </select>
           </div>
           <div>
-            <label for="inpLeaveStart" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:5px;">ตั้งแต่วันที่</label>
-            <input type="date" id="inpLeaveStart" class="oca-input" value="${today}" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%;">
+            <label for="inpLeaveStart" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">ตั้งแต่วันที่</label>
+            <input type="date" id="inpLeaveStart" class="oca-input" value="${today}" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%; height:44px; border-radius:10px;">
           </div>
           <div id="wrapLeaveEndDate">
-            <label for="inpLeaveEnd" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:5px;">ถึงวันที่</label>
-            <input type="date" id="inpLeaveEnd" class="oca-input" value="${today}" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%;">
+            <label for="inpLeaveEnd" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">ถึงวันที่</label>
+            <input type="date" id="inpLeaveEnd" class="oca-input" value="${today}" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%; height:44px; border-radius:10px;">
           </div>
-          <div style="display:flex; align-items:flex-end;">
-            <div id="lblLeaveComputedDays" style="width:100%; height:38px; display:flex; align-items:center; justify-content:center; border-radius:8px; background:#E0F2FE; color:#0369A1; font-weight:800; font-size:13px; border:1px solid #7DD3FC;">รวม 1 วัน</div>
+          <div>
+            <div id="lblLeaveComputedDays" style="width:100%; height:44px; display:flex; align-items:center; justify-content:center; border-radius:10px; background:#E0F2FE; color:#0369A1; font-weight:800; font-size:14px; border:1px solid #7DD3FC;">รวม 1 วัน</div>
           </div>
         </div>
 
-        <div style="margin-bottom:14px;">
-          <label for="inpLeaveReason" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:5px;">3. เหตุผล / หมายเหตุสั้นๆ (ไม่บังคับสำหรับลาพักร้อน)</label>
-          <input type="text" id="inpLeaveReason" class="oca-input" maxlength="250" placeholder="เช่น มีไข้ ไปพบแพทย์ / ติดธุระครอบครัว..." style="width:100%;">
+        <div style="margin-bottom:18px;">
+          <label for="inpLeaveReason" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">3. เหตุผล / หมายเหตุสั้นๆ (ไม่บังคับสำหรับลาพักร้อน)</label>
+          <input type="text" id="inpLeaveReason" class="oca-input" maxlength="250" placeholder="เช่น มีไข้ ไปพบแพทย์ / ติดธุระครอบครัว..." style="width:100%; height:44px; border-radius:10px;">
         </div>
 
-        <div style="margin-bottom:16px;">
-          <label for="inpLeaveFile" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:5px;">4. แนบเอกสาร / ใบรับรองแพทย์ (JPG, PNG, PDF — นำมาแนบทีหลังได้)</label>
-          <input type="file" id="inpLeaveFile" accept="image/jpeg,image/png,image/webp,application/pdf" class="oca-input" style="width:100%; padding:6px;">
+        <div style="margin-bottom:20px;">
+          <label class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">4. แนบเอกสาร / ใบรับรองแพทย์ (นำมาแนบทีหลังได้)</label>
+          <label for="inpLeaveFile" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; border-radius:12px; border:2px dashed var(--border-soft,#cbd5e1); background:var(--bg-subcard,#f8fafc); cursor:pointer;">
+            <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+              <span style="width:38px; height:38px; border-radius:10px; background:#E0F2FE; color:#0369A1; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;"><i class="fa-solid fa-cloud-arrow-up"></i></span>
+              <div style="min-width:0;">
+                <div id="lblLeavePickedFile" style="font-size:13px; font-weight:700; color:var(--text-main,#0f172a);">คลิกเพื่อเลือกไฟล์ใบรับรองแพทย์ หรือเอกสารประกอบ</div>
+                <div style="font-size:11.5px; color:var(--text-muted,#64748b);">รองรับ JPG, PNG, WEBP, PDF ขนาดไม่เกิน 8 MB</div>
+              </div>
+            </div>
+            <span style="padding:7px 16px; border-radius:999px; background:#ffffff; border:1px solid #cbd5e1; color:#0f172a; font-size:12.5px; font-weight:700;">เลือกไฟล์</span>
+            <input type="file" id="inpLeaveFile" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none;" onchange="window.OcaStaffLeave.onLeaveFilePicked(this)">
+          </label>
         </div>
 
-        <div style="display:flex; justify-content:flex-end; gap:10px;">
-          <button type="button" id="btnSubmitLeaveForm" onclick="window.OcaStaffLeave.submitLeaveFromModal()" style="padding:10px 22px; border-radius:10px; border:none; background:#047857; color:#ffffff; font-size:14px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:8px;">
+        <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:14px; border-top:1px solid var(--border-soft,#e2e8f0);">
+          <button type="button" onclick="window.OcaStaffLeave.resetLeaveForm()" style="height:44px; padding:0 20px; border-radius:999px; border:1px solid var(--border-soft,#cbd5e1); background:var(--bg-card,#ffffff); color:var(--text-main,#334155); font-size:13.5px; font-weight:700; cursor:pointer;">ล้างข้อมูล</button>
+          <button type="button" id="btnSubmitLeaveForm" onclick="window.OcaStaffLeave.submitLeaveFromModal()" style="height:44px; padding:0 26px; border-radius:999px; border:none; background:linear-gradient(135deg,#047857,#065F46); color:#ffffff; font-size:14px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:8px; box-shadow:0 4px 12px rgba(4,120,87,0.28);">
             <i class="fa-solid fa-paper-plane"></i> ส่งใบลางาน
           </button>
         </div>
@@ -969,23 +978,51 @@
     `;
   }
 
-  async function openModal(initialTab) {
+  async function openPageView(initialTab) {
     const u = curUser();
     if (!u || !u.username) return;
-    ensureModalExists();
+    ensurePageViewExists();
     if (initialTab) state.modalTab = initialTab;
-    const modal = document.getElementById('modalOcaStaffLeave');
-    if (modal) modal.style.display = 'flex';
-    const bodyEl = document.getElementById('ocaLeaveModalBody');
-    if (bodyEl) bodyEl.innerHTML = '<div style="text-align:center; padding:28px; color:var(--text-muted,#64748b);"><i class="fa-solid fa-spinner fa-spin"></i> กำลังโหลดข้อมูล...</div>';
+    const bodyEl = document.getElementById('ocaLeavePageBody');
+    if (bodyEl && !state.loaded) bodyEl.innerHTML = '<div style="text-align:center; padding:28px; color:var(--text-muted,#64748b);"><i class="fa-solid fa-spinner fa-spin"></i> กำลังโหลดข้อมูล...</div>';
     await Promise.all([loadStaffDirectory(), fetchApproversConfig(true), fetchAllLeaveRows()]);
     updatePendingBadge();
     renderModalBody();
   }
 
-  function closeModal() {
-    const modal = document.getElementById('modalOcaStaffLeave');
-    if (modal) modal.style.display = 'none';
+  function openModal(initialTab) {
+    if (typeof global.switchNav === 'function') {
+      if (initialTab) state.modalTab = initialTab;
+      global.switchNav('staff-leave');
+    } else {
+      openPageView(initialTab);
+    }
+  }
+
+  function onLeaveFilePicked(inputEl) {
+    const lbl = document.getElementById('lblLeavePickedFile');
+    if (!lbl) return;
+    if (inputEl && inputEl.files && inputEl.files[0]) {
+      lbl.textContent = 'ไฟล์ที่เลือก: ' + inputEl.files[0].name;
+    } else {
+      lbl.textContent = 'คลิกเพื่อเลือกไฟล์ใบรับรองแพทย์ หรือเอกสารประกอบ';
+    }
+  }
+
+  function resetLeaveForm() {
+    pickLeaveType('SICK');
+    const p = document.getElementById('inpLeavePeriod');
+    const s = document.getElementById('inpLeaveStart');
+    const e = document.getElementById('inpLeaveEnd');
+    const r = document.getElementById('inpLeaveReason');
+    const f = document.getElementById('inpLeaveFile');
+    if (p) p.value = 'FULL';
+    if (s) s.value = todayIso();
+    if (e) e.value = todayIso();
+    if (r) r.value = '';
+    if (f) f.value = '';
+    onLeaveFilePicked(null);
+    syncFormDays();
   }
 
   function pickLeaveType(code) {
@@ -1600,7 +1637,7 @@
           await fetchApproversConfig(true);
           await fetchAllLeaveRows();
           updatePendingBadge();
-          if (document.getElementById('modalOcaStaffLeave')?.style.display === 'flex') renderModalBody();
+          if (document.getElementById('tabStaffLeave')?.classList.contains('active')) renderModalBody();
           if (document.getElementById('subviewReportStaffLeave')?.style.display !== 'none') renderReportView();
           if (payload && payload.new && payload.new.key === APPROVER_CFG_KEY) mountApproverSettingsCard();
         })
@@ -1617,8 +1654,9 @@
         mountApproverSettingsCard();
         initRealtime();
         runThreeYearRetentionPurge();
-        if (window.location && window.location.hash === '#leave') {
-          openModal('approve');
+        if (window.location && (window.location.hash === '#leave' || window.location.hash === '#staff-leave')) {
+          if (typeof global.switchNav === 'function') global.switchNav('staff-leave');
+          else openPageView('approve');
         }
       })
       .catch(() => {});
@@ -1632,8 +1670,10 @@
   });
 
   global.OcaStaffLeave = {
+    openPageView,
     openModal,
-    closeModal,
+    onLeaveFilePicked,
+    resetLeaveForm,
     setModalTab: (tab) => { state.modalTab = tab; renderModalBody(); },
     pickLeaveType,
     syncFormDays,
