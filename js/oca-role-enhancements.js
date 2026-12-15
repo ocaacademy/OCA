@@ -432,9 +432,6 @@
 
   function mountRoleToolbars() {
     try {
-      const searchBar = document.getElementById('inpSearchQuery')?.parentElement || document.querySelector('#tabSearch .oca-card > div');
-      injectBtn(searchBar, 'btnRoleScanQrSearch', '<i class="fa-solid fa-qrcode"></i> สแกน QR บัตร', '#0369A1', '#FFFFFF', () => openQuickCardQrLookup('search'));
-
       const rcptBar = document.querySelector('#tabReceipts .oca-receipt-ctrl-panel > div') || document.querySelector('#tabReceipts .oca-action-toolbar');
       injectBtn(rcptBar, 'btnRoleScanQrRcpt', '<i class="fa-solid fa-qrcode"></i> สแกนบัตรออกใบเสร็จ', '#0369A1', '#FFFFFF', () => openQuickCardQrLookup('receipts'));
 
