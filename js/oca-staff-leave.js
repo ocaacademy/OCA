@@ -444,7 +444,8 @@
     }
     const safeName = String(file.name || ('doc.' + ext)).replace(/[^a-zA-Z0-9._-]/g, '_').slice(-40);
     const upPath = `staff-leave/${leaveId}/${Date.now()}_${safeName}`;
-    const { error: upErr } = await client.storage.from('student-photos').upload(upPath, file, {
+    const targetBucket = 'staff-leave-docs';
+    const { error: upErr } = await client.storage.from(targetBucket).upload(upPath, file, {
       contentType: file.type || (ext === 'pdf' ? 'application/pdf' : 'image/jpeg'),
       upsert: false
     });
@@ -455,10 +456,11 @@
       }
       throw upErr;
     }
-    const pub = client.storage.from('student-photos').getPublicUrl(upPath);
-    const url = (pub && pub.data && pub.data.publicUrl) ? pub.data.publicUrl : '';
+    const { data: signedData } = await client.storage.from(targetBucket).createSignedUrl(upPath, 3600);
+    const url = (signedData && signedData.signedUrl) ? signedData.signedUrl : '';
     const u = curUser();
     return {
+      bucket: targetBucket,
       url,
       path: upPath,
       fileName: String(file.name || safeName).slice(0, 80),
@@ -533,8 +535,9 @@
         if (delErr) throw delErr;
       }
       if (storagePaths.length > 0 && client.storage) {
-        const { error: rmErr } = await client.storage.from('student-photos').remove(storagePaths);
+        const { error: rmErr } = await client.storage.from('staff-leave-docs').remove(storagePaths);
         if (rmErr) console.warn('[OcaStaffLeave] storage purge warning:', rmErr.message || rmErr);
+        try { await client.storage.from('student-photos').remove(storagePaths); } catch (_) {}
       }
       await logAudit('LEAVE_RETENTION_PURGE', `ลบประวัติการลาที่เกินกำหนด 3 ปี จำนวน ${expired.length} รายการ`, { count: expired.length, cutoffIso }, 'INFO');
       try { localStorage.setItem(RETENTION_RUN_KEY, String(Date.now())); } catch (_) {}
@@ -781,8 +784,9 @@
       ? lv.attachments.map(a => a && a.path).filter(Boolean)
       : [];
     if (storagePaths.length > 0 && client.storage) {
-      const { error: rmErr } = await client.storage.from('student-photos').remove(storagePaths);
+      const { error: rmErr } = await client.storage.from('staff-leave-docs').remove(storagePaths);
       if (rmErr) console.warn('[OcaStaffLeave] storage delete warning:', rmErr.message || rmErr);
+      try { await client.storage.from('student-photos').remove(storagePaths); } catch (_) {}
     }
     return { deletedKeys: keysToDelete.length, deletedFiles: storagePaths.length };
   }
@@ -961,12 +965,30 @@
     return view;
   }
 
+  async function openLeaveAttachment(bucketName, storagePath, fallbackUrl) {
+    try {
+      const client = sb();
+      if (client && client.storage && storagePath) {
+        const targetBucket = bucketName || 'staff-leave-docs';
+        const { data, error } = await client.storage.from(targetBucket).createSignedUrl(storagePath, 3600);
+        if (!error && data && data.signedUrl) {
+          window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+          return;
+        }
+      }
+    } catch (_) {}
+    if (fallbackUrl) window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+  }
+  global._ocaOpenLeaveAttachment = openLeaveAttachment;
+
   function renderAttachmentChips(attachments) {
     if (!Array.isArray(attachments) || attachments.length === 0) return '<span style="color:var(--text-muted,#64748b); font-size:12px;">-</span>';
     return attachments.map((att, i) => {
       const safeUrl = esc(att.url || '');
+      const safePath = esc(att.path || '');
+      const safeBucket = esc(att.bucket || (att.path ? 'staff-leave-docs' : ''));
       const safeName = esc(att.fileName || `เอกสาร ${i + 1}`);
-      return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; margin:2px 4px 2px 0; border-radius:999px; background:#E0F2FE; color:#0369A1; border:1px solid #7DD3FC; font-size:11.5px; font-weight:700; text-decoration:none;"><i class="fa-solid fa-paperclip"></i>${safeName}</a>`;
+      return `<button type="button" onclick="window._ocaOpenLeaveAttachment('${safeBucket}','${safePath}','${safeUrl}')" style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; margin:2px 4px 2px 0; border-radius:999px; background:#E0F2FE; color:#0369A1; border:1px solid #7DD3FC; font-size:11.5px; font-weight:700; cursor:pointer;"><i class="fa-solid fa-paperclip"></i>${safeName}</button>`;
     }).join('');
   }
 
