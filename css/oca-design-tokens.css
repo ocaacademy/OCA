@@ -21,6 +21,11 @@
   --oca-dropdown-focus-ring: 0 0 0 3px rgba(6, 95, 70, 0.16);
   --oca-dropdown-chevron-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
   --oca-dropdown-chevron-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23D4AF37' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  --oca-dur-instant: 100ms;
+  --oca-dur-fast: 160ms;
+  --oca-dur-normal: 220ms;
+  --oca-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --oca-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 html[data-theme="dark"] {
@@ -162,6 +167,62 @@ textarea:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--oca-gold-accent, #D4AF37);
   outline-offset: 2px;
+}
+
+@keyframes ocaFadeSlideIn {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ocaPopoverIn {
+  0% { opacity: 0; transform: scale(0.96); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes ocaPeakCheckPop {
+  0% { opacity: 0; transform: scale(0.86); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes ocaSkeletonPulse {
+  0%, 100% { opacity: 0.48; }
+  50% { opacity: 0.92; }
+}
+
+.oca-skeleton {
+  background: #E2E8F0;
+  border-radius: 8px;
+  animation: ocaSkeletonPulse 1.2s var(--oca-ease-standard) infinite;
+}
+
+html[data-theme="dark"] .oca-skeleton {
+  background: #1E293B;
+}
+
+.oca-peak-confirm {
+  animation: ocaPeakCheckPop var(--oca-dur-normal) var(--oca-ease-out);
+}
+
+#ocaUniversalHoverPopover,
+#ocaCourseSchedPopover {
+  transform-origin: top center;
+  animation: ocaPopoverIn var(--oca-dur-fast) var(--oca-ease-out);
+}
+
+.st-btn-primary:active:not(:disabled),
+.st-btn-gold:active:not(:disabled),
+.st-btn-info:active:not(:disabled),
+.st-btn-slate:active:not(:disabled),
+.oca-cart-fab:active:not(:disabled),
+.oca-att-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@media print {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
