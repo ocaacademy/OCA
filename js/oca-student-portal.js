@@ -4999,6 +4999,7 @@
     global._activeStudentBroadcastChannel = _sb
       .channel('oca_student_notif_ALL')
       .on('broadcast', { event: 'student_broadcast_notice' }, async (msg) => {
+        if (!_student) return;
         const p = (msg && msg.payload) ? msg.payload : msg;
         if (!p) return;
         const evTs = Number(p.ts || 0);
@@ -5056,6 +5057,7 @@
     global._activeStudentNotifChannel = _sb
       .channel('oca_student_notif_' + sid)
       .on('broadcast', { event: 'student_receipt_issued' }, async (msg) => {
+        if (!_student) return;
         const p = (msg && msg.payload) ? msg.payload : msg;
         if (!p || String(p.studentId || '') !== sid) return;
         showToast(t('rcIssuedToast') + (p.receiptNo || ''));
@@ -5078,6 +5080,7 @@
         }
       })
       .on('broadcast', { event: 'student_notif' }, async (msg) => {
+        if (!_student) return;
         const p = (msg && msg.payload) ? msg.payload : msg;
         if (!p || String(p.student_id || '') !== sid) return;
         if (String(p.mode || '').toUpperCase() === 'SLIP_REJECTED') {
@@ -5087,6 +5090,7 @@
         await loadStudentAppData(true);
       })
       .on('broadcast', { event: 'student_activity_notif' }, async (msg) => {
+        if (!_student) return;
         const p = (msg && msg.payload) ? msg.payload : msg;
         if (!p || String(p.studentId || '') !== sid) return;
         showToast(`${p.title || 'แจ้งเตือน'}${p.body ? ': ' + p.body : ''}`);
@@ -5094,6 +5098,7 @@
         await loadStudentAppData(true);
       })
       .on('broadcast', { event: 'student_broadcast_notice' }, async (msg) => {
+        if (!_student) return;
         const p = (msg && msg.payload) ? msg.payload : msg;
         if (!p || (p.studentId && String(p.studentId) !== sid)) return;
         const bTitle = p.title || 'แจ้งเตือนเฉพาะคุณจากสถาบัน OCA';
@@ -5117,10 +5122,12 @@
         loadNoticeBoard().catch(() => {});
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings', filter: 'key=eq.student_notif:' + sid }, async () => {
+        if (!_student) return;
         _feeConfigSwr.ts = 0;
         scheduleRealtimeRefresh(false);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings' }, async (payload) => {
+        if (!_student) return;
         const newKey = String((payload && payload.new && payload.new.key) || '');
         const oldKey = String((payload && payload.old && payload.old.key) || '');
         const k = newKey || oldKey;
@@ -6077,7 +6084,7 @@
     const ch = global._activeStudentNotifChannel;
     if (ch) {
       try {
-        if (_sb && ch.state === 'joined' && typeof _sb.removeChannel === 'function') {
+        if (_sb && typeof _sb.removeChannel === 'function') {
           _sb.removeChannel(ch);
         } else if (typeof ch.unsubscribe === 'function') {
           ch.unsubscribe();
