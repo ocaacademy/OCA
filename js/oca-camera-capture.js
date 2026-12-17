@@ -81,11 +81,11 @@
     const startStream = (constraints) => {
       return navigator.mediaDevices.getUserMedia(constraints)
         .then(stream => {
-          _launchingWebcam = false;
           if (reqSeq !== _webcamReqSeq || !vid) {
             try { stream.getTracks().forEach(t => t.stop()); } catch (_) {}
             return;
           }
+          _launchingWebcam = false;
           const prevS = _get('mediaStream');
           if (prevS && typeof prevS.getTracks === 'function') prevS.getTracks().forEach(t => t.stop());
           _set('mediaStream', stream);
@@ -118,6 +118,7 @@
     // พยายามเปิดกล้องหน้าก่อน หาก Overconstrained จึงถอยไปใช้ generic video: true
     startStream({ video: { facingMode: _get('facing'), width: { ideal: 1280 }, height: { ideal: 720 } } })
       .catch(err => {
+        if (reqSeq !== _webcamReqSeq) return;
         // หากเกิดจากสิทธิ์เบราว์เซอร์หรือ Permissions Policy ใน iframe ห้าม retry ให้ fallback ทันที
         const isPolicyOrPermission = err.name === 'NotAllowedError' || err.name === 'SecurityError' ||
           (err.message && (err.message.includes('policy') || err.message.includes('not allowed') || err.message.includes('denied')));
@@ -128,6 +129,7 @@
         return startStream({ video: true });
       })
       .catch(err => {
+        if (reqSeq !== _webcamReqSeq) return;
         _launchingWebcam = false;
         const isPolicyOrPermission = err.name === 'NotAllowedError' || err.name === 'SecurityError' ||
           (err.message && (err.message.includes('policy') || err.message.includes('not allowed') || err.message.includes('denied')));
