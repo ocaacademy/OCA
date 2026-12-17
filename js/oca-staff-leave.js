@@ -1736,10 +1736,12 @@
     });
     lines.push(`"${FOOTER_NOTICE_TH}"`);
     const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const blobUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = blobUrl;
     a.download = `OCA_Staff_Leave_Report_${todayIso()}.csv`;
     a.click();
+    setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 5000);
   }
 
   function printReportA4() {
@@ -1749,7 +1751,10 @@
       return;
     }
     const win = window.open('', '_blank', 'width=960,height=720');
-    if (!win) return;
+    if (!win) {
+      toast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์', 'กรุณาอนุญาต Popup สำหรับเว็บไซต์นี้แล้วลองใหม่อีกครั้ง', 'warning');
+      return;
+    }
     win.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>รายงานสถิติการลางานเจ้าหน้าที่ OCA</title>
       <style>body{font-family:Prompt,Tahoma,sans-serif;padding:20px;color:#0f172a}h2{margin:0 0 6px}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#f1f5f9}.note{margin-top:14px;font-size:11.5px;padding:8px 10px;border:1px solid #cbd5e1;background:#f8fafc}</style>
       </head><body><h2>รายงานสถิติการลางานเจ้าหน้าที่ (Oriental Culture Academy)</h2>
