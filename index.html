@@ -74,22 +74,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=604"></script>
-  <script src="js/oca-shared-utils.js?v=604"></script>
+  <script src="js/oca-pricing-engine.js?v=605"></script>
+  <script src="js/oca-shared-utils.js?v=605"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=604"></script>
-<script src="js/oca-student-notify.js?v=604"></script>
+<script src="js/oca-hover-popover.js?v=605"></script>
+<script src="js/oca-student-notify.js?v=605"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=604" defer></script>
+  <script src="js/oca-staff-leave.js?v=605" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=604"></script>
-  <script src="js/oca-offline-queue.js?v=604"></script>
-  <script src="js/oca-rls-guard.js?v=604"></script>
-  <script src="js/oca-backup-ops.js?v=604"></script>
-  <script src="js/oca-i18n-inner.js?v=604"></script>
-  <script src="js/oca-role-enhancements.js?v=604"></script>
-  <script src="js/oca-system-manual.js?v=604"></script>
-  <script src="js/oca-camera-capture.js?v=604"></script>
+  <script src="js/oca-watchdog.js?v=605"></script>
+  <script src="js/oca-offline-queue.js?v=605"></script>
+  <script src="js/oca-rls-guard.js?v=605"></script>
+  <script src="js/oca-backup-ops.js?v=605"></script>
+  <script src="js/oca-i18n-inner.js?v=605"></script>
+  <script src="js/oca-role-enhancements.js?v=605"></script>
+  <script src="js/oca-system-manual.js?v=605"></script>
+  <script src="js/oca-camera-capture.js?v=605"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1116,8 +1116,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=604">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=604">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=605">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=605">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4259,8 +4259,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=604">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=604">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=605">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=605">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8863,7 +8863,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '604';
+      var LATEST_VERSION = '605';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -51186,6 +51186,12 @@ if (action === 'getDashboardStats') {
           rcptEl.innerHTML = window._frozenReceiptHtml;
         }
       }
+      let rcptPageStyle = document.getElementById('dynamicReceiptPrintPageStyle');
+      if (rcptPageStyle) rcptPageStyle.remove();
+      rcptPageStyle = document.createElement('style');
+      rcptPageStyle.id = 'dynamicReceiptPrintPageStyle';
+      rcptPageStyle.textContent = '@page { size: 5.5in 8in !important; margin: 0mm !important; }';
+      document.head.appendChild(rcptPageStyle);
       document.body.classList.add('printing-receipt');
       let rcptFallbackTimer = null;
       const cleanupReceiptPrint = () => {
@@ -51194,6 +51200,8 @@ if (action === 'getDashboardStats') {
           rcptFallbackTimer = null;
         }
         document.body.classList.remove('printing-receipt');
+        const stEl = document.getElementById('dynamicReceiptPrintPageStyle');
+        if (stEl) stEl.remove();
         window.removeEventListener('afterprint', cleanupReceiptPrint);
       };
       window.addEventListener('afterprint', cleanupReceiptPrint, { once: true });
@@ -60961,24 +60969,23 @@ if (action === 'getDashboardStats') {
         if (!Array.isArray(books) || books.length === 0) return;
         const targetKeys = books.map(b => String(b.id || b.code || '').trim()).filter(Boolean).map(id => (id.startsWith('tb:') ? id : 'tb:' + id));
         if (targetKeys.length === 0) return;
-        const { data: tbRows, error: tbErr } = await _supabase.from('fee_settings').select('key, name, amount, mode').in('key', targetKeys);
-        if (tbErr || !Array.isArray(tbRows) || tbRows.length === 0) return;
         const nowIso = new Date().toISOString();
-        const updates = [];
-        tbRows.forEach(row => {
-          const cleanId = row.key.replace(/^tb:/, '');
-          const qty = books.filter(b => String(b.id || b.code || '').replace(/^tb:/, '') === cleanId).reduce((s, b) => s + Math.max(1, Number(b.qty) || 1), 0);
-          if (qty > 0) {
-            const parts = String(row.mode || '0').split('|');
-            const cur = parseInt(parts[0], 10) || 0;
+        for (const cleanId of Array.from(new Set(books.map(b => String(b.id || b.code || '').replace(/^tb:/, '').trim()).filter(Boolean)))) {
+          const qty = books.filter(b => String(b.id || b.code || '').replace(/^tb:/, '').trim() === cleanId).reduce((s, b) => s + Math.max(1, Number(b.qty) || 1), 0);
+          if (qty <= 0) continue;
+          const tbKey = 'tb:' + cleanId;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            const { data: curRow, error: curErr } = await _supabase.from('fee_settings').select('key, name, amount, mode').eq('key', tbKey).maybeSingle();
+            if (curErr || !curRow) break;
+            const rawMode = String(curRow.mode || '0');
+            const parts = rawMode.split('|');
+            const next = Math.max(0, (parseInt(parts[0], 10) || 0) + (direction * qty));
             const linked = parts.length > 1 ? parts.slice(1).join('|').trim() : '';
-            const next = Math.max(0, cur + (direction * qty));
-            updates.push({ key: row.key, name: String(row.name || cleanId).slice(0, 90), amount: Number(row.amount || 0), mode: (linked ? `${next}|${linked}` : String(next)).slice(0, 90), updated_at: nowIso });
+            const nextMode = (linked ? `${next}|${linked}` : String(next)).slice(0, 90);
+            const { data: casRows, error: casErr } = await _supabase.from('fee_settings').update({ mode: nextMode, updated_at: nowIso }).eq('key', tbKey).eq('mode', rawMode).select('key');
+            if (casErr) { console.warn('[adjustExtraBooksStockFromNotes] CAS warning:', casErr.message); break; }
+            if (Array.isArray(casRows) && casRows.length > 0) break;
           }
-        });
-        if (updates.length > 0) {
-          const { error: upErr } = await _supabase.from('fee_settings').upsert(updates, { onConflict: 'key' });
-          if (upErr) console.warn('[adjustExtraBooksStockFromNotes] upsert warning:', upErr.message);
         }
       } catch (e) {
         console.warn('[adjustExtraBooksStockFromNotes] error:', e);
@@ -85919,7 +85926,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=604';
+      const swPath = basePath + 'sw.js?v=605';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86079,7 +86086,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (604):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (605):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
