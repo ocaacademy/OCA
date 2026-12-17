@@ -415,8 +415,9 @@
         });
         const hrs = dayMs / 3600000;
         totalHours += hrs;
-        const pairStr = pairs.length ? pairs.join(', ') : (slot.events[0] ? `${slot.events[0].type} ${fmtTime(slot.events[0].ts)}` : '-');
-        const desc = `${pairStr}${openIn !== null ? ` (+IN ${fmtTime(openIn)})` : ''}${slot.note ? ` (${slot.note})` : ''}`;
+        const pairStr = pairs.length ? pairs.join(', ') : (openIn !== null ? '' : (slot.events[0] ? `${slot.events[0].type} ${fmtTime(slot.events[0].ts)}` : '-'));
+        const openStr = openIn !== null ? (pairs.length ? `, +IN ${fmtTime(openIn)}` : `IN ${fmtTime(openIn)}`) : '';
+        const desc = `${pairStr}${openStr}${slot.note ? ` (${slot.note})` : ''}`;
         return `<tr><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(dKey)}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(desc)}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;">${hrs.toFixed(2)} ${esc(t('ชม.', 'hrs', '小时'))}</td></tr>`;
       }).join('');
       const body = document.getElementById('ocaRoleSuiteModalBody');
