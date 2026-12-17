@@ -410,10 +410,6 @@
     const oldKeys = (Array.isArray(oldChunks) ? oldChunks : []).map(r => r.key);
     const newKeys = new Set(chunks.map((_, i) => `${LEAVE_DATA_PREFIX}${id}:${i}`));
     const staleKeys = oldKeys.filter(k => !newKeys.has(k));
-    if (staleKeys.length > 0) {
-      const { error: delErr } = await client.from('fee_settings').delete().in('key', staleKeys);
-      if (delErr) throw delErr;
-    }
     const nowIso = new Date().toISOString();
     const rows = [{
       key: `${LEAVE_MASTER_PREFIX}${id}`,
@@ -433,8 +429,16 @@
         updated_at: nowIso
       });
     });
-    const { error: upErr } = await client.from('fee_settings').upsert(rows, { onConflict: 'key' });
-    if (upErr) throw upErr;
+    const { error: mErr } = await client.from('fee_settings').upsert([rows[0]], { onConflict: 'key' });
+    if (mErr) throw mErr;
+    if (rows.length > 1) {
+      const { error: cErr } = await client.from('fee_settings').upsert(rows.slice(1), { onConflict: 'key' });
+      if (cErr) throw cErr;
+    }
+    if (staleKeys.length > 0) {
+      const { error: delErr } = await client.from('fee_settings').delete().in('key', staleKeys);
+      if (delErr) throw delErr;
+    }
   }
 
   async function uploadLeaveAttachment(leaveId, file) {
