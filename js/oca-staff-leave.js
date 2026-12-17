@@ -195,7 +195,7 @@
         action: String(action || 'STAFF_LEAVE_EVENT').slice(0, 64),
         username: (u && u.username) ? u.username : 'system',
         full_name: (u && (u.fullName || u.username)) || 'Staff',
-        role: (u && u.role) || 'Staff',
+        role: (u && (u.role || u.userRole)) || 'Staff',
         device_id: (typeof global.getOrCreateDeviceId === 'function') ? global.getOrCreateDeviceId() : 'OCA-WEB',
         details: JSON.stringify({ summary, ...(detailsObj || {}), severity: severity || 'INFO' }),
         records: 1,
@@ -362,7 +362,7 @@
       if (!parsed || typeof parsed !== 'object') {
         parsed = {
           id,
-          username: '',
+          username: String(master.name || '').split('|')[0] || '',
           fullName: String(master.name || id),
           role: 'Staff',
           type: 'PERSONAL',
@@ -747,13 +747,26 @@
       toast('ไม่มีสิทธิ์', 'แนบเอกสารได้เฉพาะเจ้าของใบลาหรือผู้ดูแลระบบ', 'error');
       return;
     }
+    let uploaded = null;
+    let pushed = false;
     try {
       toast('กำลังอัปโหลดเอกสาร...', file.name, 'info');
-      const uploaded = await uploadLeaveAttachment(leaveId, file);
+      uploaded = await uploadLeaveAttachment(leaveId, file);
       if (!uploaded) return;
       lv.attachments = Array.isArray(lv.attachments) ? lv.attachments : [];
       lv.attachments.push(uploaded);
-      await persistLeaveRecord(lv);
+      pushed = true;
+      if (lv.status !== 'PENDING_1' && !isAdminUser(u)) {
+        const jsonStr = JSON.stringify(lv);
+        const chunks = [];
+        for (let i = 0; i < jsonStr.length; i += CHUNK_LEN) chunks.push(jsonStr.slice(i, i + CHUNK_LEN));
+        const client = sb();
+        if (!client) throw new Error('ยังไม่ได้เชื่อมต่อฐานข้อมูล');
+        const { data: okRpc, error: rpcErr } = await client.rpc('oca_append_own_leave_chunks', { p_leave_id: leaveId, p_chunks: chunks });
+        if (rpcErr || !okRpc) throw (rpcErr || new Error('ไม่สามารถแนบเอกสารเพิ่มในสถานะนี้ได้'));
+      } else {
+        await persistLeaveRecord(lv);
+      }
       await logAudit('STAFF_LEAVE_ATTACHMENT_ADDED', `แนบเอกสารเพิ่มเติมในใบลา ${leaveId}`, { leaveId, fileName: uploaded.fileName }, 'INFO');
       await fetchApproversConfig(true);
       const targets = [state.approvers.approver1, state.approvers.approver2]
@@ -768,6 +781,12 @@
       renderModalBody();
       if (document.getElementById('subviewReportStaffLeave')?.style.display !== 'none') renderReportView();
     } catch (err) {
+      if (pushed && Array.isArray(lv.attachments) && uploaded) {
+        lv.attachments = lv.attachments.filter(a => a !== uploaded);
+      }
+      if (uploaded && uploaded.path && sb()?.storage) {
+        try { await sb().storage.from('staff-leave-docs').remove([uploaded.path]); } catch (_) {}
+      }
       toast('อัปโหลดไม่สำเร็จ', err && err.message ? err.message : 'Upload error', 'error');
     }
   }
@@ -776,20 +795,29 @@
     const client = sb();
     if (!client) throw new Error('ยังไม่ได้เชื่อมต่อฐานข้อมูล');
     const leaveId = String(lv.id || '');
-    const keysToDelete = [`${LEAVE_MASTER_PREFIX}${leaveId}`];
-    const { data: chunkRows, error: qErr } = await client
-      .from('fee_settings')
-      .select('key')
-      .like('key', `${LEAVE_DATA_PREFIX}${leaveId}:%`);
-    if (qErr) throw qErr;
-    (Array.isArray(chunkRows) ? chunkRows : []).forEach(r => {
-      if (r && r.key) keysToDelete.push(r.key);
-    });
-    const { error: delErr } = await client
-      .from('fee_settings')
-      .delete()
-      .in('key', keysToDelete);
-    if (delErr) throw delErr;
+    let deletedCount = 0;
+    if (!isAdminUser(curUser())) {
+      const { data: deletedOk, error: rpcErr } = await client.rpc('oca_delete_own_pending_leave', { p_leave_id: leaveId });
+      if (rpcErr) throw rpcErr;
+      if (!deletedOk) throw new Error('ใบลานี้ถูกดำเนินการไปแล้ว ไม่สามารถลบได้');
+      deletedCount = 1;
+    } else {
+      const keysToDelete = [`${LEAVE_MASTER_PREFIX}${leaveId}`];
+      const { data: chunkRows, error: qErr } = await client
+        .from('fee_settings')
+        .select('key')
+        .like('key', `${LEAVE_DATA_PREFIX}${leaveId}:%`);
+      if (qErr) throw qErr;
+      (Array.isArray(chunkRows) ? chunkRows : []).forEach(r => {
+        if (r && r.key) keysToDelete.push(r.key);
+      });
+      const { error: delErr } = await client
+        .from('fee_settings')
+        .delete()
+        .in('key', keysToDelete);
+      if (delErr) throw delErr;
+      deletedCount = keysToDelete.length;
+    }
     const storagePaths = Array.isArray(lv.attachments)
       ? lv.attachments.map(a => a && a.path).filter(Boolean)
       : [];
@@ -798,7 +826,7 @@
       if (rmErr) console.warn('[OcaStaffLeave] storage delete warning:', rmErr.message || rmErr);
       try { await client.storage.from('student-photos').remove(storagePaths); } catch (_) {}
     }
-    return { deletedKeys: keysToDelete.length, deletedFiles: storagePaths.length };
+    return { deletedKeys: deletedCount, deletedFiles: storagePaths.length };
   }
 
   async function deleteOwnPendingLeave(leaveId, btnEl) {
