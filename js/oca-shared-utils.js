@@ -329,6 +329,22 @@
         };
       }
     });
+    window.addEventListener('hashchange', () => {
+      try {
+        const curU = (typeof window.getSavedCurrentUser === 'function') ? window.getSavedCurrentUser() : null;
+        if (!curU || typeof window.switchNav !== 'function') return;
+        let h = String(window.location.hash || '').replace(/^#/, '').trim();
+        if (h === 'reports') h = 'report';
+        if (h === 'finance') h = 'financial';
+        if (h === 'teacher_portal' || h === 'teacher-portal') h = 'teacher';
+        if (h === 'leave') h = 'staff-leave';
+        const allowed = ['dashboard', 'enroll', 'search', 'courses', 'card', 'receipts', 'financial', 'textbooks', 'shipping', 'report', 'settings', 'teacher', 'staff-leave'];
+        if (allowed.includes(h)) {
+          const target = (typeof window.hasUserPermission === 'function' && !window.hasUserPermission(h)) ? 'dashboard' : h;
+          window.switchNav(target);
+        }
+      } catch (_) {}
+    });
   }
 
   return {
