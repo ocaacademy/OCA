@@ -5783,7 +5783,9 @@
     };
   }
 
+  let _camReqSeq = 0;
   function stopCamera() {
+    _camReqSeq += 1;
     if (_camStream) {
       try { _camStream.getTracks().forEach(tr => tr.stop()); } catch (_) {}
       _camStream = null;
@@ -5807,6 +5809,7 @@
       showToast(t('camNotSupported'));
       return;
     }
+    const reqSeq = ++_camReqSeq;
     _camMode = mode === 'reg' ? 'reg' : 'prof';
     const ids = camDomIds(_camMode);
     try {
@@ -5814,6 +5817,13 @@
         video: { facingMode: _camFacing, width: { ideal: 640 }, height: { ideal: 800 } },
         audio: false
       });
+      if (reqSeq !== _camReqSeq || !_camMode) {
+        try { stream.getTracks().forEach(tr => tr.stop()); } catch (_) {}
+        return;
+      }
+      if (_camStream) {
+        try { _camStream.getTracks().forEach(tr => tr.stop()); } catch (_) {}
+      }
       _camStream = stream;
       const vid = document.getElementById(ids.vid);
       if (vid) {
