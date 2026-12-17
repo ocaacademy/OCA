@@ -347,21 +347,26 @@
   }
 
   // ── ROLE 4: Teacher Monthly Hours Self-Service Summary ──────────────────
-  async function openTeacherMonthlySummary() {
+  async function openTeacherMonthlySummary(targetYm) {
     const sb = getSb();
     if (!sb) return;
-    showRoleModal('สรุปชั่วโมงการสอนประจำเดือน (Teacher Self-Service)', '<div style="padding:20px;text-align:center;">กำลังโหลดบันทึกเวลา...</div>', 640);
+    const lang = (global._currentSystemLang || 'th').toLowerCase();
+    const t = (th, en, zh) => (lang === 'en' ? en : (lang === 'zh' ? zh : th));
+    showRoleModal(t('สรุปชั่วโมงการสอนประจำเดือน (Teacher Self-Service)', 'Monthly Teaching Hours Summary', '月度授课工时统计'), `<div style="padding:20px;text-align:center;">${esc(t('กำลังโหลดบันทึกเวลา...', 'Loading timesheet...', '正在加载考勤记录...'))}</div>`, 660);
     try {
       const curUser = (typeof global.getSavedCurrentUser === 'function' ? global.getSavedCurrentUser() : null) || ((typeof currentUser !== 'undefined' && currentUser) ? currentUser : null);
       const uname = String((curUser && curUser.username) || '').trim().toLowerCase();
       if (!uname) {
         const body = document.getElementById('ocaRoleSuiteModalBody');
-        if (body) body.innerHTML = '<div style="padding:16px;color:#64748B;">ไม่พบข้อมูลผู้ใช้งานปัจจุบัน</div>';
+        if (body) body.innerHTML = `<div style="padding:16px;color:#64748B;">${esc(t('ไม่พบข้อมูลผู้ใช้งานปัจจุบัน', 'Current user not found', '未找到当前用户信息'))}</div>`;
         return;
       }
       const bkkToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
-      const ym = bkkToday.slice(0, 7);
+      const ym = (typeof targetYm === 'string' && /^\d{4}-\d{2}$/.test(targetYm)) ? targetYm : bkkToday.slice(0, 7);
+      const [yy, mm] = ym.split('-').map(Number);
+      const nextYm = mm === 12 ? `${yy + 1}-01` : `${yy}-${String(mm + 1).padStart(2, '0')}`;
       const monthStartIso = new Date(`${ym}-01T00:00:00+07:00`).toISOString();
+      const monthEndIso = new Date(`${nextYm}-01T00:00:00+07:00`).toISOString();
       const escapedUname = uname.replace(/[%_]/g, (m) => `\\${m}`);
       const { data, error } = await sb
         .from('security_audit_logs')
@@ -369,20 +374,20 @@
         .in('action', ['TEACHER_CLOCK_IN', 'TEACHER_CLOCK_OUT'])
         .ilike('username', escapedUname)
         .gte('created_at', monthStartIso)
+        .lt('created_at', monthEndIso)
         .order('created_at', { ascending: true })
-        .limit(500);
+        .limit(1000);
       if (error) throw error;
       const byDay = new Map();
-      const fmtTime = (ts) => ts ? new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts)) + ' น.' : '-';
+      const fmtTime = (ts) => ts ? new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts)) + (lang === 'th' ? ' น.' : '') : '-';
       (data || []).forEach((r) => {
         if (String(r.username || '').trim().toLowerCase() !== uname) return;
         const dKey = r.created_at ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date(r.created_at)) : '';
         if (!dKey.startsWith(ym)) return;
-        if (!byDay.has(dKey)) byDay.set(dKey, { inTs: null, outTs: null, note: '' });
+        if (!byDay.has(dKey)) byDay.set(dKey, { events: [], note: '' });
         const slot = byDay.get(dKey);
         const ts = Date.parse(r.created_at);
-        if (r.action === 'TEACHER_CLOCK_IN' && (!slot.inTs || ts < slot.inTs)) slot.inTs = ts;
-        if (r.action === 'TEACHER_CLOCK_OUT' && (!slot.outTs || ts > slot.outTs)) slot.outTs = ts;
+        if (Number.isFinite(ts)) slot.events.push({ type: r.action === 'TEACHER_CLOCK_IN' ? 'IN' : 'OUT', ts });
         if (r.details && !slot.note) {
           try {
             const p = JSON.parse(r.details);
@@ -395,26 +400,43 @@
       const rows = Array.from(byDay.entries()).sort((a, b) => b[0].localeCompare(a[0]));
       let totalHours = 0;
       const bodyRows = rows.map(([dKey, slot]) => {
-        const hrs = (slot.inTs && slot.outTs && slot.outTs > slot.inTs) ? ((slot.outTs - slot.inTs) / 3600000) : 0;
+        slot.events.sort((a, b) => a.ts - b.ts);
+        let dayMs = 0;
+        let openIn = null;
+        const pairs = [];
+        slot.events.forEach((ev) => {
+          if (ev.type === 'IN') {
+            if (openIn === null) openIn = ev.ts;
+          } else if (ev.type === 'OUT' && openIn !== null && ev.ts > openIn) {
+            dayMs += (ev.ts - openIn);
+            pairs.push(`${fmtTime(openIn)}–${fmtTime(ev.ts)}`);
+            openIn = null;
+          }
+        });
+        const hrs = dayMs / 3600000;
         totalHours += hrs;
-        const desc = `เข้า ${fmtTime(slot.inTs)} – ออก ${fmtTime(slot.outTs)}${slot.note ? ` (${slot.note})` : ''}`;
-        return `<tr><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(dKey)}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(desc)}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;">${hrs.toFixed(2)} ชม.</td></tr>`;
+        const pairStr = pairs.length ? pairs.join(', ') : (slot.events[0] ? `${slot.events[0].type} ${fmtTime(slot.events[0].ts)}` : '-');
+        const desc = `${pairStr}${openIn !== null ? ` (+IN ${fmtTime(openIn)})` : ''}${slot.note ? ` (${slot.note})` : ''}`;
+        return `<tr><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(dKey)}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(desc)}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;">${hrs.toFixed(2)} ${esc(t('ชม.', 'hrs', '小时'))}</td></tr>`;
       }).join('');
       const body = document.getElementById('ocaRoleSuiteModalBody');
       if (!body) return;
       body.innerHTML = `
-        <div style="background:#ECFDF5;border:1px solid #10B981;border-radius:10px;padding:12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-weight:700;color:#065F46;">เดือน ${esc(ym)} (${rows.length} รายการ)</span>
-          <strong style="font-size:18px;color:#047857;">รวม ${totalHours.toFixed(2)} ชั่วโมง</strong>
+        <div style="background:#ECFDF5;border:1px solid #10B981;border-radius:10px;padding:12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <input type="month" value="${esc(ym)}" onchange="if(this.value)window.openTeacherMonthlySummary(this.value)" style="padding:4px 8px;border:1px solid #10B981;border-radius:6px;font-weight:700;color:#065F46;background:#fff;">
+            <span style="font-weight:700;color:#065F46;">(${rows.length} ${esc(t('วัน', 'days', '天'))})</span>
+          </div>
+          <strong style="font-size:18px;color:#047857;">${esc(t('รวม', 'Total', '合计'))} ${totalHours.toFixed(2)} ${esc(t('ชั่วโมง', 'hours', '小时'))}</strong>
         </div>
         <table style="width:100%;border-collapse:collapse;font-size:13px;">
-          <thead><tr style="background:#F1F5F9;color:#0F172A;"><th style="padding:8px;text-align:left;">วันที่</th><th style="padding:8px;text-align:left;">รายละเอียด</th><th style="padding:8px;text-align:right;">ชั่วโมง</th></tr></thead>
-          <tbody>${bodyRows || '<tr><td colspan="3" style="padding:16px;text-align:center;color:#64748B;">ยังไม่มีบันทึกชั่วโมงสอนในเดือนนี้</td></tr>'}</tbody>
+          <thead><tr style="background:#F1F5F9;color:#0F172A;"><th style="padding:8px;text-align:left;">${esc(t('วันที่', 'Date', '日期'))}</th><th style="padding:8px;text-align:left;">${esc(t('รายละเอียด', 'Details', '详情'))}</th><th style="padding:8px;text-align:right;">${esc(t('ชั่วโมง', 'Hours', '工时'))}</th></tr></thead>
+          <tbody>${bodyRows || `<tr><td colspan="3" style="padding:16px;text-align:center;color:#64748B;">${esc(t('ยังไม่มีบันทึกชั่วโมงสอนในเดือนนี้', 'No teaching hours recorded this month', '本月暂无授课工时记录'))}</td></tr>`}</tbody>
         </table>
       `;
     } catch (err) {
       const body = document.getElementById('ocaRoleSuiteModalBody');
-      if (body) body.innerHTML = `<div style="color:#B91C1C;padding:12px;">ไม่สามารถโหลดสรุปชั่วโมงได้: ${esc(err.message || err)}</div>`;
+      if (body) body.innerHTML = `<div style="color:#B91C1C;padding:12px;">${esc(t('ไม่สามารถโหลดสรุปชั่วโมงได้:', 'Failed to load hours summary:', '无法加载工时统计：'))} ${esc(err.message || err)}</div>`;
     }
   }
 
