@@ -74,22 +74,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=612"></script>
-  <script src="js/oca-shared-utils.js?v=612"></script>
+  <script src="js/oca-pricing-engine.js?v=613"></script>
+  <script src="js/oca-shared-utils.js?v=613"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=612"></script>
-<script src="js/oca-student-notify.js?v=612"></script>
+<script src="js/oca-hover-popover.js?v=613"></script>
+<script src="js/oca-student-notify.js?v=613"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=612" defer></script>
+  <script src="js/oca-staff-leave.js?v=613" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=612"></script>
-  <script src="js/oca-offline-queue.js?v=612"></script>
-  <script src="js/oca-rls-guard.js?v=612"></script>
-  <script src="js/oca-backup-ops.js?v=612"></script>
-  <script src="js/oca-i18n-inner.js?v=612"></script>
-  <script src="js/oca-role-enhancements.js?v=612"></script>
-  <script src="js/oca-system-manual.js?v=612"></script>
-  <script src="js/oca-camera-capture.js?v=612"></script>
+  <script src="js/oca-watchdog.js?v=613"></script>
+  <script src="js/oca-offline-queue.js?v=613"></script>
+  <script src="js/oca-rls-guard.js?v=613"></script>
+  <script src="js/oca-backup-ops.js?v=613"></script>
+  <script src="js/oca-i18n-inner.js?v=613"></script>
+  <script src="js/oca-role-enhancements.js?v=613"></script>
+  <script src="js/oca-system-manual.js?v=613"></script>
+  <script src="js/oca-camera-capture.js?v=613"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1116,8 +1116,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=612">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=612">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=613">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=613">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4259,8 +4259,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=612">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=612">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=613">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=613">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8863,7 +8863,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '612';
+      var LATEST_VERSION = '613';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -22490,6 +22490,7 @@ body.printing-report #printReportContainer {
             try {
               const attView = document.getElementById('subviewReportAttTrack');
               if (attView && attView.style.display !== 'none' && typeof loadCourseAttendanceTrackingReport === 'function') {
+                if (typeof flashAttTrackLiveIndicator === 'function') flashAttTrackLiveIndicator();
                 loadCourseAttendanceTrackingReport(true);
               }
             } catch (_) {}
@@ -61893,6 +61894,10 @@ if (action === 'getDashboardStats') {
           _ocaRealtimeChannel = null;
           window._activeTeacherContactsChannel = null;
           window._activeAttendanceChannel = null;
+          _teacherContactsRealtimeInitialized = false;
+          _attTrackRealtimeSubscribed = false;
+          if (typeof _teacherClockTimer !== 'undefined' && _teacherClockTimer) { clearInterval(_teacherClockTimer); _teacherClockTimer = null; }
+          if (typeof _teacherGpsWatchId !== 'undefined' && _teacherGpsWatchId !== null && navigator.geolocation) { navigator.geolocation.clearWatch(_teacherGpsWatchId); _teacherGpsWatchId = null; }
         } catch (_) {}
       }
       try {
@@ -63010,6 +63015,10 @@ if (action === 'getDashboardStats') {
           _ocaRealtimeChannel = null;
           window._activeTeacherContactsChannel = null;
           window._activeAttendanceChannel = null;
+          _teacherContactsRealtimeInitialized = false;
+          _attTrackRealtimeSubscribed = false;
+          if (typeof _teacherClockTimer !== 'undefined' && _teacherClockTimer) { clearInterval(_teacherClockTimer); _teacherClockTimer = null; }
+          if (typeof _teacherGpsWatchId !== 'undefined' && _teacherGpsWatchId !== null && navigator.geolocation) { navigator.geolocation.clearWatch(_teacherGpsWatchId); _teacherGpsWatchId = null; }
         } catch (_) {}
       }
       // เรียก API บันทึกประวัติ LOGOUT ลงใน Audit Log
@@ -79306,8 +79315,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           return;
         }
         let localHistory = [];
-        try { localHistory = JSON.parse(localStorage.getItem(`oca_checkins_${user.username}`) || '[]'); } catch (_) {}
-        if (!Array.isArray(localHistory) || !localHistory.length) localHistory = await hydrateTeacherCheckInHistoryFromDb(user.username);
+        if (checkType === 'OUT') { localHistory = await hydrateTeacherCheckInHistoryFromDb(user.username); }
+        else { try { localHistory = JSON.parse(localStorage.getItem(`oca_checkins_${user.username}`) || '[]'); } catch (_) {} if (!Array.isArray(localHistory) || !localHistory.length) localHistory = await hydrateTeacherCheckInHistoryFromDb(user.username); }
         const nowLocal = new Date();
         const todayStr = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
         const toLocalDay = (ts) => {
@@ -79400,10 +79409,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           verified = false;
         }
         if (!verified) {
-          const allowFallback = await showConfirmModal('ไม่สามารถยืนยันลายนิ้วมือได้ (WebAuthn ไม่พร้อมใช้งานหรือถูกยกเลิก)\n\nต้องการ "ลงเวลาแบบไม่ผ่านสแกนนิ้ว" หรือไม่? (ระบบจะบันทึกสถานะ biometric_verified: false ในประวัติตรวจสอบ)');
-          if (!allowFallback) {
-            return;
-          }
+          if (typeof showModal === 'function') showModal('ไม่สามารถลงเวลาได้', 'กรุณายืนยันตัวตนด้วยลายนิ้วมือ / Face ID (WebAuthn) ก่อนลงเวลา', 'warning');
+          return;
         }
         const now = serverIsoTime ? new Date(serverIsoTime) : new Date(Date.now() + _teacherClockOffsetMs);
         const isoTime = serverIsoTime || now.toISOString();
@@ -79456,19 +79463,6 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         if (typeof showToast === 'function') {
           const typeTxt = checkType === 'IN' ? dict.btnClockInText : dict.btnClockOutText;
           const bioStatusLabel = verified ? 'สแกนนิ้วสำเร็จ' : 'ลงเวลาแบบไม่ผ่านสแกนนิ้ว';
-          if (typeof logTeacherActivity === 'function') {
-            const actTxt = checkType === 'IN' ? 'เข้างาน' : 'ออกงาน';
-            const tName = user.fullName || user.username || 'ครูผู้สอน';
-            logTeacherActivity(
-              checkType === 'IN' ? 'TEACHER_TIMESHEET_CHECKIN' : 'TEACHER_TIMESHEET_CHECKOUT',
-              `อาจารย์ ${tName} ลงเวลา${actTxt} (${bioStatusLabel}, พิกัด ${Math.round(_teacherCurrentDistance || 0)} ม.)`,
-              {
-                check_type: checkType,
-                biometric_verified: verified,
-                distance_meters: Math.round(_teacherCurrentDistance || 0)
-              }
-            );
-          }
           showToast(
             `${typeTxt} สำเร็จ!`,
             `เวลา ${now.toLocaleTimeString('th-TH')} น. | ${bioStatusLabel} | รัศมี OCA ${Math.round(_teacherCurrentDistance || 0)} ม.`,
@@ -79482,8 +79476,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       } finally {
         _teacherCheckInBusy = false;
-        if (btnIn) btnIn.disabled = false;
-        if (btnOut) btnOut.disabled = false;
+        if (typeof updateGeofenceUiState === 'function') updateGeofenceUiState();
+        else { if (btnIn) btnIn.disabled = false; if (btnOut) btnOut.disabled = false; }
       }
     }
     window.performTeacherCheckInWithType = performTeacherCheckInWithType;
@@ -79583,8 +79577,10 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       if (!lecClean) return false;
       const lecTokens = lecClean.split(/\s+/).filter(t => t.length >= 2);
       const COMMON_SURNAMES = new Set(['จาง','เฉิน','หวัง','หลี่','หลิว','จ้าว','โจว','อู๋','เจิ้ง','ซุน','จู','กัว','เหอ','เกา','หลิน','หวง','สวี','หม่า','หลัว','เหลียง','ซ่ง','เซี่ย','ถัง','หาน','เฉา','สวี่','เติ้ง','เผิง','เจิง','เซียว','เถียน','ต่ง','หยวน','พาน','อวี๋','ไช่','เจี่ยง','เหว่ย','อวิ๋น','ถง','ถาน','เถา','กู้','ติง','กวอ','chen','zhang','wang','li','liu','zhao','zhou','wu','zheng','sun','zhu','guo','he','gao','lin','huang','xu','ma','luo','liang','song','xie','tang','han','cao','deng','peng','zeng','xiao','tian','dong','yuan','pan','yu','cai','jiang','wei','zhong','fang','tao','tan','gu','ding','tong']);
-      const getCjk = (s) => (s.match(/[\u4e00-\u9fff]{2,}/g) || []).join(''), getLat = (s) => (s.match(/[a-z]{2,}/g) || []), getThai = (s) => (s.match(/[\u0e00-\u0e7f]{3,}/g) || []);
+      const getCjk = (s) => (s.match(/[\u4e00-\u9fff]{2,}/g) || []).join(''), getLat = (s) => (s.match(/[a-z]{2,}/g) || []), getThai = (s) => (s.match(/[\u0e00-\u0e7f]{2,}/g) || []);
       const lecCjk = getCjk(lecClean), lecLat = getLat(lecClean), lecThai = getThai(lecClean);
+      const uThaiAll = [user.fullName, user.name].map(stripTitle).filter(Boolean).flatMap(getThai);
+      const nearThai = (a, b) => { if (a === b) return true; if (Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 4) return false; let d = 0, i = 0, j = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; } else if (++d > 1) return false; else if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return d <= 1; };
       return [user.fullName, user.name, user.username].map(stripTitle).filter(Boolean).some(c => {
         if (lecClean === c) return true;
         const cCjk = getCjk(c); if (lecCjk && cCjk) return lecCjk === cCjk;
@@ -79593,7 +79589,11 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         if ((lecCjk && cCjk && lecCjk !== cCjk) || (lecLat.length >= 2 && cLat.length >= 2)) return false;
         const cThai = getThai(c);
         if (lecThai.length >= 2 && cThai.length >= 2) return lecThai.join(' ') === cThai.join(' ');
-        return lecTokens.length > 0 && cThai.some(ct => ct.length >= 4 && !COMMON_SURNAMES.has(ct) && lecThai.includes(ct) && (!cLat.length || !lecLat.length));
+        if (lecLat.length === 1 && cLat.length === 1 && lecLat[0] === cLat[0] && lecLat[0].length >= 4 && !COMMON_SURNAMES.has(lecLat[0])) {
+          const thaiDiff = lecThai.length > 0 && uThaiAll.length > 0 && !uThaiAll.some(ut => lecThai.some(lt => nearThai(lt, ut)));
+          if (!thaiDiff) return true;
+        }
+        return lecTokens.length > 0 && cThai.some(ct => ct.length >= 4 && !COMMON_SURNAMES.has(ct) && lecThai.some(lt => nearThai(lt, ct)) && (!cLat.length || !lecLat.length || lecLat.some(l => cLat.includes(l))));
       });
     }
     function populateTeacherCourseGroupDropdown() {
@@ -79653,7 +79653,9 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       }
     }
     window.populateTeacherCourseGroupDropdown = populateTeacherCourseGroupDropdown;
+    function _clearPendingTeacherAttTimer() { if (typeof _teacherAttSaveTimer !== 'undefined' && _teacherAttSaveTimer) { clearTimeout(_teacherAttSaveTimer); _teacherAttSaveTimer = null; } }
     function onTeacherCourseGroupChange() {
+      _clearPendingTeacherAttTimer();
       const selGroup = document.getElementById('selTeacherCourseGroup');
       if (selGroup && selGroup.value) {
         try { localStorage.setItem('oca_teacher_selected_course_group', selGroup.value); } catch (_) {}
@@ -79666,11 +79668,13 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
     }
     window.onTeacherCourseGroupChange = onTeacherCourseGroupChange;
     function onTeacherScheduleChange() {
+      _clearPendingTeacherAttTimer();
       const selSched = document.getElementById('selTeacherSchedule');
       if (selSched && selSched.value) {
         try { localStorage.setItem('oca_teacher_selected_schedule', selSched.value); } catch (_) {}
       }
       populateTeacherCourseGroupDropdown();
+      setTeacherLanguage(_teacherCurrentLanguage || localStorage.getItem('oca_teacher_lang') || 'th');
       loadTeacherClassroomStudents();
       const pnlCon = document.getElementById('panelTeacherContacts');
       if (pnlCon && pnlCon.style.display !== 'none' && typeof loadTeacherCourseContacts === 'function') {
@@ -79679,6 +79683,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
     }
     window.onTeacherScheduleChange = onTeacherScheduleChange;
     function onTeacherAttendanceDateChange() {
+      _clearPendingTeacherAttTimer();
       const inpDate = document.getElementById('inpTeacherAttendanceDate');
       if (inpDate && inpDate.value) {
         try { localStorage.setItem('oca_teacher_selected_date', inpDate.value); } catch (_) {}
@@ -79698,7 +79703,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       // 2. Restore schedule on F5/refresh if default or empty (respect RBAC lock)
       if (selSched && !selSched.disabled) {
         const savedSched = localStorage.getItem('oca_teacher_selected_schedule');
-        if (savedSched && (!selSched.value || selSched.value === 'SCH-01') && selSched.querySelector(`option[value="${savedSched}"]`)) {
+        if (savedSched && !selSched.value && selSched.querySelector(`option[value="${savedSched}"]`)) {
           selSched.value = savedSched;
         }
       }
@@ -79755,7 +79760,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
             , 1000, 10000),
             fetchAllPaginatedSupabaseRows(() =>
               _supabase.from('students')
-                .select('student_id, prefix, full_name, current_schedule, current_course, photo_url, status, year_be, term')
+                .select('student_id, prefix, full_name, current_schedule, current_course, photo_url, status, year_be, term, notes')
                 .gte('student_id', tPrefix + '0000')
                 .lt('student_id', nextTPrefix + '0000')
             , 1000, 10000)
@@ -79932,7 +79937,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       let savedAttMap = {};
       if (typeof _supabase !== 'undefined' && _supabase) {
         try {
-          const { data: logs } = await _supabase
+          const { data: logs, error: attLoadErr } = await _supabase
             .from('security_audit_logs')
             .select('device_info, created_at')
             .eq('action', 'TEACHER_ATTENDANCE_SAVED')
@@ -79940,13 +79945,19 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
             .ilike('device_info', `%"attendance_date":"${attDate}"%`)
             .order('created_at', { ascending: false })
             .limit(200);
+          if (attLoadErr && typeof showToast === 'function') showToast('แจ้งเตือน', 'โหลดข้อมูลเช็กชื่อจากระบบไม่สำเร็จ กรุณาลองใหม่', 'warning', 3500);
           if (logs && logs.length > 0) {
+            const [curC, curSec] = (document.getElementById('selTeacherCourseGroup')?.value || '').split('::');
+            const normC = String(curC || '').trim().toUpperCase(), normS = String(curSec || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
             for (const log of logs) {
               if (log.device_info && log.device_info.startsWith('{')) {
                 try {
                   const parsed = JSON.parse(log.device_info);
                   if (parsed.schedule_id === scheduleId && parsed.attendance_date === attDate && Array.isArray(parsed.rows)) {
                     parsed.rows.forEach(r => {
+                      const rc = String(r.course_code || parsed.course_code || '').trim().toUpperCase(), rs = String(r.class_group || parsed.class_group || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
+                      if (normC && normC !== 'ALL' && rc && rc !== normC) return;
+                      if (normS && rs && rs !== normS) return;
                       if (r.student_id && !savedAttMap[r.student_id]) savedAttMap[r.student_id] = r;
                     });
                   }
@@ -79954,7 +79965,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
               }
             }
           }
-        } catch (_) {}
+        } catch (attEx) { if (typeof showToast === 'function') showToast('แจ้งเตือน', 'โหลดข้อมูลเช็กชื่อจากระบบไม่สำเร็จ', 'warning', 3000); }
       }
       try {
         const localCacheKey = `oca_teacher_att_${scheduleId}_${attDate}`;
@@ -80019,7 +80030,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       }
       tbody.innerHTML = _teacherRosterData.map((s, idx) => {
         const photoHtml = s.photo_url
-          ? `<img src="${s.photo_url}" style="width:38px; height:38px; object-fit:cover; border-radius:9px; border:1px solid rgba(217,119,6,0.35);" alt="photo">`
+          ? `<img src="${escapeHtml(s.photo_url)}" style="width:38px; height:38px; object-fit:cover; border-radius:9px; border:1px solid rgba(217,119,6,0.35);" alt="photo">`
           : `<div style="width:38px; height:38px; border-radius:9px; background:var(--bg-subcard, #F1F5F9); border:1px solid var(--border-subtle, #CBD5E1); display:flex; align-items:center; justify-content:center; color:var(--accent-emerald, #047857); font-size:14px;"><i class="fa-solid fa-user"></i></div>`;
         const statusBtn = (code, label, color, icon) => {
           const isActive = s.status === code;
@@ -80118,8 +80129,12 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       const user = (typeof getSavedCurrentUser === 'function') ? getSavedCurrentUser() : null;
       if (!scheduleId || !attDate || !user) return;
       if (!_teacherRosterData || _teacherRosterData.length === 0) return;
+      const [cgCodeRaw, cgSecRaw] = (document.getElementById('selTeacherCourseGroup')?.value || '').split('::');
+      const attCourseCode = String(cgCodeRaw || '').trim().toUpperCase(), attClassGroup = String(cgSecRaw || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
       const rows = _teacherRosterData.map(s => ({
         schedule_id: scheduleId,
+        course_code: attCourseCode && attCourseCode !== 'ALL' ? attCourseCode : '',
+        class_group: attClassGroup,
         student_id: s.student_id,
         full_name: s.full_name || '',
         attendance_date: attDate,
@@ -80163,21 +80178,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       let cloudAttSaved = false;
       if (typeof logTeacherActivity === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
         try {
-          const okAtt = await logTeacherActivity(
-            'TEACHER_ATTENDANCE_SAVED',
-            `อาจารย์ ${user.fullName || user.username} เช็คชื่อห้อง ${schedName}: มา ${pCount}, สาย ${lCount}, ลา ${lvCount}, ขาด ${aCount}`,
-            {
-              schedule_id: scheduleId,
-              schedule_name: schedName,
-              attendance_date: attDate,
-              rows: rows,
-              total: rows.length,
-              present: pCount,
-              late: lCount,
-              leave: lvCount,
-              absent: aCount
-            }
-          );
+          const attPayload = { schedule_id: scheduleId, schedule_name: schedName, course_code: attCourseCode, class_group: attClassGroup, attendance_date: attDate, rows, total: rows.length, present: pCount, late: lCount, leave: lvCount, absent: aCount };
+          const okAtt = await (window._ocaAttSaveChain = (window._ocaAttSaveChain || Promise.resolve()).then(() => logTeacherActivity('TEACHER_ATTENDANCE_SAVED', `อาจารย์ ${user.fullName || user.username} เช็คชื่อห้อง ${schedName}: มา ${pCount}, สาย ${lCount}, ลา ${lvCount}, ขาด ${aCount}`, attPayload), () => logTeacherActivity('TEACHER_ATTENDANCE_SAVED', `อาจารย์ ${user.fullName || user.username} เช็คชื่อห้อง ${schedName}`, attPayload)));
           cloudAttSaved = okAtt === true;
         } catch (attNetErr) {
           console.warn('[autoSaveTeacherAttendance] cloud save failed, queuing offline:', attNetErr);
@@ -80186,16 +80188,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       if (!cloudAttSaved && window.OcaOfflineQueue && typeof window.OcaOfflineQueue.enqueue === 'function') {
         window.OcaOfflineQueue.enqueue('TEACHER_ATTENDANCE', {
           summary: `อาจารย์ ${user.fullName || user.username} เช็คชื่อห้อง ${schedName}: มา ${pCount}, สาย ${lCount}, ลา ${lvCount}, ขาด ${aCount}`,
-          schedule_id: scheduleId,
-          schedule_name: schedName,
-          attendance_date: attDate,
-          rows: rows,
-          total: rows.length,
-          present: pCount,
-          late: lCount,
-          leave: lvCount,
-          absent: aCount
-        }, `att_${scheduleId}_${attDate}`);
+          schedule_id: scheduleId, schedule_name: schedName, course_code: attCourseCode, class_group: attClassGroup, attendance_date: attDate, rows, total: rows.length, present: pCount, late: lCount, leave: lvCount, absent: aCount
+        }, `att_${scheduleId}_${attCourseCode || 'ALL'}_${attDate}`);
       }
       // 3. Cache attendance to local storage for instant offline access (merged by student_id)
       mergeAttCacheRows(`oca_teacher_att_${scheduleId}_${attDate}`, rows);
@@ -80414,13 +80408,13 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       const savedSched = (resolvedTeacherSched || user?.assignedSchedule || user?.assigned_schedule ||
         localStorage.getItem(`oca_teacher_sched_${uname}`) ||
         localStorage.getItem('oca_teacher_selected_schedule') || '').trim();
-      if ((!activeSched || activeSched === 'SCH-01') && savedSched) {
+      if (!activeSched && savedSched) {
         activeSched = savedSched;
         if (schedSel) schedSel.value = savedSched;
       }
-      const userRoleContacts = String(user?.role || user?.userRole || '').trim().toLowerCase();
+      const isTeacherRestrictedContacts = (typeof isTeacherRbacRestricted === 'function') ? isTeacherRbacRestricted(user) : (String(user?.role || user?.userRole || '').trim().toLowerCase() === 'teacher');
       if (!activeSched) {
-        if (userRoleContacts === 'teacher') {
+        if (isTeacherRestrictedContacts) {
           tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:#94A3B8;">ยังไม่ได้รับมอบหมายตารางเรียน กรุณาติดต่อผู้ดูแลระบบ</td></tr>';
           return;
         }
@@ -80457,8 +80451,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
               _supabase
                 .from('students')
                 .select('student_id, prefix, full_name, phone_number, email, line_id, photo_url, current_schedule, current_course, year_be, term, status, notes')
-                .gte('student_id', yrPrefix + '00000')
-                .lt('student_id', nextPrefix + '00000')
+                .gte('student_id', tPrefix + '0000')
+                .lt('student_id', nextTPrefix + '0000')
                 .order('student_id', { ascending: false })
             , 1000, 10000),
             fetchAllPaginatedSupabaseRows(() =>
@@ -80488,16 +80482,16 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           const rcEnrollBySid = new Map();
           (termRcData || []).forEach(r => { if (r && !isReceiptVoided(r) && (!r.receipt_type || r.receipt_type === 'tuition')) { const s = String(r.student_id || '').trim(); if (s) { if (!rcEnrollBySid.has(s)) rcEnrollBySid.set(s, []); rcEnrollBySid.get(s).push(r); } } });
           if (Array.isArray(data) && data.length > 0) {
-            const selCG = document.getElementById('selTeacherCourseGroup'), cgVal = selCG ? selCG.value : 'ALL', isStrictTeacherRole = String(user?.role || user?.userRole || '').trim().toLowerCase() === 'teacher';
+            const selCG = document.getElementById('selTeacherCourseGroup'), cgVal = selCG ? selCG.value : 'ALL', isStrictTeacherRole = (typeof isTeacherRbacRestricted === 'function') ? isTeacherRbacRestricted(user) : (String(user?.role || user?.userRole || '').trim().toLowerCase() === 'teacher');
             if (isStrictTeacherRole && cgVal === '') { students = []; }
             else {
               const [cgCodeRaw, cgSecRaw] = (cgVal && cgVal !== 'ALL') ? cgVal.split('::') : ['', ''], targetC = (cgCodeRaw || teacherCourse || '').trim().toUpperCase(), targetSec = String(cgSecRaw || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
               students = data.filter(s => {
                 const sid = String(s.student_id || '').trim(), rcList = rcEnrollBySid.get(sid) || [], cs = (s.current_schedule || '').trim(), csCanon = (typeof resolveCanonicalScheduleId === 'function' && cs) ? resolveCanonicalScheduleId(cs) : cs, cc = (s.current_course || '').trim();
                 const matchStSched = !activeSched || cs === schedThaiName || cs === activeSched || cs.includes(schedThaiName) || cs.includes(activeSched) || (activeCanonSched && csCanon === activeCanonSched);
-                if (rcList.some(r => { const rs = String(r.schedule || '').trim(), rc = (typeof resolveCanonicalScheduleId === 'function' && rs) ? resolveCanonicalScheduleId(rs) : rs, okS = !activeSched || rs === schedThaiName || rs === activeSched || rs.includes(schedThaiName) || rs.includes(activeSched) || (activeCanonSched && rc === activeCanonSched), rSec = String(r.class_group || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase(); return okS && (!targetC || String(r.item_code || '').trim().toUpperCase() === targetC || String(r.item_name || '').toUpperCase().includes(targetC)) && (!targetSec || !rSec || rSec === targetSec); })) return true;
-                const matchCourse = Boolean(targetC && (cc.toUpperCase() === targetC || cc.toUpperCase().includes(targetC))), nGrp = String(s.notes || '').match(/\[กลุ่ม:\s*([A-Za-z0-9]+)/i), sSec = nGrp ? nGrp[1].toUpperCase() : '';
-                return targetC ? (matchStSched && matchCourse && (!targetSec || !sSec || sSec === targetSec)) : (matchStSched || matchCourse);
+                if (rcList.some(r => { const rs = String(r.schedule || '').trim(), rc = (typeof resolveCanonicalScheduleId === 'function' && rs) ? resolveCanonicalScheduleId(rs) : rs, okS = !activeSched || rs === schedThaiName || rs === activeSched || rs.includes(schedThaiName) || rs.includes(activeSched) || (activeCanonSched && rc === activeCanonSched), rSec = String(r.class_group || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase(), tOk = !r.teacher_name || !isStrictTeacherRole || isLecturerAssignedToTeacher(r.teacher_name, user); return okS && (!targetC || String(r.item_code || '').trim().toUpperCase() === targetC || String(r.item_name || '').toUpperCase().includes(targetC)) && (!targetSec || !rSec || rSec === targetSec) && (rSec || tOk); })) return true;
+                const hasRealCourse = Boolean(cc && cc !== '-' && cc !== 'รอเลือกคอร์ส' && cc !== 'หลักสูตรทั่วไป'), matchCourse = Boolean(targetC && (cc.toUpperCase() === targetC || cc.toUpperCase().includes(targetC))), nGrp = String(s.notes || '').match(/\[กลุ่ม:\s*([A-Za-z0-9]+)/i), sSec = nGrp ? nGrp[1].toUpperCase() : '';
+                return targetC ? (matchStSched && matchCourse && (!targetSec || !sSec || sSec === targetSec)) : (hasRealCourse && matchStSched);
               });
             }
           }
@@ -80508,7 +80502,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       // 4. Fallback to cached master data if still empty (skip for unassigned TEACHER role)
       const selCgFb = document.getElementById('selTeacherCourseGroup');
       const cgValFb = selCgFb ? selCgFb.value : 'ALL';
-      const isStrictTeacherFb = String(user?.role || user?.userRole || '').trim().toLowerCase() === 'teacher';
+      const isStrictTeacherFb = (typeof isTeacherRbacRestricted === 'function') ? isTeacherRbacRestricted(user) : (String(user?.role || user?.userRole || '').trim().toLowerCase() === 'teacher');
       if (students.length === 0 && !(isStrictTeacherFb && cgValFb === '') && window.dbMasterData && Array.isArray(window.dbMasterData.students)) {
         const activeCanonFallback = (typeof resolveCanonicalScheduleId === 'function' && activeSched) ? resolveCanonicalScheduleId(activeSched) : activeSched;
         const targetCFb = (cgValFb && cgValFb !== 'ALL') ? cgValFb.split('::')[0].toUpperCase() : teacherCourse;
@@ -80685,41 +80679,34 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }));
       } catch (_) {}
       renderTeacherContactsTable(_teacherContactsData);
-      if (typeof showToast === 'function') {
-        const msg = item.isContacted ? `บันทึกสถานะ: ติดต่อ ${item.full_name} แล้ว` : `เปลี่ยนสถานะ: ยังไม่ได้ติดต่อ ${item.full_name}`;
-        showToast('อัปเดตสถานะสำเร็จ', msg, '✓', 2000);
-      }
-      if (typeof logTeacherActivity === 'function') {
-        const tName = user ? (user.fullName || user.username || 'ครูผู้สอน') : 'ครูผู้สอน';
-        const stText = item.isContacted ? 'ติดต่อแล้ว' : 'ยังไม่ได้ติดต่อ';
-        logTeacherActivity(
-          'TEACHER_STUDENT_CONTACTED',
-          `อาจารย์ ${tName} บันทึกสถานะการติดต่อ ${item.full_name || item.student_id} เป็น "${stText}"`,
-          {
-            student_id: studentId,
-            student_name: item.full_name,
-            is_contacted: item.isContacted
-          }
-        );
-      }
+      let crmSavedOk = false;
       if (typeof _supabase !== 'undefined' && _supabase && studentId) {
         try {
-          const crmRow = {
-            key: 'crm_note_' + String(studentId).slice(0, 60),
-            name: String(item.crmNote || '').slice(0, 90),
-            mode: String(uname || 'teacher').slice(0, 90),
-            amount: item.isContacted ? 1 : 0,
-            updated_at: new Date().toISOString()
-          };
+          const crmRow = { key: 'crm_note_' + String(studentId).slice(0, 60), name: String(item.crmNote || '').slice(0, 90), mode: String(uname || 'teacher').slice(0, 90), amount: item.isContacted ? 1 : 0, updated_at: new Date().toISOString() };
           const { error } = await _supabase.from('fee_settings').upsert([crmRow], { onConflict: 'key' });
           if (error) {
             console.warn('[Teacher CRM] toggleTeacherStudentContactStatus cloud error:', error);
-          } else if (typeof broadcastOcaDataSync === 'function') {
-            broadcastOcaDataSync('fee_settings', 'UPDATE', crmRow);
+            if (window.OcaOfflineQueue?.enqueue) window.OcaOfflineQueue.enqueue('CRM_NOTE', crmRow, crmRow.key);
+          } else {
+            crmSavedOk = true;
+            if (typeof broadcastOcaDataSync === 'function') broadcastOcaDataSync('fee_settings', 'UPDATE', crmRow);
           }
         } catch (err) {
           console.warn('[Teacher CRM] toggleTeacherStudentContactStatus cloud exception:', err);
         }
+      }
+      if (typeof showToast === 'function') {
+        if (crmSavedOk || typeof _supabase === 'undefined' || !_supabase) {
+          const msg = item.isContacted ? `บันทึกสถานะ: ติดต่อ ${item.full_name} แล้ว` : `เปลี่ยนสถานะ: ยังไม่ได้ติดต่อ ${item.full_name}`;
+          showToast('อัปเดตสถานะสำเร็จ', msg, '✓', 2000);
+        } else {
+          showToast('บันทึกสถานะไม่สำเร็จ', 'ไม่สามารถบันทึกสถานะลงระบบคลาวด์ได้ (เก็บคิวออฟไลน์แล้ว)', 'warning', 3200);
+        }
+      }
+      if (crmSavedOk && typeof logTeacherActivity === 'function') {
+        const tName = user ? (user.fullName || user.username || 'ครูผู้สอน') : 'ครูผู้สอน';
+        const stText = item.isContacted ? 'ติดต่อแล้ว' : 'ยังไม่ได้ติดต่อ';
+        logTeacherActivity('TEACHER_STUDENT_CONTACTED', `อาจารย์ ${tName} บันทึกสถานะการติดต่อ ${item.full_name || item.student_id} เป็น "${stText}"`, { student_id: studentId, student_name: item.full_name, is_contacted: item.isContacted });
       }
     }
     window.toggleTeacherStudentContactStatus = toggleTeacherStudentContactStatus;
@@ -80734,28 +80721,26 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         current.updatedAt = new Date().toISOString();
         localStorage.setItem(`oca_crm_${uname}_${studentId}`, JSON.stringify(current));
       } catch (_) {}
+      let noteSavedOk = false;
       if (typeof _supabase !== 'undefined' && _supabase && studentId) {
         try {
           const cleanNote = String(notes || '').slice(0, 90);
-          const crmRow = {
-            key: `crm_note_${String(studentId).slice(0, 60)}`,
-            name: cleanNote,
-            mode: String(uname || 'teacher').slice(0, 90),
-            amount: (item && item.isContacted) ? 1 : 0,
-            updated_at: new Date().toISOString()
-          };
+          const crmRow = { key: `crm_note_${String(studentId).slice(0, 60)}`, name: cleanNote, mode: String(uname || 'teacher').slice(0, 90), amount: (item && item.isContacted) ? 1 : 0, updated_at: new Date().toISOString() };
           const { error } = await _supabase.from('fee_settings').upsert([crmRow], { onConflict: 'key' });
           if (error) {
             console.warn('[Teacher CRM] saveTeacherStudentContactNotes cloud error:', error);
-          } else if (typeof broadcastOcaDataSync === 'function') {
-            broadcastOcaDataSync('fee_settings', 'UPDATE', crmRow);
+            if (window.OcaOfflineQueue?.enqueue) window.OcaOfflineQueue.enqueue('CRM_NOTE', crmRow, crmRow.key);
+          } else {
+            noteSavedOk = true;
+            if (typeof broadcastOcaDataSync === 'function') broadcastOcaDataSync('fee_settings', 'UPDATE', crmRow);
           }
         } catch (err) {
           console.warn('[Teacher CRM] saveTeacherStudentContactNotes cloud exception:', err);
         }
       }
       if (typeof showToast === 'function') {
-        showToast('บันทึกหมายเหตุแล้ว', notes ? notes.substring(0, 30) : '-', '✓', 1500);
+        if (noteSavedOk || typeof _supabase === 'undefined' || !_supabase) showToast('บันทึกหมายเหตุแล้ว', notes ? notes.substring(0, 30) : '-', '✓', 1500);
+        else showToast('บันทึกหมายเหตุไม่สำเร็จ', 'ไม่สามารถบันทึกหมายเหตุลงระบบคลาวด์ได้ (เก็บคิวออฟไลน์แล้ว)', 'warning', 3200);
       }
     }
     window.saveTeacherStudentContactNotes = saveTeacherStudentContactNotes;
@@ -80845,6 +80830,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
             console.warn('[Supabase write failed] security_audit_logs:', wErr.message);
             return false;
           } }
+          if (typeof broadcastOcaDataSync === 'function') broadcastOcaDataSync('security_audit_logs', 'INSERT', { action, username: uname, full_name: fname, role, details, device_info: devInfo });
           return true;
         } catch (err) {
           console.warn('[logTeacherActivity] Supabase error:', err);
@@ -80898,8 +80884,9 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         try {
           if (typeof row.details === 'string' && row.details.trim().startsWith('{')) {
             const p = JSON.parse(row.details);
-            const actionTh = p.checkType === 'IN' ? 'ลงเวลาเข้าสอน' : (p.checkType === 'OUT' ? 'ลงเวลาออก' : (p.action || ''));
-            detailMsg = `อ. ${p.user || row.username || ''} ${actionTh} (พิกัดสถาบัน/ใบหน้า)`;
+            const cType = p.check_type || p.checkType;
+            const actionTh = cType === 'IN' ? 'ลงเวลาเข้าสอน' : (cType === 'OUT' ? 'ลงเวลาออก' : (p.action || ''));
+            detailMsg = `อ. ${p.teacher_name || p.user || row.username || ''} ${actionTh} (พิกัดสถาบัน/ใบหน้า)`;
           }
         } catch (e) {}
         const toastHead = String(row.action || '').startsWith('TEACHER_') ? 'การแจ้งเตือนกิจกรรมครู' : 'แจ้งเตือนความเคลื่อนไหวระบบ';
@@ -81319,7 +81306,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           badgeFg = 'var(--accent-purple, #7C3AED)';
           typeLabel = 'ข้อความถึงครู';
         } else if (r.action === 'TEACHER_MESSAGE_ACKNOWLEDGED') {
-          icon = 'success';
+          icon = '<i class="fa-solid fa-circle-check"></i>';
           badgeBg = 'rgba(16,185,129,0.16)';
           badgeFg = 'var(--accent-emerald)';
           typeLabel = 'ครูเปิดอ่านข้อความ';
@@ -81922,6 +81909,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
             }]);
             if (insErr) throw insErr;
           }
+          if (typeof broadcastOcaDataSync === 'function') broadcastOcaDataSync('security_audit_logs', 'INSERT', { action: window._editingTeacherNoticeId ? 'TEACHER_DIRECT_MESSAGE_UPDATED' : 'TEACHER_DIRECT_MESSAGE', username: target, details: body, device_info: JSON.stringify(metaObj) });
         }
         // 2. Add to local notifications store
         try {
@@ -81984,7 +81972,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       } catch (_) {}
       const targetFromMeta = meta.target ? String(meta.target).toLowerCase().trim() : target;
-      const isForMe = (targetFromMeta === 'all' || targetFromMeta === myUname || target === 'all' || target === myUname);
+      const isTeacherAcct = (typeof isUserTeacher === 'function') ? isUserTeacher(user) : (typeof isTeacherRbacRestricted === 'function' ? isTeacherRbacRestricted(user) : false);
+      const isForMe = ((targetFromMeta === 'all' || target === 'all') && isTeacherAcct) || targetFromMeta === myUname || target === myUname;
       if (!isForMe) return;
       const msgId = meta.message_id || ('MSG-' + (row.id || row.created_at || Date.now()));
       // Check if already acknowledged (scoped per username)
@@ -82082,27 +82071,16 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       const modal = document.getElementById('modalTeacherNoticePopup');
       if (modal) modal.style.display = 'none';
       // 3. Log acknowledgment to Supabase for admin visibility in Subview 8
+      let ackErr = null;
       if (typeof _supabase !== 'undefined' && _supabase) {
         try {
-          { const { error: wErr } = await _supabase.from('security_audit_logs').insert([{
-            action: 'TEACHER_MESSAGE_ACKNOWLEDGED',
-            details: `ครู ${fname} (@${uname}) รับทราบข้อความ: "${notice.title}"`,
-            username: uname,
-            full_name: fname,
-            role: 'Teacher',
-            status: 'SUCCESS',
-            device_info: JSON.stringify({
-              acknowledged_message_id: notice.messageId,
-              acknowledged_at: new Date().toISOString()
-            }),
-            records: 1
-          }]); if (wErr) console.warn('[Supabase write failed] security_audit_logs:', wErr.message); }
-        } catch (err) {
-          console.warn('[acknowledgeTeacherNotice] Supabase error:', err);
-        }
+          const { error: wErr } = await _supabase.from('security_audit_logs').insert([{ action: 'TEACHER_MESSAGE_ACKNOWLEDGED', details: `ครู ${fname} (@${uname}) รับทราบข้อความ: "${notice.title}"`, username: uname, full_name: fname, role: 'Teacher', status: 'SUCCESS', device_info: JSON.stringify({ acknowledged_message_id: notice.messageId, acknowledged_at: new Date().toISOString() }), records: 1 }]);
+          if (wErr) { ackErr = wErr; console.warn('[Supabase write failed] security_audit_logs:', wErr.message); }
+        } catch (err) { ackErr = err; console.warn('[acknowledgeTeacherNotice] Supabase error:', err); }
       }
       if (typeof showToast === 'function') {
-        showToast('รับทราบข้อความแล้ว', `บันทึกการรับทราบประกาศ "${notice.title}" เรียบร้อยแล้ว`, '✓', 3000);
+        if (ackErr) showToast('บันทึกการรับทราบไม่สำเร็จ', ackErr.message || 'กรุณาลองใหม่', 'warning', 3000);
+        else showToast('รับทราบข้อความแล้ว', `บันทึกการรับทราบประกาศ "${notice.title}" เรียบร้อยแล้ว`, '✓', 3000);
       }
       _currentActiveTeacherNotice = null;
       // Check if there is another unread announcement in queue
@@ -82164,7 +82142,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
                 }
               } catch (_) {}
               const targetFromMeta = meta.target ? String(meta.target).toLowerCase().trim() : target;
-              const isForMe = (targetFromMeta === 'all' || targetFromMeta === myUname || target === 'all' || target === myUname);
+              const isTeacherAcct = (typeof isUserTeacher === 'function') ? isUserTeacher(user) : (typeof isTeacherRbacRestricted === 'function' ? isTeacherRbacRestricted(user) : false);
+      const isForMe = ((targetFromMeta === 'all' || target === 'all') && isTeacherAcct) || targetFromMeta === myUname || target === myUname;
               const msgId = meta.message_id || ('MSG-' + (row.id || row.created_at));
               if (isForMe && !ackList.includes(msgId)) {
                 displayTeacherLuxuryNoticeModal({
@@ -82349,7 +82328,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       };
       tbody.innerHTML = studentStats.map((s, idx) => {
         const photoHtml = s.photo_url
-          ? `<img src="${s.photo_url}" style="width:32px; height:40px; object-fit:cover; border-radius:4px; border:1px solid rgba(255,255,255,0.2);" alt="photo">`
+          ? `<img src="${escapeHtml(s.photo_url)}" style="width:32px; height:40px; object-fit:cover; border-radius:4px; border:1px solid rgba(255,255,255,0.2);" alt="photo">`
           : `<div style="width:32px; height:40px; border-radius:4px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:12px;"><i class="fa-solid fa-user"></i></div>`;
         const rateColor = s.rate >= 80 ? '#34D399' : (s.rate >= 60 ? '#FBBF24' : '#F87171');
         const rateBg = s.rate >= 80 ? 'rgba(16,185,129,0.2)' : (s.rate >= 60 ? 'rgba(245,158,11,0.2)' : 'rgba(239,68,68,0.2)');
@@ -82729,12 +82708,9 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       let attendanceRows = [];
       if (typeof _supabase !== 'undefined' && _supabase) {
         try {
-          const { data: auditLogs } = await _supabase
-            .from('security_audit_logs')
-            .select('device_info, created_at')
-            .eq('action', 'TEACHER_ATTENDANCE_SAVED')
-            .order('created_at', { ascending: false })
-            .limit(100);
+          const auditLogs = (typeof fetchAllPaginatedSupabaseRows === 'function')
+            ? await fetchAllPaginatedSupabaseRows(() => _supabase.from('security_audit_logs').select('device_info, created_at').eq('action', 'TEACHER_ATTENDANCE_SAVED').order('created_at', { ascending: false }), 1000, 10000)
+            : (await _supabase.from('security_audit_logs').select('device_info, created_at').eq('action', 'TEACHER_ATTENDANCE_SAVED').order('created_at', { ascending: false }).limit(500)).data;
           if (auditLogs && auditLogs.length > 0) {
             for (const log of auditLogs) {
               if (log.device_info && log.device_info.startsWith('{')) {
@@ -82779,7 +82755,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : 'ทุกคอร์ส';
       let teacherName = '';
       if (attendanceRows.length > 0) {
-        const tRow = attendanceRows.find(r => r.teacher_name || r.teacher_username || r.created_by);
+        const matchedIdSet = new Set(matchedStudents.map(ms => String(ms.student_id || '')));
+        const tRow = attendanceRows.find(r => (r.teacher_name || r.teacher_username || r.created_by) && (matchedIdSet.has(String(r.student_id || '')) || (schedFilter !== 'ALL' && r.schedule_id === schedFilter)));
         if (tRow) {
           if (tRow.teacher_name) teacherName = tRow.teacher_name;
           else if (tRow.created_by) {
@@ -82830,6 +82807,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       const studentStats = matchedStudents.map(s => {
         const myRecords = attendanceRows.filter(r => {
           if (r.student_id !== s.student_id) return false;
+          if (schedFilter !== 'ALL' && r.schedule_id && r.schedule_id !== schedFilter) return false;
+          if (courseFilter !== 'ALL' && r.course_code && r.course_code !== courseFilter) return false;
           if (effectiveFromDate && r.attendance_date && r.attendance_date < effectiveFromDate) return false;
           if (effectiveToDate && r.attendance_date && r.attendance_date > effectiveToDate) return false;
           return true;
@@ -82850,6 +82829,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           photo_url: s.photo_url || '',
           schedule: s.schedule || schedDisplay,
           course: s.course_name || s.course_code || courseDisplay,
+          learning_mode: (typeof window.extractLearningModeFromStudent === 'function' ? window.extractLearningModeFromStudent(s) : (s.learning_mode || '')),
           totalSessions: totalSessions,
           present: presentCount,
           late: lateCount,
@@ -83118,8 +83098,10 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           if (inpTo && inpTo.value) {
             qLog = qLog.lte('created_at', getBkkDayBoundsIso(inpTo.value).endIso);
           }
-          const { data: logData, error: logErr } = await qLog;
-          if (!logErr && Array.isArray(logData)) {
+          const logData = (typeof fetchAllPaginatedSupabaseRows === 'function')
+            ? await fetchAllPaginatedSupabaseRows(() => qLog, 1000, 5000)
+            : (await qLog).data;
+          if (Array.isArray(logData)) {
             logData.forEach(l => {
               if (l.username && l.username !== 'teacher' && teacherUsernames.has(l.username)) {
                 let parsedDetail = {};
@@ -83134,7 +83116,10 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
                   created_at: l.created_at,
                   thai_time_stamp: l.created_at,
                   distance_meters: parsedDetail.distance_meters || 0,
-                  biometric_verified: parsedDetail.biometric_verified !== false
+                  biometric_verified: parsedDetail.biometric_verified !== false,
+                  notes: parsedDetail.notes || parsedDetail.auth_note || '',
+                  location: (parsedDetail.distance_meters !== undefined && parsedDetail.distance_meters !== null) ? `OCA (${parsedDetail.distance_meters} ม.)` : 'Web',
+                  work_hours: parsedDetail.work_hours || '-'
                 });
               }
             });
@@ -83164,7 +83149,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         const thaiDate = dateObj.toLocaleDateString('th-TH');
         const thaiTime = dateObj.toLocaleTimeString('th-TH') + ' น.';
         let typeLabel = 'ตรงเวลา';
-        const ct = r.check_type || r.status || 'ON_TIME';
+        const ct = r.status || r.check_type || 'ON_TIME';
         if (ct === 'LATE') typeLabel = 'สาย';
         else if (ct === 'ABSENT') typeLabel = 'ขาด';
         else if (ct === 'LEAVE') typeLabel = 'ลาป่วย / ลา';
@@ -83205,7 +83190,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         let badgeColor = '#10B981';
         let badgeBg = 'rgba(16,185,129,0.18)';
         let typeLabel = 'ตรงเวลา';
-        const ct = r.check_type || r.status || 'ON_TIME';
+        const ct = r.status || r.check_type || 'ON_TIME';
         if (ct === 'LATE') {
           badgeColor = '#F59E0B';
           badgeBg = 'rgba(245,158,11,0.18)';
@@ -83284,7 +83269,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : ((window._cachedTeacherTimesheets && window._cachedTeacherTimesheets.length > 0)
           ? window._cachedTeacherTimesheets.map(r => {
               const dt = new Date(r.created_at || Date.now());
-              const ct = r.check_type || r.status || 'ON_TIME';
+              const ct = r.status || r.check_type || 'ON_TIME';
               let typeLabel = 'ตรงเวลา';
               if (ct === 'LATE') typeLabel = 'สาย';
               else if (ct === 'ABSENT') typeLabel = 'ขาด';
@@ -83400,9 +83385,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       const dateEl = document.getElementById('inpTeacherAttendanceDate');
       // Initialize Attendance Date to saved date or today's date YYYY-MM-DD
       if (dateEl) {
-        const savedDate = localStorage.getItem('oca_teacher_selected_date');
         const today = (typeof getBangkokTodayDateStr === 'function') ? getBangkokTodayDateStr() : toBkkDateIso(new Date());
-        dateEl.value = savedDate || today;
+        dateEl.value = today;
       }
       if (user) {
         if (nameEl) nameEl.textContent = user.fullName || user.username;
@@ -83434,7 +83418,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       renderTeacherMyHistory();
       const curYT0 = (typeof resolveCurrentAcademicTerm === 'function' ? resolveCurrentAcademicTerm() : null) || { yearBE: 2569, term: 5 };
       const tKey0 = `${Number(curYT0 && curYT0.yearBE) || getDynamicFallbackYearBE()}_${Number(curYT0 && curYT0.term) || 5}`;
-      if (typeof _supabase !== 'undefined' && _supabase && (!window._ocaScheduleCoursesByTermMap?.[tKey0] || !window._courseGroupInstructorByTermMap?.[tKey0])) {
+      if (typeof _supabase !== 'undefined' && _supabase && (Object.keys(window._ocaScheduleCoursesByTermMap?.[tKey0] || {}).length === 0 || Object.keys(window._courseGroupInstructorByTermMap?.[tKey0] || {}).length === 0)) {
         try {
           const chunkRows = (typeof fetchAllPaginatedSupabaseRows === 'function')
             ? await fetchAllPaginatedSupabaseRows(() => _supabase.from('fee_settings').select('key, name, amount').or(`key.eq.sched_chunk_meta_${tKey0},key.eq.cg_chunk_meta_${tKey0},key.like.sched_chunk_${tKey0}_%,key.like.cg_chunk_${tKey0}_%`).order('key', { ascending: true }), 1000, 5000)
@@ -83502,6 +83486,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       }
       populateTeacherCourseGroupDropdown();
+      setTeacherLanguage(_teacherCurrentLanguage || localStorage.getItem('oca_teacher_lang') || 'th');
       loadTeacherClassroomStudents();
       if (typeof initTeacherContactsRealtimeListener === 'function') {
         initTeacherContactsRealtimeListener();
@@ -85959,7 +85944,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=612';
+      const swPath = basePath + 'sw.js?v=613';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86119,7 +86104,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (612):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (613):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
