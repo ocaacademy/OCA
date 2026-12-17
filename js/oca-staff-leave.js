@@ -967,7 +967,7 @@
       { id: 'apply', icon: 'fa-paper-plane', label: 'ยื่นใบลา' },
       { id: 'mine', icon: 'fa-clock-rotate-left', label: 'ประวัติการลาของฉัน' }
     ];
-    if (isApprover || isAdminUser(u)) {
+    if (isApprover) {
       tabs.push({ id: 'approve', icon: 'fa-user-check', label: `รออนุมัติ${pendingCount > 0 ? ` (${pendingCount})` : ''}` });
     }
     if (!tabs.some(t => t.id === state.modalTab)) state.modalTab = 'apply';
@@ -1465,7 +1465,7 @@
     if (!document.getElementById('selLeaveRepMode')) {
       const curY = new Date().getFullYear();
       const curM = new Date().getMonth() + 1;
-      const years = [curY, curY - 1, curY - 2, curY - 3];
+      const years = [curY + 2, curY + 1, curY, curY - 1, curY - 2, curY - 3];
       const thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
       view.innerHTML = `
         <div style="margin-bottom:14px;">
@@ -1491,7 +1491,7 @@
           <div id="wrapLeaveRepYear">
             <label style="display:block; font-size:11.5px; font-weight:700; margin-bottom:4px;">ปี พ.ศ.</label>
             <select id="selLeaveRepYear" class="oca-input" onchange="window.OcaStaffLeave.onReportFilterChange()">
-              ${years.map(y => `<option value="${y}">${y + 543}</option>`).join('')}
+              ${years.map(y => `<option value="${y}" ${y === curY ? 'selected' : ''}>${y + 543}</option>`).join('')}
             </select>
           </div>
           <div id="wrapLeaveRepRange" style="display:none; gap:8px; align-items:flex-end;">
@@ -1690,7 +1690,16 @@
     state.calMonth = m;
     state.calYear = y;
     if (selM) selM.value = String(m);
-    if (selY && Array.from(selY.options).some(o => Number(o.value) === y)) selY.value = String(y);
+    if (selY) {
+      if (!Array.from(selY.options).some(o => Number(o.value) === y)) {
+        const opt = document.createElement('option');
+        opt.value = String(y);
+        opt.textContent = String(y + 543);
+        const idx = Array.from(selY.options).findIndex(o => Number(o.value) < y);
+        selY.insertBefore(opt, idx >= 0 ? selY.options[idx] : null);
+      }
+      selY.value = String(y);
+    }
     renderReportView();
   }
 
