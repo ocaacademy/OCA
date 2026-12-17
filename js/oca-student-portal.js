@@ -5057,7 +5057,7 @@
     global._activeStudentNotifChannel = _sb
       .channel('oca_student_notif_' + sid)
       .on('broadcast', { event: 'student_receipt_issued' }, async (msg) => {
-        if (!_student) return;
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         const p = (msg && msg.payload) ? msg.payload : msg;
         if (!p || String(p.studentId || '') !== sid) return;
         showToast(t('rcIssuedToast') + (p.receiptNo || ''));
@@ -5080,7 +5080,7 @@
         }
       })
       .on('broadcast', { event: 'student_notif' }, async (msg) => {
-        if (!_student) return;
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         const p = (msg && msg.payload) ? msg.payload : msg;
         if (!p || String(p.student_id || '') !== sid) return;
         if (String(p.mode || '').toUpperCase() === 'SLIP_REJECTED') {
@@ -5090,7 +5090,7 @@
         await loadStudentAppData(true);
       })
       .on('broadcast', { event: 'student_activity_notif' }, async (msg) => {
-        if (!_student) return;
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         const p = (msg && msg.payload) ? msg.payload : msg;
         if (!p || String(p.studentId || '') !== sid) return;
         showToast(`${p.title || 'แจ้งเตือน'}${p.body ? ': ' + p.body : ''}`);
@@ -5098,7 +5098,7 @@
         await loadStudentAppData(true);
       })
       .on('broadcast', { event: 'student_broadcast_notice' }, async (msg) => {
-        if (!_student) return;
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         const p = (msg && msg.payload) ? msg.payload : msg;
         if (!p || (p.studentId && String(p.studentId) !== sid)) return;
         const bTitle = p.title || 'แจ้งเตือนเฉพาะคุณจากสถาบัน OCA';
@@ -5153,9 +5153,16 @@
           }
         }
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'courses' }, () => scheduleRealtimeRefresh(false))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'schedules' }, () => scheduleRealtimeRefresh(false))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'courses' }, () => {
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
+        scheduleRealtimeRefresh(false);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'schedules' }, () => {
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
+        scheduleRealtimeRefresh(false);
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'students', filter: 'student_id=eq.' + sid }, (payload) => {
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         const ev = String(payload && payload.eventType || '').toUpperCase();
         const row = payload && payload.new;
         const stStatus = row ? String(row.status || 'ACTIVE').toUpperCase() : 'DELETED';
@@ -5166,8 +5173,15 @@
         }
         scheduleRealtimeRefresh(false);
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'receipts', filter: 'student_id=eq.' + sid }, () => scheduleRealtimeRefresh(true))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, () => { _appConfigSwr.ts = 0; scheduleRealtimeRefresh(false); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'receipts', filter: 'student_id=eq.' + sid }, () => {
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
+        scheduleRealtimeRefresh(true);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, () => {
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
+        _appConfigSwr.ts = 0;
+        scheduleRealtimeRefresh(false);
+      })
       .subscribe();
   }
 
