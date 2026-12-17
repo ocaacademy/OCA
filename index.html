@@ -74,22 +74,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=599"></script>
-  <script src="js/oca-shared-utils.js?v=599"></script>
+  <script src="js/oca-pricing-engine.js?v=600"></script>
+  <script src="js/oca-shared-utils.js?v=600"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=599"></script>
-<script src="js/oca-student-notify.js?v=599"></script>
+<script src="js/oca-hover-popover.js?v=600"></script>
+<script src="js/oca-student-notify.js?v=600"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=599" defer></script>
+  <script src="js/oca-staff-leave.js?v=600" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=599"></script>
-  <script src="js/oca-offline-queue.js?v=599"></script>
-  <script src="js/oca-rls-guard.js?v=599"></script>
-  <script src="js/oca-backup-ops.js?v=599"></script>
-  <script src="js/oca-i18n-inner.js?v=599"></script>
-  <script src="js/oca-role-enhancements.js?v=599"></script>
-  <script src="js/oca-system-manual.js?v=599"></script>
-  <script src="js/oca-camera-capture.js?v=599"></script>
+  <script src="js/oca-watchdog.js?v=600"></script>
+  <script src="js/oca-offline-queue.js?v=600"></script>
+  <script src="js/oca-rls-guard.js?v=600"></script>
+  <script src="js/oca-backup-ops.js?v=600"></script>
+  <script src="js/oca-i18n-inner.js?v=600"></script>
+  <script src="js/oca-role-enhancements.js?v=600"></script>
+  <script src="js/oca-system-manual.js?v=600"></script>
+  <script src="js/oca-camera-capture.js?v=600"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1116,8 +1116,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=599">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=599">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=600">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=600">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4259,8 +4259,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=599">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=599">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=600">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=600">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8863,7 +8863,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '599';
+      var LATEST_VERSION = '600';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -26097,7 +26097,7 @@ if (action === 'getDashboardStats') {
           const cleanName = (params.fullName || '').trim();
           const isValidCidForDupCheck = cleanCid && (isPassportId ? /^[A-Z0-9]{6,20}$/.test(cleanCid) : (cleanCid.length >= 5 && !/^0+$/.test(cleanCid)));
           if (isValidCidForDupCheck) {
-            let cidQ = _supabase.from('students').select('student_id, full_name, status, year_be, term, phone_number, address, notes, photo_url').neq('status', 'DELETED').limit(1);
+            let cidQ = _supabase.from('students').select('student_id, full_name, status, year_be, term, phone_number, address, notes, photo_url').or('status.is.null,status.neq.DELETED').limit(1);
             cidQ = isPassportId ? cidQ.ilike('citizen_id', cleanCid) : cidQ.eq('citizen_id', cleanCid);
             const { data: existingCidRows, error: cidLookupErr } = await cidQ;
             if (cidLookupErr) console.warn('[Register Citizen ID Guard] Lookup warning:', cidLookupErr);
@@ -26173,7 +26173,7 @@ if (action === 'getDashboardStats') {
               .from('students')
               .select('student_id, full_name, phone_number, citizen_id, address, notes, photo_url')
               .eq('full_name', safeName)
-              .neq('status', 'DELETED')
+              .or('status.is.null,status.neq.DELETED')
               .limit(5);
             if (dup && dup.length > 0) {
               const existingSt = dup[0];
@@ -26435,7 +26435,7 @@ if (action === 'getDashboardStats') {
             : 'student_id, prefix, full_name, citizen_id, phone_number, smart_card_uid, current_course, current_schedule, year_be, term, delivery_method, status, address, line_id, email, notes, photo_url';
           const { data: found, error: foundErr } = await _supabase.from('students')
             .select(selectCols)
-            .neq('status', 'DELETED')
+            .or('status.is.null,status.neq.DELETED')
             .or(orList.join(','))
             .limit(5);
           if (foundErr) {
@@ -27026,7 +27026,7 @@ if (action === 'getDashboardStats') {
             const { data: dupCards, error: dupErr } = await _supabase.from('students')
               .select('student_id')
               .eq('smart_card_uid', targetUid)
-              .neq('status', 'DELETED')
+              .or('status.is.null,status.neq.DELETED')
               .neq('student_id', targetId)
               .limit(1);
             if (dupErr) return { success: false, message: dupErr.message };
@@ -33323,7 +33323,7 @@ if (action === 'getDashboardStats') {
           let cidQuery = _supabase
             .from('students')
             .select('*')
-            .neq('status', 'DELETED')
+            .or('status.is.null,status.neq.DELETED')
             .limit(1);
           cidQuery = enrollIdType === 'passport'
             ? cidQuery.ilike('citizen_id', cleanId)
@@ -36541,8 +36541,7 @@ if (action === 'getDashboardStats') {
       navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }
       })
-      .then(stream => {
-        editStudentCameraStream = stream;
+      .then(stream => { if (editStudentCameraStream && typeof editStudentCameraStream.getTracks === 'function') editStudentCameraStream.getTracks().forEach(t => t.stop()); const mEdit = document.getElementById('modalEditStudent'); if (mEdit && mEdit.style.display === 'none') { stream.getTracks().forEach(t => t.stop()); return; } editStudentCameraStream = stream;
         if (vid) {
           vid.srcObject = stream;
           vid.style.display = 'block';
@@ -54006,8 +54005,7 @@ if (action === 'getDashboardStats') {
       navigator.mediaDevices.getUserMedia({
         video: { facingMode: tbScannerFacing, width: { ideal: 640 }, height: { ideal: 480 } }
       })
-      .then(stream => {
-        tbScannerStream = stream;
+      .then(stream => { if (tbScannerStream && typeof tbScannerStream.getTracks === 'function') tbScannerStream.getTracks().forEach(t => t.stop()); tbScannerStream = stream;
         vid.srcObject = stream;
         vid.style.display = 'block';
         if (placeholder) placeholder.style.display = 'none';
@@ -68079,7 +68077,7 @@ if (action === 'getDashboardStats') {
               let existingQuery = _supabase
                 .from('students')
                 .select('*')
-                .neq('status', 'DELETED')
+                .or('status.is.null,status.neq.DELETED')
                 .limit(1);
               existingQuery = hasAlphaCid
                 ? existingQuery.in('citizen_id', [cleanCidCheck, cleanCidCheck.toLowerCase()])
@@ -73402,7 +73400,7 @@ function openPublicRegisterView() {
           let pubDupQuery = _supabase
             .from('students')
             .select('student_id, full_name')
-            .neq('status', 'DELETED')
+            .or('status.is.null,status.neq.DELETED')
             .limit(1);
           pubDupQuery = hasAlphaPubCid
             ? pubDupQuery.in('citizen_id', [cleanCid, cleanCid.toLowerCase()])
@@ -85961,7 +85959,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=599';
+      const swPath = basePath + 'sw.js?v=600';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86121,7 +86119,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (599):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (600):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
