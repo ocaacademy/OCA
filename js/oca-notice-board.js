@@ -847,7 +847,7 @@
       const noticeImageUrl = resolveNoticeStorageUrl(global._supabase, imagePath);
       resetStaffForm();
       await refreshStaffNoticeList();
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = todayIso();
       const isFutureScheduled = Boolean(noticeStart && noticeStart > todayStr);
       if (!editId && !isFutureScheduled && global.OcaStudentNotify && typeof global.OcaStudentNotify.notifyNoticePublished === 'function') {
         if (targetSids.length > 0) {
