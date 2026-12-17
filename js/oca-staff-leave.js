@@ -1961,10 +1961,14 @@
         deviceId: (typeof global.getOrCreateDeviceId === 'function') ? global.getOrCreateDeviceId() : 'OCA-MOBILE-PWA',
         sessionId: 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8)
       };
-      sessionStorage.setItem('oca_staff_sb_auth', '1');
       sessionStorage.setItem('oca_session_alive', '1');
+      sessionStorage.setItem('oca_entered_dashboard', 'true');
+      sessionStorage.setItem('oca_active_session_id', restored.sessionId);
       if (typeof global.saveCurrentUser === 'function') global.saveCurrentUser(restored);
       if (typeof global.applyUserPermissions === 'function') global.applyUserPermissions(restored);
+      const splitView = document.getElementById('viewLoginSplit');
+      if (splitView) splitView.style.display = 'none';
+      if (typeof global.teardownLoginAnalyticsChannel === 'function') global.teardownLoginAnalyticsChannel();
       if (typeof global.checkInitialRoute === 'function') global.checkInitialRoute();
       return true;
     } catch (_) {
