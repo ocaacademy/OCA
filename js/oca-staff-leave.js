@@ -1128,7 +1128,7 @@
       const mine = state.leaves.filter(lv => normU(lv.username) === actor);
       const totalDays = mine.filter(lv => lv.status === 'APPROVED').reduce((s, lv) => s + Number(lv.days || 0), 0);
       if (mine.length === 0) {
-        bodyEl.innerHTML = `<div style="text-align:center; padding:32px; color:var(--text-muted,#64748b);">ยังไม่มีประวัติการยื่นใบลา</div>`;
+        bodyEl.innerHTML = `<div style="text-align:center; padding:32px; color:var(--text-muted,#64748b);">${esc(_lt('ยังไม่มีประวัติการยื่นใบลา', 'No leave requests yet', '暂无请假记录'))}</div>`;
         return;
       }
       bodyEl.innerHTML = `
@@ -1181,7 +1181,7 @@
     // Approve tab
     const queue = state.leaves.filter(lv => canUserActOnLeave(lv, u.username, state.approvers).allowed);
     if (queue.length === 0) {
-      bodyEl.innerHTML = `<div style="text-align:center; padding:32px; color:var(--text-muted,#64748b);">ไม่มีใบลารอการอนุมัติในลำดับของคุณ</div>`;
+      bodyEl.innerHTML = `<div style="text-align:center; padding:32px; color:var(--text-muted,#64748b);">${esc(_lt('ไม่มีใบลารอการอนุมัติในลำดับของคุณ', 'No leave requests pending your approval', '暂无待您审批的请假申请'))}</div>`;
       return;
     }
     bodyEl.innerHTML = `
@@ -2018,6 +2018,7 @@
     onLeaveFilePicked,
     resetLeaveForm,
     setModalTab: (tab) => { state.modalTab = tab; renderModalBody(); },
+    refreshLanguage: () => { if (document.getElementById('tabStaffLeave')) renderModalBody(); },
     pickLeaveType,
     syncFormDays,
     submitLeaveFromModal,
