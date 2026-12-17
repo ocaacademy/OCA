@@ -5508,7 +5508,7 @@
     const dtStr = r.created_at ? new Date(r.created_at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
     const stName = r.buyer_name || (_student ? formatStudentDisplayName(_student) : '-');
     const stSid = r.student_id || (_student ? _student.student_id : '-');
-    const stAddr = r.buyer_address || (_student && _student.address) || '-';
+    const stAddr = r.address || r.buyer_address || (_student && _student.address) || '-';
     const schedModeSub = `รอบ ${esc(r.schedule || r.schedule_info || '-')} (${esc(r.learning_mode || 'Onsite')})`;
     const regFeeVal = Number(r.reg_fee || 0);
     const cardFeeVal = Number(r.card_fee || 0);
