@@ -63,7 +63,9 @@
       launchWebcam();
     }
   }
+  let _launchingWebcam = false;
   function launchWebcam() {
+    if (_launchingWebcam) return;
     const vid = document.getElementById('liveWebcam');
     const placeholder = document.getElementById('camPlaceholder');
     const snapBtn = document.getElementById('btnSnapPhoto');
@@ -73,9 +75,13 @@
       triggerDeviceCamera();
       return;
     }
+    _launchingWebcam = true;
     const startStream = (constraints) => {
       return navigator.mediaDevices.getUserMedia(constraints)
         .then(stream => {
+          _launchingWebcam = false;
+          const prevS = _get('mediaStream');
+          if (prevS && typeof prevS.getTracks === 'function') prevS.getTracks().forEach(t => t.stop());
           _set('mediaStream', stream);
           vid.srcObject = stream;
           vid.muted = true;
@@ -116,6 +122,7 @@
         return startStream({ video: true });
       })
       .catch(err => {
+        _launchingWebcam = false;
         const isPolicyOrPermission = err.name === 'NotAllowedError' || err.name === 'SecurityError' ||
           (err.message && (err.message.includes('policy') || err.message.includes('not allowed') || err.message.includes('denied')));
         if (placeholder) {
