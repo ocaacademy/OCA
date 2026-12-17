@@ -62,11 +62,17 @@
 
   function getLang() {
     try {
-      const l = String(global.currentSystemLang || localStorage.getItem('oca_system_lang') || 'th').toLowerCase();
+      const l = String(global._currentSystemLang || global.currentSystemLang || localStorage.getItem('oca_system_lang') || 'th').toLowerCase();
       return (l === 'en' || l === 'zh') ? l : 'th';
     } catch (_) {
       return 'th';
     }
+  }
+  function _lt(th, en, zh) {
+    const l = getLang();
+    if (l === 'en') return en || th;
+    if (l === 'zh') return zh || en || th;
+    return th;
   }
 
   function esc(v) {
@@ -953,9 +959,9 @@
     view.innerHTML = `
       <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px;">
         <div>
-          <div style="font-size:12px; font-weight:800; letter-spacing:0.6px; color:#B45309; text-transform:uppercase;">ระบบบริหารงานบุคคล • OCA STAFF LEAVE</div>
-          <h2 id="lblLeavePageTitle" style="margin:2px 0 4px 0; font-size:22px; font-weight:800; color:var(--text-main,#0f172a);">ระบบลางานเจ้าหน้าที่</h2>
-          <div style="font-size:13px; color:var(--text-muted,#475569);">ยื่นใบลางาน ตรวจสอบประวัติการลา แนบใบรับรองแพทย์ และอนุมัติตามลำดับ 2 ขั้นตอน</div>
+          <div id="lblLeaveEyebrow" style="font-size:12px; font-weight:800; letter-spacing:0.6px; color:#B45309; text-transform:uppercase;">${esc(_lt('ระบบบริหารงานบุคคล • OCA STAFF LEAVE', 'HUMAN RESOURCES • OCA STAFF LEAVE', '人事管理 • OCA 员工请假系统'))}</div>
+          <h2 id="lblLeavePageTitle" style="margin:2px 0 4px 0; font-size:22px; font-weight:800; color:var(--text-main,#0f172a);">${esc(_lt('ระบบลางานเจ้าหน้าที่', 'Staff Leave Management', '员工请假系统'))}</h2>
+          <div id="lblLeavePageSub" style="font-size:13px; color:var(--text-muted,#475569);">${esc(_lt('ยื่นใบลางาน ตรวจสอบประวัติการลา แนบใบรับรองแพทย์ และอนุมัติตามลำดับ 2 ขั้นตอน', 'Submit leave requests, track history, attach medical certificates, and approve in 2 sequential steps', '提交请假申请、查看请假记录、上传证明文件及二级顺序审批'))}</div>
         </div>
         <div id="ocaLeavePageTabs" class="oca-subnav-bar" style="display:inline-flex; gap:6px; padding:6px; border-radius:999px; background:var(--bg-card,#ffffff); border:1px solid var(--border-soft,#e2e8f0); box-shadow:0 2px 8px rgba(15,23,42,0.06); flex-wrap:wrap;"></div>
       </div>
@@ -1007,6 +1013,12 @@
 
   function renderModalBody() {
     ensurePageViewExists();
+    const eyEl = document.getElementById('lblLeaveEyebrow');
+    const tiEl = document.getElementById('lblLeavePageTitle');
+    const subEl = document.getElementById('lblLeavePageSub');
+    if (eyEl) eyEl.textContent = _lt('ระบบบริหารงานบุคคล • OCA STAFF LEAVE', 'HUMAN RESOURCES • OCA STAFF LEAVE', '人事管理 • OCA 员工请假系统');
+    if (tiEl) tiEl.textContent = _lt('ระบบลางานเจ้าหน้าที่', 'Staff Leave Management', '员工请假系统');
+    if (subEl) subEl.textContent = _lt('ยื่นใบลางาน ตรวจสอบประวัติการลา แนบใบรับรองแพทย์ และอนุมัติตามลำดับ 2 ขั้นตอน', 'Submit leave requests, track history, attach medical certificates, and approve in 2 sequential steps', '提交请假申请、查看请假记录、上传证明文件及二级顺序审批');
     const tabsEl = document.getElementById('ocaLeavePageTabs');
     const bodyEl = document.getElementById('ocaLeavePageBody');
     const u = curUser();
@@ -1017,11 +1029,11 @@
     const pendingCount = getPendingCountForUser(u);
 
     const tabs = [
-      { id: 'apply', icon: 'fa-paper-plane', label: 'ยื่นใบลา' },
-      { id: 'mine', icon: 'fa-clock-rotate-left', label: 'ประวัติการลาของฉัน' }
+      { id: 'apply', icon: 'fa-paper-plane', label: _lt('ยื่นใบลา', 'Submit Leave', '提交请假') },
+      { id: 'mine', icon: 'fa-clock-rotate-left', label: _lt('ประวัติการลาของฉัน', 'My Leave History', '我的请假记录') }
     ];
     if (isApprover) {
-      tabs.push({ id: 'approve', icon: 'fa-user-check', label: `รออนุมัติ${pendingCount > 0 ? ` (${pendingCount})` : ''}` });
+      tabs.push({ id: 'approve', icon: 'fa-user-check', label: `${_lt('รออนุมัติ', 'Pending Approval', '待审批')}${pendingCount > 0 ? ` (${pendingCount})` : ''}` });
     }
     if (!tabs.some(t => t.id === state.modalTab)) state.modalTab = 'apply';
 
@@ -1044,7 +1056,7 @@
         </div>` : ''}
 
         <div style="margin-bottom:18px;">
-          <label class="oca-label" style="display:block; font-size:13.5px; font-weight:800; margin-bottom:10px;">1. ประเภทการลา</label>
+          <label class="oca-label" style="display:block; font-size:13.5px; font-weight:800; margin-bottom:10px;">${esc(_lt('1. ประเภทการลา', '1. Leave Type', '1. 请假类型'))}</label>
           <input type="hidden" id="inpLeaveType" value="SICK">
           <div id="ocaLeaveTypePills" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
             ${LEAVE_TYPES.map((t, idx) => `
@@ -1058,54 +1070,54 @@
 
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:14px; margin-bottom:18px; align-items:end;">
           <div>
-            <label for="inpLeavePeriod" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">2. ช่วงเวลา</label>
+            <label for="inpLeavePeriod" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">${esc(_lt('2. ช่วงเวลา', '2. Duration', '2. 时段'))}</label>
             <select id="inpLeavePeriod" class="oca-input" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%; height:44px; border-radius:10px;">
               ${PERIOD_OPTIONS.map(p => `<option value="${p.code}">${esc(labelOf(p))}</option>`).join('')}
             </select>
           </div>
           <div>
-            <label for="inpLeaveStart" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">ตั้งแต่วันที่</label>
+            <label for="inpLeaveStart" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">${esc(_lt('ตั้งแต่วันที่', 'Start Date', '开始日期'))}</label>
             <input type="date" id="inpLeaveStart" class="oca-input" value="${today}" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%; height:44px !important; box-sizing:border-box; border-radius:10px;">
           </div>
           <div id="wrapLeaveEndDate">
-            <label for="inpLeaveEnd" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">ถึงวันที่</label>
+            <label for="inpLeaveEnd" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">${esc(_lt('ถึงวันที่', 'End Date', '结束日期'))}</label>
             <input type="date" id="inpLeaveEnd" class="oca-input" value="${today}" onchange="window.OcaStaffLeave.syncFormDays()" style="width:100%; height:44px !important; box-sizing:border-box; border-radius:10px;">
           </div>
           <div>
-            <div id="lblLeaveComputedDays" style="width:100%; height:44px; display:flex; align-items:center; justify-content:center; border-radius:10px; background:#E0F2FE; color:#0369A1; font-weight:800; font-size:14px; border:1px solid #7DD3FC;">รวม 1 วัน</div>
+            <div id="lblLeaveComputedDays" style="width:100%; height:44px; display:flex; align-items:center; justify-content:center; border-radius:10px; background:#E0F2FE; color:#0369A1; font-weight:800; font-size:14px; border:1px solid #7DD3FC;">${esc(_lt('รวม 1 วัน', 'Total 1 day', '共 1 天'))}</div>
           </div>
         </div>
 
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-bottom:18px;">
           <div>
-            <label for="inpLeaveReason" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">3. เหตุผล / หมายเหตุสั้นๆ (ไม่บังคับสำหรับลาพักร้อน)</label>
-            <input type="text" id="inpLeaveReason" class="oca-input" maxlength="250" placeholder="เช่น มีไข้ ไปพบแพทย์ / ติดธุระครอบครัว..." style="width:100%; height:44px; border-radius:10px;">
+            <label for="inpLeaveReason" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">${esc(_lt('3. เหตุผล / หมายเหตุสั้นๆ (ไม่บังคับสำหรับลาพักร้อน)', '3. Reason / Short Note (Optional for Annual Leave)', '3. 请假事由 / 备注（年假可选）'))}</label>
+            <input type="text" id="inpLeaveReason" class="oca-input" maxlength="250" placeholder="${esc(_lt('เช่น มีไข้ ไปพบแพทย์ / ติดธุระครอบครัว...', 'e.g. Fever, doctor visit / family matter...', '例如：发烧就医 / 家庭事务...'))}" style="width:100%; height:44px; border-radius:10px;">
           </div>
           <div>
-            <label for="inpLeaveContact" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">ช่องทางติดต่อระหว่างลา (เบอร์โทร / LINE ID)</label>
-            <input type="text" id="inpLeaveContact" class="oca-input" maxlength="120" value="${esc((() => { try { return localStorage.getItem('oca_leave_last_contact_' + actor) || ''; } catch (_) { return ''; } })())}" placeholder="เช่น 089-xxx-xxxx / LINE: @..." style="width:100%; height:44px; border-radius:10px;">
+            <label for="inpLeaveContact" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">${esc(_lt('ช่องทางติดต่อระหว่างลา (เบอร์โทร / LINE ID)', 'Contact During Leave (Phone / LINE ID)', '请假期间联系方式（电话 / LINE ID）'))}</label>
+            <input type="text" id="inpLeaveContact" class="oca-input" maxlength="120" value="${esc((() => { try { return localStorage.getItem('oca_leave_last_contact_' + actor) || ''; } catch (_) { return ''; } })())}" placeholder="${esc(_lt('เช่น 089-xxx-xxxx / LINE: @...', 'e.g. 089-xxx-xxxx / LINE: @...', '例如：089-xxx-xxxx / LINE: @...'))}" style="width:100%; height:44px; border-radius:10px;">
           </div>
         </div>
 
         <div style="margin-bottom:20px;">
-          <label class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">4. แนบเอกสาร / ใบรับรองแพทย์ (นำมาแนบทีหลังได้)</label>
+          <label class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">${esc(_lt('4. แนบเอกสาร / ใบรับรองแพทย์ (นำมาแนบทีหลังได้)', '4. Attachment / Medical Certificate (Can attach later)', '4. 上传证明文件 / 病假条（可稍后补交）'))}</label>
           <label for="inpLeaveFile" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; border-radius:12px; border:2px dashed var(--border-soft,#cbd5e1); background:var(--bg-subcard,#f8fafc); cursor:pointer;">
             <div style="display:flex; align-items:center; gap:12px; min-width:0;">
               <span style="width:38px; height:38px; border-radius:10px; background:#E0F2FE; color:#0369A1; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;"><i class="fa-solid fa-cloud-arrow-up"></i></span>
               <div style="min-width:0;">
-                <div id="lblLeavePickedFile" style="font-size:13px; font-weight:700; color:var(--text-main,#0f172a);">คลิกเพื่อเลือกไฟล์ใบรับรองแพทย์ หรือเอกสารประกอบ</div>
-                <div style="font-size:11.5px; color:var(--text-muted,#64748b);">รองรับ JPG, PNG, WEBP, PDF ขนาดไม่เกิน 8 MB</div>
+                <div id="lblLeavePickedFile" style="font-size:13px; font-weight:700; color:var(--text-main,#0f172a);">${esc(_lt('คลิกเพื่อเลือกไฟล์ใบรับรองแพทย์ หรือเอกสารประกอบ', 'Click to choose medical certificate or supporting document', '点击选择病假条或相关证明文件'))}</div>
+                <div style="font-size:11.5px; color:var(--text-muted,#64748b);">${esc(_lt('รองรับ JPG, PNG, WEBP, PDF ขนาดไม่เกิน 8 MB', 'Supports JPG, PNG, WEBP, PDF up to 8 MB', '支持 JPG、PNG、WEBP、PDF，最大 8 MB'))}</div>
               </div>
             </div>
-            <span style="padding:7px 16px; border-radius:999px; background:#ffffff; border:1px solid #cbd5e1; color:#0f172a; font-size:12.5px; font-weight:700;">เลือกไฟล์</span>
+            <span style="padding:7px 16px; border-radius:999px; background:#ffffff; border:1px solid #cbd5e1; color:#0f172a; font-size:12.5px; font-weight:700;">${esc(_lt('เลือกไฟล์', 'Choose File', '选择文件'))}</span>
             <input type="file" id="inpLeaveFile" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none;" onchange="window.OcaStaffLeave.onLeaveFilePicked(this)">
           </label>
         </div>
 
         <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:14px; border-top:1px solid var(--border-soft,#e2e8f0);">
-          <button type="button" onclick="window.OcaStaffLeave.resetLeaveForm()" style="height:44px; padding:0 20px; border-radius:999px; border:1px solid var(--border-soft,#cbd5e1); background:var(--bg-card,#ffffff); color:var(--text-main,#334155); font-size:13.5px; font-weight:700; cursor:pointer;">ล้างข้อมูล</button>
+          <button type="button" onclick="window.OcaStaffLeave.resetLeaveForm()" style="height:44px; padding:0 20px; border-radius:999px; border:1px solid var(--border-soft,#cbd5e1); background:var(--bg-card,#ffffff); color:var(--text-main,#334155); font-size:13.5px; font-weight:700; cursor:pointer;">${esc(_lt('ล้างข้อมูล', 'Reset', '清空重置'))}</button>
           <button type="button" id="btnSubmitLeaveForm" onclick="window.OcaStaffLeave.submitLeaveFromModal()" style="height:44px; padding:0 26px; border-radius:999px; border:none; background:linear-gradient(135deg,#047857,#065F46); color:#ffffff; font-size:14px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:8px; box-shadow:0 4px 12px rgba(4,120,87,0.28);">
-            <i class="fa-solid fa-paper-plane"></i> ส่งใบลางาน
+            <i class="fa-solid fa-paper-plane"></i> ${esc(_lt('ส่งใบลางาน', 'Submit Leave', '提交请假申请'))}
           </button>
         </div>
       `;
