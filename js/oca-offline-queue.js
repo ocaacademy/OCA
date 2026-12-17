@@ -163,6 +163,9 @@
 
   async function flush(isManual = false) {
     if (_flushing) return { skipped: true, reason: 'busy' };
+    if (typeof global.getSavedCurrentUser === 'function' && !global.getSavedCurrentUser()?.username) {
+      return { skipped: true, reason: 'unauthenticated' };
+    }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       renderBadge();
       return { skipped: true, reason: 'offline' };
