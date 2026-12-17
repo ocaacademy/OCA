@@ -633,8 +633,9 @@
       );
       toast('ยื่นใบลาสำเร็จ', `ส่งคำขอไปยังผู้อนุมัติ${flow.status === 'PENDING_2' ? 'ลำดับที่ 2' : 'ลำดับที่ 1'} แล้ว`, 'success');
       await fetchAllLeaveRows();
-      state.modalTab = 'mine';
+      state.modalTab = 'apply';
       renderModalBody();
+      resetLeaveForm();
       updatePendingBadge();
     } catch (err) {
       toast('ยื่นใบลาไม่สำเร็จ', err && err.message ? err.message : 'เกิดข้อผิดพลาด', 'error');
@@ -977,20 +978,17 @@
     }).join('');
 
     if (state.modalTab === 'apply') {
-      const a1Name = staffDisplayName(state.approvers.approver1);
-      const a2Name = staffDisplayName(state.approvers.approver2);
       const missingChain = !state.approvers.approver1 || !state.approvers.approver2;
       const today = todayIso();
       bodyEl.innerHTML = `
-        <div style="margin-bottom:18px; padding:12px 16px; border-radius:12px; background:${missingChain ? '#FEF3C7' : '#ECFDF5'}; border:1px solid ${missingChain ? '#F59E0B' : '#A7F3D0'}; color:#0f172a; font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        ${missingChain ? `
+        <div style="margin-bottom:18px; padding:12px 16px; border-radius:12px; background:#FEF3C7; border:1px solid #F59E0B; color:#0f172a; font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
           <div>
-            <i class="fa-solid ${missingChain ? 'fa-triangle-exclamation' : 'fa-route'}" style="margin-right:6px; color:${missingChain ? '#B45309' : '#047857'};"></i>
-            ${missingChain
-              ? 'ยังไม่ได้ตั้งค่าผู้อนุมัติ 2 ลำดับ (กรุณาให้ผู้ดูแลระบบตั้งค่าใน ตั้งค่ากลาง & สำรอง)'
-              : `สายอนุมัติ: <strong>ลำดับ 1:</strong> ${esc(a1Name)} → <strong>ลำดับ 2:</strong> ${esc(a2Name)}`}
+            <i class="fa-solid fa-triangle-exclamation" style="margin-right:6px; color:#B45309;"></i>
+            ยังไม่ได้ตั้งค่าผู้อนุมัติ 2 ลำดับ (กรุณาให้ผู้ดูแลระบบตั้งค่าใน ตั้งค่ากลาง & สำรอง)
           </div>
-          <span style="padding:3px 10px; border-radius:999px; background:#ffffff; border:1px solid #A7F3D0; font-size:12px; font-weight:800; color:#047857;">ผู้ลา: ${esc(u.fullName || u.username)}</span>
-        </div>
+          <span style="padding:3px 10px; border-radius:999px; background:#ffffff; border:1px solid #F59E0B; font-size:12px; font-weight:800; color:#B45309;">ผู้ลา: ${esc(u.fullName || u.username)}</span>
+        </div>` : ''}
 
         <div style="margin-bottom:18px;">
           <label class="oca-label" style="display:block; font-size:13.5px; font-weight:800; margin-bottom:10px;">1. ประเภทการลา</label>
@@ -1194,11 +1192,13 @@
     const s = document.getElementById('inpLeaveStart');
     const e = document.getElementById('inpLeaveEnd');
     const r = document.getElementById('inpLeaveReason');
+    const c = document.getElementById('inpLeaveContact');
     const f = document.getElementById('inpLeaveFile');
     if (p) p.value = 'FULL';
     if (s) s.value = todayIso();
     if (e) e.value = todayIso();
     if (r) r.value = '';
+    if (c) c.value = '';
     if (f) f.value = '';
     onLeaveFilePicked(null);
     syncFormDays();
