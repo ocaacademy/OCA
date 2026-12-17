@@ -4387,32 +4387,32 @@
     document.getElementById('modalStudentTopupSlip')?.classList.add('st-hidden');
   }
 
+  let _isSubmittingTopup = false;
   async function submitTopupSlip() {
-    if (!_student || !_student.student_id || !_pendingShortfall || !_sb) return;
+    if (_isSubmittingTopup || !_student || !_student.student_id || !_pendingShortfall || !_sb) return;
+    if (typeof ensureOnlineOrToast === 'function' && !ensureOnlineOrToast()) return;
     const inp = document.getElementById('inpStudentTopupSlipFile');
     const file = inp && inp.files && inp.files[0];
     if (!file) { showToast(t('errNeedSlip') || 'กรุณาแนบรูปสลิปโอนส่วนต่าง'); return; }
-    if (typeof validateImageFile === 'function') {
-      const fileErr = validateImageFile(file);
-      if (fileErr) { showToast(fileErr); return; }
-    }
-    if (typeof verifyImageMagicBytes === 'function') {
-      const validMagic = await verifyImageMagicBytes(file);
-      if (!validMagic) { showToast(t('errImgType')); return; }
-    }
+    _isSubmittingTopup = true;
     const btn = document.getElementById('btnSubmitStudentTopup');
     if (btn) btn.disabled = true;
     try {
+      if (typeof validateImageFile === 'function') {
+        const fileErr = validateImageFile(file);
+        if (fileErr) { showToast(fileErr); return; }
+      }
+      if (typeof verifyImageMagicBytes === 'function') {
+        const validMagic = await verifyImageMagicBytes(file);
+        if (!validMagic) { showToast(t('errImgType')); return; }
+      }
       const sid = String(_student.student_id).trim();
       const slipGuard = global.OcaSlipGuard;
-      if (slipGuard && typeof slipGuard.computeFileSha256 === 'function') {
-        const sha = await slipGuard.computeFileSha256(file);
-        if (sha && typeof slipGuard.checkDuplicateSlipHash === 'function') {
-          const dup = await slipGuard.checkDuplicateSlipHash(_sb, sha, sid);
-          if (dup && dup.isDuplicate) {
-            showToast(dup.message || t('errDuplicateSlip'));
-            return;
-          }
+      if (slipGuard && typeof slipGuard.verifySlipBeforeUpload === 'function') {
+        const guardRes = await slipGuard.verifySlipBeforeUpload(file, _sb);
+        if (guardRes && guardRes.blocked) {
+          showToast(guardRes.reason || t('errDuplicateSlip') || 'สลิปนี้ถูกใช้งานในระบบแล้ว กรุณาใช้สลิปใหม่');
+          return;
         }
       }
       const ext = (file.name && file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
@@ -4451,6 +4451,7 @@
       console.error('[submitTopupSlip] error:', err);
       showToast((err && err.message) || t('errTopupSubmitFailed'));
     } finally {
+      _isSubmittingTopup = false;
       if (btn) btn.disabled = false;
     }
   }
@@ -5112,26 +5113,33 @@
         }
         loadNoticeBoard().catch(() => {});
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings', filter: 'key=eq.student_notif:' + sid }, async (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings', filter: 'key=eq.student_notif:' + sid }, async () => {
         _feeConfigSwr.ts = 0;
         scheduleRealtimeRefresh(false);
-        const ev = String(payload && payload.eventType || '').toUpperCase();
-        const row = payload && payload.new;
-        if (ev === 'INSERT' && row && String(row.key || '').startsWith('student_notice:')) {
-          const noticeBody = row.name || 'มีประกาศใหม่จากสถาบัน';
-          if (!sendAndroidBridgeNotification('ประกาศใหม่จากสถาบัน OCA', noticeBody) && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
-            try {
-              const reg = await navigator.serviceWorker.ready;
-              if (reg && typeof reg.showNotification === 'function') {
-                await reg.showNotification('ประกาศใหม่จากสถาบัน OCA', {
-                  body: noticeBody,
-                  icon: '../student-icon-192.png',
-                  badge: '../student-favicon.png',
-                  data: { url: './' },
-                  vibrate: [150, 80, 150]
-                });
-              }
-            } catch (_) {}
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings' }, async (payload) => {
+        const newKey = String((payload && payload.new && payload.new.key) || '');
+        const oldKey = String((payload && payload.old && payload.old.key) || '');
+        const k = newKey || oldKey;
+        if (k.startsWith('student_notice:') || k.startsWith('student_notice_b:') || k.startsWith('student_notice_m:')) {
+          loadNoticeBoard().catch(() => {});
+          const ev = String((payload && payload.eventType) || '').toUpperCase();
+          if (ev === 'INSERT' && k.startsWith('student_notice:') && payload && payload.new) {
+            const noticeBody = payload.new.name || 'มีประกาศใหม่จากสถาบัน';
+            if (!sendAndroidBridgeNotification('ประกาศใหม่จากสถาบัน OCA', noticeBody) && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+              try {
+                const reg = await navigator.serviceWorker.ready;
+                if (reg && typeof reg.showNotification === 'function') {
+                  await reg.showNotification('ประกาศใหม่จากสถาบัน OCA', {
+                    body: noticeBody,
+                    icon: '../student-icon-192.png',
+                    badge: '../student-favicon.png',
+                    data: { url: './?tab=home' },
+                    vibrate: [150, 80, 150]
+                  });
+                }
+              } catch (_) {}
+            }
           }
         }
       })
@@ -5269,7 +5277,7 @@
             } else {
               pushPersisted = true;
             }
-            const { data: oldRows, error: oldErr } = await _sb.from('fee_settings').select('key').like('key', `student_push_sub:${sid}%`);
+            const { data: oldRows, error: oldErr } = await _sb.from('fee_settings').select('key').like('key', `student_push_sub:${sid}:%`);
             if (!oldErr && Array.isArray(oldRows)) {
               const keep = new Set(upsertRows.map(r => r.key));
               const stale = oldRows.map(r => r.key).filter(k => !keep.has(k));
@@ -6098,7 +6106,9 @@
     _courseDiscounts = {};
     _courseLatePenalties = {};
     _customLatePenaltyRules = [];
+    _isSubmittingTopup = false; _pendingShortfall = null; _pendingTopupSlip = null; _receiptsTotalCount = 0; _isCardFlipped = false;
     _customFees = [];
+    if (global._activeOcaNoticeChannel) { try { if (_sb && typeof _sb.removeChannel === 'function') _sb.removeChannel(global._activeOcaNoticeChannel); } catch (_) {} global._activeOcaNoticeChannel = null; }
     _courseAudiences = {};
     _enrollWindow = null;
     _lockedCategories.clear();
