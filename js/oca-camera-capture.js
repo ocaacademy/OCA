@@ -41,8 +41,9 @@
     // Universal CSS Digital Zoom (Preserving Mirror View scaleX(-1))
     const vid = document.getElementById('liveWebcam');
     if (vid) {
-      vid.style.transform = `scaleX(-1) scale(${_get('zoom')})`;
-      vid.style.webkitTransform = `scaleX(-1) scale(${_get('zoom')})`;
+      const mirror = _get('facing') !== 'environment' ? 'scaleX(-1) ' : '';
+      vid.style.transform = `${mirror}scale(${_get('zoom')})`;
+      vid.style.webkitTransform = `${mirror}scale(${_get('zoom')})`;
       vid.style.transformOrigin = 'center center';
     }
   }
@@ -176,8 +177,10 @@
     canvas.height = 800;
     const ctx = canvas.getContext('2d');
     ctx.save();
-    ctx.translate(canvas.width, 0);
-    ctx.scale(-1, 1);
+    if (_get('facing') !== 'environment') {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+    }
     ctx.drawImage(vid, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     ctx.restore();
     const rawSnapUri = canvas.toDataURL('image/jpeg', 0.88);
@@ -296,11 +299,6 @@
       }
       };
       img.src = e.target.result;
-    };
-    reader.onerror = function() {
-      if (typeof showModal === 'function') {
-        showModal('อ่านไฟล์รูปภาพไม่สำเร็จ', 'ไม่สามารถเปิดอ่านไฟล์รูปภาพที่เลือกได้ กรุณาลองเลือกไฟล์ใหม่หรือใช้ไฟล์ JPG/PNG อื่น', 'warning');
-      }
     };
     reader.readAsDataURL(file);
   }
