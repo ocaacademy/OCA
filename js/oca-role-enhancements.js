@@ -125,11 +125,17 @@
     const applyBtn = document.getElementById('btnRoleQrApply');
     const camBtn = document.getElementById('btnRoleQrCam');
     let streamRef = null;
+    let camReqSeq = 0;
+    let rafId = 0;
     const stopCam = () => {
+      camReqSeq += 1;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       if (streamRef) {
         try { streamRef.getTracks().forEach((t) => t.stop()); } catch (_) {}
         streamRef = null;
       }
+      const vid = document.getElementById('vidRoleQrCam');
+      if (vid) vid.srcObject = null;
     };
     const origClose = document.getElementById('btnCloseRoleSuiteModal');
     if (origClose) origClose.addEventListener('click', stopCam);
@@ -155,17 +161,24 @@
         }
         try {
           stopCam();
-          streamRef = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          const reqSeq = ++camReqSeq;
+          const nextStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          if (reqSeq !== camReqSeq || !document.getElementById('ocaRoleSuiteModal')) {
+            try { nextStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+            return;
+          }
+          streamRef = nextStream;
           const wrap = document.getElementById('boxRoleQrCamWrap');
           const vid = document.getElementById('vidRoleQrCam');
           if (!wrap || !vid) { stopCam(); return; }
           wrap.style.display = 'block';
           vid.srcObject = streamRef;
           await vid.play();
+          if (reqSeq !== camReqSeq || !document.getElementById('ocaRoleSuiteModal')) { stopCam(); return; }
           const canvas = document.createElement('canvas');
           const ctx = canvas.getContext('2d');
           const tick = () => {
-            if (!streamRef || !document.getElementById('ocaRoleSuiteModal')) { stopCam(); return; }
+            if (reqSeq !== camReqSeq || !streamRef || !document.getElementById('ocaRoleSuiteModal')) { stopCam(); return; }
             if (vid.readyState === vid.HAVE_ENOUGH_DATA && typeof global.jsQR === 'function') {
               canvas.width = vid.videoWidth;
               canvas.height = vid.videoHeight;
@@ -177,9 +190,9 @@
                 return;
               }
             }
-            requestAnimationFrame(tick);
+            rafId = requestAnimationFrame(tick);
           };
-          requestAnimationFrame(tick);
+          rafId = requestAnimationFrame(tick);
         } catch (err) {
           if (typeof global.showToast === 'function') global.showToast('ไม่สามารถเปิดกล้องได้: ' + (err.message || err), 'error');
         }
