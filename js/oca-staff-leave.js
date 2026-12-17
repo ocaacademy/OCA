@@ -1974,11 +1974,12 @@
 
   function initRealtime() {
     const client = sb();
-    if (!client || typeof client.channel !== 'function' || state.realtimeChannel) return;
+    if (!client || typeof client.channel !== 'function' || state.realtimeChannel || !curUser()?.username) return;
     try {
       state.realtimeChannel = client
         .channel('oca_staff_leave_realtime')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings' }, async (payload) => {
+          if (!curUser()?.username) return;
           const k = String((payload && ((payload.new && payload.new.key) || (payload.old && payload.old.key))) || '');
           if (!k.startsWith('staff_leave')) return;
           await fetchApproversConfig(true);
