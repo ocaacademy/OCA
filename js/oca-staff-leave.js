@@ -251,11 +251,28 @@
       }
       const a1 = normU(u1);
       const a2 = normU(u2);
+      const sel1 = document.getElementById('selLeaveApprover1');
+      const sel2 = document.getElementById('selLeaveApprover2');
+      const stEl = document.getElementById('lblLeaveApproversStatus');
+      if (sel1) sel1.style.borderColor = '';
+      if (sel2) sel2.style.borderColor = '';
       if (!a1 || !a2) {
+        if (sel1 && !a1) sel1.style.borderColor = '#DC2626';
+        if (sel2 && !a2) sel2.style.borderColor = '#DC2626';
+        if (stEl) {
+          stEl.textContent = 'กรุณาเลือกผู้อนุมัติลำดับที่ 1 และลำดับที่ 2 ให้ครบถ้วนก่อนกดบันทึก';
+          stEl.style.color = '#DC2626';
+        }
         toast('ข้อมูลไม่ครบ', 'กรุณาเลือกผู้อนุมัติลำดับที่ 1 และลำดับที่ 2 ให้ครบถ้วน', 'warning');
         return false;
       }
       if (a1 === a2) {
+        if (sel1) sel1.style.borderColor = '#DC2626';
+        if (sel2) sel2.style.borderColor = '#DC2626';
+        if (stEl) {
+          stEl.textContent = 'ผู้อนุมัติลำดับที่ 1 และลำดับที่ 2 ต้องเป็นคนละคนกัน';
+          stEl.style.color = '#DC2626';
+        }
         toast('ผู้อนุมัติซ้ำกัน', 'ผู้อนุมัติลำดับที่ 1 และลำดับที่ 2 ต้องเป็นคนละคนกัน', 'warning');
         return false;
       }
@@ -276,7 +293,6 @@
         return false;
       }
       state.approvers = { approver1: a1, approver2: a2, loaded: true };
-      const stEl = document.getElementById('lblLeaveApproversStatus');
       if (stEl) {
         stEl.textContent = `สายอนุมัติปัจจุบัน: ลำดับ 1: ${staffDisplayName(a1)} → ลำดับ 2: ${staffDisplayName(a2)}`;
         stEl.style.color = '#047857';
@@ -732,29 +748,92 @@
     }
   }
 
-  async function cancelOwnLeave(leaveId) {
+  async function purgeLeaveRecordFromCloud(lv) {
+    const client = sb();
+    if (!client) throw new Error('ยังไม่ได้เชื่อมต่อฐานข้อมูล');
+    const leaveId = String(lv.id || '');
+    const keysToDelete = [`${LEAVE_MASTER_PREFIX}${leaveId}`];
+    const { data: chunkRows, error: qErr } = await client
+      .from('fee_settings')
+      .select('key')
+      .like('key', `${LEAVE_DATA_PREFIX}${leaveId}:%`);
+    if (qErr) throw qErr;
+    (Array.isArray(chunkRows) ? chunkRows : []).forEach(r => {
+      if (r && r.key) keysToDelete.push(r.key);
+    });
+    const { error: delErr } = await client
+      .from('fee_settings')
+      .delete()
+      .in('key', keysToDelete);
+    if (delErr) throw delErr;
+    const storagePaths = Array.isArray(lv.attachments)
+      ? lv.attachments.map(a => a && a.path).filter(Boolean)
+      : [];
+    if (storagePaths.length > 0 && client.storage) {
+      await client.storage.from('student-photos').remove(storagePaths);
+    }
+    return { deletedKeys: keysToDelete.length, deletedFiles: storagePaths.length };
+  }
+
+  async function deleteOwnPendingLeave(leaveId, btnEl) {
     const u = curUser();
-    if (!u || _busyLeaveIds.has(leaveId)) return;
+    if (!u || !leaveId || _busyLeaveIds.has(leaveId)) return false;
     _busyLeaveIds.add(leaveId);
-    try {
-      await fetchAllLeaveRows();
-      const lv = state.leaves.find(x => x.id === leaveId);
-      if (!lv || normU(lv.username) !== normU(u.username)) return;
-      if (!['PENDING_1', 'PENDING_2'].includes(lv.status)) {
-        toast('ยกเลิกไม่ได้', 'สามารถยกเลิกได้เฉพาะใบลาที่ยังรอการอนุมัติเท่านั้น', 'warning');
-        return;
+    const runSelfDelete = async () => {
+      try {
+        await fetchAllLeaveRows();
+        const lv = state.leaves.find(x => x.id === leaveId);
+        if (!lv) {
+          toast('ไม่พบใบลา', 'รายการนี้อาจถูกลบไปแล้ว', 'info');
+          renderModalBody();
+          return false;
+        }
+        if (normU(lv.username) !== normU(u.username)) {
+          toast('ไม่มีสิทธิ์', 'สามารถลบได้เฉพาะใบลาของตนเองเท่านั้น', 'error');
+          return false;
+        }
+        if (lv.status !== 'PENDING_1' || lv.step1) {
+          toast('ลบไม่ได้', 'ไม่สามารถลบได้ เนื่องจากผู้อนุมัติลำดับที่ 1 ดำเนินการหรือสถานะเปลี่ยนแล้ว', 'warning');
+          renderModalBody();
+          if (document.getElementById('subviewReportStaffLeave')?.style.display !== 'none') renderReportView();
+          return false;
+        }
+        if (typeof global.confirm === 'function' && !global.confirm(`ยืนยันการลบใบลา ${lv.id} (${fmtDateTh(lv.startDate)}) ออกจากระบบใช่หรือไม่?`)) {
+          return false;
+        }
+        const stats = await purgeLeaveRecordFromCloud(lv);
+        await logAudit(
+          'STAFF_LEAVE_SELF_DELETED',
+          `ผู้ขอลางานลบใบลา ${leaveId} ก่อนสถานะเปลี่ยน (ไม่ติด PIN)`,
+          { leaveId, startDate: lv.startDate, endDate: lv.endDate, deletedKeys: stats.deletedKeys, deletedFiles: stats.deletedFiles },
+          'INFO'
+        );
+        await fetchAllLeaveRows();
+        updatePendingBadge();
+        renderModalBody();
+        if (document.getElementById('subviewReportStaffLeave')?.style.display !== 'none') renderReportView();
+        toast('ลบใบลาเรียบร้อยแล้ว', `${lv.id}`, 'success');
+        return true;
+      } catch (err) {
+        console.error('[deleteOwnPendingLeave]', err);
+        toast('ลบใบลาไม่สำเร็จ', (err && err.message) ? err.message : 'เกิดข้อผิดพลาด', 'error');
+        return false;
+      } finally {
+        _busyLeaveIds.delete(leaveId);
       }
-      lv.status = 'CANCELLED';
-      await persistLeaveRecord(lv);
-      logAudit('STAFF_LEAVE_CANCELLED', `ผู้ลายกเลิกใบลา ${leaveId}`, { leaveId }, 'INFO').catch(() => {});
-      toast('ยกเลิกใบลาแล้ว', leaveId, 'info');
-      renderModalBody();
-      updatePendingBadge();
+    };
+    if (btnEl && typeof global.ocaRunButtonAction === 'function') {
+      return await global.ocaRunButtonAction(btnEl, runSelfDelete, { loadingText: 'กำลังลบ...' });
+    }
+    return await runSelfDelete();
+  }
+
+  async function cancelOwnLeave(leaveId, btnEl) {
+    try {
+      return await deleteOwnPendingLeave(leaveId, btnEl);
     } catch (err) {
       console.error('[cancelOwnLeave]', err);
-      toast('ยกเลิกไม่สำเร็จ', (err && err.message) ? err.message : 'เกิดข้อผิดพลาด', 'error');
-    } finally {
-      _busyLeaveIds.delete(leaveId);
+      return false;
     }
   }
 
@@ -783,32 +862,11 @@
           `ลบใบลา ${lv.id} (${lv.fullName} • ${fmtDateTh(lv.startDate)}) ออกจากระบบอย่างถาวร`
         );
         if (!pinOk) return;
-        const client = sb();
-        if (!client) throw new Error('ยังไม่ได้เชื่อมต่อฐานข้อมูล');
-        const keysToDelete = [`${LEAVE_MASTER_PREFIX}${leaveId}`];
-        const { data: chunkRows, error: qErr } = await client
-          .from('fee_settings')
-          .select('key')
-          .like('key', `${LEAVE_DATA_PREFIX}${leaveId}:%`);
-        if (qErr) throw qErr;
-        (Array.isArray(chunkRows) ? chunkRows : []).forEach(r => {
-          if (r && r.key) keysToDelete.push(r.key);
-        });
-        const { error: delErr } = await client
-          .from('fee_settings')
-          .delete()
-          .in('key', keysToDelete);
-        if (delErr) throw delErr;
-        const storagePaths = Array.isArray(lv.attachments)
-          ? lv.attachments.map(a => a && a.path).filter(Boolean)
-          : [];
-        if (storagePaths.length > 0 && client.storage) {
-          await client.storage.from('student-photos').remove(storagePaths);
-        }
+        const stats = await purgeLeaveRecordFromCloud(lv);
         await logAudit(
           'STAFF_LEAVE_DELETED',
           `ลบประวัติการลา ${leaveId} (${lv.fullName}) โดย ${u.username}`,
-          { leaveId, targetUser: lv.username, startDate: lv.startDate, endDate: lv.endDate, deletedKeys: keysToDelete.length, deletedFiles: storagePaths.length },
+          { leaveId, targetUser: lv.username, startDate: lv.startDate, endDate: lv.endDate, deletedKeys: stats.deletedKeys, deletedFiles: stats.deletedFiles },
           'WARNING'
         );
         await fetchAllLeaveRows();
@@ -1009,7 +1067,7 @@
           ${mine.map(lv => {
             const tm = getTypeMeta(lv.type);
             const sm = getStatusMeta(lv.status);
-            const canCancel = ['PENDING_1', 'PENDING_2'].includes(lv.status);
+            const canDeleteOwn = (lv.status === 'PENDING_1' && !lv.step1);
             const needDoc = lv.type === 'SICK' && (!lv.attachments || lv.attachments.length === 0);
             return `
               <div style="border:1px solid var(--border-soft,#e2e8f0); border-radius:12px; padding:12px 14px; background:var(--bg-subcard,#f8fafc);">
@@ -1037,7 +1095,7 @@
                       <i class="fa-solid fa-paperclip"></i> แนบเอกสารเพิ่มทีหลัง
                       <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none;" onchange="if(this.files&&this.files[0])window.OcaStaffLeave.appendAttachmentToLeave('${esc(lv.id)}', this.files[0])">
                     </label>
-                    ${canCancel ? `<button type="button" onclick="window.OcaStaffLeave.cancelOwnLeave('${esc(lv.id)}')" style="padding:5px 10px; border-radius:8px; background:#FEE2E2; color:#991B1B; border:1px solid #FCA5A5; font-size:12px; font-weight:700; cursor:pointer;">ยกเลิกใบลา</button>` : ''}
+                    ${canDeleteOwn ? `<button type="button" class="oca-btn-leave-self-del" onclick="window.OcaStaffLeave.deleteOwnPendingLeave('${esc(lv.id)}', this)" style="display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:8px; background:#FEE2E2; color:#991B1B; border:1px solid #FCA5A5; font-size:12px; font-weight:700; cursor:pointer;"><i class="fa-solid fa-trash-can"></i> ลบใบลา</button>` : ''}
                   </div>
                 </div>
               </div>
@@ -1851,6 +1909,7 @@
     submitLeaveFromModal,
     actOnLeave,
     appendAttachmentToLeave,
+    deleteOwnPendingLeave,
     cancelOwnLeave,
     deleteLeaveWithPin,
     mountApproverSettingsCard,
