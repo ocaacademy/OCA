@@ -74,22 +74,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=600"></script>
-  <script src="js/oca-shared-utils.js?v=600"></script>
+  <script src="js/oca-pricing-engine.js?v=601"></script>
+  <script src="js/oca-shared-utils.js?v=601"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=600"></script>
-<script src="js/oca-student-notify.js?v=600"></script>
+<script src="js/oca-hover-popover.js?v=601"></script>
+<script src="js/oca-student-notify.js?v=601"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=600" defer></script>
+  <script src="js/oca-staff-leave.js?v=601" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=600"></script>
-  <script src="js/oca-offline-queue.js?v=600"></script>
-  <script src="js/oca-rls-guard.js?v=600"></script>
-  <script src="js/oca-backup-ops.js?v=600"></script>
-  <script src="js/oca-i18n-inner.js?v=600"></script>
-  <script src="js/oca-role-enhancements.js?v=600"></script>
-  <script src="js/oca-system-manual.js?v=600"></script>
-  <script src="js/oca-camera-capture.js?v=600"></script>
+  <script src="js/oca-watchdog.js?v=601"></script>
+  <script src="js/oca-offline-queue.js?v=601"></script>
+  <script src="js/oca-rls-guard.js?v=601"></script>
+  <script src="js/oca-backup-ops.js?v=601"></script>
+  <script src="js/oca-i18n-inner.js?v=601"></script>
+  <script src="js/oca-role-enhancements.js?v=601"></script>
+  <script src="js/oca-system-manual.js?v=601"></script>
+  <script src="js/oca-camera-capture.js?v=601"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1116,8 +1116,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=600">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=600">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=601">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=601">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4259,8 +4259,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=600">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=600">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=601">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=601">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8863,7 +8863,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '600';
+      var LATEST_VERSION = '601';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -29134,7 +29134,7 @@ if (action === 'getDashboardStats') {
           const newPaymentRef = (existingRef ? `${existingRef} ${voidTag}` : voidTag).slice(0, 48);
           const newEditNotes = existingEditNotes ? `${existingEditNotes}\n${voidTag}` : voidTag;
           let voidQuery = _supabase.from('receipts').update({ claim_status: 'VOIDED', payment_ref: newPaymentRef, edit_notes: newEditNotes }).eq('id', target.id);
-          voidQuery = (target.claim_status == null || target.claim_status === '') ? voidQuery.is('claim_status', null) : voidQuery.neq('claim_status', 'VOIDED');
+          voidQuery = (target.claim_status == null) ? voidQuery.is('claim_status', null) : voidQuery.neq('claim_status', 'VOIDED');
           const { data: voidedRows, error: voidErr } = await voidQuery.select('id');
           if (voidErr) throw voidErr;
           if (!voidedRows || voidedRows.length === 0) {
@@ -36506,8 +36506,8 @@ if (action === 'getDashboardStats') {
      * @param {Object} student ข้อมูลนักศึกษา
      */
     let editStudentPhotoDataUri = '';
-    let editStudentCameraStream = null;
-    function stopEditStudentCamera() {
+    let editStudentCameraStream = null, editStudentCamReqSeq = 0;
+    function stopEditStudentCamera() { editStudentCamReqSeq += 1;
       if (editStudentCameraStream) {
         editStudentCameraStream.getTracks().forEach(track => track.stop());
         editStudentCameraStream = null;
@@ -36538,10 +36538,11 @@ if (action === 'getDashboardStats') {
         showToast('เบราว์เซอร์ไม่รองรับกล้อง', '', 'warning');
         return;
       }
+      const reqSeq = ++editStudentCamReqSeq;
       navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }
       })
-      .then(stream => { if (editStudentCameraStream && typeof editStudentCameraStream.getTracks === 'function') editStudentCameraStream.getTracks().forEach(t => t.stop()); const mEdit = document.getElementById('modalEditStudent'); if (mEdit && mEdit.style.display === 'none') { stream.getTracks().forEach(t => t.stop()); return; } editStudentCameraStream = stream;
+      .then(stream => { if (reqSeq !== editStudentCamReqSeq) { try { stream.getTracks().forEach(t => t.stop()); } catch(_) {} return; } if (editStudentCameraStream && typeof editStudentCameraStream.getTracks === 'function') editStudentCameraStream.getTracks().forEach(t => t.stop()); const mEdit = document.getElementById('modalEditStudent'); if (mEdit && mEdit.style.display === 'none') { stream.getTracks().forEach(t => t.stop()); return; } editStudentCameraStream = stream;
         if (vid) {
           vid.srcObject = stream;
           vid.style.display = 'block';
@@ -54002,10 +54003,11 @@ if (action === 'getDashboardStats') {
         if (inp) inp.focus();
         return;
       }
+      const reqSeq = (window._tbScannerReqSeq = (window._tbScannerReqSeq || 0) + 1);
       navigator.mediaDevices.getUserMedia({
         video: { facingMode: tbScannerFacing, width: { ideal: 640 }, height: { ideal: 480 } }
       })
-      .then(stream => { if (tbScannerStream && typeof tbScannerStream.getTracks === 'function') tbScannerStream.getTracks().forEach(t => t.stop()); tbScannerStream = stream;
+      .then(stream => { if (reqSeq !== window._tbScannerReqSeq) { try { stream.getTracks().forEach(t => t.stop()); } catch(_) {} return; } if (tbScannerStream && typeof tbScannerStream.getTracks === 'function') tbScannerStream.getTracks().forEach(t => t.stop()); tbScannerStream = stream;
         vid.srcObject = stream;
         vid.style.display = 'block';
         if (placeholder) placeholder.style.display = 'none';
@@ -54090,7 +54092,7 @@ if (action === 'getDashboardStats') {
       reader.readAsDataURL(file);
       event.target.value = '';
     }
-    function stopTextbookScanner() {
+    function stopTextbookScanner() { window._tbScannerReqSeq = (window._tbScannerReqSeq || 0) + 1;
       if (tbScannerStream) {
         tbScannerStream.getTracks().forEach(t => t.stop());
         tbScannerStream = null;
@@ -83577,16 +83579,11 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         return;
       }
       try {
-        stopOnlineRegCamera();
-        const constraints = {
-          video: {
-            facingMode: _onlineRegCamFacing,
-            width: { ideal: 1280 },
-            height: { ideal: 720 }
-          },
-          audio: false
-        };
+        stopOnlineRegCamera(); const reqSeq = (window._onlineRegCamReqSeq = (window._onlineRegCamReqSeq || 0) + 1);
+        const constraints = { video: { facingMode: _onlineRegCamFacing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
         const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        if (reqSeq !== window._onlineRegCamReqSeq) { try { stream.getTracks().forEach(t => t.stop()); } catch (_) {} return; }
+        if (_onlineRegCamStream) { try { _onlineRegCamStream.getTracks().forEach(t => t.stop()); } catch (_) {} }
         _onlineRegCamStream = stream;
         if (vid) {
           vid.srcObject = stream;
@@ -83622,7 +83619,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         stopOnlineRegCamera();
       }
     }
-    function stopOnlineRegCamera() {
+    function stopOnlineRegCamera() { window._onlineRegCamReqSeq = (window._onlineRegCamReqSeq || 0) + 1;
       if (_onlineRegCamStream) {
         try {
           _onlineRegCamStream.getTracks().forEach(t => t.stop());
@@ -85282,8 +85279,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         .from('fee_settings')
         .update({ mode: 'APPROVING', updated_at: new Date().toISOString() })
         .eq('key', fRow.key)
-        .neq('mode', 'APPROVING')
-        .neq('mode', 'APPROVED')
+        .or('mode.is.null,and(mode.neq.APPROVING,mode.neq.APPROVED)')
         .select('key');
       if (lockErr) throw lockErr;
       if (!Array.isArray(lockClaim) || lockClaim.length === 0) return null;
@@ -85959,7 +85955,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=600';
+      const swPath = basePath + 'sw.js?v=601';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86119,7 +86115,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (600):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (601):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
