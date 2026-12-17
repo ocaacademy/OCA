@@ -849,7 +849,11 @@
       }
       if (typeof global.showToast === 'function') global.showToast('เผยแพร่ประกาศไปยังแอปนักศึกษาแล้ว');
     } catch (err) {
-      alert('บันทึกประกาศไม่สำเร็จ: ' + (err.message || err));
+      if (typeof global.showToast === 'function') {
+        global.showToast('บันทึกประกาศไม่สำเร็จ', (err && err.message) ? err.message : String(err), 'error');
+      } else {
+        console.warn('[saveStaffNotice]', err);
+      }
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -911,7 +915,11 @@
   function openStaffManagerModal() {
     const staff = getActiveStaffSession();
     if (!staff) {
-      alert('กรุณาเข้าสู่ระบบเจ้าหน้าที่ก่อนจัดการประกาศ');
+      if (typeof global.showToast === 'function') {
+        global.showToast('กรุณาเข้าสู่ระบบเจ้าหน้าที่ก่อนจัดการประกาศ', '', 'warning');
+      } else {
+        console.warn('[openStaffManagerModal] Missing staff session');
+      }
       return;
     }
     if (typeof global.hasUserPermission === 'function' && !global.hasUserPermission('noticeBoard')) {
