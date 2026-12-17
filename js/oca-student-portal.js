@@ -5122,12 +5122,12 @@
         loadNoticeBoard().catch(() => {});
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings', filter: 'key=eq.student_notif:' + sid }, async () => {
-        if (!_student) return;
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         _feeConfigSwr.ts = 0;
         scheduleRealtimeRefresh(false);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings' }, async (payload) => {
-        if (!_student) return;
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         const newKey = String((payload && payload.new && payload.new.key) || '');
         const oldKey = String((payload && payload.old && payload.old.key) || '');
         const k = newKey || oldKey;
