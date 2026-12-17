@@ -157,7 +157,7 @@
           streamRef = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
           const wrap = document.getElementById('boxRoleQrCamWrap');
           const vid = document.getElementById('vidRoleQrCam');
-          if (!wrap || !vid) return;
+          if (!wrap || !vid) { stopCam(); return; }
           wrap.style.display = 'block';
           vid.srcObject = streamRef;
           await vid.play();
@@ -233,7 +233,7 @@
     showRoleModal('วิเคราะห์อัตราการเรียนต่อระหว่างเทอม (Retention)', '<div style="padding:20px;text-align:center;">กำลังคำนวณข้อมูลจริงจากฐานใบเสร็จ...</div>', 680);
     try {
       const maxValidBE = new Date().getFullYear() + 543 + 1;
-      const { data: latestRows, error: err1 } = await sb
+      const { data: curLatest, error: err1 } = await sb
         .from('receipts')
         .select('year_be, term')
         .gte('year_be', 2536)
@@ -241,24 +241,33 @@
         .in('term', [1, 2, 3, 4, 5])
         .order('year_be', { ascending: false })
         .order('term', { ascending: false })
-        .limit(200);
+        .limit(1);
       if (err1) throw err1;
-      const pairs = [];
-      const seen = new Set();
-      (latestRows || []).forEach((r) => {
-        const y = Number(r.year_be);
-        const tm = Number(r.term);
-        if (!y || !tm) return;
-        const k = `${y}:${tm}`;
-        if (!seen.has(k)) { seen.add(k); pairs.push({ year: y, term: tm, key: k }); }
-      });
-      if (pairs.length < 2) {
+      const curRow = Array.isArray(curLatest) && curLatest[0] ? curLatest[0] : null;
+      const cur = curRow ? { year: Number(curRow.year_be), term: Number(curRow.term) } : null;
+      let prev = null;
+      if (cur && cur.year && cur.term) {
+        const { data: prevLatest, error: err2 } = await sb
+          .from('receipts')
+          .select('year_be, term')
+          .gte('year_be', 2536)
+          .lte('year_be', maxValidBE)
+          .in('term', [1, 2, 3, 4, 5])
+          .or(`year_be.lt.${cur.year},and(year_be.eq.${cur.year},term.lt.${cur.term})`)
+          .order('year_be', { ascending: false })
+          .order('term', { ascending: false })
+          .limit(1);
+        if (err2) throw err2;
+        const prevRow = Array.isArray(prevLatest) && prevLatest[0] ? prevLatest[0] : null;
+        if (prevRow && prevRow.year_be && prevRow.term) {
+          prev = { year: Number(prevRow.year_be), term: Number(prevRow.term) };
+        }
+      }
+      if (!cur || !prev) {
         const body = document.getElementById('ocaRoleSuiteModalBody');
         if (body) body.innerHTML = '<div style="padding:16px;">ต้องมีข้อมูลอย่างน้อย 2 ภาคเรียนเพื่อเปรียบเทียบอัตราการเรียนต่อ</div>';
         return;
       }
-      const cur = pairs[0];
-      const prev = pairs[1];
       const [prevRes, curRes] = await Promise.all([
         sb.from('receipts').select('student_id, buyer_name, item_code, claim_status, edit_notes').eq('year_be', prev.year).eq('term', prev.term).eq('receipt_type', 'tuition').limit(5000),
         sb.from('receipts').select('student_id, claim_status, edit_notes').eq('year_be', cur.year).eq('term', cur.term).eq('receipt_type', 'tuition').limit(5000),
@@ -326,35 +335,51 @@
     try {
       const curUser = (typeof global.getSavedCurrentUser === 'function' ? global.getSavedCurrentUser() : null) || ((typeof currentUser !== 'undefined' && currentUser) ? currentUser : null);
       const uname = String((curUser && curUser.username) || '').trim().toLowerCase();
+      if (!uname) {
+        const body = document.getElementById('ocaRoleSuiteModalBody');
+        if (body) body.innerHTML = '<div style="padding:16px;color:#64748B;">ไม่พบข้อมูลผู้ใช้งานปัจจุบัน</div>';
+        return;
+      }
       const bkkToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
       const ym = bkkToday.slice(0, 7);
       const monthStartIso = new Date(`${ym}-01T00:00:00+07:00`).toISOString();
+      const escapedUname = uname.replace(/[%_]/g, (m) => `\\${m}`);
       const { data, error } = await sb
         .from('security_audit_logs')
         .select('action, username, created_at, details')
         .in('action', ['TEACHER_CLOCK_IN', 'TEACHER_CLOCK_OUT'])
+        .ilike('username', escapedUname)
         .gte('created_at', monthStartIso)
         .order('created_at', { ascending: true })
         .limit(500);
       if (error) throw error;
       const byDay = new Map();
+      const fmtTime = (ts) => ts ? new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts)) + ' น.' : '-';
       (data || []).forEach((r) => {
-        if (uname && String(r.username || '').trim().toLowerCase() !== uname) return;
+        if (String(r.username || '').trim().toLowerCase() !== uname) return;
         const dKey = r.created_at ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date(r.created_at)) : '';
         if (!dKey.startsWith(ym)) return;
-        if (!byDay.has(dKey)) byDay.set(dKey, { inTs: null, outTs: null, note: '-' });
+        if (!byDay.has(dKey)) byDay.set(dKey, { inTs: null, outTs: null, note: '' });
         const slot = byDay.get(dKey);
         const ts = Date.parse(r.created_at);
         if (r.action === 'TEACHER_CLOCK_IN' && (!slot.inTs || ts < slot.inTs)) slot.inTs = ts;
         if (r.action === 'TEACHER_CLOCK_OUT' && (!slot.outTs || ts > slot.outTs)) slot.outTs = ts;
-        if (r.details) slot.note = String(r.details).slice(0, 80);
+        if (r.details && !slot.note) {
+          try {
+            const p = JSON.parse(r.details);
+            slot.note = String((p && (p.auth_note || p.note || p.location)) || '').slice(0, 60);
+          } catch (_) {
+            slot.note = String(r.details).slice(0, 60);
+          }
+        }
       });
       const rows = Array.from(byDay.entries()).sort((a, b) => b[0].localeCompare(a[0]));
       let totalHours = 0;
       const bodyRows = rows.map(([dKey, slot]) => {
         const hrs = (slot.inTs && slot.outTs && slot.outTs > slot.inTs) ? ((slot.outTs - slot.inTs) / 3600000) : 0;
         totalHours += hrs;
-        return `<tr><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(dKey)}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(slot.note)}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;">${hrs.toFixed(2)} ชม.</td></tr>`;
+        const desc = `เข้า ${fmtTime(slot.inTs)} – ออก ${fmtTime(slot.outTs)}${slot.note ? ` (${slot.note})` : ''}`;
+        return `<tr><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(dKey)}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(desc)}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;">${hrs.toFixed(2)} ชม.</td></tr>`;
       }).join('');
       const body = document.getElementById('ocaRoleSuiteModalBody');
       if (!body) return;
