@@ -3175,7 +3175,7 @@
     }
     if (!resSt.error && resSt.data) {
       const stStatus = String(resSt.data.status || 'ACTIVE').toUpperCase();
-      if (stStatus === 'SUSPENDED' || stStatus === 'DELETED' || stStatus === 'INACTIVE') {
+      if (stStatus === 'SUSPENDED' || stStatus === 'DELETED' || stStatus === 'INACTIVE' || stStatus.includes('ระงับ')) {
         logout();
         showToast(t('errAccountSuspended'));
         return;
@@ -5151,7 +5151,7 @@
         const ev = String(payload && payload.eventType || '').toUpperCase();
         const row = payload && payload.new;
         const stStatus = row ? String(row.status || 'ACTIVE').toUpperCase() : 'DELETED';
-        if (ev === 'DELETE' || stStatus === 'SUSPENDED' || stStatus === 'DELETED' || stStatus === 'INACTIVE') {
+        if (ev === 'DELETE' || stStatus === 'SUSPENDED' || stStatus === 'DELETED' || stStatus === 'INACTIVE' || stStatus.includes('ระงับ')) {
           logout();
           showToast(t('errAccountSuspended'));
           return;
@@ -5837,6 +5837,7 @@
       document.getElementById(ids.btnFlip)?.classList.remove('st-hidden');
       document.getElementById(ids.btnStop)?.classList.remove('st-hidden');
     } catch (_) {
+      if (reqSeq !== _camReqSeq) return;
       stopCamera();
       showToast(t('camDenied'));
     }
