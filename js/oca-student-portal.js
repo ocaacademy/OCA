@@ -4888,7 +4888,8 @@
         }
         showToast(t('profSaveSuccess'));
       } catch (err) {
-        showToast(`${t('profSaveFail')} ${err.message || err}`);
+        const isDupCid = err && (err.code === '23505' || String(err.message || '').includes('DUPLICATE_CITIZEN_ID'));
+        showToast(isDupCid ? t('profDupId') : `${t('profSaveFail')} ${err.message || err}`);
       } finally {
         if (btn) btn.disabled = false;
       }
