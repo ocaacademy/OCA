@@ -4928,7 +4928,9 @@
     if (_realtimeSyncTimer) clearTimeout(_realtimeSyncTimer);
     _realtimeSyncTimer = setTimeout(async () => {
       if (!_student) return;
+      const scheduledSid = String(_student.student_id || '').trim();
       await loadStudentAppData(true);
+      if (!_student || String(_student.student_id || '').trim() !== scheduledSid) return;
       if (!document.getElementById('modalStudentCheckout')?.classList.contains('st-hidden')) {
         recalcCheckout();
       }
@@ -5012,6 +5014,7 @@
         if (!sendAndroidBridgeNotification(bTitle, bBody) && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
           try {
             const reg = await navigator.serviceWorker.ready;
+            if (!_student) return;
             if (reg && typeof reg.showNotification === 'function') {
               await reg.showNotification(bTitle, {
                 body: bBody,
@@ -5023,6 +5026,7 @@
             }
           } catch (_) {}
         }
+        if (!_student) return;
         loadNoticeBoard().catch(() => {});
       })
       .subscribe();
@@ -5062,12 +5066,14 @@
         if (!p || String(p.studentId || '') !== sid) return;
         showToast(t('rcIssuedToast') + (p.receiptNo || ''));
         await loadStudentAppData();
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         if (p.receiptNo) openReceiptDetail(p.receiptNo);
         const rcTitle = t('rcIssuedToast') + (p.receiptNo || '');
         const rcBody = (p.itemName || 'OCA') + ' • ฿' + Number(p.grandTotal || 0).toLocaleString('en-US');
         if (!sendAndroidBridgeNotification(rcTitle, rcBody) && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
           try {
             const reg = await navigator.serviceWorker.ready;
+            if (!_student || String(_student.student_id || '').trim() !== sid) return;
             if (reg && typeof reg.showNotification === 'function') {
               await reg.showNotification(rcTitle, {
                 body: rcBody,
@@ -5108,6 +5114,7 @@
         if (!sentByBridge && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
           try {
             const reg = await navigator.serviceWorker.ready;
+            if (!_student || String(_student.student_id || '').trim() !== sid) return;
             if (reg && typeof reg.showNotification === 'function') {
               await reg.showNotification(bTitle, {
                 body: bBody,
@@ -5119,6 +5126,7 @@
             }
           } catch (_) {}
         }
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         loadNoticeBoard().catch(() => {});
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings', filter: 'key=eq.student_notif:' + sid }, async () => {
@@ -5139,6 +5147,7 @@
             if (!sendAndroidBridgeNotification('ประกาศใหม่จากสถาบัน OCA', noticeBody) && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
               try {
                 const reg = await navigator.serviceWorker.ready;
+                if (!_student || String(_student.student_id || '').trim() !== sid) return;
                 if (reg && typeof reg.showNotification === 'function') {
                   await reg.showNotification('ประกาศใหม่จากสถาบัน OCA', {
                     body: noticeBody,
