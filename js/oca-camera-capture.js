@@ -82,6 +82,7 @@
       return navigator.mediaDevices.getUserMedia(constraints)
         .then(stream => {
           if (reqSeq !== _webcamReqSeq || !vid) {
+            if (reqSeq === _webcamReqSeq) _launchingWebcam = false;
             try { stream.getTracks().forEach(t => t.stop()); } catch (_) {}
             return;
           }
