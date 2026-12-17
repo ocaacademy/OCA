@@ -4800,6 +4800,7 @@
                   .from('students')
                   .select('student_id, status')
                   .in('citizen_id', cidCandidates)
+                  .or('status.is.null,status.neq.DELETED')
                   .neq('student_id', sid)
                   .limit(1);
                 if (!dupErr && Array.isArray(dupRows) && dupRows[0] && String(dupRows[0].status || '').toUpperCase() !== 'DELETED') {
@@ -4812,6 +4813,7 @@
                 .from('students')
                 .select('student_id, status')
                 .eq('passport_no', checkPass)
+                .or('status.is.null,status.neq.DELETED')
                 .neq('student_id', sid)
                 .limit(1);
               if (!dupPassErr && Array.isArray(dupPassRows) && dupPassRows[0] && String(dupPassRows[0].status || '').toUpperCase() !== 'DELETED') {
@@ -6009,7 +6011,7 @@
         let query = _sb
           .from('students')
           .select('student_id, prefix, full_name, phone_number, emergency_phone, status')
-          .neq('status', 'DELETED')
+          .or('status.is.null,status.neq.DELETED')
           .limit(20);
         if (isDigits) {
           query = query.or(`student_id.eq.${norm},phone_number.ilike.%${norm.slice(-4)}%,emergency_phone.ilike.%${norm.slice(-4)}%`);
