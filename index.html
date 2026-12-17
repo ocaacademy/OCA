@@ -74,22 +74,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=609"></script>
-  <script src="js/oca-shared-utils.js?v=609"></script>
+  <script src="js/oca-pricing-engine.js?v=610"></script>
+  <script src="js/oca-shared-utils.js?v=610"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=609"></script>
-<script src="js/oca-student-notify.js?v=609"></script>
+<script src="js/oca-hover-popover.js?v=610"></script>
+<script src="js/oca-student-notify.js?v=610"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=609" defer></script>
+  <script src="js/oca-staff-leave.js?v=610" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=609"></script>
-  <script src="js/oca-offline-queue.js?v=609"></script>
-  <script src="js/oca-rls-guard.js?v=609"></script>
-  <script src="js/oca-backup-ops.js?v=609"></script>
-  <script src="js/oca-i18n-inner.js?v=609"></script>
-  <script src="js/oca-role-enhancements.js?v=609"></script>
-  <script src="js/oca-system-manual.js?v=609"></script>
-  <script src="js/oca-camera-capture.js?v=609"></script>
+  <script src="js/oca-watchdog.js?v=610"></script>
+  <script src="js/oca-offline-queue.js?v=610"></script>
+  <script src="js/oca-rls-guard.js?v=610"></script>
+  <script src="js/oca-backup-ops.js?v=610"></script>
+  <script src="js/oca-i18n-inner.js?v=610"></script>
+  <script src="js/oca-role-enhancements.js?v=610"></script>
+  <script src="js/oca-system-manual.js?v=610"></script>
+  <script src="js/oca-camera-capture.js?v=610"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1116,8 +1116,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=609">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=609">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=610">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=610">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4259,8 +4259,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=609">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=609">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=610">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=610">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8863,7 +8863,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '609';
+      var LATEST_VERSION = '610';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -21288,11 +21288,10 @@ body.printing-report #printReportContainer {
     // SYSTEM-WIDE DAY-MONTH-YEAR (DD/MM/YYYY) DATE FORMAT & DATE INPUT OVERLAY
     // =========================================================================
     window.formatIsoToDDMMYYYY = function(val, isDateTime) {
-      if (!val) return isDateTime ? 'วว/ดด/ปปปป --:--' : 'วว/ดด/ปปปป';
+      const _emptyPh = (window._currentSystemLang === 'en') ? (isDateTime ? 'DD/MM/YYYY --:--' : 'DD/MM/YYYY') : (window._currentSystemLang === 'zh' ? (isDateTime ? '日/月/年 --:--' : '日/月/年') : (isDateTime ? 'วว/ดด/ปปปป --:--' : 'วว/ดด/ปปปป'));
+      if (!val) return _emptyPh;
       const str = String(val).trim();
-      if (!str || str === '-' || str === 'null' || str === 'undefined') {
-        return isDateTime ? 'วว/ดด/ปปปป --:--' : 'วว/ดด/ปปปป';
-      }
+      if (!str || str === '-' || str === 'null' || str === 'undefined') return _emptyPh;
       const pad = n => String(n).padStart(2, '0');
       const mSlash = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
       if (mSlash) {
@@ -21325,7 +21324,7 @@ body.printing-report #printReportContainer {
       const isDateTime = type === 'datetime-local';
       const val = inp.value;
       if (!val) {
-        inp.setAttribute('data-oca-date-display', isDateTime ? 'วว/ดด/ปปปป --:--' : 'วว/ดด/ปปปป');
+        inp.setAttribute('data-oca-date-display', window.formatIsoToDDMMYYYY('', isDateTime));
         inp.setAttribute('data-oca-date-empty', 'true');
       } else {
         inp.setAttribute('data-oca-date-display', window.formatIsoToDDMMYYYY(val, isDateTime));
@@ -77929,6 +77928,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       if (window.OcaOfflineQueue && typeof window.OcaOfflineQueue.renderBadge === 'function') {
         try { window.OcaOfflineQueue.renderBadge(); } catch (_) {}
       }
+      document.querySelectorAll('input[data-oca-date-empty="true"]').forEach(inp => { if (typeof window.syncOcaDateInputDisplay === 'function') window.syncOcaDateInputDisplay(inp); });
+      if (window.OcaStaffLeave && typeof window.OcaStaffLeave.refreshLanguage === 'function') { try { window.OcaStaffLeave.refreshLanguage(); } catch (_) {} }
       if (window.OcaBackupOps && typeof window.OcaBackupOps.renderBackupOpsCard === 'function') {
         try { window.OcaBackupOps.renderBackupOpsCard(); } catch (_) {}
       }
@@ -85958,7 +85959,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=609';
+      const swPath = basePath + 'sw.js?v=610';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86118,7 +86119,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (609):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (610):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
