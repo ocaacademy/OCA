@@ -966,18 +966,31 @@
   }
 
   async function openLeaveAttachment(bucketName, storagePath, fallbackUrl) {
+    const preWin = window.open('about:blank', '_blank');
+    const openUrl = (targetUrl) => {
+      if (!targetUrl) {
+        if (preWin && !preWin.closed) preWin.close();
+        return;
+      }
+      if (preWin && !preWin.closed) {
+        preWin.opener = null;
+        preWin.location.href = targetUrl;
+      } else {
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      }
+    };
     try {
       const client = sb();
       if (client && client.storage && storagePath) {
         const targetBucket = bucketName || 'staff-leave-docs';
         const { data, error } = await client.storage.from(targetBucket).createSignedUrl(storagePath, 3600);
         if (!error && data && data.signedUrl) {
-          window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+          openUrl(data.signedUrl);
           return;
         }
       }
     } catch (_) {}
-    if (fallbackUrl) window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+    openUrl(fallbackUrl);
   }
   global._ocaOpenLeaveAttachment = openLeaveAttachment;
 
