@@ -159,9 +159,9 @@
           if (typeof global.showToast === 'function') global.showToast('อุปกรณ์นี้ไม่รองรับกล้องในเบราว์เซอร์', 'error');
           return;
         }
+        stopCam();
+        const reqSeq = ++camReqSeq;
         try {
-          stopCam();
-          const reqSeq = ++camReqSeq;
           const nextStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
           if (reqSeq !== camReqSeq || !document.getElementById('ocaRoleSuiteModal')) {
             try { nextStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
@@ -194,6 +194,7 @@
           };
           rafId = requestAnimationFrame(tick);
         } catch (err) {
+          if (reqSeq !== camReqSeq) return;
           if (typeof global.showToast === 'function') global.showToast('ไม่สามารถเปิดกล้องได้: ' + (err.message || err), 'error');
         }
       });
