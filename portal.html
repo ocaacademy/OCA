@@ -74,22 +74,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=597"></script>
-  <script src="js/oca-shared-utils.js?v=597"></script>
+  <script src="js/oca-pricing-engine.js?v=598"></script>
+  <script src="js/oca-shared-utils.js?v=598"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=597"></script>
-<script src="js/oca-student-notify.js?v=597"></script>
+<script src="js/oca-hover-popover.js?v=598"></script>
+<script src="js/oca-student-notify.js?v=598"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=597" defer></script>
+  <script src="js/oca-staff-leave.js?v=598" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=597"></script>
-  <script src="js/oca-offline-queue.js?v=597"></script>
-  <script src="js/oca-rls-guard.js?v=597"></script>
-  <script src="js/oca-backup-ops.js?v=597"></script>
-  <script src="js/oca-i18n-inner.js?v=597"></script>
-  <script src="js/oca-role-enhancements.js?v=597"></script>
-  <script src="js/oca-system-manual.js?v=597"></script>
-  <script src="js/oca-camera-capture.js?v=597"></script>
+  <script src="js/oca-watchdog.js?v=598"></script>
+  <script src="js/oca-offline-queue.js?v=598"></script>
+  <script src="js/oca-rls-guard.js?v=598"></script>
+  <script src="js/oca-backup-ops.js?v=598"></script>
+  <script src="js/oca-i18n-inner.js?v=598"></script>
+  <script src="js/oca-role-enhancements.js?v=598"></script>
+  <script src="js/oca-system-manual.js?v=598"></script>
+  <script src="js/oca-camera-capture.js?v=598"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1116,8 +1116,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=597">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=597">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=598">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=598">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4259,8 +4259,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=597">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=597">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=598">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=598">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8863,7 +8863,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '597';
+      var LATEST_VERSION = '598';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -27308,7 +27308,7 @@ if (action === 'getDashboardStats') {
               const targetLm = String(params.learningMode).trim();
               if (targetLm === 'Online' || targetLm === 'Onsite' || targetLm === 'Hybrid') {
                 let rcQ = _supabase.from('receipts')
-                  .select('receipt_no, year_be, term, receipt_type')
+                  .select('receipt_no, year_be, term, receipt_type, claim_status, edit_notes')
                   .eq('student_id', cleanSid)
                   .order('created_at', { ascending: false })
                   .limit(10);
@@ -27316,7 +27316,7 @@ if (action === 'getDashboardStats') {
                 if (!rcFetchErr && Array.isArray(rcList) && rcList.length > 0) {
                   const targetYr = Number(params.yearBE || 0);
                   const targetTerm = Number(params.term || 0);
-                  const validTuition = rcList.filter(r => r && String(r.receipt_type || 'tuition').toLowerCase() === 'tuition');
+                  const validTuition = rcList.filter(r => r && String(r.receipt_type || 'tuition').toLowerCase() === 'tuition' && String(r.claim_status || '').toUpperCase() !== 'VOIDED' && !(typeof isReceiptVoided === 'function' && isReceiptVoided(r)));
                   const matchedRc = validTuition.find(r => (!targetYr || Number(r.year_be) === targetYr) && (!targetTerm || Number(r.term) === targetTerm)) || validTuition[0];
                   if (matchedRc && matchedRc.receipt_no) {
                     const rcUpd = { learning_mode: targetLm };
@@ -37177,7 +37177,7 @@ if (action === 'getDashboardStats') {
         let filename;
         if (format === 'csv') {
           const keys = allRows.length > 0 ? Object.keys(allRows[0]) : [];
-          const escCsv = (v) => `"${String(v === null || v === undefined ? '' : (typeof v === 'object' ? JSON.stringify(v) : v)).replace(/"/g, '""')}"`;
+          const escCsv = (v) => `"${String(v === null || v === undefined ? '' : (typeof v === 'object' ? JSON.stringify(v) : v)).replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""')}"`;
           const lines = [keys.join(','), ...allRows.map(r => keys.map(k => escCsv(r[k])).join(','))];
           blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
           filename = `oca_backup_${tableName}_${dateTag}.csv`;
@@ -46001,9 +46001,9 @@ if (action === 'getDashboardStats') {
             .eq('term', curTermStr)
             .or(receiptOrFilter)
             .order('created_at', { ascending: false })
-            .limit(1);
+            .limit(10);
           if (!error && Array.isArray(data) && data.length > 0) {
-            matchedReceipt = data[0];
+            matchedReceipt = data.find(r => r && String(r.receipt_type || 'tuition').toLowerCase() === 'tuition' && String(r.claim_status || '').toUpperCase() !== 'VOIDED' && !(typeof isReceiptVoided === 'function' && isReceiptVoided(r))) || null;
           }
         } catch (err) {
           console.warn('[IndivTransfer] Receipt search error:', err);
@@ -57145,8 +57145,8 @@ if (action === 'getDashboardStats') {
             todayRows.forEach(r => {
               if (typeof isReceiptVoided === 'function' && isReceiptVoided(r)) return;
               const amt = Number(r.grand_total) || 0;
-              const pm = String(r.payment_method || '').toUpperCase();
-              if (pm === 'CASH') cash += amt;
+              const pm = String(r.payment_method || '').toLowerCase();
+              if (/เงินสด|\bcash\b/.test(pm) && !/โอน|transfer|qr|บัตร|credit|ผสม|hybrid/.test(pm)) cash += amt;
               else transfer += amt;
               cnt += 1;
             });
@@ -57185,7 +57185,7 @@ if (action === 'getDashboardStats') {
           Number(cs.amount || rc.grand_total || 0).toFixed(2)
         ];
       });
-      const fname = `oca_verified_slips_${new Date().toISOString().slice(0, 10)}.csv`;
+      const fname = `oca_verified_slips_${(typeof getBangkokTodayDateStr === 'function') ? getBangkokTodayDateStr() : new Date().toISOString().slice(0, 10)}.csv`;
       if (window.OcaSharedUtils && typeof window.OcaSharedUtils.downloadCsv === 'function') {
         window.OcaSharedUtils.downloadCsv(fname, headers, dataRows);
       } else {
@@ -65668,7 +65668,7 @@ if (action === 'getDashboardStats') {
         if (typeof showToast === 'function') showToast('ไม่มีข้อมูลสำหรับส่งออก', '', 'warning');
         return;
       }
-      const escCsv = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+      const escCsv = (v) => '"' + String(v ?? '').replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""') + '"';
       const header = ['Timestamp', 'Action', 'Username', 'FullName', 'Role', 'IP_Address', 'Device_ID', 'Device_Info', 'Status', 'Details'];
       const rows = list.map(r => [
         r.created_at || r.timestamp || '',
@@ -81576,13 +81576,14 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         const dt = new Date(r.created_at || Date.now());
         const thaiYear = dt.getFullYear() + 543;
         const dateStr = `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}/${thaiYear} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')} น.`;
+        const sCell = (v) => `"${String(v ?? '').replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""')}"`;
         const row = [
           idx + 1,
-          `"${dateStr.replace(/"/g, '""')}"`,
-          `"${((r.full_name || r.username) + ' (@' + r.username + ')').replace(/"/g, '""')}"`,
-          `"${(r.action || '-').replace(/"/g, '""')}"`,
-          `"${(r.details || '-').replace(/"/g, '""')}"`,
-          `"${(r.device_info || '-').replace(/"/g, '""')}"`
+          sCell(dateStr),
+          sCell((r.full_name || r.username) + ' (@' + r.username + ')'),
+          sCell(r.action || '-'),
+          sCell(r.details || '-'),
+          sCell(r.device_info || '-')
         ];
         csv += row.join(',') + '\n';
       });
@@ -83256,12 +83257,13 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       let csv = '\uFEFFลำดับ,วันเวลาเข้า-ออก,ชื่อครู,ประเภท,หมายเหตุ\n';
       _cachedProcessedTimesheetRows.forEach((r, idx) => {
         const timeDesc = `${r.dateStr} (เข้า: ${r.timeInStr} / ออก: ${r.timeOutStr})`;
+        const sCell = (v) => `"${String(v ?? '').replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""')}"`;
         const row = [
           idx + 1,
-          `"${timeDesc.replace(/"/g, '""')}"`,
-          `"${(r.teacherName + ' (@' + r.username + ')').replace(/"/g, '""')}"`,
-          `"${r.statusType}"`,
-          `"${(r.notesText || '-').replace(/"/g, '""')}"`
+          sCell(timeDesc),
+          sCell(r.teacherName + ' (@' + r.username + ')'),
+          sCell(r.statusType),
+          sCell(r.notesText || '-')
         ];
         csv += row.join(',') + '\n';
       });
@@ -85959,7 +85961,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=597';
+      const swPath = basePath + 'sw.js?v=598';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86119,7 +86121,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (597):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (598):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
