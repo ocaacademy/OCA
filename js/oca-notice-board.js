@@ -290,18 +290,6 @@
     }
     const nowIso = new Date().toISOString();
 
-    const { error: delBodyErr } = await sb
-      .from('fee_settings')
-      .delete()
-      .like('key', NOTICE_BODY_PREFIX + id + ':%');
-    if (delBodyErr) throw delBodyErr;
-
-    const { error: delMetaErr } = await sb
-      .from('fee_settings')
-      .delete()
-      .like('key', NOTICE_META_PREFIX + id + ':%');
-    if (delMetaErr) throw delMetaErr;
-
     const rows = [{
       key: NOTICE_PREFIX + id,
       name: title,
@@ -370,6 +358,24 @@
 
     const { error: upErr } = await sb.from('fee_settings').upsert(rows, { onConflict: 'key' });
     if (upErr) throw upErr;
+
+    const keepKeys = new Set(rows.map(r => r.key));
+    const { data: oldB, error: qBErr } = await sb.from('fee_settings').select('key').like('key', NOTICE_BODY_PREFIX + id + ':%');
+    if (!qBErr && Array.isArray(oldB)) {
+      const staleB = oldB.map(r => r.key).filter(k => !keepKeys.has(k));
+      if (staleB.length > 0) {
+        const { error: delBErr } = await sb.from('fee_settings').delete().in('key', staleB);
+        if (delBErr) console.warn('[saveNotice prune body]', delBErr.message);
+      }
+    }
+    const { data: oldM, error: qMErr } = await sb.from('fee_settings').select('key').like('key', NOTICE_META_PREFIX + id + ':%');
+    if (!qMErr && Array.isArray(oldM)) {
+      const staleM = oldM.map(r => r.key).filter(k => !keepKeys.has(k));
+      if (staleM.length > 0) {
+        const { error: delMErr } = await sb.from('fee_settings').delete().in('key', staleM);
+        if (delMErr) console.warn('[saveNotice prune meta]', delMErr.message);
+      }
+    }
 
     const tgtAudit = targetSids.length ? `TARGET:${targetSids.slice(0, 3).join(',')}${targetSids.length > 3 ? `(+${targetSids.length - 3})` : ''}` : 'ALL';
     await writeAudit(sb, 'NOTICE_BOARD_SAVE', `${id} | ${tgtAudit} | ${title}`);
@@ -837,10 +843,13 @@
       });
       const noticeTitle = document.getElementById('inpNoticeTitle')?.value || 'ประกาศใหม่จากสถาบัน OCA';
       const noticeBody = document.getElementById('inpNoticeBody')?.value || '';
+      const noticeStart = document.getElementById('inpNoticeStart')?.value || '';
       const noticeImageUrl = resolveNoticeStorageUrl(global._supabase, imagePath);
       resetStaffForm();
       await refreshStaffNoticeList();
-      if (global.OcaStudentNotify && typeof global.OcaStudentNotify.notifyNoticePublished === 'function') {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const isFutureScheduled = Boolean(noticeStart && noticeStart > todayStr);
+      if (!editId && !isFutureScheduled && global.OcaStudentNotify && typeof global.OcaStudentNotify.notifyNoticePublished === 'function') {
         if (targetSids.length > 0) {
           global.OcaStudentNotify.notifyNoticePublished(global._supabase, noticeTitle, noticeBody, noticeImageUrl, targetSids).catch(() => {});
         } else {
