@@ -380,9 +380,9 @@
       }
       parsed.id = parsed.id || id;
       parsed.status = String(master.mode || parsed.status || 'PENDING_1');
-      parsed.days = Number(parsed.days || master.amount || 1);
-      parsed.startDate = parsed.startDate || master.start_date || '';
-      parsed.endDate = parsed.endDate || master.end_date || '';
+      parsed.days = Number(master.amount ?? parsed.days ?? 1);
+      parsed.startDate = master.start_date || parsed.startDate || '';
+      parsed.endDate = master.end_date || parsed.endDate || '';
       parsed.attachments = Array.isArray(parsed.attachments) ? parsed.attachments : [];
       leaves.push(parsed);
     }
@@ -749,6 +749,7 @@
     }
     let uploaded = null;
     let pushed = false;
+    let persisted = false;
     try {
       toast('กำลังอัปโหลดเอกสาร...', file.name, 'info');
       uploaded = await uploadLeaveAttachment(leaveId, file);
@@ -757,16 +758,14 @@
       lv.attachments.push(uploaded);
       pushed = true;
       if (lv.status !== 'PENDING_1' && !isAdminUser(u)) {
-        const jsonStr = JSON.stringify(lv);
-        const chunks = [];
-        for (let i = 0; i < jsonStr.length; i += CHUNK_LEN) chunks.push(jsonStr.slice(i, i + CHUNK_LEN));
         const client = sb();
         if (!client) throw new Error('ยังไม่ได้เชื่อมต่อฐานข้อมูล');
-        const { data: okRpc, error: rpcErr } = await client.rpc('oca_append_own_leave_chunks', { p_leave_id: leaveId, p_chunks: chunks });
+        const { data: okRpc, error: rpcErr } = await client.rpc('oca_append_own_leave_attachment', { p_leave_id: leaveId, p_attachment: uploaded });
         if (rpcErr || !okRpc) throw (rpcErr || new Error('ไม่สามารถแนบเอกสารเพิ่มในสถานะนี้ได้'));
       } else {
         await persistLeaveRecord(lv);
       }
+      persisted = true;
       await logAudit('STAFF_LEAVE_ATTACHMENT_ADDED', `แนบเอกสารเพิ่มเติมในใบลา ${leaveId}`, { leaveId, fileName: uploaded.fileName }, 'INFO');
       await fetchApproversConfig(true);
       const targets = [state.approvers.approver1, state.approvers.approver2]
@@ -781,10 +780,10 @@
       renderModalBody();
       if (document.getElementById('subviewReportStaffLeave')?.style.display !== 'none') renderReportView();
     } catch (err) {
-      if (pushed && Array.isArray(lv.attachments) && uploaded) {
+      if (!persisted && pushed && Array.isArray(lv.attachments) && uploaded) {
         lv.attachments = lv.attachments.filter(a => a !== uploaded);
       }
-      if (uploaded && uploaded.path && sb()?.storage) {
+      if (!persisted && uploaded && uploaded.path && sb()?.storage) {
         try { await sb().storage.from('staff-leave-docs').remove([uploaded.path]); } catch (_) {}
       }
       toast('อัปโหลดไม่สำเร็จ', err && err.message ? err.message : 'Upload error', 'error');
