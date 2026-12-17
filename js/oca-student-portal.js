@@ -38,6 +38,8 @@
   async function hydrateStudentJwtSession() {
     if (!_sb || !_sb.auth || typeof _sb.auth.setSession !== 'function') return false;
     try {
+      const initialSid = String((_student && _student.student_id) || '').trim();
+      if (!initialSid) return false;
       const raw = sessionStorage.getItem(STUDENT_AUTH_KEY);
       if (!raw) return false;
       const parsed = JSON.parse(raw);
@@ -45,6 +47,7 @@
         const expMs = Number(parsed.expires_at || 0) * 1000;
         if (expMs > 0 && Date.now() >= (expMs - 5 * 60 * 1000) && typeof _sb.auth.refreshSession === 'function') {
           const { data: refData, error: refErr } = await _sb.auth.refreshSession({ refresh_token: parsed.refresh_token });
+          if (!_student || String(_student.student_id || '').trim() !== initialSid || sessionStorage.getItem(STUDENT_AUTH_KEY) !== raw) return false;
           if (!refErr && refData && refData.session && refData.session.access_token) {
             sessionStorage.setItem(STUDENT_AUTH_KEY, JSON.stringify({
               access_token: refData.session.access_token,
@@ -54,10 +57,12 @@
             return true;
           }
         }
+        if (!_student || String(_student.student_id || '').trim() !== initialSid || sessionStorage.getItem(STUDENT_AUTH_KEY) !== raw) return false;
         const { error } = await _sb.auth.setSession({
           access_token: parsed.access_token,
           refresh_token: parsed.refresh_token
         });
+        if (!_student || String(_student.student_id || '').trim() !== initialSid || sessionStorage.getItem(STUDENT_AUTH_KEY) !== raw) return false;
         return !error;
       }
     } catch (_) {}
@@ -3139,8 +3144,9 @@
 
   async function loadStudentAppData(forceRefresh = false) {
     if (!_sb || !_student) return;
-    await hydrateStudentJwtSession().catch(() => {});
     const sid = String(_student.student_id || '').trim();
+    await hydrateStudentJwtSession().catch(() => {});
+    if (!_student || String(_student.student_id || '').trim() !== sid) return;
     const cachedCourses = !forceRefresh ? readLsSwr('courses_v1', LS_SWR_TTL_MS) : null;
     const cachedScheds = !forceRefresh ? readLsSwr('schedules_v1', LS_SWR_TTL_MS) : null;
     const [resSt, resC, resSc, resRc, resPend, resNotif, resBatchCfg, resAppCfg] = await Promise.all([
@@ -3157,6 +3163,7 @@
       fetchBatchedConfigFeeSettings(forceRefresh),
       fetchStudentAppSettings(forceRefresh)
     ]);
+    if (!_student || String(_student.student_id || '').trim() !== sid) return;
     const allCfgRows = (resBatchCfg && Array.isArray(resBatchCfg.data)) ? resBatchCfg.data : [];
     const resLocks = { data: allCfgRows.filter(r => String(r.key || '').startsWith('kiosk_cat_lock:')), error: resBatchCfg.error };
     const resCourseDisc = { data: allCfgRows.filter(r => String(r.key || '').startsWith('course_disc_')), error: resBatchCfg.error };
@@ -3341,8 +3348,10 @@
       : ((shipCalcRow && shipCalcRow.mode === 'per_order') ? 'per_order' : 'per_item');
 
     const activeTerm = await resolveActiveYearTerm();
+    if (!_student || String(_student.student_id || '').trim() !== sid) return;
     _activeYearTerm = { yearBE: Number(activeTerm && activeTerm.yearBE) || 0, term: Number(activeTerm && activeTerm.term) || 0 };
     await loadLecturerAndTermMeta(activeTerm.yearBE, activeTerm.term);
+    if (!_student || String(_student.student_id || '').trim() !== sid) return;
 
     _notifs = [];
     _latestRejectReason = '';
@@ -3365,6 +3374,7 @@
     });
 
     await loadNoticeBoard();
+    if (!_student || String(_student.student_id || '').trim() !== sid) return;
     updateNotifBadge();
     renderHeaderAndProfile();
 
@@ -3383,6 +3393,7 @@
         if (sessionStorage.getItem(ackKey) !== rejSig) {
           sessionStorage.setItem(ackKey, rejSig);
           setTimeout(() => {
+            if (!_student || String(_student.student_id || '').trim() !== sid) return;
             showStudentDialog({
               mode: 'confirm',
               tone: 'danger',
@@ -4294,8 +4305,10 @@
       const { error: pErr } = await _sb.from('fee_settings').upsert(slipUpsertRows, { onConflict: 'key' });
       if (pErr) throw pErr;
       notifyStaffBackgroundPush('slip', 'มีสลิปใหม่รอตรวจสอบ', `${sid} • ${summaryName} (฿${Number(total || 0).toLocaleString('en-US')})`);
+      if (!_student || String(_student.student_id || '').trim() !== sid) return;
       if (String(_student.status || '').trim().toUpperCase() === 'SLIP_REJECTED') {
         const { error: rstErr } = await _sb.from('students').update({ status: 'PENDING_PAYMENT_VERIFICATION' }).eq('student_id', sid);
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         if (rstErr) {
           console.warn('[submitEnrollment] reset SLIP_REJECTED status warning:', rstErr.message || rstErr);
         } else {
@@ -4311,6 +4324,7 @@
       }
       closeCheckout();
       await loadStudentAppData(true);
+      if (!_student || String(_student.student_id || '').trim() !== sid) return;
       subscribeStudentNotifications(true);
       switchTab('finance');
       logStudentAudit('STUDENT_ENROLL_SLIP', `Submitted slip for ${codesStr} (${deliv}) ฿${total}`, 'SUCCESS');
@@ -5736,7 +5750,7 @@
     renderNoticeCards();
     updateNotifBadge();
     renderNotifModalList();
-    if (getAndroidBridge()) {
+    if (_student && getAndroidBridge()) {
       try {
         const active = getActiveNotices();
         if (active.length > 0) {
@@ -6168,6 +6182,7 @@
     sessionStorage.removeItem(SESSION_KEY);
     sessionStorage.removeItem(STUDENT_AUTH_KEY);
     const doSignOut = () => {
+      if (_student) return;
       if (_sb && _sb.auth && typeof _sb.auth.signOut === 'function') {
         _sb.auth.signOut().catch(() => {});
       }
@@ -6796,7 +6811,9 @@
         const urlTab = new URLSearchParams(global.location.search || '').get('tab');
         const savedTab = sessionStorage.getItem(ACTIVE_TAB_KEY) || '';
         const tabParam = urlTab || savedTab || 'home';
+        const bootSid = String(_student.student_id || '').trim();
         hydrateStudentJwtSession().catch(() => {}).finally(() => {
+          if (!_student || String(_student.student_id || '').trim() !== bootSid) return;
           enterApp(tabParam).catch((err) => {
             console.error('[boot enterApp]', err);
             try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
