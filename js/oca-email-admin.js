@@ -30,7 +30,6 @@
     'courses',
     'schedules',
     'fee_settings',
-    'app_settings',
     'staff_users',
     'security_audit_logs'
   ];
@@ -275,7 +274,7 @@
         body: {
           action: 'sendEmail',
           staffUsername,
-          receiptNo: 'REJECT-' + studentId,
+          receiptNo: '',
           toEmail,
           toName,
           subject,
@@ -413,7 +412,7 @@
         body: {
           action: 'sendEmail',
           staffUsername,
-          receiptNo: 'TEST-' + Date.now(),
+          receiptNo: '',
           toEmail: target,
           toName: 'OCA Admin Test',
           subject: '[ทดสอบระบบอีเมล] โรงเรียนวิทยสถานแห่งวัฒนธรรมตะวันออก (OCA)',
