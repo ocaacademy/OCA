@@ -85,7 +85,7 @@
       if (inp) {
         inp.value = sid;
         inp.dispatchEvent(new Event('input', { bubbles: true }));
-        if (typeof global.searchReceiptStudent === 'function') global.searchReceiptStudent(sid);
+        if (typeof global.onReceiptStudentSearchNow === 'function') global.onReceiptStudentSearchNow(sid);
       }
     } else {
       const selYear = document.getElementById('selSearchYear');
@@ -154,6 +154,7 @@
           return;
         }
         try {
+          stopCam();
           streamRef = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
           const wrap = document.getElementById('boxRoleQrCamWrap');
           const vid = document.getElementById('vidRoleQrCam');
@@ -236,6 +237,8 @@
       const { data: curLatest, error: err1 } = await sb
         .from('receipts')
         .select('year_be, term')
+        .eq('receipt_type', 'tuition')
+        .or('claim_status.is.null,claim_status.neq.VOIDED')
         .gte('year_be', 2536)
         .lte('year_be', maxValidBE)
         .in('term', [1, 2, 3, 4, 5])
@@ -250,6 +253,8 @@
         const { data: prevLatest, error: err2 } = await sb
           .from('receipts')
           .select('year_be, term')
+          .eq('receipt_type', 'tuition')
+          .or('claim_status.is.null,claim_status.neq.VOIDED')
           .gte('year_be', 2536)
           .lte('year_be', maxValidBE)
           .in('term', [1, 2, 3, 4, 5])
