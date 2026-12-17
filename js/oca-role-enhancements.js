@@ -52,8 +52,17 @@
     if (closeBtn) closeBtn.addEventListener('click', closeRoleModal);
   }
 
+  function sanitizeCsvVal(v) {
+    if (global.OcaSharedUtils && typeof global.OcaSharedUtils.sanitizeCsvCell === 'function') {
+      return global.OcaSharedUtils.sanitizeCsvCell(v);
+    }
+    let s = String(v == null ? '' : v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+
   function downloadUtf8Csv(filename, rows) {
-    const csvBody = '\uFEFF' + rows.map((cols) => cols.map((c) => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const csvBody = '\uFEFF' + rows.map((cols) => cols.map(sanitizeCsvVal).join(',')).join('\r\n');
     const blob = new Blob([csvBody], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -183,17 +192,19 @@
     if (!sb) return;
     try {
       const now = new Date();
-      const startIso = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+      const bkkToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(now);
+      const bkkYm = bkkToday.slice(0, 7);
+      const startIso = new Date(`${bkkYm}-01T00:00:00+07:00`).toISOString();
       const { data, error } = await sb
         .from('receipts')
-        .select('created_at, payment_method, grand_total, edit_notes')
+        .select('created_at, payment_method, grand_total, claim_status, edit_notes')
         .gte('created_at', startIso)
         .limit(5000);
       if (error) throw error;
       const byDay = new Map();
       (data || []).forEach((r) => {
-        if (String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) return;
-        const dKey = String(r.created_at || '').slice(0, 10) || 'unknown';
+        if (String(r.claim_status || '').toUpperCase() === 'VOIDED' || String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) return;
+        const dKey = r.created_at ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date(r.created_at)) : 'unknown';
         if (!byDay.has(dKey)) byDay.set(dKey, { cash: 0, transfer: 0, other: 0, count: 0 });
         const bucket = byDay.get(dKey);
         const amt = Number(r.grand_total || 0);
@@ -208,7 +219,7 @@
         const b = byDay.get(d);
         csvRows.push([d, b.count, b.cash.toFixed(2), b.transfer.toFixed(2), b.other.toFixed(2), (b.cash + b.transfer + b.other).toFixed(2)]);
       });
-      downloadUtf8Csv(`oca_daily_channel_${now.toISOString().slice(0, 7)}.csv`, csvRows);
+      downloadUtf8Csv(`oca_daily_channel_${bkkYm}.csv`, csvRows);
       if (typeof global.showToast === 'function') global.showToast(`ส่งออกสรุปรายวันแยกช่องทางชำระเงินสำเร็จ (${byDay.size} วัน)`, 'success');
     } catch (err) {
       if (typeof global.showToast === 'function') global.showToast('ไม่สามารถดึงข้อมูลสรุปช่องทางได้: ' + (err.message || err), 'error');
@@ -249,18 +260,18 @@
       const cur = pairs[0];
       const prev = pairs[1];
       const [prevRes, curRes] = await Promise.all([
-        sb.from('receipts').select('student_id, buyer_name, item_code, edit_notes').eq('year_be', prev.year).eq('term', prev.term).eq('receipt_type', 'tuition').limit(5000),
-        sb.from('receipts').select('student_id, edit_notes').eq('year_be', cur.year).eq('term', cur.term).eq('receipt_type', 'tuition').limit(5000),
+        sb.from('receipts').select('student_id, buyer_name, item_code, claim_status, edit_notes').eq('year_be', prev.year).eq('term', prev.term).eq('receipt_type', 'tuition').limit(5000),
+        sb.from('receipts').select('student_id, claim_status, edit_notes').eq('year_be', cur.year).eq('term', cur.term).eq('receipt_type', 'tuition').limit(5000),
       ]);
       if (prevRes.error) throw prevRes.error;
       if (curRes.error) throw curRes.error;
       const curSet = new Set();
       (curRes.data || []).forEach((r) => {
-        if (!String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ') && r.student_id) curSet.add(String(r.student_id));
+        if (String(r.claim_status || '').toUpperCase() !== 'VOIDED' && !String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ') && r.student_id) curSet.add(String(r.student_id));
       });
       const prevMap = new Map();
       (prevRes.data || []).forEach((r) => {
-        if (!String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ') && r.student_id) {
+        if (String(r.claim_status || '').toUpperCase() !== 'VOIDED' && !String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ') && r.student_id) {
           prevMap.set(String(r.student_id), { name: r.buyer_name || '-', code: r.item_code || '-' });
         }
       });
@@ -313,24 +324,37 @@
     if (!sb) return;
     showRoleModal('สรุปชั่วโมงการสอนประจำเดือน (Teacher Self-Service)', '<div style="padding:20px;text-align:center;">กำลังโหลดบันทึกเวลา...</div>', 640);
     try {
-      const curUser = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : null;
-      const uname = String((curUser && curUser.username) || '').trim();
-      const now = new Date();
-      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      const prefix = uname ? `teacher_checkin:${uname}:` : 'teacher_checkin:';
+      const curUser = (typeof global.getSavedCurrentUser === 'function' ? global.getSavedCurrentUser() : null) || ((typeof currentUser !== 'undefined' && currentUser) ? currentUser : null);
+      const uname = String((curUser && curUser.username) || '').trim().toLowerCase();
+      const bkkToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
+      const ym = bkkToday.slice(0, 7);
+      const monthStartIso = new Date(`${ym}-01T00:00:00+07:00`).toISOString();
       const { data, error } = await sb
-        .from('fee_settings')
-        .select('key, name, amount, mode, updated_at')
-        .like('key', `${prefix}%`)
-        .order('updated_at', { ascending: false })
-        .limit(200);
+        .from('security_audit_logs')
+        .select('action, username, created_at, details')
+        .in('action', ['TEACHER_CLOCK_IN', 'TEACHER_CLOCK_OUT'])
+        .gte('created_at', monthStartIso)
+        .order('created_at', { ascending: true })
+        .limit(500);
       if (error) throw error;
-      const rows = (data || []).filter((r) => String(r.updated_at || '').startsWith(ym) || String(r.key || '').includes(ym));
+      const byDay = new Map();
+      (data || []).forEach((r) => {
+        if (uname && String(r.username || '').trim().toLowerCase() !== uname) return;
+        const dKey = r.created_at ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date(r.created_at)) : '';
+        if (!dKey.startsWith(ym)) return;
+        if (!byDay.has(dKey)) byDay.set(dKey, { inTs: null, outTs: null, note: '-' });
+        const slot = byDay.get(dKey);
+        const ts = Date.parse(r.created_at);
+        if (r.action === 'TEACHER_CLOCK_IN' && (!slot.inTs || ts < slot.inTs)) slot.inTs = ts;
+        if (r.action === 'TEACHER_CLOCK_OUT' && (!slot.outTs || ts > slot.outTs)) slot.outTs = ts;
+        if (r.details) slot.note = String(r.details).slice(0, 80);
+      });
+      const rows = Array.from(byDay.entries()).sort((a, b) => b[0].localeCompare(a[0]));
       let totalHours = 0;
-      const bodyRows = rows.map((r) => {
-        const hrs = Number(r.amount || 0);
+      const bodyRows = rows.map(([dKey, slot]) => {
+        const hrs = (slot.inTs && slot.outTs && slot.outTs > slot.inTs) ? ((slot.outTs - slot.inTs) / 3600000) : 0;
         totalHours += hrs;
-        return `<tr><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(String(r.updated_at || '').slice(0, 10))}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(r.name || '-')}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;">${hrs.toFixed(2)} ชม.</td></tr>`;
+        return `<tr><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(dKey)}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;">${esc(slot.note)}</td><td style="padding:7px 8px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;">${hrs.toFixed(2)} ชม.</td></tr>`;
       }).join('');
       const body = document.getElementById('ocaRoleSuiteModalBody');
       if (!body) return;
