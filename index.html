@@ -74,22 +74,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=603"></script>
-  <script src="js/oca-shared-utils.js?v=603"></script>
+  <script src="js/oca-pricing-engine.js?v=604"></script>
+  <script src="js/oca-shared-utils.js?v=604"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=603"></script>
-<script src="js/oca-student-notify.js?v=603"></script>
+<script src="js/oca-hover-popover.js?v=604"></script>
+<script src="js/oca-student-notify.js?v=604"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=603" defer></script>
+  <script src="js/oca-staff-leave.js?v=604" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=603"></script>
-  <script src="js/oca-offline-queue.js?v=603"></script>
-  <script src="js/oca-rls-guard.js?v=603"></script>
-  <script src="js/oca-backup-ops.js?v=603"></script>
-  <script src="js/oca-i18n-inner.js?v=603"></script>
-  <script src="js/oca-role-enhancements.js?v=603"></script>
-  <script src="js/oca-system-manual.js?v=603"></script>
-  <script src="js/oca-camera-capture.js?v=603"></script>
+  <script src="js/oca-watchdog.js?v=604"></script>
+  <script src="js/oca-offline-queue.js?v=604"></script>
+  <script src="js/oca-rls-guard.js?v=604"></script>
+  <script src="js/oca-backup-ops.js?v=604"></script>
+  <script src="js/oca-i18n-inner.js?v=604"></script>
+  <script src="js/oca-role-enhancements.js?v=604"></script>
+  <script src="js/oca-system-manual.js?v=604"></script>
+  <script src="js/oca-camera-capture.js?v=604"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1116,8 +1116,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=603">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=603">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=604">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=604">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4259,8 +4259,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=603">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=603">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=604">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=604">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8863,7 +8863,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '603';
+      var LATEST_VERSION = '604';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -27738,27 +27738,12 @@ if (action === 'getDashboardStats') {
               address: rcpt.address || '-'
             };
           }
-          // Student Drop / Inactive Status Lock (Block textbook claim for dropped students)
+          // [v604] All-status textbook claim policy: students of any status may claim paid textbooks (receipt VOIDED / CLAIMED guards remain enforced).
           if (rcpt.student_id) {
             try {
               const { data: stRow, error: stCheckErr } = await _supabase.from('students').select('status, prefix, full_name, notes').eq('student_id', rcpt.student_id).maybeSingle();
               if (stCheckErr) console.warn('[verifyAndClaimTextbook] student check warning:', stCheckErr);
-              const stStatus = String(stRow?.status || '').toUpperCase();
-              const isDeletedSt = (typeof isStudentDeleted === 'function' && stRow && isStudentDeleted(stRow)) || stStatus === 'DELETED';
-              if (isDeletedSt || stStatus === 'DROPPED' || stStatus.includes('ดรอป') || stStatus.includes('ลาออก') || stStatus.includes('ยกเลิก')) {
-                return {
-                  success: false,
-                  studentDropped: true,
-                  studentStatus: stRow?.status || (isDeletedSt ? 'DELETED' : 'DROPPED'),
-                  itemTitle: rcpt.item_name || 'ตำราเรียน',
-                  buyerName: rcpt.buyer_name || formatStudentNameWithPrefix(stRow?.prefix, stRow?.full_name) || '',
-                  buyerId: rcpt.student_id,
-                  receiptNo: rcpt.receipt_no,
-                  message: isDeletedSt
-                    ? `ไม่สามารถจ่ายตำราได้: ข้อมูลนักศึกษาถูกลบออกจากระบบแล้ว (DELETED)`
-                    : `ไม่สามารถจ่ายตำราได้: นักเรียนมีสถานะดรอปเรียน (${stRow?.status || 'DROPPED'}) กรุณาคืนสภาพการเรียนก่อน`
-                };
-              }
+              if (stRow && !rcpt.buyer_name) rcpt.buyer_name = formatStudentNameWithPrefix(stRow?.prefix, stRow?.full_name) || '';
             } catch (errStCheck) {
               console.warn('[verifyAndClaimTextbook] student check exception:', errStCheck);
             }
@@ -28007,14 +27992,6 @@ if (action === 'getDashboardStats') {
             if (rawCid) citizenIdSet.add(rawCid);
           });
           const studentMap = {};
-          const excludedShipSids = new Set();
-          const excludedShipCids = new Set();
-          const isExcludedShipStudent = (st) => {
-            if (!st) return false;
-            if (typeof isStudentDeleted === 'function' && isStudentDeleted(st)) return true;
-            const sUp = String(st.status || '').trim().toUpperCase();
-            return sUp === 'DELETED' || sUp === 'DROPPED' || sUp.includes('ดรอป') || sUp.includes('ลาออก') || sUp.includes('ยกเลิก');
-          };
           const studentIds = Array.from(studentIdSet);
           if (studentIds.length > 0) {
             const stList = await fetchBatchedSupabaseIn(
@@ -28026,18 +28003,13 @@ if (action === 'getDashboardStats') {
             );
             if (stList) {
               stList.forEach(st => {
-                if (isExcludedShipStudent(st)) {
-                  if (st.student_id) excludedShipSids.add(String(st.student_id).trim());
-                  if (st.citizen_id) excludedShipCids.add(String(st.citizen_id).trim());
-                  return;
-                }
                 if (st.student_id) studentMap[st.student_id] = st;
                 if (st.citizen_id) studentMap[st.citizen_id] = st;
               });
             }
           }
           // Fallback query for receipts with citizen_id not yet matched
-          const missingCids = Array.from(citizenIdSet).filter(cid => !studentMap[cid] && !excludedShipCids.has(cid));
+          const missingCids = Array.from(citizenIdSet).filter(cid => !studentMap[cid]);
           if (missingCids.length > 0) {
             const stByCid = await fetchBatchedSupabaseIn(
               'students',
@@ -28048,24 +28020,12 @@ if (action === 'getDashboardStats') {
             );
             if (stByCid) {
               stByCid.forEach(st => {
-                if (isExcludedShipStudent(st)) {
-                  if (st.student_id) excludedShipSids.add(String(st.student_id).trim());
-                  if (st.citizen_id) excludedShipCids.add(String(st.citizen_id).trim());
-                  return;
-                }
                 if (st.student_id) studentMap[st.student_id] = st;
                 if (st.citizen_id) studentMap[st.citizen_id] = st;
               });
             }
           }
-          const activeShipReceipts = rawReceipts.filter(r => {
-            const rSid = String(r.student_id || r.buyer_id || '').trim();
-            const rCid = String(r.citizen_id || '').trim();
-            if (rSid && (excludedShipSids.has(rSid) || excludedShipSids.has(toArabic(rSid)))) return false;
-            if (rCid && excludedShipCids.has(rCid)) return false;
-            return true;
-          });
-          const mappedOrders = activeShipReceipts.map(r => {
+          const mappedOrders = rawReceipts.map(r => {
             const rawSid = String(r.student_id || r.buyer_id || '').trim();
             const arabicSid = toArabic(rawSid);
             const rawCid = String(r.citizen_id || '').trim();
@@ -85959,7 +85919,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=603';
+      const swPath = basePath + 'sw.js?v=604';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86119,7 +86079,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (603):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (604):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
