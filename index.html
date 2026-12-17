@@ -74,22 +74,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=608"></script>
-  <script src="js/oca-shared-utils.js?v=608"></script>
+  <script src="js/oca-pricing-engine.js?v=609"></script>
+  <script src="js/oca-shared-utils.js?v=609"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=608"></script>
-<script src="js/oca-student-notify.js?v=608"></script>
+<script src="js/oca-hover-popover.js?v=609"></script>
+<script src="js/oca-student-notify.js?v=609"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=608" defer></script>
+  <script src="js/oca-staff-leave.js?v=609" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=608"></script>
-  <script src="js/oca-offline-queue.js?v=608"></script>
-  <script src="js/oca-rls-guard.js?v=608"></script>
-  <script src="js/oca-backup-ops.js?v=608"></script>
-  <script src="js/oca-i18n-inner.js?v=608"></script>
-  <script src="js/oca-role-enhancements.js?v=608"></script>
-  <script src="js/oca-system-manual.js?v=608"></script>
-  <script src="js/oca-camera-capture.js?v=608"></script>
+  <script src="js/oca-watchdog.js?v=609"></script>
+  <script src="js/oca-offline-queue.js?v=609"></script>
+  <script src="js/oca-rls-guard.js?v=609"></script>
+  <script src="js/oca-backup-ops.js?v=609"></script>
+  <script src="js/oca-i18n-inner.js?v=609"></script>
+  <script src="js/oca-role-enhancements.js?v=609"></script>
+  <script src="js/oca-system-manual.js?v=609"></script>
+  <script src="js/oca-camera-capture.js?v=609"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1116,8 +1116,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=608">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=608">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=609">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=609">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4259,8 +4259,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=608">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=608">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=609">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=609">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8863,7 +8863,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '608';
+      var LATEST_VERSION = '609';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -26587,37 +26587,30 @@ if (action === 'getDashboardStats') {
             }
           }
           let generatedClaimToken = params.claimToken || ('CLAIM-' + Math.random().toString(36).substring(2, 8).toUpperCase() + '-' + Date.now().toString().slice(-4));
+          let _rcTeacher = (params.teacherName || params.teacher_name || '').toString().trim(), _rcRoom = (params.room || '').toString().trim();
+          const _rcGroup = (params.classGroup || params.class_group || '').toString().trim(), _rcTypeLower = String(params.type || 'tuition').toLowerCase(), _rcItemCode = params.itemCode || params.courseId || '';
+          if (_rcTypeLower === 'tuition' && (!_rcTeacher || !_rcRoom) && _rcItemCode && typeof getCourseGroupInstructorList === 'function') {
+            try {
+              const _grps = getCourseGroupInstructorList(_rcItemCode, (typeof resolveCanonicalScheduleId === 'function') ? resolveCanonicalScheduleId(params.scheduleName || params.schedule || '') : '', rcTerm, rcYear) || [];
+              const _secKey = _rcGroup.replace(/^กลุ่ม\s*/i, '').trim().toUpperCase() || 'A', _matchedG = _grps.find(g => String(g.section || 'A').trim().toUpperCase() === _secKey) || _grps[0];
+              if (_matchedG) { if (!_rcTeacher && _matchedG.lecturerName) _rcTeacher = String(_matchedG.lecturerName).trim(); if (!_rcRoom && _matchedG.room) _rcRoom = String(_matchedG.room).trim(); }
+            } catch (_) {}
+          }
           const receiptData = {
-            receipt_type: params.type || 'tuition',
-            student_id: validStudentId,
-            buyer_name: params.fullName || params.buyerName || '',
-            citizen_id: (params.citizenId || '').toString().replace(/[^0-9A-Za-z]/g, '').slice(0, 20),
-            address: params.address || fallbackStudentAddress || '',
-            year_be: rcYear,
-            term: rcTerm,
-            item_code: params.itemCode || params.courseId || '',
-            item_name: params.itemName || params.courseName || params.title || 'ค่าเล่าเรียนและอุปกรณ์',
-            schedule: params.schedule || params.scheduleName || '',
-            base_amount: Number(params.baseAmount ?? params.amount ?? 0) || 0,
-            reg_fee: Number(params.regFee) || 0,
-            card_fee: Number(params.cardFee) || 0,
+            receipt_type: _rcTypeLower, student_id: validStudentId, buyer_name: params.fullName || params.buyerName || '',
+            citizen_id: (params.citizenId || '').toString().replace(/[^0-9A-Za-z]/g, '').slice(0, 20), address: params.address || fallbackStudentAddress || '',
+            year_be: rcYear, term: rcTerm, item_code: _rcItemCode, item_name: params.itemName || params.courseName || params.title || 'ค่าเล่าเรียนและอุปกรณ์',
+            schedule: params.schedule || params.scheduleName || '', base_amount: Number(params.baseAmount ?? params.amount ?? 0) || 0,
+            reg_fee: Number(params.regFee) || 0, card_fee: Number(params.cardFee) || 0,
             other_reg_fee: (Number(params.otherRegFee) || 0) + (Number(params.transferFee) || 0) + (Number(params.shippingFee) || 0),
-            transfer_fee: Math.max(0, Number(params.transferFee) || 0),
-            shipping_fee: Math.max(0, Number(params.shippingFee) || 0),
-            discount_normal: Number(params.discountNormal) || 0,
-            discount_other: Number(params.discountOther) || 0,
-            grand_total: Number(params.grandTotal ?? params.amount ?? 0) || 0,
-            payment_ref: params.paymentRef || params.payment_ref || '',
-            payment_method: params.paymentMethod || 'โอนเงิน',
-            claim_token: generatedClaimToken,
+            transfer_fee: Math.max(0, Number(params.transferFee) || 0), shipping_fee: Math.max(0, Number(params.shippingFee) || 0),
+            discount_normal: Number(params.discountNormal) || 0, discount_other: Number(params.discountOther) || 0,
+            grand_total: Number(params.grandTotal ?? params.amount ?? 0) || 0, payment_ref: params.paymentRef || params.payment_ref || '',
+            payment_method: params.paymentMethod || 'โอนเงิน', claim_token: generatedClaimToken,
             claim_status: params.claimStatus || ((String(params.materialType || '').includes('ไม่มี') || params.materialType === 'NONE' || params.materialType === 'บัตรนักศึกษา') ? 'NO_BOOK_CLAIM' : (isShippingDeliveryMethod(params.deliveryMethod) ? 'จัดส่งตามที่อยู่' : 'PENDING')),
-            material_type: params.materialType || 'หนังสือและสมุด',
-            delivery_method: params.deliveryMethod || 'รับเอง',
-            learning_mode: (String(params.type || 'tuition').toLowerCase() === 'tuition') ? (window.normalizeLearningMode(params.learningMode, 'Online')) : (params.learningMode || '-'),
-            open_date: params.openDate || '',
-            room: params.room || '',
-            class_group: (params.classGroup || params.class_group || '').toString().trim() || null,
-            teacher_name: (params.teacherName || params.teacher_name || '').toString().trim() || null,
+            material_type: params.materialType || 'หนังสือและสมุด', delivery_method: params.deliveryMethod || 'รับเอง',
+            learning_mode: (_rcTypeLower === 'tuition') ? (window.normalizeLearningMode(params.learningMode, 'Online')) : (params.learningMode || '-'),
+            open_date: params.openDate || '', room: _rcRoom || '', class_group: _rcGroup || null, teacher_name: _rcTeacher || null,
             email: (params.email && params.email.includes('@')) ? params.email.trim() : null,
             email_status: (params.email && params.email.includes('@')) ? 'PROCESSING' : 'NO_EMAIL',
             ...(params.editNotes || params.edit_notes ? { edit_notes: String(params.editNotes || params.edit_notes) } : {})
@@ -79584,16 +79577,22 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
     }
     function isLecturerAssignedToTeacher(lecturerName, user) {
       if (!lecturerName || !user) return false;
-      const stripTitle = (s) => String(s || '').toLowerCase().trim().replace(/^(?:อาจารย์|อ\.|ครู|นาย|นางสาว|นาง|ดร\.|ผศ\.|รศ\.|ศ\.|ajarn|teacher|kru|mr\.?|ms\.?|mrs\.?|dr\.?)\s*/gi, '').trim();
+      const stripTitle = (s) => String(s || '').toLowerCase().trim().replace(/^(?:อาจารย์|อ\.|ครู|นาย|นางสาว|นาง|ดร\.|ผศ\.|รศ\.|ศ\.|ajarn|teacher|kru|mr\.?|ms\.?|mrs\.?|dr\.?)\s*/gi, '').replace(/[()\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
       const lecClean = stripTitle(lecturerName);
       if (!lecClean) return false;
-      const candidates = [user.fullName, user.name, user.username].map(v => stripTitle(v)).filter(Boolean);
-      if (candidates.some(c => lecClean === c || lecClean.includes(c) || c.includes(lecClean))) return true;
-      const lecTokens = lecClean.split(/\s+/).filter(t => t.length >= 3);
-      return candidates.some(c => {
-        const cTokens = c.split(/\s+/).filter(t => t.length >= 3);
-        if (cTokens.length > 0 && lecTokens.length > 0 && cTokens[0] === lecTokens[0]) return true;
-        return cTokens.some(ct => ct.length >= 4 && lecTokens.includes(ct));
+      const lecTokens = lecClean.split(/\s+/).filter(t => t.length >= 2);
+      const COMMON_SURNAMES = new Set(['จาง','เฉิน','หวัง','หลี่','หลิว','จ้าว','โจว','อู๋','เจิ้ง','ซุน','จู','กัว','เหอ','เกา','หลิน','หวง','สวี','หม่า','หลัว','เหลียง','ซ่ง','เซี่ย','ถัง','หาน','เฉา','สวี่','เติ้ง','เผิง','เจิง','เซียว','เถียน','ต่ง','หยวน','พาน','อวี๋','ไช่','เจี่ยง','เหว่ย','อวิ๋น','ถง','ถาน','เถา','กู้','ติง','กวอ','chen','zhang','wang','li','liu','zhao','zhou','wu','zheng','sun','zhu','guo','he','gao','lin','huang','xu','ma','luo','liang','song','xie','tang','han','cao','deng','peng','zeng','xiao','tian','dong','yuan','pan','yu','cai','jiang','wei','zhong','fang','tao','tan','gu','ding','tong']);
+      const getCjk = (s) => (s.match(/[\u4e00-\u9fff]{2,}/g) || []).join(''), getLat = (s) => (s.match(/[a-z]{2,}/g) || []), getThai = (s) => (s.match(/[\u0e00-\u0e7f]{3,}/g) || []);
+      const lecCjk = getCjk(lecClean), lecLat = getLat(lecClean), lecThai = getThai(lecClean);
+      return [user.fullName, user.name, user.username].map(stripTitle).filter(Boolean).some(c => {
+        if (lecClean === c) return true;
+        const cCjk = getCjk(c); if (lecCjk && cCjk) return lecCjk === cCjk;
+        const cLat = getLat(c);
+        if (lecLat.length >= 2 && cLat.length >= 2) return lecLat.join(' ') === cLat.join(' ') || (lecLat.length === cLat.length && cLat.every(t => lecLat.includes(t)));
+        if ((lecCjk && cCjk && lecCjk !== cCjk) || (lecLat.length >= 2 && cLat.length >= 2)) return false;
+        const cThai = getThai(c);
+        if (lecThai.length >= 2 && cThai.length >= 2) return lecThai.join(' ') === cThai.join(' ');
+        return lecTokens.length > 0 && cThai.some(ct => ct.length >= 4 && !COMMON_SURNAMES.has(ct) && lecThai.includes(ct) && (!cLat.length || !lecLat.length));
       });
     }
     function populateTeacherCourseGroupDropdown() {
@@ -79747,7 +79746,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           const [rcData, stRangeData] = await Promise.all([
             fetchAllPaginatedSupabaseRows(() =>
               _supabase.from('receipts')
-                .select('student_id, buyer_name, item_code, item_name, schedule, class_group, claim_status, edit_notes, receipt_type')
+                .select('student_id, buyer_name, item_code, item_name, schedule, class_group, teacher_name, claim_status, edit_notes, receipt_type')
                 .gte('receipt_no', tPrefix + '0000')
                 .lt('receipt_no', nextTPrefix + '0000')
                 .or('claim_status.is.null,claim_status.neq.VOIDED')
@@ -79798,50 +79797,62 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
               const sid = String(s.student_id || '').trim();
               if (sid) {
                 const cName = (typeof formatStudentNameWithPrefix === 'function') ? formatStudentNameWithPrefix(s.prefix, s.full_name) : (s.full_name || '');
-                lookupNames.set(sid, { fullName: cName, sched: s.current_schedule || '', course: s.current_course || '', photoUrl: s.photo_url || '', status: s.status || '' });
+                const noteGrpMatch = String(s.notes || '').match(/\[กลุ่ม:\s*([A-Za-z0-9]+)/i);
+                lookupNames.set(sid, { fullName: cName, sched: s.current_schedule || '', course: s.current_course || '', photoUrl: s.photo_url || '', status: s.status || '', noteGroup: noteGrpMatch ? noteGrpMatch[1].toUpperCase() : '' });
               }
             });
           }
+          const normSecVal = (v) => String(v || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
           if (Array.isArray(rcData)) {
             rcData.forEach(r => {
               if (typeof isReceiptVoided === 'function' && isReceiptVoided(r)) return;
               const rt = String(r.receipt_type || '').trim().toLowerCase();
               if (rt && rt !== 'tuition') return;
               const sid = String(r.student_id || '').trim();
-              if (!sid || stTeacherMap.has(sid)) return;
+              if (!sid) return;
               const cs = (r.schedule || '').trim();
-              const isMatch = isRosterScheduleMatch(cs);
-              if (isMatch) {
+              if (isRosterScheduleMatch(cs)) {
                 const lk = lookupNames.get(sid);
                 if (lk && isDroppedSt(lk)) return;
+                const rCode = String(r.item_code || '').trim().toUpperCase();
+                const rSec = normSecVal(r.class_group) || (lk && lk.noteGroup) || '';
+                const mapKey = `${sid}::${rCode}::${rSec}`;
+                if (stTeacherMap.has(mapKey)) return;
                 let disp = lk?.fullName || r.buyer_name || '';
                 if (!disp || disp.startsWith('นักศึกษา') || /^\d+$/.test(disp.replace(/\s+/g, ''))) disp = `นักศึกษา (${sid})`;
-                stTeacherMap.set(sid, {
+                stTeacherMap.set(mapKey, {
                   student_id: sid,
                   full_name: disp,
                   photo_url: lk?.photoUrl || '',
                   current_schedule: r.schedule || schedName,
                   current_course: r.item_name || r.item_code || '',
-                  class_group: r.class_group || ''
+                  item_code: rCode,
+                  class_group: rSec,
+                  teacher_name: String(r.teacher_name || '').trim()
                 });
               }
             });
           }
+          const matchedSids = new Set(Array.from(stTeacherMap.values()).map(v => v.student_id));
           if (Array.isArray(stData)) {
             stData.forEach(s => {
               const sid = String(s.student_id || '').trim();
               const curCourseT = String(s.current_course || '').trim();
-              if (!sid || stTeacherMap.has(sid) || isDroppedSt(s) || curCourseT === 'รอเลือกคอร์ส') return;
+              if (!sid || matchedSids.has(sid) || isDroppedSt(s) || curCourseT === 'รอเลือกคอร์ส') return;
               const cs = (s.current_schedule || '').trim();
-              const isMatch = isRosterScheduleMatch(cs);
-              if (isMatch) {
+              if (isRosterScheduleMatch(cs)) {
                 const cName = (typeof formatStudentNameWithPrefix === 'function') ? formatStudentNameWithPrefix(s.prefix, s.full_name) : (s.full_name || '');
-                stTeacherMap.set(sid, {
+                const noteGrpMatch = String(s.notes || '').match(/\[กลุ่ม:\s*([A-Za-z0-9]+)/i);
+                const sCodeMatch = curCourseT.match(/\b([A-Z]{1,3}\d{3,4}[A-Z]?)\b/i);
+                stTeacherMap.set(`${sid}::${sCodeMatch ? sCodeMatch[1].toUpperCase() : ''}::`, {
                   student_id: sid,
                   full_name: cName || `นักศึกษา (${sid})`,
                   photo_url: s.photo_url || '',
                   current_schedule: s.current_schedule || schedName,
-                  current_course: s.current_course || ''
+                  current_course: s.current_course || '',
+                  item_code: sCodeMatch ? sCodeMatch[1].toUpperCase() : '',
+                  class_group: noteGrpMatch ? noteGrpMatch[1].toUpperCase() : '',
+                  teacher_name: ''
                 });
               }
             });
@@ -79883,14 +79894,37 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       } else if (cgVal && cgVal !== 'ALL') {
         const [targetCourse, targetSec] = cgVal.split('::');
         const targetCourseUp = (targetCourse || '').toUpperCase();
-        const targetSecUp = (targetSec || '').trim().toUpperCase();
+        const targetSecUp = (targetSec || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
+        const _cgGroups = (typeof getCourseGroupInstructorList === 'function') ? (getCourseGroupInstructorList(targetCourseUp, scheduleId, tNo, yBE) || []) : [];
+        const _isMultiSec = _cgGroups.length > 1;
+        const _targetGrpObj = _cgGroups.find(g => String(g.section || 'A').trim().toUpperCase() === targetSecUp);
+        const _seenSids = new Set();
         studentsList = studentsList.filter(st => {
+          const stItemCode = String(st.item_code || '').trim().toUpperCase();
           const cCode = String(st.current_course || '').toUpperCase();
-          const matchCourse = cCode.includes(targetCourseUp) ||
+          const matchCourse = (stItemCode && stItemCode === targetCourseUp) ||
+            cCode.includes(targetCourseUp) ||
             (Array.isArray(cachedCoursesList) && cachedCoursesList.some(c => (c.id === targetCourseUp || c.code === targetCourseUp) && c.name && cCode.includes(c.name.toUpperCase())));
-          const stSecUp = String(st.class_group || '').trim().toUpperCase();
-          const matchSec = !targetSecUp || !stSecUp || stSecUp === targetSecUp;
-          return matchCourse && matchSec;
+          if (!matchCourse) return false;
+          const stSecUp = String(st.class_group || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
+          let matchSec = !targetSecUp || stSecUp === targetSecUp;
+          if (!matchSec && !stSecUp) {
+            if (!_isMultiSec) {
+              matchSec = true;
+            } else if (st.teacher_name && _targetGrpObj && _targetGrpObj.lecturerName) {
+              matchSec = isLecturerAssignedToTeacher(st.teacher_name, { fullName: _targetGrpObj.lecturerName, username: _targetGrpObj.lecturerName });
+            }
+          }
+          if (!matchSec || _seenSids.has(st.student_id)) return false;
+          _seenSids.add(st.student_id);
+          return true;
+        });
+      } else {
+        const _seenAll = new Set();
+        studentsList = studentsList.filter(st => {
+          if (_seenAll.has(st.student_id)) return false;
+          _seenAll.add(st.student_id);
+          return true;
         });
       }
       // 2. Comprehensive Query for Saved Attendance (Cloud FIRST, then LocalStorage fallback)
@@ -80392,6 +80426,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         activeSched = 'SCH-01';
       }
       const _matchedContactSched = (typeof cachedSchedulesList !== 'undefined' && Array.isArray(cachedSchedulesList)) ? cachedSchedulesList.find(s => s && String(s.id || '').toUpperCase() === String(activeSched || '').toUpperCase()) : null;
+      const activeCanonSched = (typeof resolveCanonicalScheduleId === 'function' && activeSched) ? resolveCanonicalScheduleId(activeSched) : activeSched;
       const schedThaiName = (_matchedContactSched && (_matchedContactSched.name || _matchedContactSched.day_time)) || scheduleMap[activeSched] || activeSched;
       const teacherCourse = (user?.assignedCourse || user?.course_code || user?.subject || '').trim();
       // Update Header Filter Badge
@@ -80428,7 +80463,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
             fetchAllPaginatedSupabaseRows(() =>
               _supabase
                 .from('receipts')
-                .select('student_id, item_name, schedule, receipt_type, claim_status, edit_notes')
+                .select('student_id, item_code, item_name, schedule, class_group, teacher_name, receipt_type, claim_status, edit_notes')
                 .gte('receipt_no', tPrefix + '0000')
                 .lt('receipt_no', nextTPrefix + '0000')
                 .or('claim_status.is.null,claim_status.neq.VOIDED')
@@ -80449,25 +80484,19 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
             const stUp = String(s.status || '').trim().toUpperCase();
             return stUp !== 'CANCELLED' && stUp !== 'DROPPED' && !stUp.includes('ดรอป') && !stUp.includes('ลาออก');
           });
+          const rcEnrollBySid = new Map();
+          (termRcData || []).forEach(r => { if (r && !isReceiptVoided(r) && (!r.receipt_type || r.receipt_type === 'tuition')) { const s = String(r.student_id || '').trim(); if (s) { if (!rcEnrollBySid.has(s)) rcEnrollBySid.set(s, []); rcEnrollBySid.get(s).push(r); } } });
           if (Array.isArray(data) && data.length > 0) {
-            const activeCanonSched = (typeof resolveCanonicalScheduleId === 'function' && activeSched) ? resolveCanonicalScheduleId(activeSched) : activeSched;
-            const selCG = document.getElementById('selTeacherCourseGroup');
-            const cgVal = selCG ? selCG.value : 'ALL';
-            const isStrictTeacherRole = String(user?.role || user?.userRole || '').trim().toLowerCase() === 'teacher';
-            if (isStrictTeacherRole && cgVal === '') {
-              students = [];
-            } else {
+            const selCG = document.getElementById('selTeacherCourseGroup'), cgVal = selCG ? selCG.value : 'ALL', isStrictTeacherRole = String(user?.role || user?.userRole || '').trim().toLowerCase() === 'teacher';
+            if (isStrictTeacherRole && cgVal === '') { students = []; }
+            else {
+              const [cgCodeRaw, cgSecRaw] = (cgVal && cgVal !== 'ALL') ? cgVal.split('::') : ['', ''], targetC = (cgCodeRaw || teacherCourse || '').trim().toUpperCase(), targetSec = String(cgSecRaw || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
               students = data.filter(s => {
-                const cs = (s.current_schedule || '').trim();
-                const csCanon = (typeof resolveCanonicalScheduleId === 'function' && cs) ? resolveCanonicalScheduleId(cs) : cs;
-                const cc = (s.current_course || '').trim();
-                const matchSched = !activeSched || cs === schedThaiName || cs === activeSched || cs.includes(schedThaiName) || cs.includes(activeSched) || (activeCanonSched && csCanon === activeCanonSched);
-                let targetC = teacherCourse;
-                if (cgVal && cgVal !== 'ALL') {
-                  targetC = cgVal.split('::')[0].toUpperCase();
-                }
-                const matchCourse = Boolean(targetC && (cc.toUpperCase() === targetC || cc.toUpperCase().includes(targetC)));
-                return targetC ? (matchSched && matchCourse) : (matchSched || matchCourse);
+                const sid = String(s.student_id || '').trim(), rcList = rcEnrollBySid.get(sid) || [], cs = (s.current_schedule || '').trim(), csCanon = (typeof resolveCanonicalScheduleId === 'function' && cs) ? resolveCanonicalScheduleId(cs) : cs, cc = (s.current_course || '').trim();
+                const matchStSched = !activeSched || cs === schedThaiName || cs === activeSched || cs.includes(schedThaiName) || cs.includes(activeSched) || (activeCanonSched && csCanon === activeCanonSched);
+                if (rcList.some(r => { const rs = String(r.schedule || '').trim(), rc = (typeof resolveCanonicalScheduleId === 'function' && rs) ? resolveCanonicalScheduleId(rs) : rs, okS = !activeSched || rs === schedThaiName || rs === activeSched || rs.includes(schedThaiName) || rs.includes(activeSched) || (activeCanonSched && rc === activeCanonSched), rSec = String(r.class_group || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase(); return okS && (!targetC || String(r.item_code || '').trim().toUpperCase() === targetC || String(r.item_name || '').toUpperCase().includes(targetC)) && (!targetSec || !rSec || rSec === targetSec); })) return true;
+                const matchCourse = Boolean(targetC && (cc.toUpperCase() === targetC || cc.toUpperCase().includes(targetC))), nGrp = String(s.notes || '').match(/\[กลุ่ม:\s*([A-Za-z0-9]+)/i), sSec = nGrp ? nGrp[1].toUpperCase() : '';
+                return targetC ? (matchStSched && matchCourse && (!targetSec || !sSec || sSec === targetSec)) : (matchStSched || matchCourse);
               });
             }
           }
@@ -85929,7 +85958,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=608';
+      const swPath = basePath + 'sw.js?v=609';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86089,7 +86118,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (608):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (609):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
