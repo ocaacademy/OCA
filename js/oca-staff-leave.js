@@ -454,7 +454,7 @@
     if (!['jpg', 'jpeg', 'png', 'webp', 'pdf'].includes(ext)) {
       throw new Error('รองรับเฉพาะไฟล์รูปภาพ (JPG, PNG, WEBP) หรือ PDF เท่านั้น');
     }
-    const safeName = String(file.name || ('doc.' + ext)).replace(/[^a-zA-Z0-9._-]/g, '_').slice(-40);
+    const safeName = String(file.name || ('doc.' + ext)).replace(/[^a-zA-Z0-9._-]/g, '_').replace(/\.{2,}/g, '.').slice(-40);
     const upPath = `staff-leave/${leaveId}/${Date.now()}_${safeName}`;
     const targetBucket = 'staff-leave-docs';
     const { error: upErr } = await client.storage.from(targetBucket).upload(upPath, file, {
@@ -621,46 +621,56 @@
       }
       const leaveId = 'LV' + Date.now() + Math.random().toString(36).slice(2, 5).toUpperCase();
       const attachments = [];
-      if (fileEl && fileEl.files && fileEl.files[0]) {
-        const uploaded = await uploadLeaveAttachment(leaveId, fileEl.files[0]);
-        if (uploaded) attachments.push(uploaded);
+      let uploaded = null;
+      let persisted = false;
+      try {
+        if (fileEl && fileEl.files && fileEl.files[0]) {
+          uploaded = await uploadLeaveAttachment(leaveId, fileEl.files[0]);
+          if (uploaded) attachments.push(uploaded);
+        }
+        const flow = resolveInitialFlow(u.username, state.approvers);
+        const days = calcDays(startDate, endDate, period);
+        const leaveObj = {
+          id: leaveId,
+          username: normU(u.username),
+          fullName: u.fullName || u.username,
+          role: u.role || 'Staff',
+          type,
+          period,
+          startDate,
+          endDate,
+          days,
+          reason,
+          contact,
+          attachments,
+          status: flow.status,
+          approver1Snapshot: state.approvers.approver1,
+          approver2Snapshot: state.approvers.approver2,
+          step1: flow.step1,
+          step2: null,
+          createdAt: new Date().toISOString()
+        };
+        await persistLeaveRecord(leaveObj);
+        persisted = true;
+        await logAudit('STAFF_LEAVE_SUBMITTED', `ยื่นใบลา ${leaveId} (${getTypeMeta(type).th}, ${days} วัน)`, { leaveId, type, days }, 'INFO');
+        const tMeta = getTypeMeta(type);
+        await dispatchLeavePush(
+          [flow.nextTarget],
+          `ใบลางานใหม่รออนุมัติ (${leaveObj.fullName})`,
+          `${tMeta.th} ${days} วัน (${fmtDateTh(startDate)})`.slice(0, 180)
+        );
+        toast('ยื่นใบลาสำเร็จ', `ส่งคำขอไปยังผู้อนุมัติ${flow.status === 'PENDING_2' ? 'ลำดับที่ 2' : 'ลำดับที่ 1'} แล้ว`, 'success');
+        await fetchAllLeaveRows();
+        state.modalTab = 'apply';
+        renderModalBody();
+        resetLeaveForm();
+        updatePendingBadge();
+      } catch (innerErr) {
+        if (!persisted && uploaded && uploaded.path && sb()?.storage) {
+          try { await sb().storage.from('staff-leave-docs').remove([uploaded.path]); } catch (_) {}
+        }
+        throw innerErr;
       }
-      const flow = resolveInitialFlow(u.username, state.approvers);
-      const days = calcDays(startDate, endDate, period);
-      const leaveObj = {
-        id: leaveId,
-        username: normU(u.username),
-        fullName: u.fullName || u.username,
-        role: u.role || 'Staff',
-        type,
-        period,
-        startDate,
-        endDate,
-        days,
-        reason,
-        contact,
-        attachments,
-        status: flow.status,
-        approver1Snapshot: state.approvers.approver1,
-        approver2Snapshot: state.approvers.approver2,
-        step1: flow.step1,
-        step2: null,
-        createdAt: new Date().toISOString()
-      };
-      await persistLeaveRecord(leaveObj);
-      await logAudit('STAFF_LEAVE_SUBMITTED', `ยื่นใบลา ${leaveId} (${getTypeMeta(type).th}, ${days} วัน)`, { leaveId, type, days }, 'INFO');
-      const tMeta = getTypeMeta(type);
-      await dispatchLeavePush(
-        [flow.nextTarget],
-        `ใบลางานใหม่รออนุมัติ (${leaveObj.fullName})`,
-        `${tMeta.th} ${days} วัน (${fmtDateTh(startDate)})`.slice(0, 180)
-      );
-      toast('ยื่นใบลาสำเร็จ', `ส่งคำขอไปยังผู้อนุมัติ${flow.status === 'PENDING_2' ? 'ลำดับที่ 2' : 'ลำดับที่ 1'} แล้ว`, 'success');
-      await fetchAllLeaveRows();
-      state.modalTab = 'apply';
-      renderModalBody();
-      resetLeaveForm();
-      updatePendingBadge();
     } catch (err) {
       toast('ยื่นใบลาไม่สำเร็จ', err && err.message ? err.message : 'เกิดข้อผิดพลาด', 'error');
     } finally {
