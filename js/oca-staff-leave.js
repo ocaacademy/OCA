@@ -2,7 +2,7 @@
  * OCA Staff Leave Management Engine (v581)
  * - 7 International Leave Types + Full / Half-Day (AM/PM)
  * - Sequential 2-Approver Workflow (Step 1 -> Step 2), Mode A (electronic stamp)
- * - 4-Layer Approval Security (Identity Lock, Sequence Lock, Anti-Self-Approval, Fresh DB + JWT + Audit Log)
+ * - 4-Layer Approval Security (Identity Lock, Sequence Lock, Approver Self-Approval Allowed, Fresh DB + JWT + Audit Log)
  * - Permanent Attachments (within 3-year retention) in Supabase Storage ('student-photos/staff-leave/...') + DB
  * - 3-Year Auto-Retention Purge (deletes records & storage files > 3 years old)
  * - Approver Chain Settings mounted in Settings -> App Config (#subviewSettingsAppConfig, Admin only)
@@ -522,16 +522,8 @@
   }
 
   function resolveInitialFlow(requesterUname, cfg) {
-    const req = normU(requesterUname);
     const a1 = normU(cfg.approver1);
     const a2 = normU(cfg.approver2);
-    if (req && req === a1 && a2) {
-      return {
-        status: 'PENDING_2',
-        step1: { autoSkipped: true, reason: 'ผู้ขอลางานเป็นผู้อนุมัติลำดับ 1 (ข้ามไปลำดับ 2 อัตโนมัติ)', actedAt: new Date().toISOString() },
-        nextTarget: a2
-      };
-    }
     return {
       status: 'PENDING_1',
       step1: null,
@@ -542,9 +534,6 @@
   function canUserActOnLeave(leave, uname, cfg) {
     if (!leave || !uname) return { allowed: false, step: 0, reason: 'ไม่พบข้อมูลผู้ใช้' };
     const actor = normU(uname);
-    if (actor === normU(leave.username)) {
-      return { allowed: false, step: 0, reason: 'ไม่อนุญาตให้อนุมัติใบลาของตนเอง (Anti-Self-Approval)' };
-    }
     const a1 = normU(cfg.approver1);
     const a2 = normU(cfg.approver2);
     if (leave.status === 'PENDING_1') {
@@ -673,10 +662,6 @@
         if (!isApprove) {
           lv.status = 'REJECTED';
           pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาไม่ได้รับการอนุมัติ (ลำดับ 1)', `${tMeta.th} ${fmtDateTh(lv.startDate)}${stamp.note ? ' • ' + stamp.note : ''}`));
-        } else if (normU(lv.username) === normU(state.approvers.approver2)) {
-          lv.status = 'APPROVED';
-          lv.step2 = { autoSkipped: true, reason: 'ผู้ขอลางานเป็นผู้อนุมัติลำดับ 2 (อนุมัติสมบูรณ์หลังลำดับ 1)', actedAt: stamp.actedAt };
-          pushJobs.push(dispatchLeavePush([lv.username], 'ใบลาอนุมัติสมบูรณ์แล้ว', `${tMeta.th} ${fmtDateTh(lv.startDate)} (${lv.days} วัน)`));
         } else {
           lv.status = 'PENDING_2';
           pushJobs.push(dispatchLeavePush([state.approvers.approver2], `ใบลารออนุมัติขั้นสุดท้าย (${lv.fullName})`, `${tMeta.th} ${lv.days} วัน (${fmtDateTh(lv.startDate)}) • ลำดับ 1 อนุมัติแล้ว`));
@@ -770,6 +755,78 @@
       toast('ยกเลิกไม่สำเร็จ', (err && err.message) ? err.message : 'เกิดข้อผิดพลาด', 'error');
     } finally {
       _busyLeaveIds.delete(leaveId);
+    }
+  }
+
+  async function deleteLeaveWithPin(leaveId, btnEl) {
+    const u = curUser();
+    if (!u || !isAdminUser(u)) {
+      toast('ไม่มีสิทธิ์', 'เฉพาะผู้ดูแลระบบ (Administrator) เท่านั้นที่สามารถลบประวัติการลาได้', 'error');
+      return;
+    }
+    if (!leaveId || _busyLeaveIds.has(leaveId)) return;
+    _busyLeaveIds.add(leaveId);
+    const runDelete = async () => {
+      try {
+        if (!state.loaded) await fetchAllLeaveRows();
+        const lv = state.leaves.find(x => x.id === leaveId);
+        if (!lv) {
+          toast('ไม่พบใบลา', 'รายการนี้อาจถูกลบไปแล้ว', 'error');
+          return;
+        }
+        if (typeof global.requireSecurityPinVerification !== 'function') {
+          toast('ไม่พบระบบตรวจ PIN', 'ไม่สามารถยืนยันรหัส PIN ความปลอดภัยได้', 'error');
+          return;
+        }
+        const pinOk = await global.requireSecurityPinVerification(
+          'ยืนยัน PIN ลบประวัติการลา',
+          `ลบใบลา ${lv.id} (${lv.fullName} • ${fmtDateTh(lv.startDate)}) ออกจากระบบอย่างถาวร`
+        );
+        if (!pinOk) return;
+        const client = sb();
+        if (!client) throw new Error('ยังไม่ได้เชื่อมต่อฐานข้อมูล');
+        const keysToDelete = [`${LEAVE_MASTER_PREFIX}${leaveId}`];
+        const { data: chunkRows, error: qErr } = await client
+          .from('fee_settings')
+          .select('key')
+          .like('key', `${LEAVE_DATA_PREFIX}${leaveId}:%`);
+        if (qErr) throw qErr;
+        (Array.isArray(chunkRows) ? chunkRows : []).forEach(r => {
+          if (r && r.key) keysToDelete.push(r.key);
+        });
+        const { error: delErr } = await client
+          .from('fee_settings')
+          .delete()
+          .in('key', keysToDelete);
+        if (delErr) throw delErr;
+        const storagePaths = Array.isArray(lv.attachments)
+          ? lv.attachments.map(a => a && a.path).filter(Boolean)
+          : [];
+        if (storagePaths.length > 0 && client.storage) {
+          await client.storage.from('student-photos').remove(storagePaths);
+        }
+        await logAudit(
+          'STAFF_LEAVE_DELETED',
+          `ลบประวัติการลา ${leaveId} (${lv.fullName}) โดย ${u.username}`,
+          { leaveId, targetUser: lv.username, startDate: lv.startDate, endDate: lv.endDate, deletedKeys: keysToDelete.length, deletedFiles: storagePaths.length },
+          'WARNING'
+        );
+        await fetchAllLeaveRows();
+        updatePendingBadge();
+        renderReportView();
+        if (document.getElementById('tabStaffLeave')?.style.display !== 'none') renderModalBody();
+        toast('ลบประวัติการลาเรียบร้อยแล้ว', `${lv.fullName} (${lv.id})`, 'success');
+      } catch (err) {
+        console.error('[deleteLeaveWithPin]', err);
+        toast('ลบประวัติการลาไม่สำเร็จ', (err && err.message) ? err.message : 'เกิดข้อผิดพลาด', 'error');
+      } finally {
+        _busyLeaveIds.delete(leaveId);
+      }
+    };
+    if (btnEl && typeof global.ocaRunButtonAction === 'function') {
+      await global.ocaRunButtonAction(btnEl, runDelete, { loadingText: 'กำลังลบ...' });
+    } else {
+      await runDelete();
     }
   }
 
@@ -1485,6 +1542,9 @@
         </div>
       </div>
 
+      ${(() => {
+        const isAdm = isAdminUser(curUser());
+        return `
       <div style="background:var(--bg-card,#ffffff); border:1px solid var(--border-soft,#e2e8f0); border-radius:14px; padding:14px;">
         <div style="font-size:14px; font-weight:800; margin-bottom:10px;">ตารางรายการใบลาทั้งหมด (${rows.length} รายการ) — ชี้หรือแตะที่รายการเพื่อดูรายละเอียด & เอกสารแนบ</div>
         <div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:460px; overflow:auto;">
@@ -1499,11 +1559,12 @@
                 <th style="padding:8px; text-align:left; font-size:12px; white-space:nowrap;">สถานะ</th>
                 <th style="padding:8px; text-align:left; font-size:12px;">หมายเหตุ</th>
                 <th style="padding:8px; text-align:left; font-size:12px; white-space:nowrap;">เอกสารแนบ</th>
+                ${isAdm ? '<th style="padding:8px; text-align:center; font-size:12px; white-space:nowrap;">จัดการ</th>' : ''}
               </tr>
             </thead>
             <tbody>
               ${rows.length === 0
-                ? `<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">ไม่พบรายการใบลา</td></tr>`
+                ? `<tr><td colspan="${isAdm ? 9 : 8}" style="text-align:center; padding:18px; color:var(--text-muted);">ไม่พบรายการใบลา</td></tr>`
                 : rows.map(lv => {
                   const tm = getTypeMeta(lv.type);
                   const sm = getStatusMeta(lv.status);
@@ -1524,6 +1585,7 @@
                           ${canAttachRep ? `<label style="display:inline-flex; align-items:center; gap:4px; padding:2px 9px; border-radius:999px; background:#ECFDF5; color:#047857; border:1px solid #A7F3D0; font-size:11px; font-weight:800; cursor:pointer;"><i class="fa-solid fa-plus"></i> แนบเอกสาร<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none;" onchange="if(this.files&&this.files[0])window.OcaStaffLeave.appendAttachmentToLeave('${esc(lv.id)}', this.files[0])"></label>` : ''}
                         </div>
                       </td>
+                      ${isAdm ? `<td style="padding:8px; text-align:center;" onclick="event.stopPropagation()"><button type="button" class="oca-btn-leave-del" onclick="window.OcaStaffLeave.deleteLeaveWithPin('${esc(lv.id)}', this)" style="display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:8px; background:#FEF2F2; color:#B91C1C; border:1px solid #FECACA; font-size:11.5px; font-weight:700; cursor:pointer;"><i class="fa-solid fa-trash-can"></i> ลบ</button></td>` : ''}
                     </tr>
                   `;
                 }).join('')}
@@ -1534,6 +1596,8 @@
           <i class="fa-solid fa-circle-info" style="color:#B45309; margin-right:6px;"></i>${FOOTER_NOTICE_TH}
         </div>
       </div>
+        `;
+      })()}
     `;
   }
 
@@ -1788,6 +1852,7 @@
     actOnLeave,
     appendAttachmentToLeave,
     cancelOwnLeave,
+    deleteLeaveWithPin,
     mountApproverSettingsCard,
     swapApproverDropdowns,
     saveApproversFromUi,
