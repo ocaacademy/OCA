@@ -798,7 +798,16 @@
           if (document.getElementById('subviewReportStaffLeave')?.style.display !== 'none') renderReportView();
           return false;
         }
-        if (typeof global.confirm === 'function' && !global.confirm(`ยืนยันการลบใบลา ${lv.id} (${fmtDateTh(lv.startDate)}) ออกจากระบบใช่หรือไม่?`)) {
+        const confirmed = (typeof global.showConfirmModal === 'function')
+          ? await global.showConfirmModal({
+              title: 'ยืนยันการลบใบลา',
+              subtitle: 'ใบลายังไม่ผ่านการอนุมัติลำดับที่ 1',
+              message: `ต้องการลบใบลา ${lv.id} (${fmtDateTh(lv.startDate)}) ออกจากระบบใช่หรือไม่?`,
+              confirmText: 'ลบใบลา',
+              cancelText: 'ยกเลิก'
+            })
+          : (typeof global.confirm === 'function' ? global.confirm(`ยืนยันการลบใบลา ${lv.id} (${fmtDateTh(lv.startDate)}) ออกจากระบบใช่หรือไม่?`) : true);
+        if (!confirmed) {
           return false;
         }
         const stats = await purgeLeaveRecordFromCloud(lv);
