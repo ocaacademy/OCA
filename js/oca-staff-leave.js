@@ -499,7 +499,7 @@
       if (!client) return;
       const cutoff = new Date();
       cutoff.setFullYear(cutoff.getFullYear() - RETENTION_YEARS);
-      const cutoffIso = cutoff.toISOString().slice(0, 10);
+      const cutoffIso = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
       if (!state.loaded) await fetchAllLeaveRows();
       const expired = state.leaves.filter(lv => {
         const refDate = String(lv.endDate || lv.startDate || lv.createdAt || '').slice(0, 10);
@@ -1745,7 +1745,10 @@
       return;
     }
     const header = ['รหัสใบลา', 'ชื่อ-นามสกุล', 'ตำแหน่ง', 'ช่องทางติดต่อ', 'ประเภทการลา', 'ช่วงเวลา', 'วันเริ่ม', 'วันสิ้นสุด', 'จำนวนวัน', 'สถานะ', 'ผู้อนุมัติ 1', 'ผู้อนุมัติ 2', 'หมายเหตุ', 'จำนวนเอกสารแนบ'];
-    const lines = [header.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')];
+    const safeCsv = (v) => (global.OcaSharedUtils && typeof global.OcaSharedUtils.sanitizeCsvCell === 'function')
+      ? global.OcaSharedUtils.sanitizeCsvCell(v)
+      : `"${String(v == null ? '' : v).replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""')}"`;
+    const lines = [header.map(safeCsv).join(',')];
     rows.forEach(lv => {
       const vals = [
         lv.id, lv.fullName, lv.role, lv.contact || '-', getTypeMeta(lv.type).th, getPeriodMeta(lv.period).th,
@@ -1755,7 +1758,7 @@
         buildNotesText(lv),
         (lv.attachments || []).length
       ];
-      lines.push(vals.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+      lines.push(vals.map(safeCsv).join(','));
     });
     lines.push(`"${FOOTER_NOTICE_TH}"`);
     const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
