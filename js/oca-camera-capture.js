@@ -64,6 +64,7 @@
     }
   }
   let _launchingWebcam = false;
+  let _webcamReqSeq = 0;
   function launchWebcam() {
     if (_launchingWebcam) return;
     const vid = document.getElementById('liveWebcam');
@@ -76,10 +77,15 @@
       return;
     }
     _launchingWebcam = true;
+    const reqSeq = ++_webcamReqSeq;
     const startStream = (constraints) => {
       return navigator.mediaDevices.getUserMedia(constraints)
         .then(stream => {
           _launchingWebcam = false;
+          if (reqSeq !== _webcamReqSeq || !vid) {
+            try { stream.getTracks().forEach(t => t.stop()); } catch (_) {}
+            return;
+          }
           const prevS = _get('mediaStream');
           if (prevS && typeof prevS.getTracks === 'function') prevS.getTracks().forEach(t => t.stop());
           _set('mediaStream', stream);
@@ -142,6 +148,8 @@
       });
   }
   function shutWebcam() {
+    _webcamReqSeq += 1;
+    _launchingWebcam = false;
     if (_get('mediaStream')) {
       _get('mediaStream').getTracks().forEach(track => track.stop());
       _set('mediaStream', null);
@@ -150,7 +158,7 @@
     const placeholder = document.getElementById('camPlaceholder');
     const snapBtn = document.getElementById('btnSnapPhoto');
     const toggleText = document.getElementById('btnCamText');
-    if (vid) vid.style.display = 'none';
+    if (vid) { vid.srcObject = null; vid.style.display = 'none'; }
     if (!_get('photoDataUri') && placeholder) placeholder.style.display = 'block';
     _set('cameraActive', false);
     if (snapBtn) {
