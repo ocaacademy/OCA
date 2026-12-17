@@ -13,7 +13,7 @@
   }
 
   const REQUIRED_TABLES = ['courses', 'fee_settings', 'receipts', 'schedules', 'security_audit_logs', 'staff_users', 'students'];
-  const OPTIONAL_TABLES = ['app_settings'];
+  const OPTIONAL_TABLES = ['app_settings', 'oca_id_sequences', 'oca_financial_term_cache'];
 
   function renderBackupOpsCard() {
     const mountEl = document.getElementById('ocaScheduledBackupMount');
@@ -133,7 +133,7 @@
         passed: false,
         missing: REQUIRED_TABLES,
         counts: {},
-        html: `<div style="color:#EF4444; font-weight:700;">✗ ไฟล์ JSON ไม่ถูกต้อง: ${String(err.message || err).replace(/[<>&"]/g, '')}</div>`
+        html: `<div style="color:#EF4444; font-weight:700;">✗ ${_t('ไฟล์ JSON ไม่ถูกต้อง', 'Invalid JSON file', 'JSON 文件无效')}: ${String(err.message || err).replace(/[<>&"]/g, '')}</div>`
       };
     }
   }
