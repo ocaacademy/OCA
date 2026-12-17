@@ -378,7 +378,9 @@
           createdAt: master.updated_at || ''
         };
       }
-      parsed.id = parsed.id || id;
+      parsed.id = id;
+      const masterUser = String(master.name || '').split('|')[0].trim();
+      if (masterUser) parsed.username = masterUser;
       parsed.status = String(master.mode || parsed.status || 'PENDING_1');
       parsed.days = Number(master.amount ?? parsed.days ?? 1);
       parsed.startDate = master.start_date || parsed.startDate || '';
@@ -1005,7 +1007,7 @@
   async function openLeaveAttachment(bucketName, storagePath, fallbackUrl) {
     const preWin = window.open('about:blank', '_blank');
     const openUrl = (targetUrl) => {
-      if (!targetUrl) {
+      if (!targetUrl || !/^https:\/\//i.test(String(targetUrl).trim())) {
         if (preWin && !preWin.closed) preWin.close();
         return;
       }
@@ -1038,7 +1040,7 @@
       const safePath = esc(att.path || '');
       const safeBucket = esc(att.bucket || (att.path ? 'staff-leave-docs' : ''));
       const safeName = esc(att.fileName || `เอกสาร ${i + 1}`);
-      return `<button type="button" onclick="window._ocaOpenLeaveAttachment('${safeBucket}','${safePath}','${safeUrl}')" style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; margin:2px 4px 2px 0; border-radius:999px; background:#E0F2FE; color:#0369A1; border:1px solid #7DD3FC; font-size:11.5px; font-weight:700; cursor:pointer;"><i class="fa-solid fa-paperclip"></i>${safeName}</button>`;
+      return `<button type="button" data-bucket="${safeBucket}" data-path="${safePath}" data-url="${safeUrl}" onclick="window._ocaOpenLeaveAttachment(this.dataset.bucket, this.dataset.path, this.dataset.url)" style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; margin:2px 4px 2px 0; border-radius:999px; background:#E0F2FE; color:#0369A1; border:1px solid #7DD3FC; font-size:11.5px; font-weight:700; cursor:pointer;"><i class="fa-solid fa-paperclip"></i>${safeName}</button>`;
     }).join('');
   }
 
@@ -1194,10 +1196,10 @@
                     ${needDoc ? '<span style="font-size:11px; font-weight:700; color:#B45309; background:#FEF3C7; padding:2px 8px; border-radius:999px; border:1px solid #F59E0B;">รอแนบใบรับรองแพทย์</span>' : ''}
                   </div>
                   <div style="display:flex; align-items:center; gap:8px;">
-                    <label style="display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:8px; background:#E0F2FE; color:#0369A1; border:1px solid #7DD3FC; font-size:12px; font-weight:700; cursor:pointer;">
+                    ${(isAdminUser(u) || ['PENDING_1', 'PENDING_2', 'APPROVED'].includes(lv.status)) ? `<label style="display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:8px; background:#E0F2FE; color:#0369A1; border:1px solid #7DD3FC; font-size:12px; font-weight:700; cursor:pointer;">
                       <i class="fa-solid fa-paperclip"></i> แนบเอกสารเพิ่มทีหลัง
                       <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none;" onchange="if(this.files&&this.files[0])window.OcaStaffLeave.appendAttachmentToLeave('${esc(lv.id)}', this.files[0])">
-                    </label>
+                    </label>` : ''}
                     ${canDeleteOwn ? `<button type="button" class="oca-btn-leave-self-del" onclick="window.OcaStaffLeave.deleteOwnPendingLeave('${esc(lv.id)}', this)" style="display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:8px; background:#FEE2E2; color:#991B1B; border:1px solid #FCA5A5; font-size:12px; font-weight:700; cursor:pointer;"><i class="fa-solid fa-trash-can"></i> ลบใบลา</button>` : ''}
                   </div>
                 </div>
@@ -1737,7 +1739,7 @@
                   const tm = getTypeMeta(lv.type);
                   const sm = getStatusMeta(lv.status);
                   const curU = curUser();
-                  const canAttachRep = Boolean(curU && (normU(lv.username) === normU(curU.username) || isAdminUser(curU)));
+                  const canAttachRep = Boolean(curU && (isAdminUser(curU) || (normU(lv.username) === normU(curU.username) && ['PENDING_1', 'PENDING_2', 'APPROVED'].includes(lv.status))));
                   return `
                     <tr style="border-bottom:1px solid var(--border-soft,#e2e8f0);" onmouseenter="window.OcaStaffLeave.showLeavePopover(this,'${esc(lv.id)}')" onclick="window.OcaStaffLeave.showLeavePopover(this,'${esc(lv.id)}')">
                       <td style="padding:8px 10px; font-weight:700; font-size:12.5px; cursor:pointer;">${esc(lv.fullName)}</td>
