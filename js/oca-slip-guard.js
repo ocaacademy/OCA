@@ -293,7 +293,7 @@
     const cleanDhash = String(dhash || '').trim().toLowerCase();
 
     const refKey = cleanRef ? ('used_slip_ref:' + cleanRef.slice(0, 35)) : '';
-    const hashKey = cleanSha ? ('used_slip_hash:' + cleanSha.slice(0, 40)) : '';
+    const hashKey = cleanSha ? ('used_slip_hash:' + cleanSha.slice(0, 35)) : '';
     const dhashKey = cleanDhash ? ('used_slip_dhash:' + cleanDhash.slice(0, 16)) : '';
     const blacklistKey = cleanRef ? ('blacklist_slip:' + cleanRef.slice(0, 35)) : '';
 
