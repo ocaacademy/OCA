@@ -74,22 +74,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=633"></script>
-  <script src="js/oca-shared-utils.js?v=633"></script>
+  <script src="js/oca-pricing-engine.js?v=634"></script>
+  <script src="js/oca-shared-utils.js?v=634"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=633"></script>
-<script src="js/oca-student-notify.js?v=633"></script>
+<script src="js/oca-hover-popover.js?v=634"></script>
+<script src="js/oca-student-notify.js?v=634"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=633" defer></script>
+  <script src="js/oca-staff-leave.js?v=634" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=633"></script>
-  <script src="js/oca-offline-queue.js?v=633"></script>
-  <script src="js/oca-rls-guard.js?v=633"></script>
-  <script src="js/oca-backup-ops.js?v=633"></script>
-  <script src="js/oca-i18n-inner.js?v=633"></script>
-  <script src="js/oca-role-enhancements.js?v=633"></script>
-  <script src="js/oca-system-manual.js?v=633"></script>
-  <script src="js/oca-camera-capture.js?v=633"></script>
+  <script src="js/oca-watchdog.js?v=634"></script>
+  <script src="js/oca-offline-queue.js?v=634"></script>
+  <script src="js/oca-rls-guard.js?v=634"></script>
+  <script src="js/oca-backup-ops.js?v=634"></script>
+  <script src="js/oca-i18n-inner.js?v=634"></script>
+  <script src="js/oca-role-enhancements.js?v=634"></script>
+  <script src="js/oca-system-manual.js?v=634"></script>
+  <script src="js/oca-camera-capture.js?v=634"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1116,8 +1116,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=633">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=633">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=634">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=634">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4259,8 +4259,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=633">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=633">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=634">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=634">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8863,7 +8863,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '633';
+      var LATEST_VERSION = '634';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -40559,6 +40559,7 @@ if (action === 'getDashboardStats') {
     let cachedClassroomsList = [];
     window.cachedClassroomsList = cachedClassroomsList;
     function renderClassroomsTable() {
+      if (typeof window.ocaRenderClassroomsTableEnhanced === 'function') return window.ocaRenderClassroomsTableEnhanced();
       const tbody = document.getElementById('tbodyClassrooms');
       const badge = document.getElementById('classroomsCountBadge');
       if (badge) badge.textContent = `${cachedClassroomsList.length} ห้อง`;
@@ -40779,7 +40780,8 @@ if (action === 'getDashboardStats') {
       if (typeof invalidateOcaReportCaches === 'function') invalidateOcaReportCaches('classrooms');
     }
     async function deleteClassroomItem(roomNo) {
-      if (!(await showConfirmModal(`ยืนยันการลบห้องเรียน ${roomNo} หรือไม่?`))) return;
+      const okDel = (typeof window.ocaDeleteClassroomWithUsageCheck === 'function') ? await window.ocaDeleteClassroomWithUsageCheck(roomNo) : await showConfirmModal(`ยืนยันการลบห้องเรียน ${roomNo} หรือไม่?`);
+      if (!okDel) return;
       if (typeof window.requireSecurityPinVerification === 'function') {
         const pinOk = await window.requireSecurityPinVerification('ยืนยัน PIN ลบห้องเรียน', `ลบห้องเรียน ${roomNo}`);
         if (!pinOk) return;
@@ -48411,6 +48413,7 @@ if (action === 'getDashboardStats') {
         if (inpRoom) inpRoom.value = String(_defG.room || '').trim();
       }
       if (typeof updateReceiptLivePreview === 'function') updateReceiptLivePreview();
+      if (typeof window.ocaCheckReceiptRoomCapacityWarning === 'function') window.ocaCheckReceiptRoomCapacityWarning();
     }
     function onReceiptGroupSelected() {
       const selGroup = document.getElementById('selRcptGroup');
@@ -48425,6 +48428,7 @@ if (action === 'getDashboardStats') {
         if (inpRoom) inpRoom.value = opt.dataset.room || '';
       }
       if (typeof updateReceiptLivePreview === 'function') updateReceiptLivePreview();
+      if (typeof window.ocaCheckReceiptRoomCapacityWarning === 'function') window.ocaCheckReceiptRoomCapacityWarning();
     }
     window.syncReceiptGroupTeacherRoom = syncReceiptGroupTeacherRoom;
     window.onReceiptGroupSelected = onReceiptGroupSelected;
@@ -58530,19 +58534,15 @@ if (action === 'getDashboardStats') {
     window.printExamRegReport = printExamRegReport;
     async function loadExamRoomsReport(forceRefresh) {
       const tbody = document.getElementById('tbodyReportExamRooms');
-      if (!window._examRegReportTermSynced && typeof resolveCurrentAcademicTerm === 'function') {
-        const curTerm = resolveCurrentAcademicTerm();
-        const selY = document.getElementById('selReportExamRegYear');
-        const selT = document.getElementById('selReportExamRegTerm');
-        if (selY && curTerm?.yearBE) selY.value = String(curTerm.yearBE);
-        if (selT && curTerm?.term) selT.value = String(curTerm.term);
-        window._examRegReportTermSynced = true;
-      }
+      if (typeof window.ocaEnsureExamRoomYearTermControls === 'function') window.ocaEnsureExamRoomYearTermControls();
+      const curTerm = (typeof resolveCurrentAcademicTerm === 'function') ? resolveCurrentAcademicTerm() : { yearBE: '2569', term: '5' };
+      const rYear = document.getElementById('selReportExamRoomYear')?.value || String(curTerm.yearBE || '');
+      const rTerm = document.getElementById('selReportExamRoomTerm')?.value || String(curTerm.term || 'ALL');
       if (tbody && (!_examReportRowsCache.length || forceRefresh)) {
         tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:16px; color:var(--text-muted);">กำลังโหลดข้อมูลห้องสอบ...</td></tr>';
       }
       try {
-        const rows = await fetchExamReportReceipts(forceRefresh, { mode: 'term' });
+        const rows = await fetchExamReportReceipts(forceRefresh, { mode: 'term', yearBE: rYear, term: rTerm });
         const allItems = [];
         rows.forEach(r => extractExamLineItemsFromReceipt(r).forEach(it => allItems.push(it)));
         populateExamRoomFilterOptions(allItems);
@@ -74505,32 +74505,18 @@ function openPublicRegisterView() {
             });
           }
         }
-        // 3. Fallback to local cache if no database results
-        if (studentsList.length === 0) {
-          const localList = Array.isArray(cachedStudentReportData) && cachedStudentReportData.length > 0
-            ? cachedStudentReportData
-            : (Array.isArray(cachedSearchStudentsData) ? cachedSearchStudentsData : []);
-          const cleanCourseKey = (str) => String(str || '').replace(/[\s\-_]/g, '').toUpperCase();
-          const targetClean = cleanCourseKey(courseVal);
-          const targetTextClean = cleanCourseKey(courseText);
+        // 3. Offline-only fallback (never dump old-year local cache when online returns 0 rows)
+        if (studentsList.length === 0 && (typeof _supabase === 'undefined' || !_supabase)) {
+          const localList = Array.isArray(cachedStudentReportData) && cachedStudentReportData.length > 0 ? cachedStudentReportData : (Array.isArray(cachedSearchStudentsData) ? cachedSearchStudentsData : []);
+          const cleanK = (str) => String(str || '').replace(/[\s\-_]/g, '').toUpperCase();
+          const tClean = cleanK(courseVal), tTextClean = cleanK(courseText);
           localList.forEach(st => {
+            if (String(st.year_be || st.yearBE || '') !== String(yearBE) || String(cleanTermNumber(st.term) || '') !== String(termNo)) return;
             const stStat = String(st.status || '').trim().toUpperCase();
             if (stStat === 'DROPPED' || st.status === 'ดรอป' || st.status === 'ลาออก') return;
-            const cStr = cleanCourseKey(st.course || st.current_course);
-            const matchCourse = targetClean && (targetClean.includes(cStr) || cStr.includes(targetClean) || targetTextClean.includes(cStr));
-            const sStr = st.schedule || st.current_schedule || '';
-            const matchSched = schedVal === 'ALL' || sStr === schedVal || schedText.includes(sStr);
-            if (matchCourse && matchSched) {
-              const sid = String(st.student_id || st.studentId || st.id || '').trim();
-              studentsList.push({
-                studentId: sid,
-                fullName: st.full_name || st.fullName || st.name || '',
-                schedule: sStr,
-                room: st.room || '',
-                courseCode: courseVal,
-                courseName: st.course || st.current_course || courseText,
-                learningMode: window.extractLearningModeFromStudent ? window.extractLearningModeFromStudent(st) : ''
-              });
+            const cStr = cleanK(st.course || st.current_course), sStr = st.schedule || st.current_schedule || '';
+            if (tClean && (tClean.includes(cStr) || cStr.includes(tClean) || tTextClean.includes(cStr)) && (schedVal === 'ALL' || sStr === schedVal || schedText.includes(sStr))) {
+              studentsList.push({ studentId: String(st.student_id || st.studentId || st.id || '').trim(), fullName: st.full_name || st.fullName || st.name || '', schedule: sStr, room: st.room || '', courseCode: courseVal, courseName: st.course || st.current_course || courseText, learningMode: window.extractLearningModeFromStudent ? window.extractLearningModeFromStudent(st) : '' });
             }
           });
         }
@@ -75227,8 +75213,14 @@ function openPublicRegisterView() {
           lblRoom.style.fontSize = resolvedRoom ? '36px' : '20px';
         }
         if (lblRoomNote) {
-          lblRoomNote.textContent = resolvedRoom ? 'สถาบันกำหนดห้องเรียนเรียบร้อยแล้ว' : 'ยังไม่ได้ระบุเลขที่ห้องเรียน สามารถระบุได้ตอนพิมพ์ใบแจ้งห้องเรียน';
-          lblRoomNote.style.color = resolvedRoom ? '#a7f3d0' : '#fde047';
+          const isPastTerm = String(ckYear) !== String(_actCkYT.yearBE) || String(ckTerm) !== String(_actCkYT.term);
+          if (isPastTerm) {
+            lblRoomNote.textContent = 'คำเตือน: ข้อมูลนี้เป็นของภาคเรียนเก่า (' + toArabicDigits(ckTerm) + '/' + toArabicDigits(ckYear) + ') — นักศึกษายังไม่พบใบเสร็จในภาคเรียนปัจจุบัน';
+            lblRoomNote.style.color = '#fde047';
+          } else {
+            lblRoomNote.textContent = resolvedRoom ? 'สถาบันกำหนดห้องเรียนเรียบร้อยแล้ว' : 'ยังไม่ได้ระบุเลขที่ห้องเรียน สามารถระบุได้ตอนพิมพ์ใบแจ้งห้องเรียน';
+            lblRoomNote.style.color = resolvedRoom ? '#a7f3d0' : '#fde047';
+          }
         }
         if (lblName) lblName.textContent = found.fullName || '-';
         if (lblId) lblId.textContent = toArabicDigits(found.studentId || '-');
@@ -81198,6 +81190,12 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       }
       const teacherUsernames = new Set(teachers.map(t => t.username));
       let records = [];
+      if (!window._teacherTrackerDateInitialized && inpFrom && !inpFrom.value && inpTo && !inpTo.value) {
+        const todayIso = toBkkDateIso(new Date());
+        inpFrom.value = todayIso.slice(0, 7) + '-01';
+        inpTo.value = todayIso;
+        window._teacherTrackerDateInitialized = true;
+      }
       // Fetch from Supabase security_audit_logs strictly for valid teachers
       if (typeof _supabase !== 'undefined' && _supabase) {
         try {
@@ -82508,10 +82506,11 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       const courseFilter = selCourse ? selCourse.value : 'ALL';
       const fromDate = inpFrom ? inpFrom.value : '';
       const toDate = inpTo ? inpTo.value : '';
-      // Default dates if empty: past 60 days to today
+      // Default dates if empty: past 60 days clamped to current calendar year start
       if (!fromDate && inpFrom) {
-        const d = new Date(Date.now() - 60 * 86400000);
-        inpFrom.value = toBkkDateIso(d);
+        const curJan1 = `${new Date().getFullYear()}-01-01`;
+        const d60 = toBkkDateIso(new Date(Date.now() - 60 * 86400000));
+        inpFrom.value = d60 < curJan1 ? curJan1 : d60;
       }
       if (!toDate && inpTo) {
         inpTo.value = toBkkDateIso(new Date());
@@ -82655,27 +82654,14 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           console.warn('[AttTrack] Query error:', err);
         }
       }
-      // Fallback from cached students if studentMap is empty
-      if (studentMap.size === 0) {
+      // Offline-only fallback (never dump old-year cached students when online returns 0 rows)
+      if (studentMap.size === 0 && (typeof _supabase === 'undefined' || !_supabase)) {
         try {
-          const fallbackList = (typeof cachedStudentReportData !== 'undefined' && Array.isArray(cachedStudentReportData) && cachedStudentReportData.length > 0)
-            ? cachedStudentReportData
-            : ((typeof cachedSearchStudentsData !== 'undefined' && Array.isArray(cachedSearchStudentsData) && cachedSearchStudentsData.length > 0)
-              ? cachedSearchStudentsData
-              : (window.dbMasterData?.students || []));
+          const fallbackList = (typeof cachedStudentReportData !== 'undefined' && Array.isArray(cachedStudentReportData) && cachedStudentReportData.length > 0) ? cachedStudentReportData : ((typeof cachedSearchStudentsData !== 'undefined' && Array.isArray(cachedSearchStudentsData) && cachedSearchStudentsData.length > 0) ? cachedSearchStudentsData : (window.dbMasterData?.students || []));
           fallbackList.forEach(s => {
+            if (String(s.year_be || s.yearBE || '') !== String(yearBE) || String(cleanTermNumber(s.term) || '') !== String(termNo)) return;
             const sid = String(s.student_id || s.id || '').trim();
-            if (sid && !studentMap.has(sid)) {
-              studentMap.set(sid, {
-                student_id: sid,
-                full_name: s.full_name || s.name || `นักศึกษา (${sid})`,
-                photo_url: s.photo_url || '',
-                course_code: s.current_course || s.course || '',
-                course_name: s.current_course || s.course || '',
-                schedule: s.current_schedule || s.schedule || '',
-                room: s.room || ''
-              });
-            }
+            if (sid && !studentMap.has(sid)) studentMap.set(sid, { student_id: sid, full_name: s.full_name || s.name || `นักศึกษา (${sid})`, photo_url: s.photo_url || '', course_code: s.current_course || s.course || '', course_name: s.current_course || s.course || '', schedule: s.current_schedule || s.schedule || '', room: s.room || '' });
           });
         } catch (_) {}
       }
@@ -83060,6 +83046,12 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
       }
       const teacherUsernames = new Set(teachers.map(t => t.username));
       let records = [];
+      if (!window._teacherTimesheetDateInitialized && inpFrom && !inpFrom.value && inpTo && !inpTo.value) {
+        const todayIso = toBkkDateIso(new Date());
+        inpFrom.value = todayIso.slice(0, 7) + '-01';
+        inpTo.value = todayIso;
+        window._teacherTimesheetDateInitialized = true;
+      }
       // 3. Try dedicated teacher_checkins table only if enabled
       if (typeof _supabase !== 'undefined' && _supabase && window.OCA_ENABLE_DB_TIMESHEET_TABLE) {
         try {
@@ -85960,7 +85952,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=633';
+      const swPath = basePath + 'sw.js?v=634';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86120,7 +86112,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (633):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (634):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
