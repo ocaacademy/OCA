@@ -76,22 +76,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=658"></script>
-  <script src="js/oca-shared-utils.js?v=658"></script>
+  <script src="js/oca-pricing-engine.js?v=659"></script>
+  <script src="js/oca-shared-utils.js?v=659"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=658"></script>
-<script src="js/oca-student-notify.js?v=658"></script>
+<script src="js/oca-hover-popover.js?v=659"></script>
+<script src="js/oca-student-notify.js?v=659"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=658" defer></script>
+  <script src="js/oca-staff-leave.js?v=659" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=658"></script>
-  <script src="js/oca-offline-queue.js?v=658"></script>
-  <script src="js/oca-rls-guard.js?v=658"></script>
-  <script src="js/oca-backup-ops.js?v=658"></script>
-  <script src="js/oca-i18n-inner.js?v=658"></script>
-  <script src="js/oca-role-enhancements.js?v=658"></script>
-  <script src="js/oca-system-manual.js?v=658"></script>
-  <script src="js/oca-camera-capture.js?v=658"></script>
+  <script src="js/oca-watchdog.js?v=659"></script>
+  <script src="js/oca-offline-queue.js?v=659"></script>
+  <script src="js/oca-rls-guard.js?v=659"></script>
+  <script src="js/oca-backup-ops.js?v=659"></script>
+  <script src="js/oca-i18n-inner.js?v=659"></script>
+  <script src="js/oca-role-enhancements.js?v=659"></script>
+  <script src="js/oca-system-manual.js?v=659"></script>
+  <script src="js/oca-camera-capture.js?v=659"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1118,8 +1118,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=658">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=658">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=659">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=659">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4300,8 +4300,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=658">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=658">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=659">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=659">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8904,7 +8904,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '658';
+      var LATEST_VERSION = '659';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -41345,17 +41345,12 @@ if (action === 'getDashboardStats') {
         }
         window._ocaActiveAcademicTerm = { yearBE, term };
         const targetKey = `${yearBE}_${term}`;
-        const curMap = window._ocaScheduleCoursesByTermMap?.[targetKey];
-        let autoSeededFrom = null;
-        if ((!curMap || Object.keys(curMap).length === 0) && typeof cloneScheduleCoursesFromPrevTerm === 'function') {
-          const seedRes = await cloneScheduleCoursesFromPrevTerm(yearBE, term, { silentAutoSeed: true });
-          if (seedRes && seedRes.seeded) autoSeededFrom = seedRes.srcKey;
-        }
-        if (typeof getScheduleCoursesMapForTerm === 'function') window._ocaScheduleCoursesMap = getScheduleCoursesMapForTerm(term, yearBE);
+        const curMap=window._ocaScheduleCoursesByTermMap?.[targetKey],curCgMap = window._courseGroupInstructorByTermMap?.[targetKey];
+        let autoSeededFrom=null;
+        if((!curMap||!Object.keys(curMap).length||!curCgMap||!Object.keys(curCgMap).length)&&typeof cloneScheduleCoursesFromPrevTerm==='function'){const seedRes=await cloneScheduleCoursesFromPrevTerm(yearBE, term, { silentAutoSeed: true });if(seedRes?.seeded)autoSeededFrom=seedRes.srcKey;}
+        if(typeof getScheduleCoursesMapForTerm==='function')window._ocaScheduleCoursesMap=getScheduleCoursesMapForTerm(term, yearBE);
         syncAllTermDropdownsWithOpenDates(true);
-        const seedDetail = autoSeededFrom
-          ? `ตั้งค่าเทอมเป็น ${term}/${yearBE} (คัดลอกผังคอร์สจาก ${autoSeededFrom.replace('_', '/')})`
-          : `ตั้งค่าเทอมเป็น ${term}/${yearBE} (ใช้ผังคอร์สเดิม)`;
+        const seedDetail=autoSeededFrom?`ตั้งค่าเทอมเป็น ${term}/${yearBE} (คัดลอกผังคอร์สจาก ${autoSeededFrom.replace('_','/')})`:`ตั้งค่าเทอมเป็น ${term}/${yearBE} (ใช้ผังคอร์สเดิม)`;
         if (typeof showActivitySuccessPopup === 'function') showActivitySuccessPopup('บันทึกภาคเรียนปัจจุบันสำเร็จ', seedDetail, 'success');
         if (typeof toast === 'function') toast('บันทึกสำเร็จ', seedDetail, '✓');
         window._userExplicitlySelectedAllYears = false;
@@ -46267,27 +46262,25 @@ if (action === 'getDashboardStats') {
       const btn = !silentAutoSeed ? document.getElementById('btnCloneCourseOffering') : null;
       if (btn) btn.disabled = true;
       try {
-        const srcSchedMap = hasNonEmptyMap(byTerm[srcKey])
-          ? byTerm[srcKey]
-          : (typeof getScheduleCoursesMapForTerm === 'function' ? getScheduleCoursesMapForTerm(srcT, srcY) : {});
-        if (!window._ocaScheduleCoursesByTermMap) window._ocaScheduleCoursesByTermMap = {};
-        window._ocaScheduleCoursesByTermMap[targetKey] = JSON.parse(JSON.stringify(srcSchedMap || {}));
-        window._ocaScheduleCoursesMap = window._ocaScheduleCoursesByTermMap[targetKey];
-        try {
-          localStorage.setItem('oca_schedule_courses_map', JSON.stringify(window._ocaScheduleCoursesMap || {}));
-          localStorage.setItem('oca_schedule_courses_by_term_v1', JSON.stringify(window._ocaScheduleCoursesByTermMap || {}));
-        } catch (_) {}
-        if (typeof saveChunkedFeeMapTerm === 'function') {
-          await saveChunkedFeeMapTerm('sched_chunk_', targetY, targetT, window._ocaScheduleCoursesByTermMap[targetKey]);
+        if (!silentAutoSeed || !hasNonEmptyMap(window._ocaScheduleCoursesByTermMap?.[targetKey])) {
+          const srcSchedMap = hasNonEmptyMap(byTerm[srcKey]) ? byTerm[srcKey] : (typeof getScheduleCoursesMapForTerm === 'function' ? getScheduleCoursesMapForTerm(srcT, srcY) : {});
+          if (!window._ocaScheduleCoursesByTermMap) window._ocaScheduleCoursesByTermMap = {};
+          window._ocaScheduleCoursesByTermMap[targetKey] = JSON.parse(JSON.stringify(srcSchedMap || {}));
+          window._ocaScheduleCoursesMap = window._ocaScheduleCoursesByTermMap[targetKey];
+          try { localStorage.setItem('oca_schedule_courses_map', JSON.stringify(window._ocaScheduleCoursesMap || {})); localStorage.setItem('oca_schedule_courses_by_term_v1', JSON.stringify(window._ocaScheduleCoursesByTermMap || {})); } catch (_) {}
+          if (typeof saveChunkedFeeMapTerm === 'function') await saveChunkedFeeMapTerm('sched_chunk_', targetY, targetT, window._ocaScheduleCoursesByTermMap[targetKey]);
         }
         const cgByTerm = window._courseGroupInstructorByTermMap || {};
-        const srcCgMap = hasNonEmptyMap(cgByTerm[srcKey]) ? cgByTerm[srcKey] : {};
-        if (!window._courseGroupInstructorByTermMap) window._courseGroupInstructorByTermMap = {};
-        window._courseGroupInstructorByTermMap[targetKey] = JSON.parse(JSON.stringify(srcCgMap));
-        const cgEntries = Object.entries(srcCgMap);
-        try { localStorage.setItem(COURSE_GROUP_INSTRUCTOR_STORAGE_KEY, JSON.stringify(window._courseGroupInstructorByTermMap)); } catch (_) {}
-        if (typeof saveChunkedFeeMapTerm === 'function') {
-          await saveChunkedFeeMapTerm('cg_chunk_', targetY, targetT, window._courseGroupInstructorByTermMap[targetKey]);
+        let cgEntries = [];
+        if (!silentAutoSeed || !hasNonEmptyMap(cgByTerm[targetKey])) {
+          let cgSrcKey = srcKey;
+          if (!hasNonEmptyMap(cgByTerm[cgSrcKey]) && silentAutoSeed) { const cgPop = Object.keys(cgByTerm).filter(k => k !== targetKey && /^\d{4}_\d$/.test(k) && hasNonEmptyMap(cgByTerm[k])).sort((a, b) => b.localeCompare(a)); if (cgPop.length > 0) cgSrcKey = cgPop[0]; }
+          const srcCgMap = hasNonEmptyMap(cgByTerm[cgSrcKey]) ? cgByTerm[cgSrcKey] : {};
+          if (!window._courseGroupInstructorByTermMap) window._courseGroupInstructorByTermMap = {};
+          window._courseGroupInstructorByTermMap[targetKey] = JSON.parse(JSON.stringify(srcCgMap));
+          cgEntries = Object.entries(srcCgMap);
+          try { localStorage.setItem(COURSE_GROUP_INSTRUCTOR_STORAGE_KEY, JSON.stringify(window._courseGroupInstructorByTermMap)); } catch (_) {}
+          if (typeof saveChunkedFeeMapTerm === 'function') await saveChunkedFeeMapTerm('cg_chunk_', targetY, targetT, window._courseGroupInstructorByTermMap[targetKey]);
         }
         if (!silentAutoSeed) {
           if (typeof renderCoursesTable === 'function' && Array.isArray(cachedCoursesList)) {
@@ -85952,7 +85945,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=658';
+      const swPath = basePath + 'sw.js?v=659';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86112,7 +86105,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (658):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (659):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
