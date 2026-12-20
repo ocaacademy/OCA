@@ -20,6 +20,8 @@
   function broadcastToStaffSync(table, action, payload) {
     if (!_sb || typeof _sb.channel !== 'function') return;
     try {
+      const evType = String(action || 'UPDATE').toUpperCase();
+      const rec = (payload && typeof payload === 'object') ? payload : null;
       const ch = _sb.channel('oca-global-realtime-sync');
       let cleaned = false;
       const cleanup = () => {
@@ -34,7 +36,15 @@
           ch.send({
             type: 'broadcast',
             event: 'oca_data_sync',
-            payload: { table, action, payload: payload || {}, ts: Date.now() }
+            payload: {
+              table: String(table || ''),
+              eventType: evType,
+              action: evType,
+              record: rec,
+              payload: rec || {},
+              senderId: 'student_' + ((_student && _student.student_id) ? String(_student.student_id) : 'anon'),
+              ts: Date.now()
+            }
           }).then(cleanup, cleanup);
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           cleanup();
@@ -2539,7 +2549,7 @@
       sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: false }));
       logStudentAudit('STUDENT_REGISTER', `New student registered: ${newSid} (${fullName})`, 'SUCCESS', newSid, fullName);
       notifyStaffBackgroundPush('student', 'นักศึกษาใหม่ลงทะเบียน', `${fullName} (${newSid})`);
-      broadcastToStaffSync('students', 'INSERT', { student_id: newSid });
+      broadcastToStaffSync('students', 'INSERT', { student_id: newSid, full_name: fullName });
       const sidLbl = document.getElementById('lblRegSuccessSid');
       if (sidLbl) sidLbl.textContent = newSid;
       document.getElementById('modalRegSuccessSid')?.classList.remove('st-hidden');
@@ -4420,7 +4430,7 @@
       const { error: pErr } = await _sb.from('fee_settings').upsert(slipUpsertRows, { onConflict: 'key' });
       if (pErr) throw pErr;
       notifyStaffBackgroundPush('slip', 'มีสลิปใหม่รอตรวจสอบ', `${sid} • ${summaryName} (฿${Number(total || 0).toLocaleString('en-US')})`);
-      broadcastToStaffSync('pending_slips', 'INSERT', { student_id: sid });
+      broadcastToStaffSync('fee_settings', 'INSERT', { key: 'pending_slip:' + sid, name: summaryName, amount: Number(total || 0), mode: 'PENDING', updated_at: nowIso });
       if (!_student || String(_student.student_id || '').trim() !== sid) return;
       if (String(_student.status || '').trim().toUpperCase() === 'SLIP_REJECTED') {
         const { error: rstErr } = await _sb.from('students').update({ status: 'PENDING_PAYMENT_VERIFICATION' }).eq('student_id', sid);
@@ -4581,11 +4591,10 @@
           key: 'pending_slip_topup_g:' + sid,
           name: [
             String(topupGuardMeta.sha256 || '').trim().slice(0, 40),
-            String(topupGuardMeta.dhash || '').trim().slice(0, 16),
-            String(topupGuardMeta.transRef || '').trim().slice(0, 30)
+            String(topupGuardMeta.dhash || '').trim().slice(0, 16)
           ].join('|').slice(0, 90),
           amount: sfAmt,
-          mode: 'TOPUP_GUARD',
+          mode: String(topupGuardMeta.transRef || '').trim().slice(0, 35) || 'TOPUP_GUARD',
           updated_at: topupNowIso
         });
       }
@@ -4604,7 +4613,7 @@
       }]);
       if (audErr) console.warn('[submitTopupSlip] audit log warning:', audErr.message);
       notifyStaffBackgroundPush('slip', 'มีสลิปโอนส่วนต่างรอตรวจ', `${sid} • +฿${sfAmt.toLocaleString('en-US')}`);
-      broadcastToStaffSync('pending_slips', 'UPDATE', { student_id: sid, topup: true });
+      broadcastToStaffSync('fee_settings', 'UPDATE', { key: 'pending_slip_topup:' + sid, name: sid, amount: sfAmt, mode: 'TOPUP_PENDING', updated_at: topupNowIso });
       if (!_student || String(_student.student_id || '').trim() !== sid) return;
       closeTopupSlipModal();
       showToast(_currentLang === 'en' ? 'Top-up slip submitted successfully' : (_currentLang === 'zh' ? '补款水单已提交' : 'ส่งสลิปโอนส่วนต่างเรียบร้อยแล้ว รอเจ้าหน้าที่ตรวจสอบ'));
