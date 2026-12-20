@@ -645,11 +645,19 @@
 
     const secRtime = document.getElementById('sectionManualRealtime');
     if (secRtime) {
-      const ver = String(global.LATEST_VERSION || 'v644');
+      const ver = String(global.LATEST_VERSION || 'v650');
       const liveTitle = L === 'en' ? 'Live System Status' : (L === 'zh' ? '实时系统状态' : 'สถานะระบบปัจจุบัน (Realtime)');
-      const stuCnt = (Array.isArray(global.cachedSearchStudentsData) ? global.cachedSearchStudentsData.length : 0) || '-';
-      const courseCnt = (Array.isArray(global.cachedCoursesList) ? global.cachedCoursesList.length : 0) || '-';
-      const schedCnt = (Array.isArray(global.cachedSchedulesList) ? global.cachedSchedulesList.length : 0) || '-';
+      const coursesArr = (Array.isArray(global.cachedCoursesList) && global.cachedCoursesList.length > 0)
+        ? global.cachedCoursesList
+        : (Array.isArray(global.receiptCoursesList) ? global.receiptCoursesList : []);
+      const schedsArr = Array.isArray(global.cachedSchedulesList) ? global.cachedSchedulesList : [];
+      const stuArr = (Array.isArray(global.cachedSearchStudentsData) && global.cachedSearchStudentsData.length > 0)
+        ? global.cachedSearchStudentsData
+        : (Array.isArray(global.dbMasterData && global.dbMasterData.students) ? global.dbMasterData.students : []);
+      const dashStuText = (document.getElementById('valDashTotalStudents')?.textContent || '').trim();
+      const courseCnt = coursesArr.length > 0 ? String(coursesArr.length) : '0';
+      const schedCnt = schedsArr.length > 0 ? String(schedsArr.length) : '0';
+      const stuCnt = stuArr.length > 0 ? String(stuArr.length) : (dashStuText && dashStuText !== '-' ? dashStuText : '0');
       secRtime.innerHTML =
         '<div class="card-manual-topic" data-keywords="realtime status version" style="background:var(--bg-main); border:1px solid rgba(16,185,129,0.3); border-radius:12px; padding:18px;">' +
           '<h4 style="margin:0 0 12px 0; font-size:15px; font-weight:800; color:var(--text-main);"><i class="fa-solid fa-bolt" style="color:#10b981; margin-right:6px;"></i>' + esc(liveTitle) + '</h4>' +
