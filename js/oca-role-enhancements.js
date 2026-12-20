@@ -532,6 +532,7 @@
 
       const teacherBar = document.querySelector('#tabTeacher .oca-tp-control-ribbon') || document.querySelector('#tabTeacher > div:first-child');
       injectBtn(teacherBar, 'btnRoleTeacherHours', '<i class="fa-solid fa-clock"></i> สรุปชั่วโมงสอนเดือนนี้', '#047857', '#FFFFFF', openTeacherMonthlySummary);
+      if (typeof ocaBindReceiptRoomCapacityListener === 'function') ocaBindReceiptRoomCapacityListener();
     } catch (_) {}
   }
 
@@ -653,9 +654,11 @@
         if (aErr) console.warn('[GROUP_TRANSFER_UNDO] audit warn:', aErr.message);
       } catch (_) {}
       global._ocaLastGroupTransferSnapshot = null;
+      global._ocaClassroomOccupancyState = null;
       _ensureUndoGroupTransferBtn();
       if (typeof global.broadcastOcaDataSync === 'function') global.broadcastOcaDataSync('receipts', 'UPDATE', {});
       if (typeof global.loadBatchTransferStudents === 'function') global.loadBatchTransferStudents();
+      if (typeof global.ocaRefreshClassroomOccupancyMap === 'function') global.ocaRefreshClassroomOccupancyMap(true);
       if (typeof global.showToast === 'function') global.showToast('ย้อนกลับสำเร็จ', `คืนค่ากลุ่มเดิมให้ ${snap.length} คนเรียบร้อยแล้ว`, 'success');
     } catch (err) {
       if (typeof global.showToast === 'function') global.showToast('ย้อนกลับไม่สำเร็จ', err?.message || String(err), 'error');
@@ -1097,7 +1100,16 @@
     }).join('');
   }
 
+  function ocaBindReceiptRoomCapacityListener() {
+    const inpRoom = document.getElementById('txtRcptRoom');
+    if (!inpRoom || inpRoom.dataset.ocaCapBound === '1') return;
+    inpRoom.dataset.ocaCapBound = '1';
+    inpRoom.addEventListener('input', () => ocaCheckReceiptRoomCapacityWarning());
+    inpRoom.addEventListener('change', () => ocaCheckReceiptRoomCapacityWarning());
+  }
+
   function ocaCheckReceiptRoomCapacityWarning() {
+    ocaBindReceiptRoomCapacityListener();
     const inpRoom = document.getElementById('txtRcptRoom');
     if (!inpRoom) return;
     let warnEl = document.getElementById('ocaReceiptRoomCapWarning');
@@ -1168,6 +1180,153 @@
     return await global.showConfirmModal(`ยืนยันการลบห้องเรียน ${roomNo} หรือไม่?`);
   }
 
+  // [v635] 6. Bulk HSK/YCT Exam Registration Open-Close Window ("Apply All")
+  function ocaMountExamBulkWindowPanel() {
+    if (document.getElementById('ocaExamBulkWindowPanel')) return;
+    const editIdEl = document.getElementById('inpExamEditId');
+    const formCard = editIdEl ? editIdEl.parentElement : null;
+    if (!formCard || !formCard.parentElement) return;
+    const panel = document.createElement('div');
+    panel.id = 'ocaExamBulkWindowPanel';
+    panel.style.cssText = 'background:rgba(4,120,87,0.08); border:1.5px solid rgba(4,120,87,0.35); border-radius:12px; padding:12px 14px; margin-bottom:14px;';
+    panel.innerHTML = `
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <div style="font-size:13px; font-weight:800; color:var(--text-main);">
+          <i class="fa-solid fa-calendar-check" style="color:#047857; margin-right:6px;"></i>กำหนดวันเปิด-ปิดรับสมัครแบบกลุ่ม (Apply All)
+        </div>
+        <div style="font-size:11.5px; color:var(--text-muted);">กรอกครั้งเดียวแล้วนำไปใช้กับทุกระดับที่เลือก — เว้นว่างช่องที่ไม่บังคับเพื่อคงค่าเดิมของแต่ละระดับ</div>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; align-items:end;">
+        <div>
+          <label for="selExamBulkScope" style="font-size:11px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">ขอบเขตระดับสอบ</label>
+          <select id="selExamBulkScope" class="oca-input" style="width:100%; height:34px; font-size:12.5px; font-weight:700;">
+            <option value="ALL">ทุกระดับทั้งหมด (HSK + HSKK + YCT)</option>
+            <option value="HSK">เฉพาะ HSK</option>
+            <option value="HSKK">เฉพาะ HSKK</option>
+            <option value="YCT">เฉพาะ YCT</option>
+          </select>
+        </div>
+        <div>
+          <label for="inpExamBulkRegOpen" style="font-size:11px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">วันเปิดรับสมัคร</label>
+          <input type="date" id="inpExamBulkRegOpen" class="oca-input" style="width:100%; height:34px; font-size:12.5px;">
+        </div>
+        <div>
+          <label for="inpExamBulkRegClose" style="font-size:11px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">วันปิดรับสมัคร</label>
+          <input type="date" id="inpExamBulkRegClose" class="oca-input" style="width:100%; height:34px; font-size:12.5px;">
+        </div>
+        <div>
+          <label for="inpExamBulkAdmitDate" style="font-size:11px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">วันรับบัตรสอบ (ไม่บังคับ)</label>
+          <input type="date" id="inpExamBulkAdmitDate" class="oca-input" style="width:100%; height:34px; font-size:12.5px;">
+        </div>
+        <div>
+          <label for="inpExamBulkExamDate" style="font-size:11px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">วันสอบ (ไม่บังคับ)</label>
+          <input type="date" id="inpExamBulkExamDate" class="oca-input" style="width:100%; height:34px; font-size:12.5px;">
+        </div>
+        <div>
+          <button type="button" id="btnApplyExamBulkWindow" onclick="if(typeof window.ocaApplyExamBulkWindow==='function')window.ocaApplyExamBulkWindow();" style="width:100%; height:34px; padding:0 12px; border-radius:8px; border:none; background:#047857; color:#FFFFFF; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap;">
+            <i class="fa-solid fa-layer-group" style="margin-right:4px;"></i>นำไปใช้กับทุกระดับที่เลือก
+          </button>
+        </div>
+      </div>
+    `;
+    formCard.parentElement.insertBefore(panel, formCard);
+  }
+
+  async function ocaApplyExamBulkWindow() {
+    const scope = String(document.getElementById('selExamBulkScope')?.value || 'ALL').trim().toUpperCase();
+    const regOpen = String(document.getElementById('inpExamBulkRegOpen')?.value || '').trim();
+    const regClose = String(document.getElementById('inpExamBulkRegClose')?.value || '').trim();
+    const admitDate = String(document.getElementById('inpExamBulkAdmitDate')?.value || '').trim();
+    const examDate = String(document.getElementById('inpExamBulkExamDate')?.value || '').trim();
+    if (!regOpen && !regClose && !admitDate && !examDate) {
+      if (typeof global.showToast === 'function') global.showToast('กรุณาระบุวันที่', 'โปรดเลือกอย่างน้อย 1 ช่องวันที่ก่อนกดนำไปใช้', 'warning');
+      return;
+    }
+    if (regOpen && regClose && regOpen > regClose) {
+      if (typeof global.showToast === 'function') global.showToast('ช่วงวันที่ไม่ถูกต้อง', 'วันเปิดรับสมัครต้องไม่เกินวันปิดรับสมัคร', 'warning');
+      return;
+    }
+    const allList = Array.isArray(global._ocaExamConfigs) ? global._ocaExamConfigs : [];
+    const targets = allList.filter(ex => ex && ex.id && (scope === 'ALL' || String(ex.group || '').toUpperCase() === scope));
+    if (targets.length === 0) {
+      if (typeof global.showToast === 'function') global.showToast('ไม่พบรอบสอบ', `ไม่พบรอบสอบในขอบเขต ${scope}`, 'warning');
+      return;
+    }
+    const scopeLabel = scope === 'ALL' ? 'ทุกระดับทั้งหมด' : `เฉพาะ ${scope}`;
+    const confirmMsg = `ยืนยันนำวันที่ไปใช้กับรอบสอบ ${targets.length} รายการ (${scopeLabel})?\n` +
+      (regOpen || regClose ? `• เปิด-ปิดรับสมัคร: ${regOpen || '(คงเดิม)'} ถึง ${regClose || '(คงเดิม)'}\n` : '') +
+      (admitDate ? `• วันรับบัตรสอบ: ${admitDate}\n` : '') +
+      (examDate ? `• วันสอบ: ${examDate}\n` : '') +
+      `\n(ยังสามารถแก้ไขแยกเฉพาะบางระดับด้านล่างได้ภายหลัง)`;
+    if (typeof global.showConfirmModal === 'function' && !(await global.showConfirmModal(confirmMsg))) return;
+    const btn = document.getElementById('btnApplyExamBulkWindow');
+    if (btn) btn.disabled = true;
+    try {
+      const rows = [];
+      targets.forEach(ex => {
+        const nextOpen = regOpen || ex.regOpenDate || '';
+        const nextClose = regClose || ex.regCloseDate || '';
+        const modeVal = ex.isActive ? 'always' : 'disabled';
+        rows.push({
+          key: `exam_window:${ex.id}`,
+          name: 'WINDOW',
+          amount: 0,
+          mode: modeVal,
+          start_date: nextOpen || null,
+          end_date: nextClose || null
+        });
+        if (examDate || admitDate) {
+          const nextExam = examDate || ex.examDate || '';
+          const nextAdmit = admitDate || ex.admitCardDate || '';
+          const packedName = `${ex.group || 'HSK'}|${ex.level || ''}|${ex.format || 'Paper'}|${ex.time || ''}|${ex.room || ''}`.slice(0, 90);
+          rows.push({
+            key: `exam_cfg:${ex.id}`,
+            name: packedName,
+            amount: Math.max(0, Number(ex.price) || 0),
+            mode: modeVal,
+            start_date: nextExam || null,
+            end_date: nextAdmit || null
+          });
+          rows.push({
+            key: `exam_meta:${ex.id}`,
+            name: String(ex.note || '').trim().slice(0, 90),
+            amount: 0,
+            mode: modeVal,
+            start_date: nextExam || null,
+            end_date: nextAdmit || null
+          });
+        }
+      });
+      if (typeof _supabase !== 'undefined' && _supabase) {
+        const { error } = await _supabase.from('fee_settings').upsert(rows, { onConflict: 'key' });
+        if (error) throw error;
+      }
+      targets.forEach(ex => {
+        if (regOpen) ex.regOpenDate = regOpen;
+        if (regClose) ex.regCloseDate = regClose;
+        if (examDate) ex.examDate = examDate;
+        if (admitDate) ex.admitCardDate = admitDate;
+      });
+      if (typeof global.renderCourseExamsTable === 'function') global.renderCourseExamsTable();
+      if (typeof global.populateOfflineReceiptExamDropdown === 'function') global.populateOfflineReceiptExamDropdown();
+      if (typeof global.broadcastOcaDataSync === 'function') global.broadcastOcaDataSync('fee_settings');
+      if (typeof global.logSecurityAuditAction === 'function') {
+        global.logSecurityAuditAction('EXAM_BULK_WINDOW_SAVED', `กำหนดวันเปิด-ปิดรับสมัครสอบแบบกลุ่ม (${scopeLabel}) จำนวน ${targets.length} รายการ`, targets.length);
+      }
+      if (typeof global.showToast === 'function') {
+        global.showToast('อัปเดตทุกระดับสำเร็จ', `นำไปใช้กับรอบสอบ ${targets.length} รายการ (${scopeLabel}) เรียบร้อยแล้ว`, 'success');
+      }
+    } catch (err) {
+      console.error('[ocaApplyExamBulkWindow] error:', err);
+      if (typeof global.showToast === 'function') global.showToast('อัปเดตไม่สำเร็จ', err?.message || String(err), 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  global.ocaBindReceiptRoomCapacityListener = ocaBindReceiptRoomCapacityListener;
+  global.ocaMountExamBulkWindowPanel = ocaMountExamBulkWindowPanel;
+  global.ocaApplyExamBulkWindow = ocaApplyExamBulkWindow;
   global.ocaEnsureExamRoomYearTermControls = ocaEnsureExamRoomYearTermControls;
   global.ocaRefreshClassroomOccupancyMap = ocaRefreshClassroomOccupancyMap;
   global.ocaRenderClassroomsTableEnhanced = ocaRenderClassroomsTableEnhanced;
