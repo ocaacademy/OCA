@@ -1202,10 +1202,10 @@
         </div>
         <div style="font-size:11.5px; color:var(--text-muted);">กรอกครั้งเดียวแล้วนำไปใช้กับทุกระดับที่เลือก — เว้นว่างช่องที่ไม่บังคับเพื่อคงค่าเดิมของแต่ละระดับ</div>
       </div>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; align-items:end;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:8px; align-items:end;">
         <div>
           <label for="selExamBulkScope" style="font-size:11px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">ขอบเขตระดับสอบ</label>
-          <select id="selExamBulkScope" class="oca-input" style="width:100%; height:34px; font-size:12.5px; font-weight:700;">
+          <select id="selExamBulkScope" class="oca-input" style="width:100%; height:34px; font-size:12.5px; font-weight:700; padding-right:28px; text-overflow:ellipsis;">
             <option value="ALL">ทุกระดับทั้งหมด (HSK + HSKK + YCT)</option>
             <option value="HSK">เฉพาะ HSK</option>
             <option value="HSKK">เฉพาะ HSKK</option>
