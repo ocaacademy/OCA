@@ -1859,17 +1859,96 @@
     });
   }
 
-  function ocaNotifyShippedStudents(updatedRows, trackingNo) {
+  function ocaNotifyShippedStudents(updatedRows, trackingNo, receiptNos) {
     if (!global.OcaStudentNotify || typeof global.OcaStudentNotify.notifyStudentEvent !== 'function') return;
     const sids = Array.from(new Set((Array.isArray(updatedRows) ? updatedRows : []).map(r => String((r && r.student_id) || '').trim()).filter(Boolean)));
     const trk = String(trackingNo || '').trim();
-    const msg = (trk && trk.toUpperCase() !== 'SHIPPED') ? `เลขพัสดุ: ${trk}` : 'สถาบันดำเนินการจัดส่งตำราเรียนให้คุณแล้ว';
+    const hasRealTrack = Boolean(trk && trk.toUpperCase() !== 'SHIPPED');
+    const rcList = Array.isArray(receiptNos) ? receiptNos.map(x => String(x || '').trim()).filter(Boolean) : [];
+    const rcSuffix = rcList.length === 1 ? ` (ใบเสร็จ #${rcList[0]})` : '';
+    const msg = hasRealTrack ? `เลขพัสดุ: ${trk}${rcSuffix}` : `สถาบันดำเนินการจัดส่งตำราเรียนให้คุณแล้ว${rcSuffix}`;
     sids.forEach(sid => {
-      global.OcaStudentNotify.notifyStudentEvent(sid, 'SHIPPING_UPDATED', 'จัดส่งตำราเรียนเรียบร้อยแล้ว', msg, { url: './student/?tab=finance' });
+      global.OcaStudentNotify.notifyStudentEvent(sid, 'SHIPPING_UPDATED', 'จัดส่งตำราเรียนเรียบร้อยแล้ว', msg, {
+        ref: hasRealTrack ? trk : '',
+        url: './student/?tab=finance'
+      });
     });
   }
 
+  async function ocaLockApprovedSlipGuard(info, studentId, receiptNo, amount) {
+    if (!info || typeof global._supabase === 'undefined' || !global._supabase) return false;
+    const guard = global.OcaSlipGuard;
+    if (!guard || typeof guard.normalizeSlipLockKeys !== 'function') return false;
+    try {
+      const sid = String(studentId || info.studentId || '').trim();
+      const rcTag = receiptNo ? `${sid}#${receiptNo}` : sid;
+      const amt = Math.max(0, Number(amount || info.expectedFee || 0));
+      const nowIso = new Date().toISOString();
+      const byKey = new Map();
+      const addRows = (refVal, shaVal, dhashVal) => {
+        const cleanRef = String(refVal || '').trim();
+        const safeRef = (cleanRef && cleanRef !== 'ONLINE_SLIP_VERIFIED' && cleanRef !== 'ONLINE_VERIFIED') ? cleanRef : '';
+        const cleanSha = String(shaVal || '').trim();
+        const cleanDh = String(dhashVal || '').trim();
+        if (!safeRef && !cleanSha && !cleanDh) return;
+        const lockInfo = guard.normalizeSlipLockKeys(safeRef, cleanSha, cleanDh);
+        const rows = (lockInfo && typeof lockInfo.buildLockRows === 'function')
+          ? lockInfo.buildLockRows(rcTag, amt, nowIso)
+          : [];
+        rows.forEach(r => { if (r && r.key) byKey.set(r.key, r); });
+      };
+      addRows(info.slipRef, info.slipSha256, info.slipDhash);
+      addRows(info.topupSlipRef, info.topupSlipSha256, info.topupSlipDhash);
+      const lockRows = Array.from(byKey.values());
+      if (lockRows.length === 0) return false;
+      const { error: lockErr } = await global._supabase
+        .from('fee_settings')
+        .upsert(lockRows, { onConflict: 'key' });
+      if (lockErr) {
+        console.warn('[ocaLockApprovedSlipGuard] upsert warning:', lockErr.message || lockErr);
+        return false;
+      }
+      return true;
+    } catch (err) {
+      console.warn('[ocaLockApprovedSlipGuard] exception:', err && err.message ? err.message : err);
+      return false;
+    }
+  }
+
+  function ocaBroadcastStudentForceLogout(studentId) {
+    const sid = String(studentId || '').trim();
+    const sb = global._supabase;
+    if (!sid || !sb || typeof sb.channel !== 'function') return;
+    try {
+      const ch = sb.channel('oca_student_notif_' + sid);
+      let cleaned = false;
+      const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        clearTimeout(safetyTimer);
+        try { if (typeof sb.removeChannel === 'function') sb.removeChannel(ch); } catch (_) {}
+      };
+      const safetyTimer = setTimeout(cleanup, 6000);
+      ch.subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          ch.send({
+            type: 'broadcast',
+            event: 'student_force_logout',
+            payload: { studentId: sid, reason: 'DELETED', ts: Date.now() }
+          }).then(cleanup, cleanup);
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          cleanup();
+        } else if (status === 'CLOSED') {
+          cleaned = true;
+          clearTimeout(safetyTimer);
+        }
+      });
+    } catch (_) {}
+  }
+
   global.ocaNotifyShippedStudents = ocaNotifyShippedStudents;
+  global.ocaLockApprovedSlipGuard = ocaLockApprovedSlipGuard;
+  global.ocaBroadcastStudentForceLogout = ocaBroadcastStudentForceLogout;
   global.ocaEnsureReceiptHistoryYearFilter = ocaEnsureReceiptHistoryYearFilter;
   global.ocaFilterReceiptsHistoryByYear = ocaFilterReceiptsHistoryByYear;
   global.ocaEnsureShippingYearFilter = ocaEnsureShippingYearFilter;
