@@ -1324,6 +1324,399 @@
     }
   }
 
+  // [v636] 7. Pending Student ID Card Queue & Safe Batch CR-80 Card Printing (Zero Photo Mix-Up)
+  const OCA_CARD_BATCH_MAX = 30;
+  function _getCardQueueEsc(s) {
+    return typeof global.escapeHtml === 'function'
+      ? global.escapeHtml(String(s ?? ''))
+      : String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+  function _hasValidCardPhotoUrl(url) {
+    const u = String(url || '').trim();
+    return Boolean(u && (u.startsWith('http') || u.startsWith('data:image/') || u.length > 50));
+  }
+  function _updatePendingCardSelectedCount() {
+    const boxes = Array.from(document.querySelectorAll('#tbodyPendingCardQueue input.oca-pending-card-chk:checked'));
+    const btn = document.getElementById('btnOpenBatchCardPrint');
+    if (btn) btn.innerHTML = `<i class="fa-solid fa-print" style="margin-right:5px;"></i>ตรวจสอบและพิมพ์บัตรแบบชุด (${boxes.length} ใบ)`;
+  }
+  function _renderPendingCardQueueRows() {
+    const tbody = document.getElementById('tbodyPendingCardQueue');
+    const badge = document.getElementById('badgePendingCardCount');
+    if (!tbody) return;
+    const all = Array.isArray(global._ocaPendingCardStudents) ? global._ocaPendingCardStudents : [];
+    const photoFilter = String(document.getElementById('selPendingCardPhotoFilter')?.value || 'READY');
+    const q = String(document.getElementById('inpPendingCardSearch')?.value || '').trim().toLowerCase();
+    const filtered = all.filter(st => {
+      if (photoFilter === 'READY' && !st.hasPhoto) return false;
+      if (photoFilter === 'NO_PHOTO' && st.hasPhoto) return false;
+      if (q) {
+        const hay = `${st.studentId} ${st.fullName} ${st.course || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    if (badge) badge.textContent = `${filtered.length} / ${all.length} คน`;
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:18px; color:var(--text-muted);">ไม่พบนักศึกษารอออกบัตรตามเงื่อนไขที่เลือก</td></tr>';
+      _updatePendingCardSelectedCount();
+      return;
+    }
+    tbody.innerHTML = filtered.map(st => {
+      const escSid = _getCardQueueEsc(st.studentId);
+      const thumb = st.hasPhoto
+        ? `<img src="${_getCardQueueEsc(st.photoUrl)}" alt="${escSid}" loading="lazy" style="width:34px; height:42px; object-fit:cover; border-radius:4px; border:1px solid rgba(148,163,184,0.4); background:#02231c;" onerror="this.style.display='none';">`
+        : `<div style="width:34px; height:42px; border-radius:4px; border:1px dashed rgba(245,158,11,0.7); background:rgba(245,158,11,0.08); display:flex; align-items:center; justify-content:center; color:#B45309; font-size:13px;"><i class="fa-solid fa-camera"></i></div>`;
+      const pill = st.hasPhoto
+        ? '<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:#D1FAE5; color:#065F46; border:1px solid #10B981; font-size:11px; font-weight:700; white-space:nowrap;">พร้อมพิมพ์</span>'
+        : '<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:#FEF3C7; color:#92400E; border:1px solid #F59E0B; font-size:11px; font-weight:700; white-space:nowrap;">รอรูปถ่าย</span>';
+      return `
+        <tr style="border-bottom:1px solid rgba(148,163,184,0.18);">
+          <td style="text-align:center; padding:6px 8px;">
+            <input type="checkbox" class="oca-pending-card-chk" data-sid="${escSid}" ${st.hasPhoto ? '' : 'disabled title="ยังไม่มีรูปถ่าย กรุณาเพิ่มรูปก่อนพิมพ์แบบชุด"'} onchange="if(typeof window.ocaOnPendingCardChkChange==='function')window.ocaOnPendingCardChkChange(this);">
+          </td>
+          <td style="text-align:center; padding:6px 8px;">${thumb}</td>
+          <td style="font-family:monospace; font-weight:800; padding:6px 10px; white-space:nowrap;">${escSid}</td>
+          <td style="padding:6px 10px; font-weight:600;">${_getCardQueueEsc(st.fullName || '-')}</td>
+          <td style="padding:6px 10px; font-size:12px;">${_getCardQueueEsc(st.course || '-')}</td>
+          <td style="text-align:center; padding:6px 8px;">${pill}</td>
+          <td style="text-align:center; padding:6px 8px; white-space:nowrap;">
+            <button type="button" data-sid="${escSid}" onclick="if(typeof window.ocaPickPendingCardStudent==='function')window.ocaPickPendingCardStudent(this.dataset.sid);" style="padding:3px 9px; border-radius:6px; border:1px solid #0284C7; background:rgba(56,189,248,0.14); color:#0369A1; font-size:11px; font-weight:700; cursor:pointer;"><i class="fa-solid fa-id-card"></i> ดึงไปแก้/แตะบัตร</button>
+          </td>
+        </tr>`;
+    }).join('');
+    _updatePendingCardSelectedCount();
+  }
+  function ocaOnPendingCardChkChange(chk) {
+    if (chk && chk.checked) {
+      const checkedCnt = document.querySelectorAll('#tbodyPendingCardQueue input.oca-pending-card-chk:checked').length;
+      if (checkedCnt > OCA_CARD_BATCH_MAX) {
+        chk.checked = false;
+        if (typeof global.showToast === 'function') global.showToast('จำกัดชุดละไม่เกิน 30 ใบ', 'กรุณาพิมพ์ชุดนี้ก่อน แล้วค่อยเลือกชุดถัดไป', 'warning');
+      }
+    }
+    _updatePendingCardSelectedCount();
+  }
+  function ocaSelectBatchPendingCards(limit = OCA_CARD_BATCH_MAX) {
+    const cap = Math.min(OCA_CARD_BATCH_MAX, Math.max(1, Number(limit) || OCA_CARD_BATCH_MAX));
+    const boxes = Array.from(document.querySelectorAll('#tbodyPendingCardQueue input.oca-pending-card-chk:not(:disabled)'));
+    boxes.forEach((b, i) => { b.checked = i < cap; });
+    _updatePendingCardSelectedCount();
+  }
+  function ocaClearBatchPendingCards() {
+    document.querySelectorAll('#tbodyPendingCardQueue input.oca-pending-card-chk').forEach(b => { b.checked = false; });
+    _updatePendingCardSelectedCount();
+  }
+  function ocaPickPendingCardStudent(studentId) {
+    const list = Array.isArray(global._ocaPendingCardStudents) ? global._ocaPendingCardStudents : [];
+    const hit = list.find(s => String(s.studentId) === String(studentId));
+    if (hit && typeof global.selectStudentForCard === 'function') {
+      global.selectStudentForCard(hit);
+      const studio = document.querySelector('#tabCard .oca-card-studio-grid');
+      if (studio && typeof studio.scrollIntoView === 'function') studio.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+  function ocaMountPendingCardQueuePanel() {
+    if (document.getElementById('ocaPendingCardQueueCard')) return;
+    const grid = document.querySelector('#tabCard .oca-card-studio-grid');
+    if (!grid || !grid.parentElement) return;
+    const card = document.createElement('div');
+    card.id = 'ocaPendingCardQueueCard';
+    card.className = 'oca-chart-card';
+    card.style.cssText = 'margin-bottom:16px; padding:16px;';
+    card.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span style="font-size:14px; font-weight:800; color:var(--text-main);"><i class="fa-solid fa-layer-group" style="color:var(--color-gold); margin-right:6px;"></i>คิวรายชื่อนักศึกษารอออกบัตร (ยังไม่มีบัตร MIFARE และยังไม่เคยพิมพ์บัตร)</span>
+          <span id="badgePendingCardCount" style="font-size:11.5px; font-family:monospace; font-weight:800; padding:2px 9px; border-radius:999px; background:#E0F2FE; color:#0369A1; border:1px solid #38BDF8;">0 คน</span>
+        </div>
+        <div style="font-size:11.5px; color:var(--text-muted);">พิมพ์ชุดละไม่เกิน ${OCA_CARD_BATCH_MAX} ใบ • 1 ใบ = 1 หน้า CR-80 (85.6mm x 54mm) • Preload รูปครบก่อนพิมพ์</div>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px;">
+        <select id="selPendingCardPhotoFilter" class="oca-input" style="height:34px; font-size:12px; font-weight:700; width:195px;" onchange="if(typeof window.ocaRenderPendingCardQueue==='function')window.ocaRenderPendingCardQueue();">
+          <option value="READY">พร้อมพิมพ์ (มีรูปแล้ว)</option>
+          <option value="NO_PHOTO">ยังไม่มีรูปถ่าย</option>
+          <option value="ALL">ทั้งหมด</option>
+        </select>
+        <input type="text" id="inpPendingCardSearch" class="oca-input" style="height:34px; font-size:12px; width:200px;" placeholder="กรองรหัส / ชื่อ / คอร์ส..." oninput="if(typeof window.ocaRenderPendingCardQueue==='function')window.ocaRenderPendingCardQueue();">
+        <button type="button" class="oca-btn-secondary" style="height:34px; padding:0 11px; font-size:12px;" onclick="if(typeof window.ocaLoadPendingCardQueue==='function')window.ocaLoadPendingCardQueue(true);"><i class="fa-solid fa-rotate"></i> รีเฟรชคิว</button>
+        <button type="button" class="oca-btn-secondary" style="height:34px; padding:0 11px; font-size:12px;" onclick="if(typeof window.ocaSelectBatchPendingCards==='function')window.ocaSelectBatchPendingCards(${OCA_CARD_BATCH_MAX});"><i class="fa-solid fa-check-double"></i> เลือก ${OCA_CARD_BATCH_MAX} คนแรก (มีรูป)</button>
+        <button type="button" class="oca-btn-cancel-custom" style="height:34px; padding:0 11px; font-size:12px;" onclick="if(typeof window.ocaClearBatchPendingCards==='function')window.ocaClearBatchPendingCards();">ล้างที่เลือก</button>
+        <button type="button" id="btnOpenBatchCardPrint" onclick="if(typeof window.ocaOpenBatchCardPrintPreview==='function')window.ocaOpenBatchCardPrintPreview();" style="height:34px; padding:0 14px; font-size:12px; font-weight:800; border-radius:8px; border:none; background:#047857; color:#FFFFFF; cursor:pointer; margin-left:auto; white-space:nowrap;"><i class="fa-solid fa-print" style="margin-right:5px;"></i>ตรวจสอบและพิมพ์บัตรแบบชุด (0 ใบ)</button>
+      </div>
+      <div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:280px; overflow-y:auto !important; overflow-x:auto !important; border:1px solid rgba(148,163,184,0.28); border-radius:8px;">
+        <table id="tablePendingCardQueue" class="oca-table" style="width:100%; border-collapse:collapse; font-size:12.5px;">
+          <thead>
+            <tr>
+              <th style="position:sticky; top:0; z-index:2; width:40px; text-align:center;">เลือก</th>
+              <th style="position:sticky; top:0; z-index:2; width:56px; text-align:center;">รูป</th>
+              <th style="position:sticky; top:0; z-index:2; width:105px; white-space:nowrap;">รหัสนักศึกษา</th>
+              <th style="position:sticky; top:0; z-index:2; min-width:160px;">ชื่อ - นามสกุล</th>
+              <th style="position:sticky; top:0; z-index:2; min-width:130px;">คอร์สเรียน</th>
+              <th style="position:sticky; top:0; z-index:2; width:96px; text-align:center;">สถานะรูป</th>
+              <th style="position:sticky; top:0; z-index:2; width:135px; text-align:center;">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyPendingCardQueue"><tr><td colspan="7" style="text-align:center; padding:18px; color:var(--text-muted);">กำลังโหลดคิวรอออกบัตร...</td></tr></tbody>
+        </table>
+      </div>
+    `;
+    grid.parentElement.insertBefore(card, grid);
+    ocaLoadPendingCardQueue(false);
+  }
+  async function ocaLoadPendingCardQueue(force = false) {
+    const tbody = document.getElementById('tbodyPendingCardQueue');
+    if (!force && Array.isArray(global._ocaPendingCardStudents) && (Date.now() - (global._ocaPendingCardLoadedAt || 0) < 30000)) {
+      _renderPendingCardQueueRows();
+      return global._ocaPendingCardStudents;
+    }
+    if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:18px; color:var(--text-muted);"><i class="fa-solid fa-spinner fa-spin"></i> กำลังดึงรายชื่อนักศึกษารอออกบัตร...</td></tr>';
+    if (typeof _supabase === 'undefined' || !_supabase) {
+      global._ocaPendingCardStudents = [];
+      _renderPendingCardQueueRows();
+      return [];
+    }
+    try {
+      const yt = (typeof global.getResolvedActiveYearTerm === 'function') ? global.getResolvedActiveYearTerm() : { yearBE: String(new Date().getFullYear() + 543), term: '1' };
+      const yr2 = String(yt.yearBE || (new Date().getFullYear() + 543)).slice(-2);
+      const tNo = Number(yt.term) || 1;
+      const tPrefix = yr2 + String(tNo);
+      const nextTPrefix = tNo < 5 ? (yr2 + String(tNo + 1)) : (String(Number(yr2) + 1).padStart(2, '0') + '0');
+      const cols = 'student_id, prefix, full_name, current_course, current_schedule, year_be, term, status, smart_card_uid, photo_url, notes';
+      const fetchStudents = () => {
+        if (typeof global.fetchAllPaginatedSupabaseRows === 'function') {
+          return global.fetchAllPaginatedSupabaseRows(() => _supabase.from('students').select(cols).gte('student_id', tPrefix + '0000').lt('student_id', nextTPrefix + '0000').order('student_id', { ascending: true }), 1000, 10000);
+        }
+        return _supabase.from('students').select(cols).gte('student_id', tPrefix + '0000').lt('student_id', nextTPrefix + '0000').order('student_id', { ascending: true }).limit(1000).then(({ data, error }) => { if (error) throw error; return data || []; });
+      };
+      const [rows, auditRes] = await Promise.all([
+        fetchStudents(),
+        _supabase.from('security_audit_logs').select('details').eq('action', 'PRINT_STUDENT_CARD').order('created_at', { ascending: false }).limit(1000)
+      ]);
+      const printedSids = new Set();
+      if (!auditRes.error && Array.isArray(auditRes.data)) {
+        auditRes.data.forEach(log => {
+          const matches = String(log.details || '').match(/\b\d{7}\b/g);
+          if (matches) matches.forEach(id => printedSids.add(id));
+        });
+      }
+      const pending = [];
+      (rows || []).forEach(s => {
+        if (!s || !s.student_id) return;
+        const stUp = String(s.status || '').trim().toUpperCase();
+        const notes = String(s.notes || '');
+        if (stUp === 'DELETED' || stUp === 'DROPPED' || stUp === 'CANCELLED' || stUp === 'SLIP_REJECTED' || notes.includes('[DELETED_ARCHIVE]')) return;
+        if (String(s.smart_card_uid || '').trim()) return;
+        if (notes.includes('[CARD_PRINTED') || printedSids.has(String(s.student_id).trim())) return;
+        const fullName = typeof global.formatStudentNameWithPrefix === 'function' ? global.formatStudentNameWithPrefix(s.prefix, s.full_name) : (s.full_name || '');
+        const photoUrl = String(s.photo_url || '').trim();
+        pending.push({
+          studentId: String(s.student_id).trim(),
+          id: String(s.student_id).trim(),
+          fullName,
+          rawName: s.full_name || '',
+          prefix: s.prefix || '',
+          course: s.current_course || '-',
+          schedule: s.current_schedule || '-',
+          yearBE: s.year_be || String(yt.yearBE),
+          term: s.term || String(yt.term),
+          smartCardUid: '',
+          photoUrl,
+          hasPhoto: _hasValidCardPhotoUrl(photoUrl),
+          notes
+        });
+      });
+      pending.sort((a, b) => String(a.studentId).localeCompare(String(b.studentId), undefined, { numeric: true }));
+      global._ocaPendingCardStudents = pending;
+      global._ocaPendingCardLoadedAt = Date.now();
+      _renderPendingCardQueueRows();
+      return pending;
+    } catch (err) {
+      console.warn('[ocaLoadPendingCardQueue] error:', err?.message || err);
+      if (tbody) tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:18px; color:#B91C1C;">โหลดคิวไม่สำเร็จ: ${_getCardQueueEsc(err?.message || String(err))}</td></tr>`;
+      return [];
+    }
+  }
+  function ocaPreloadCardPhotoVerified(url, timeoutMs = 10000) {
+    const cleanUrl = String(url || '').trim();
+    if (!_hasValidCardPhotoUrl(cleanUrl)) return Promise.resolve({ ok: false, reason: 'NO_PHOTO' });
+    return new Promise(resolve => {
+      let done = false;
+      const finish = (res) => { if (!done) { done = true; clearTimeout(timer); resolve(res); } };
+      const timer = setTimeout(() => finish({ ok: false, reason: 'TIMEOUT' }), timeoutMs);
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        if (!img.complete || !(img.naturalWidth > 0)) return finish({ ok: false, reason: 'EMPTY' });
+        if (typeof img.decode === 'function') {
+          img.decode().then(() => finish({ ok: true, src: cleanUrl }), () => finish({ ok: true, src: cleanUrl }));
+        } else {
+          finish({ ok: true, src: cleanUrl });
+        }
+      };
+      img.onerror = () => finish({ ok: false, reason: 'LOAD_ERROR' });
+      img.src = cleanUrl;
+    });
+  }
+  async function ocaOpenBatchCardPrintPreview() {
+    const checkedSids = Array.from(document.querySelectorAll('#tbodyPendingCardQueue input.oca-pending-card-chk:checked')).map(b => String(b.dataset.sid || '').trim()).filter(Boolean).slice(0, OCA_CARD_BATCH_MAX);
+    if (!checkedSids.length) {
+      if (typeof global.showToast === 'function') global.showToast('กรุณาเลือกนักศึกษา', 'ติ๊กเลือกนักศึกษาที่มีรูปถ่ายอย่างน้อย 1 คนก่อนพิมพ์แบบชุด', 'warning');
+      return;
+    }
+    const all = Array.isArray(global._ocaPendingCardStudents) ? global._ocaPendingCardStudents : [];
+    const selected = checkedSids.map(sid => all.find(s => s.studentId === sid)).filter(Boolean);
+    const oldModal = document.getElementById('modalBatchCardPrintPreview');
+    if (oldModal) oldModal.remove();
+    const modal = document.createElement('div');
+    modal.id = 'modalBatchCardPrintPreview';
+    modal.style.cssText = 'position:fixed; inset:0; z-index:9999; background:rgba(15,23,42,0.72); display:flex; align-items:center; justify-content:center; padding:16px;';
+    modal.innerHTML = `
+      <div style="background:var(--bg-card,#FFFFFF); color:var(--text-main,#0F172A); border-radius:14px; width:100%; max-width:920px; max-height:88vh; display:flex; flex-direction:column; border:1px solid rgba(148,163,184,0.35); overflow:hidden;">
+        <div style="padding:14px 18px; border-bottom:1px solid rgba(148,163,184,0.28); display:flex; justify-content:space-between; align-items:center;">
+          <div style="font-size:15px; font-weight:800;"><i class="fa-solid fa-shield-halved" style="color:#047857; margin-right:6px;"></i>ตรวจสอบรูปถ่ายและรายชื่อก่อนพิมพ์บัตรชุด (CR-80 85.6mm x 54mm)</div>
+          <button type="button" onclick="document.getElementById('modalBatchCardPrintPreview')?.remove();" style="border:none; background:transparent; font-size:18px; cursor:pointer; color:var(--text-muted);"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div id="batchCardPreloadStatus" style="padding:12px 18px; font-size:13px; font-weight:700; color:#0369A1; background:rgba(56,189,248,0.1); border-bottom:1px solid rgba(56,189,248,0.25);">กำลังโหลดและตรวจสอบรูปถ่าย 0 / ${selected.length} ใบ...</div>
+        <div id="batchCardPreviewGrid" style="padding:14px 18px; overflow-y:auto; flex:1; display:grid; grid-template-columns:repeat(auto-fill, minmax(165px, 1fr)); gap:10px;"></div>
+        <div style="padding:12px 18px; border-top:1px solid rgba(148,163,184,0.28); display:flex; justify-content:flex-end; gap:10px; align-items:center;">
+          <button type="button" class="oca-btn-cancel-custom" onclick="document.getElementById('modalBatchCardPrintPreview')?.remove();" style="height:38px; padding:0 16px;">ยกเลิก</button>
+          <button type="button" id="btnConfirmBatchCardPrint" disabled style="height:38px; padding:0 18px; border-radius:8px; border:none; background:#047857; color:#FFFFFF; font-size:13px; font-weight:800; cursor:pointer; opacity:0.6;"><i class="fa-solid fa-print" style="margin-right:5px;"></i>กำลังตรวจสอบรูป...</button>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+    const statusEl = document.getElementById('batchCardPreloadStatus');
+    const gridEl = document.getElementById('batchCardPreviewGrid');
+    const confirmBtn = document.getElementById('btnConfirmBatchCardPrint');
+    const verifiedList = [];
+    let failedCount = 0;
+    for (let i = 0; i < selected.length; i++) {
+      const st = selected[i];
+      if (statusEl) statusEl.textContent = `กำลังโหลดและตรวจสอบรูปถ่าย ${i + 1} / ${selected.length} ใบ (${st.studentId})...`;
+      const res = await ocaPreloadCardPhotoVerified(st.photoUrl, 10000);
+      const tile = document.createElement('div');
+      if (res.ok) {
+        verifiedList.push({ ...st, verifiedPhotoUrl: res.src });
+        tile.style.cssText = 'border:1.5px solid #10B981; border-radius:10px; padding:8px; text-align:center; background:rgba(16,185,129,0.06);';
+        tile.innerHTML = `<img src="${_getCardQueueEsc(res.src)}" alt="${_getCardQueueEsc(st.studentId)}" style="width:72px; height:90px; object-fit:cover; border-radius:6px; border:1px solid #10B981; margin:0 auto 6px auto; display:block;"><div style="font-family:monospace; font-weight:800; font-size:12.5px;">${_getCardQueueEsc(st.studentId)}</div><div style="font-size:11.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_getCardQueueEsc(st.fullName)}</div><div style="font-size:10.5px; font-weight:700; color:#047857; margin-top:3px;"><i class="fa-solid fa-circle-check"></i> รูปพร้อมพิมพ์</div>`;
+      } else {
+        failedCount++;
+        tile.style.cssText = 'border:1.5px solid #EF4444; border-radius:10px; padding:8px; text-align:center; background:#FEE2E2; color:#B91C1C;';
+        tile.innerHTML = `<div style="width:72px; height:90px; border-radius:6px; border:1px dashed #DC2626; margin:0 auto 6px auto; display:flex; align-items:center; justify-content:center; font-size:20px;"><i class="fa-solid fa-image-slash"></i></div><div style="font-family:monospace; font-weight:800; font-size:12.5px;">${_getCardQueueEsc(st.studentId)}</div><div style="font-size:11.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_getCardQueueEsc(st.fullName)}</div><div style="font-size:10.5px; font-weight:800; margin-top:3px;">คัดออก: โหลดรูปไม่ได้ (${_getCardQueueEsc(res.reason)})</div>`;
+      }
+      if (gridEl) gridEl.appendChild(tile);
+    }
+    if (statusEl) {
+      statusEl.textContent = `พร้อมพิมพ์จริง ${verifiedList.length} ใบ` + (failedCount ? ` (คัดออกอัตโนมัติ ${failedCount} ใบเนื่องจากโหลดรูปไม่สำเร็จ)` : ' — ทุกรูปโหลดและตรวจสอบครบถ้วนแล้ว');
+      statusEl.style.color = failedCount ? '#92400E' : '#065F46';
+      statusEl.style.background = failedCount ? '#FEF3C7' : '#D1FAE5';
+    }
+    if (confirmBtn) {
+      confirmBtn.disabled = verifiedList.length === 0;
+      confirmBtn.style.opacity = verifiedList.length ? '1' : '0.5';
+      confirmBtn.innerHTML = `<i class="fa-solid fa-print" style="margin-right:5px;"></i>ยืนยันสั่งพิมพ์บัตรชุด (${verifiedList.length} ใบ)`;
+      confirmBtn.onclick = () => { modal.remove(); ocaExecuteBatchCardPrint(verifiedList); };
+    }
+  }
+  async function ocaExecuteBatchCardPrint(verifiedList) {
+    const list = Array.isArray(verifiedList) ? verifiedList.slice(0, OCA_CARD_BATCH_MAX) : [];
+    const printContainer = document.getElementById('printCardContainer');
+    const cardFront = document.getElementById('cardFrontView');
+    if (!list.length || !printContainer || !cardFront) return;
+    const issueDate = (typeof global.updateCardDefaultIssueDate === 'function' ? global.updateCardDefaultIssueDate() : (document.getElementById('inpCardIssueDate')?.value || '-'));
+    printContainer.innerHTML = '';
+    const calibratedSelectors = ['#cardFrontFirstName', '#cardFrontLastName', '#cardFrontStudentId', '#cardFrontPhotoBox', '#cardFrontIssueDate'];
+    list.forEach((st, idx) => {
+      const parts = typeof global.parseStudentNameParts === 'function' ? global.parseStudentNameParts(st.fullName || st.rawName || '') : { firstName: st.fullName || '-', lastName: '' };
+      const clone = cardFront.cloneNode(true);
+      clone.className = 'oca-cr80-card landscape';
+      clone.style.boxShadow = 'none';
+      clone.style.borderRadius = '0px';
+      clone.style.border = 'none';
+      clone.style.margin = '0';
+      clone.style.background = 'transparent';
+      clone.style.backgroundImage = 'none';
+      const setTxt = (sel, txt) => { const el = clone.querySelector(sel); if (el) el.textContent = txt || '-'; };
+      setTxt('#cardFrontFirstName', parts.firstName || '-');
+      setTxt('#cardFrontLastName', parts.lastName || '-');
+      setTxt('#cardFrontStudentId', typeof global.toArabicDigits === 'function' ? global.toArabicDigits(st.studentId) : st.studentId);
+      setTxt('#cardFrontIssueDate', issueDate);
+      const photoEl = clone.querySelector('#cardFrontPhoto');
+      const fbEl = clone.querySelector('#cardFrontPhotoFallback');
+      if (photoEl) { photoEl.src = st.verifiedPhotoUrl || st.photoUrl; photoEl.style.display = 'block'; }
+      if (fbEl) fbEl.style.display = 'none';
+      calibratedSelectors.forEach(sel => { const el = clone.querySelector(sel); if (el) el.style.transform = ''; });
+      clone.removeAttribute('id');
+      clone.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+      const pageDiv = document.createElement('div');
+      pageDiv.className = 'cr80-card-page landscape' + (idx === list.length - 1 ? ' cr80-page-last' : '');
+      if (idx < list.length - 1) pageDiv.style.cssText = 'page-break-after:always; break-after:page;';
+      const scaler = document.createElement('div');
+      scaler.className = 'cr80-card-scaler';
+      scaler.appendChild(clone);
+      pageDiv.appendChild(scaler);
+      printContainer.appendChild(pageDiv);
+    });
+    let pageStyleEl = document.getElementById('dynamicCardPrintPageStyle');
+    if (!pageStyleEl) { pageStyleEl = document.createElement('style'); pageStyleEl.id = 'dynamicCardPrintPageStyle'; document.head.appendChild(pageStyleEl); }
+    pageStyleEl.textContent = '@page { size: 85.6mm 54mm !important; margin: 0mm !important; }';
+    document.body.classList.add('printing-cr80-card');
+    const imgs = Array.from(printContainer.querySelectorAll('img'));
+    await Promise.all(imgs.map(img => (typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve())));
+    if (typeof global.logSecurityAuditAction === 'function') {
+      global.logSecurityAuditAction('PRINT_STUDENT_CARD', `พิมพ์บัตรประจำตัวนักศึกษาแบบชุด (CR-80) จำนวน ${list.length} ใบ: ${list.map(x => x.studentId).join(', ').slice(0, 400)}`, list.length);
+    }
+    let fallbackTimer = null;
+    const cleanup = () => {
+      if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+      document.body.classList.remove('printing-cr80-card');
+      if (printContainer) printContainer.innerHTML = '';
+      if (pageStyleEl && pageStyleEl.parentNode) pageStyleEl.parentNode.removeChild(pageStyleEl);
+      window.removeEventListener('afterprint', cleanup);
+      ocaMarkStudentsCardPrinted(list.map(x => x.studentId));
+    };
+    window.addEventListener('afterprint', cleanup, { once: true });
+    fallbackTimer = setTimeout(cleanup, 30000);
+    setTimeout(() => window.print(), 150);
+  }
+  async function ocaMarkStudentsCardPrinted(studentIds) {
+    const ids = Array.from(new Set((Array.isArray(studentIds) ? studentIds : []).map(x => String(x || '').trim()).filter(Boolean)));
+    if (!ids.length) return;
+    const tagDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const tag = `[CARD_PRINTED:${tagDate}]`;
+    if (typeof _supabase !== 'undefined' && _supabase) {
+      try {
+        const { data: rows, error: selErr } = await _supabase.from('students').select('student_id, notes').in('student_id', ids);
+        if (selErr) throw selErr;
+        for (const r of (rows || [])) {
+          const curNotes = String(r.notes || '').trim();
+          if (curNotes.includes('[CARD_PRINTED')) continue;
+          const nextNotes = curNotes ? `${curNotes} ${tag}` : tag;
+          const { error: updErr } = await _supabase.from('students').update({ notes: nextNotes }).eq('student_id', r.student_id);
+          if (updErr) console.warn('[ocaMarkStudentsCardPrinted] update warn:', updErr.message);
+        }
+      } catch (err) {
+        console.warn('[ocaMarkStudentsCardPrinted] error:', err?.message || err);
+      }
+    }
+    if (Array.isArray(global._ocaPendingCardStudents)) {
+      const doneSet = new Set(ids);
+      global._ocaPendingCardStudents = global._ocaPendingCardStudents.filter(s => !doneSet.has(String(s.studentId)));
+      _renderPendingCardQueueRows();
+    }
+  }
+
+  global.ocaMountPendingCardQueuePanel = ocaMountPendingCardQueuePanel;
+  global.ocaLoadPendingCardQueue = ocaLoadPendingCardQueue;
+  global.ocaRenderPendingCardQueue = _renderPendingCardQueueRows;
+  global.ocaOnPendingCardChkChange = ocaOnPendingCardChkChange;
+  global.ocaSelectBatchPendingCards = ocaSelectBatchPendingCards;
+  global.ocaClearBatchPendingCards = ocaClearBatchPendingCards;
+  global.ocaPickPendingCardStudent = ocaPickPendingCardStudent;
+  global.ocaPreloadCardPhotoVerified = ocaPreloadCardPhotoVerified;
+  global.ocaOpenBatchCardPrintPreview = ocaOpenBatchCardPrintPreview;
+  global.ocaExecuteBatchCardPrint = ocaExecuteBatchCardPrint;
+  global.ocaMarkStudentsCardPrinted = ocaMarkStudentsCardPrinted;
   global.ocaBindReceiptRoomCapacityListener = ocaBindReceiptRoomCapacityListener;
   global.ocaMountExamBulkWindowPanel = ocaMountExamBulkWindowPanel;
   global.ocaApplyExamBulkWindow = ocaApplyExamBulkWindow;
