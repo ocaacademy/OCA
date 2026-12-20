@@ -340,6 +340,10 @@
       noNotifsMsg: 'ยังไม่มีการแจ้งเตือนหรือประกาศใหม่',
       btnDownloadCard: 'บันทึกรูปบัตร (PNG)',
       btnDownloadReceipt: 'บันทึกรูปใบเสร็จ (PNG)',
+      btnPrintReceiptA5: 'พิมพ์ใบเสร็จ (A5)',
+      btnStudentManual: 'คู่มือการใช้งาน',
+      manualModalTitle: 'คู่มือการใช้งานระบบนักศึกษา OCA',
+      manualModalSub: 'ขั้นตอนการใช้งานทีละขั้น ตั้งแต่เข้าสู่ระบบจนถึงรับใบเสร็จและบัตรนักศึกษา',
       toggleThemeTitle: 'สลับโหมดมืด/สว่าง',
       feeTuition: 'ค่าเรียน',
       feeBooks: 'ค่าตำราเรียน',
@@ -685,6 +689,10 @@
       noNotifsMsg: 'No notifications or announcements yet.',
       btnDownloadCard: 'Save Card (PNG)',
       btnDownloadReceipt: 'Save Receipt (PNG)',
+      btnPrintReceiptA5: 'Print Receipt (A5)',
+      btnStudentManual: 'User Guide',
+      manualModalTitle: 'OCA Student Portal Guide',
+      manualModalSub: 'Step-by-step instructions from login to receipts and student ID card',
       toggleThemeTitle: 'Toggle Dark/Light Mode',
       feeTuition: 'Tuition Fee',
       feeBooks: 'Textbook Fee',
@@ -1030,6 +1038,10 @@
       noNotifsMsg: '暂无通知或公告',
       btnDownloadCard: '保存学生证 (PNG)',
       btnDownloadReceipt: '保存收据 (PNG)',
+      btnPrintReceiptA5: '打印收据 (A5)',
+      btnStudentManual: '使用指南',
+      manualModalTitle: 'OCA 学生端使用指南',
+      manualModalSub: '从登录到查看收据与学生证的分步操作说明',
       toggleThemeTitle: '切换深色/浅色模式',
       feeTuition: '课程学费',
       feeBooks: '教材费',
@@ -6720,6 +6732,7 @@
   global.addEventListener('popstate', () => {
     const modalClosers = [
       ['modalStudentPwaGuide', closePwaGuide],
+      ['modalStudentManual', closeStudentManual],
       ['modalStudentNoticeDetail', closeNoticeDetail],
       ['modalStudentReceiptDetail', closeReceiptDetail],
       ['modalStudentIdLookup', closeSidLookupModal],
@@ -6758,6 +6771,7 @@
     if (e.key !== 'Escape') return;
     const modalClosers = [
       ['modalStudentPwaGuide', closePwaGuide],
+      ['modalStudentManual', closeStudentManual],
       ['modalStudentNoticeDetail', closeNoticeDetail],
       ['modalStudentReceiptDetail', closeReceiptDetail],
       ['modalStudentNotif', closeNotifModal],
@@ -7008,6 +7022,76 @@
     downloadElAsPng(area, `oca-receipt-${title}.png`);
   }
 
+  function printReceiptA5() {
+    let stEl = document.getElementById('dynamicStudentReceiptA5Style');
+    if (stEl) stEl.remove();
+    stEl = document.createElement('style');
+    stEl.id = 'dynamicStudentReceiptA5Style';
+    stEl.textContent = '@page { size: A5 portrait !important; margin: 5mm !important; }';
+    document.head.appendChild(stEl);
+    document.body.classList.add('printing-student-receipt-a5');
+    let fallbackTimer = null;
+    const cleanup = () => {
+      if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+      document.body.classList.remove('printing-student-receipt-a5');
+      const cur = document.getElementById('dynamicStudentReceiptA5Style');
+      if (cur) cur.remove();
+      global.removeEventListener('afterprint', cleanup);
+    };
+    global.addEventListener('afterprint', cleanup, { once: true });
+    fallbackTimer = setTimeout(cleanup, 15000);
+    global.print();
+  }
+
+  const STUDENT_MANUAL_STEPS = {
+    th: [
+      { n: 1, title: 'เข้าสู่ระบบครั้งแรก / ลืมรหัส น.ศ.', items: ['กรอกรหัสนักศึกษา 7 หลัก และวันเดือนปีเกิด 8 หลัก (เช่น 15052540)', 'นักศึกษาเก่าที่ยังไม่มีวันเกิดในระบบ ให้กรอก 123456 เพื่อเข้าแล้วไปตั้งวันเกิดจริงในหน้าประวัติส่วนตัว', 'หากจำรหัสนักศึกษาไม่ได้ ให้กดปุ่ม "ตรวจสอบรหัสนักศึกษา" บนหน้าเข้าสู่ระบบ'], tip: 'เพื่อความปลอดภัย ระบบจะออกจากระบบอัตโนมัติเมื่อไม่ได้ใช้งาน' },
+      { n: 2, title: 'กรอกประวัติส่วนตัวและอัปโหลดรูปโปรไฟล์', items: ['ไปที่เมนู "ประวัติส่วนตัว & รูปโปรไฟล์"', 'ตรวจสอบชื่อ-สกุล เบอร์โทรศัพท์ อีเมล ที่อยู่จัดส่ง และข้อมูลติดต่อฉุกเฉินให้ครบ', 'อัปโหลดรูปหน้าตรงพื้นหลังเรียบเพื่อใช้สำหรับออกบัตรนักศึกษาจริง (CR-80)'], tip: 'เลขบัตรประชาชน พาสปอร์ต และวันเกิดจะถูกล็อกหลังบันทึก หากต้องแก้ไขให้ติดต่อเจ้าหน้าที่' },
+      { n: 3, title: 'เลือกคอร์สเรียน ต่อคอร์ส และแนบสลิปโอนเงิน', items: ['ไปที่เมนู "เลือกคอร์ส & แนบสลิป" หรือกดการ์ด "ก้าวถัดไปแนะนำ" บนหน้าหลัก', 'เลือกรอบเวลาเรียนและวิธีรับตำราเรียน (รูปแบบการเรียนจะกำหนดตามรหัสคอร์สอัตโนมัติ)', 'สแกน QR ชำระเงินตามยอดสุทธิ แนบไฟล์สลิป และกดยืนยันส่งใบสมัคร'], tip: 'ห้ามใช้สลิปเดิมซ้ำ ระบบตรวจสอบป้องกันสลิปซ้ำอัตโนมัติ' },
+      { n: 4, title: 'กรณีสลิปถูกปฏิเสธ (ส่งสลิปใหม่)', items: ['สังเกตแถบแจ้งเตือนสีแดงบนหน้าหลักหรือกระดิ่งแจ้งเตือน อ่านเหตุผลจากเจ้าหน้าที่', 'กดปุ่มส่งสลิปใหม่ แนบสลิปที่ถูกต้องแล้วยืนยันส่งอีกครั้ง', 'สถานะจะเปลี่ยนกลับเป็น "รอตรวจสลิป" เพื่อรอเจ้าหน้าที่อนุมัติ'], tip: 'หากพบปัญหาการโอนเงิน ติดต่อ LINE @ocaacademy หรือโทร 02-216-2826' },
+      { n: 5, title: 'บัตรนักศึกษาดิจิทัล & สถานะบัตรจริง', items: ['ไปที่เมนู "บัตรนักศึกษา" เพื่อดูหน้า-หลังบัตรและกดบันทึกรูป PNG', 'ตรวจสอบป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)'], tip: 'บัตรนักศึกษาจะไม่แสดงเลขบัตรประชาชน 13 หลักตามมาตรฐาน PDPA' },
+      { n: 6, title: 'ดูตารางเรียน ใบเสร็จ (PNG / พิมพ์ A5) และพัสดุ', items: ['เมนู "ตารางเรียน" แสดงรอบเวลา ห้องเรียน และกลุ่มเรียนของคอร์สที่อนุมัติแล้ว', 'เมนู "การเงิน & พัสดุ" เปิดดูใบเสร็จเพื่อบันทึกรูป PNG หรือกด "พิมพ์ใบเสร็จ (A5)" ได้ทันที', 'สแกน QR บนใบเสร็จที่สถาบันเพื่อรับตำราเรียนได้ 1 ครั้ง (One-Time Claim)'], tip: 'เมื่อเจ้าหน้าที่อัปเดตสถานะจัดส่งพัสดุ ระบบจะส่งแจ้งเตือนไปยังกระดิ่งทันที' }
+    ],
+    en: [
+      { n: 1, title: 'First Login & Student ID Lookup', items: ['Enter your 7-digit Student ID and 8-digit birth date (DDMMYYYY in B.E., e.g. 15052540).', 'Legacy students without a birth date may enter 123456 once, then set their real birth date in Profile.', 'Use "Check Student ID" on the login screen if you forgot your ID.'], tip: 'For security, the portal signs out automatically after inactivity.' },
+      { n: 2, title: 'Complete Profile & Upload Photo', items: ['Open "Profile & Photo" in the menu.', 'Verify your name, phone, email, shipping address, and emergency contact.', 'Upload a clear portrait photo for your physical CR-80 student ID card.'], tip: 'Citizen ID, Passport No., and birth date are locked once saved. Contact staff for corrections.' },
+      { n: 3, title: 'Select Courses, Renew & Upload Payment Slip', items: ['Go to "Courses & Slip" or tap the recommended next course card on Home.', 'Choose your schedule and textbook delivery method (learning mode is set by course code).', 'Scan the QR code, upload your transfer slip, and submit.'], tip: 'Duplicate slips are automatically rejected by the verification guard.' },
+      { n: 4, title: 'Resubmitting a Rejected Slip', items: ['Read the rejection notice banner on Home or in the notification bell.', 'Re-upload a valid slip and submit again.', 'Your status automatically returns to "Pending Verification" for staff review.'], tip: 'For payment assistance, contact LINE @ocaacademy or call 02-216-2826.' },
+      { n: 5, title: 'Digital ID Card & Physical Card Status', items: ['Open "Student Card" to view front/back or save as PNG.', 'Check your physical card badge (Preparing / Ready for Pickup / RFID Linked).'], tip: 'For PDPA privacy, citizen ID numbers are never printed on student cards.' },
+      { n: 6, title: 'Schedule, Receipts (PNG / Print A5) & Shipping', items: ['View confirmed classes, schedules, rooms, and groups in "Schedule".', 'In "Finance & Shipping", open any receipt to save as PNG or click "Print Receipt (A5)".', 'Show the receipt QR code at OCA to claim textbooks (One-Time Claim).'], tip: 'You receive a bell notification whenever staff updates your shipping status.' }
+    ],
+    zh: [
+      { n: 1, title: '首次登录与查询学号', items: ['输入 7 位学号及 8 位佛历出生日期（如 15052540）。', '尚未登记生日的老学员可先输入 123456 登录，随后在个人资料中补全真实生日。', '忘记学号时，请点击登录页的“查询学号”按钮。'], tip: '为保障账号安全，长时间未操作将自动退出登录。' },
+      { n: 2, title: '完善个人资料与上传证件照', items: ['进入“个人资料与头像”菜单。', '核对姓名、电话、邮箱、收件地址及紧急联系人。', '上传清晰的正面证件照用于制作实体 CR-80 学生证。'], tip: '身份证号、护照号与生日保存后将被锁定，如需修改请联系教务人员。' },
+      { n: 3, title: '选课、续报并上传转账凭证', items: ['进入“选课与上传凭证”或点击首页的推荐续报卡片。', '选择上课时间与教材领取方式（授课模式由课程代码自动匹配）。', '扫码转账后上传清晰的水单并提交审核。'], tip: '系统会自动拦截重复使用的转账凭证。' },
+      { n: 4, title: '凭证被退回时重新提交', items: ['查看首页红色提示横幅或通知铃铛中的退回原因。', '重新上传正确的转账凭证并再次提交。', '状态会自动恢复为“等待审核”，由财务人员重新核验。'], tip: '如有疑问请联系 LINE @ocaacademy 或致电 02-216-2826。' },
+      { n: 5, title: '电子学生证与实体卡进度', items: ['进入“学生证”可正反面翻转查看并保存 PNG 图片。', '实时查看实体卡状态（制作中 / 待领取 / 已绑定 RFID）。'], tip: '依据 PDPA 法规，学生证绝不印制身份证号码。' },
+      { n: 6, title: '课表、收据（PNG / A5 打印）与物流', items: ['在“课表”查看已确认的课程、时间、教室与班组。', '在“财务与物流”打开收据，可保存 PNG 或点击“打印收据 (A5)”。', '凭收据上的二维码可在学院一次性领取教材。'], tip: '教务人员更新寄送状态后，系统会立即推送通知。' }
+    ]
+  };
+
+  function renderStudentManualContent(lang) {
+    const body = document.getElementById('boxStudentManualBody');
+    if (!body) return;
+    const steps = STUDENT_MANUAL_STEPS[lang] || STUDENT_MANUAL_STEPS.th;
+    body.innerHTML = steps.map((st) => (
+      `<div class="st-manual-step-card">
+        <div class="st-manual-step-head"><span class="st-manual-step-num">${st.n}</span><span>${esc(st.title)}</span></div>
+        <ol class="st-manual-step-list">${st.items.map((it) => `<li>${esc(it)}</li>`).join('')}</ol>
+        ${st.tip ? `<div class="st-manual-tip"><i class="fa-solid fa-lightbulb" style="color:#B45309;margin-right:5px;"></i>${esc(st.tip)}</div>` : ''}
+      </div>`
+    )).join('');
+  }
+
+  function openStudentManual() {
+    renderStudentManualContent(_currentLang || 'th');
+    document.getElementById('modalStudentManual')?.classList.remove('st-hidden');
+  }
+
+  function closeStudentManual() {
+    document.getElementById('modalStudentManual')?.classList.add('st-hidden');
+  }
+
   function bootStudentPortal() {
     const isRedirectingHtml = /^https?:$/i.test(global.location.protocol) && /\/student\.html$/i.test(global.location.pathname || '');
     if (isRedirectingHtml) {
@@ -7157,6 +7241,9 @@
     toggleTheme,
     downloadCardPng,
     downloadReceiptPng,
+    printReceiptA5,
+    openStudentManual,
+    closeStudentManual,
     toggleLoginSecret,
     enterLoginFromWelcome,
     backToWelcome,
