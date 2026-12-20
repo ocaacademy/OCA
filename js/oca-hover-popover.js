@@ -290,7 +290,52 @@
       if (html) return { trigger: slipEl, html };
     }
 
+    // 8. Pending Card Queue photo thumbnail hover preview (#tbodyPendingCardQueue img)
+    const cardQueueImg = targetEl.closest('#tbodyPendingCardQueue img');
+    if (cardQueueImg) {
+      const html = buildPortraitPreview(cardQueueImg.getAttribute('src'), 'รูปถ่ายนักศึกษา: ' + (cardQueueImg.getAttribute('alt') || '-'), 'ตรวจรูปก่อนพิมพ์บัตร CR-80');
+      if (html) return { trigger: cardQueueImg, html };
+    }
+
+    // 9. Staff Leave attachment image preview (#tabStaffLeave / #subviewReportStaffLeave)
+    const leaveLink = targetEl.closest('#tabStaffLeave a[href], #subviewReportStaffLeave a[href]');
+    if (leaveLink) {
+      const href = String(leaveLink.getAttribute('href') || '').trim();
+      if (/^https?:\/\//i.test(href) && (/\.(png|jpe?g|webp|gif)(\?|#|$)/i.test(href) || (href.includes('staff-leave-docs') && !/\.pdf(\?|#|$)/i.test(href)))) {
+        const html = buildPortraitPreview(href, 'เอกสารแนบใบลางาน', 'คลิกเพื่อเปิดไฟล์เต็ม');
+        if (html) return { trigger: leaveLink, html };
+      }
+    }
+
+    // 10. Classroom usage chip preview (#tbodyClassrooms)
+    const roomChip = targetEl.closest('#tbodyClassrooms span[data-room-usage], #tbodyClassrooms td:nth-child(4) span[title]');
+    if (roomChip) {
+      const chipText = String(roomChip.textContent || '').trim();
+      const teacherTxt = String(roomChip.getAttribute('title') || '').trim();
+      if (chipText) {
+        const body = rowKV('คอร์ส / กลุ่ม / รอบ', chipText) + rowKV('อาจารย์ผู้สอน', teacherTxt || 'ยังไม่ระบุ');
+        return { trigger: roomChip, html: buildShell('รายละเอียดการใช้ห้องเรียน', 'Real-time', body) };
+      }
+    }
+
+    // 11. Student profile / search avatar hover preview
+    const avatarImg = targetEl.closest('#tbodySearchStudents img, #cardStudentAvatarPreview, #detailStudentAvatar');
+    if (avatarImg) {
+      const src = String(avatarImg.getAttribute('src') || '').trim();
+      if (src && !src.startsWith('data:image/svg+xml')) {
+        const html = buildPortraitPreview(src, 'รูปถ่ายนักศึกษา', 'ตัวอย่างขนาดขยาย');
+        if (html) return { trigger: avatarImg, html };
+      }
+    }
+
     return null;
+  }
+
+  function buildPortraitPreview(urlRaw, titleTxt, badgeTxt) {
+    const u = String(urlRaw || '').trim();
+    if (!u || !/^(https?:\/\/|data:image\/)/i.test(u) || u.startsWith('data:image/svg+xml')) return null;
+    const body = '<div style="text-align:center;"><img src="' + esc(u) + '" alt="Preview" style="max-width:240px; max-height:290px; object-fit:contain; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc;"></div>';
+    return buildShell(esc(titleTxt || 'ตัวอย่างรูปภาพ'), badgeTxt || '', body);
   }
 
   function buildSlipPreview(urlRaw) {
