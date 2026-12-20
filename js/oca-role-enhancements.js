@@ -540,6 +540,310 @@
     else mountRoleToolbars();
   }
 
+  // [v633] 1. Staff-configurable Learning Mode per Course (course_mode_<id> in fee_settings)
+  global._ocaCourseModesMap = global._ocaCourseModesMap || {};
+  function ocaEnsureCourseModeField() {
+    const selAud = document.getElementById('selCourseAudience');
+    if (!selAud || !selAud.parentElement || document.getElementById('selCourseLearningMode')) return document.getElementById('selCourseLearningMode');
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'grid-column:span 3 / span 3;';
+    wrap.innerHTML = `<label class="oca-label" for="selCourseLearningMode" style="margin-bottom:5px; font-size:12px;">รูปแบบการเรียน (Learning Mode) *</label>
+      <select id="selCourseLearningMode" class="oca-input" style="height:34px; font-size:12px; color-scheme:light; background-color:#ffffff; background:#ffffff; color:#0f172a; font-weight:600;">
+        <option value="Onsite">Onsite (ฟิกเรียนที่สถาบัน)</option>
+        <option value="Online">Online (ฟิกเรียนออนไลน์)</option>
+        <option value="Hybrid">Hybrid (ฟิกเรียนผสมผสาน)</option>
+        <option value="Flexible">Flexible (ให้นักศึกษาเลือกเองได้)</option>
+      </select>`;
+    selAud.parentElement.parentNode.insertBefore(wrap, selAud.parentElement.nextSibling);
+    return document.getElementById('selCourseLearningMode');
+  }
+  function ocaSyncCourseLearningModeForModal(item) {
+    const sel = ocaEnsureCourseModeField();
+    if (!sel) return;
+    if (!item) { sel.value = 'Onsite'; return; }
+    const map = global._ocaCourseModesMap || {};
+    const cid = String(item.id || '').trim();
+    const ccode = String(item.code || '').trim();
+    const saved = String(map['course_mode_' + cid] || map['course_mode_' + ccode] || map[cid] || map[ccode] || '').trim();
+    if (/^(Onsite|Online|Hybrid|Flexible)$/i.test(saved)) {
+      sel.value = /^flexible$/i.test(saved) ? 'Flexible' : (/^online$/i.test(saved) ? 'Online' : (/^hybrid$/i.test(saved) ? 'Hybrid' : 'Onsite'));
+    } else if (typeof global.resolveFixedLearningModeByCourse === 'function') {
+      sel.value = global.resolveFixedLearningModeByCourse(item);
+    } else {
+      sel.value = 'Onsite';
+    }
+  }
+  async function ocaSaveCourseLearningMode(courseId, courseCode) {
+    const sel = document.getElementById('selCourseLearningMode');
+    if (!sel || !courseId) return;
+    const modeVal = String(sel.value || 'Onsite').trim();
+    const key = ('course_mode_' + String(courseId).trim().toUpperCase()).slice(0, 90);
+    global._ocaCourseModesMap = global._ocaCourseModesMap || {};
+    global._ocaCourseModesMap[key] = modeVal;
+    global._ocaCourseModesMap[String(courseId).trim().toUpperCase()] = modeVal;
+    if (courseCode) global._ocaCourseModesMap[String(courseCode).trim().toUpperCase()] = modeVal;
+    if (typeof _supabase !== 'undefined' && _supabase) {
+      try {
+        const { error } = await _supabase.from('fee_settings').upsert([
+          { key, name: modeVal.slice(0, 90), amount: 0, mode: 'always', updated_at: new Date().toISOString() }
+        ], { onConflict: 'key' });
+        if (error) console.warn('[ocaSaveCourseLearningMode]', error.message || error);
+        else if (typeof global.broadcastOcaDataSync === 'function') global.broadcastOcaDataSync('fee_settings', 'UPDATE', { key });
+      } catch (err) {
+        console.warn('[ocaSaveCourseLearningMode] err:', err);
+      }
+    }
+  }
+  function ocaApplyReceiptCourseLearningMode(courseObj) {
+    const sel = document.getElementById('selRcptLearningMode');
+    if (!sel || !courseObj || typeof global.resolveCourseLearningModePolicy !== 'function') return;
+    const pol = global.resolveCourseLearningModePolicy(courseObj, global._ocaCourseModesMap || {});
+    if (pol && pol.mode && /^(Onsite|Online|Hybrid)$/.test(pol.mode)) sel.value = pol.mode;
+  }
+
+  // [v633] 2. 6-Layer Group Transfer Safeguards + 1-Click Undo
+  function _getGroupTransferRoomCapacity(roomNo) {
+    const rm = String(roomNo || '').trim().toUpperCase();
+    if (!rm || !Array.isArray(global.cachedClassroomsList)) return 0;
+    const hit = global.cachedClassroomsList.find(c => String(c && (c.roomNo || c.room_no || c.id) || '').trim().toUpperCase() === rm);
+    return hit ? Math.max(0, Number(hit.capacity || 0)) : 0;
+  }
+  function _ensureUndoGroupTransferBtn() {
+    const snap = global._ocaLastGroupTransferSnapshot;
+    const modal = document.getElementById('modalGroupTransfer');
+    if (!modal) return;
+    let btn = document.getElementById('btnUndoLastGroupTransfer');
+    if (!Array.isArray(snap) || snap.length === 0) { if (btn) btn.remove(); return; }
+    if (!btn) {
+      const host = document.getElementById('btnExecuteBatchTransfer')?.parentElement || modal;
+      btn = document.createElement('button');
+      btn.id = 'btnUndoLastGroupTransfer';
+      btn.type = 'button';
+      btn.className = 'oca-btn-cancel-custom';
+      btn.style.cssText = 'padding:7px 14px; font-size:12px; font-weight:700; margin-right:8px; border:1px solid #F59E0B; color:#B45309; background:#FEF3C7; display:inline-flex; align-items:center; gap:5px;';
+      btn.onclick = () => global.ocaUndoLastGroupTransfer();
+      host.insertBefore(btn, host.firstChild);
+    }
+    btn.innerHTML = `<i class="fa-solid fa-rotate-left"></i> ย้อนกลับการย้ายล่าสุด (${snap.length} คน)`;
+  }
+  function ocaRecordGroupTransferUndo(snapshot) {
+    if (!Array.isArray(snapshot) || !snapshot.length) return;
+    global._ocaLastGroupTransferSnapshot = snapshot;
+    _ensureUndoGroupTransferBtn();
+  }
+  async function ocaUndoLastGroupTransfer() {
+    const snap = global._ocaLastGroupTransferSnapshot;
+    if (!Array.isArray(snap) || !snap.length) return;
+    if (!(await global.showConfirmModal(`ยืนยันย้อนกลับการย้ายกลุ่มล่าสุด (${snap.length} คน) กลับกลุ่มเดิมหรือไม่?`))) return;
+    try {
+      for (const s of snap) {
+        let q = _supabase.from('receipts').update({ class_group: s.class_group || null, room: s.room || '', teacher_name: s.teacher_name || null }).eq('id', s.id);
+        if (s.year_be) q = q.eq('year_be', s.year_be);
+        if (s.term) q = q.eq('term', s.term);
+        const { error } = await q;
+        if (error) throw error;
+      }
+      try {
+        const officer = (typeof global.getAuditActor === 'function') ? global.getAuditActor() : { username: 'Staff', fullName: 'Staff' };
+        const { error: aErr } = await _supabase.from('security_audit_logs').insert([{
+          action: 'GROUP_TRANSFER_UNDO', username: officer.username, full_name: officer.fullName, role: officer.role || 'Staff',
+          device_id: 'OCA-SECURE', device_info: navigator ? navigator.userAgent : 'Browser',
+          details: `ย้อนกลับการย้ายกลุ่ม ${snap.length} คน`, records: snap.length, status: 'SUCCESS'
+        }]);
+        if (aErr) console.warn('[GROUP_TRANSFER_UNDO] audit warn:', aErr.message);
+      } catch (_) {}
+      global._ocaLastGroupTransferSnapshot = null;
+      _ensureUndoGroupTransferBtn();
+      if (typeof global.broadcastOcaDataSync === 'function') global.broadcastOcaDataSync('receipts', 'UPDATE', {});
+      if (typeof global.loadBatchTransferStudents === 'function') global.loadBatchTransferStudents();
+      if (typeof global.showToast === 'function') global.showToast('ย้อนกลับสำเร็จ', `คืนค่ากลุ่มเดิมให้ ${snap.length} คนเรียบร้อยแล้ว`, 'success');
+    } catch (err) {
+      if (typeof global.showToast === 'function') global.showToast('ย้อนกลับไม่สำเร็จ', err?.message || String(err), 'error');
+    }
+  }
+  async function ocaGuardBatchGroupTransfer(checkedBoxes, targetSec, targetRoom, targetTeacher, y, t) {
+    const cache = Array.isArray(global._batchTransferStudentsCache) ? global._batchTransferStudentsCache : [];
+    const tNorm = String(targetSec || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
+    const filteredBoxes = checkedBoxes.filter(b => {
+      const row = cache.find(r => String(r.id) === String(b.dataset.id));
+      if (!row) return true;
+      if (String(row.claim_status || '').toUpperCase() === 'VOIDED') return false;
+      const curSec = String(row.class_group || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
+      return curSec !== tNorm;
+    });
+    if (filteredBoxes.length === 0) {
+      if (typeof global.showModal === 'function') global.showModal('แจ้งเตือน', `นักศึกษาที่เลือกอยู่ในกลุ่ม ${targetSec} อยู่แล้ว หรือใบเสร็จถูกยกเลิก`, 'warning');
+      return { proceed: false };
+    }
+    const sids = filteredBoxes.map(b => b.dataset.sid).filter(Boolean).sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
+    const rangeTxt = sids.length ? `${sids[0]}${sids.length > 1 ? ' – ' + sids[sids.length - 1] : ''}` : '-';
+    const warnings = [];
+    if (!targetTeacher || /^อาจารย์ประจำกลุ่ม\s*/.test(targetTeacher)) warnings.push('[คำเตือน] กลุ่มปลายทางยังไม่ได้ระบุครูผู้สอนจริงในตารางสอน');
+    const cap = _getGroupTransferRoomCapacity(targetRoom);
+    if (cap > 0 && filteredBoxes.length > cap) warnings.push(`[คำเตือน] จำนวนคนที่จะย้าย (${filteredBoxes.length} คน) เกินความจุห้อง ${targetRoom} (${cap} ที่นั่ง)`);
+    const skipped = checkedBoxes.length - filteredBoxes.length;
+    if (skipped > 0) warnings.push(`(กรองออกอัตโนมัติ ${skipped} คนที่อยู่กลุ่มเดิมหรือถูกยกเลิก)`);
+    const msg = `ยืนยันการย้ายกลุ่มแบบชุด?\n• จำนวน: ${filteredBoxes.length} คน (${rangeTxt})\n• ปลายทาง: กลุ่ม ${targetSec} | ห้อง ${targetRoom || '-'} | อ.${targetTeacher || '-'}${warnings.length ? '\n\n' + warnings.join('\n') : ''}`;
+    if (!(await global.showConfirmModal(msg))) return { proceed: false };
+    if (filteredBoxes.length >= 10 && typeof _supabase !== 'undefined' && _supabase && typeof global.showPromptModal === 'function') {
+      const pin = await global.showPromptModal(`ย้ายจำนวนมาก (${filteredBoxes.length} คน) กรุณากรอกรหัส PIN ความปลอดภัย:`, '', 'ยืนยัน PIN ก่อนย้ายกลุ่ม');
+      if (!pin) return { proceed: false };
+      const { data: okPin, error: pinErr } = await _supabase.rpc('verify_security_pin', { p_pin: String(pin).trim() });
+      if (pinErr || okPin !== true) {
+        if (typeof global.showModal === 'function') global.showModal('รหัส PIN ไม่ถูกต้อง', 'ยกเลิกการย้ายกลุ่มเพื่อความปลอดภัย', 'error');
+        return { proceed: false };
+      }
+    }
+    const snapshot = filteredBoxes.map(b => {
+      const row = cache.find(r => String(r.id) === String(b.dataset.id)) || {};
+      return { id: b.dataset.id, student_id: b.dataset.sid, class_group: row.class_group || '', room: row.room || '', teacher_name: row.teacher_name || '', year_be: y, term: t };
+    });
+    return { proceed: true, filteredBoxes, snapshot };
+  }
+  async function ocaGuardIndividualGroupTransfer(rc, targetSec, targetRoom, targetTeacher) {
+    if (String(rc.claim_status || '').toUpperCase() === 'VOIDED') {
+      if (typeof global.showModal === 'function') global.showModal('ไม่สามารถย้ายได้', 'ใบเสร็จรายการนี้ถูกยกเลิก (VOIDED) แล้ว', 'warning');
+      return { proceed: false };
+    }
+    const curSec = String(rc.class_group || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
+    const tNorm = String(targetSec || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
+    if (curSec && curSec === tNorm) {
+      if (typeof global.showModal === 'function') global.showModal('แจ้งเตือน', `นักศึกษาอยู่ในกลุ่ม ${targetSec} อยู่แล้ว กรุณาเลือกกลุ่มปลายทางอื่น`, 'warning');
+      return { proceed: false };
+    }
+    const warn = (!targetTeacher || /^อาจารย์ประจำกลุ่ม\s*/.test(targetTeacher)) ? '\n\n[คำเตือน] กลุ่มปลายทางยังไม่ได้ระบุครูผู้สอนจริงในตารางสอน' : '';
+    const msg = `ยืนยันการย้ายกลุ่มรายบุคคล?\n• นักศึกษา: ${rc.student_id} (${rc.buyer_name})\n• จาก: กลุ่ม ${curSec || '-'} | ห้อง ${rc.room || '-'} | อ.${rc.teacher_name || '-'}\n• ไปยัง: กลุ่ม ${targetSec} | ห้อง ${targetRoom || '-'} | อ.${targetTeacher || '-'}${warn}`;
+    if (!(await global.showConfirmModal(msg))) return { proceed: false };
+    return { proceed: true, snapshot: [{ id: rc.id, student_id: rc.student_id, class_group: rc.class_group || '', room: rc.room || '', teacher_name: rc.teacher_name || '', year_be: rc.year_be, term: rc.term }] };
+  }
+
+  // [v633] 3. Restore Dropped Student & Assign Group Modal
+  async function ocaOpenRestoreDroppedStudentModal(studentId, studentName) {
+    studentId = String(studentId || '').trim();
+    if (!studentId || typeof _supabase === 'undefined' || !_supabase) return;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(studentId);
+    const { data: stRow, error: stErr } = await _supabase.from('students').select('*').eq(isUuid ? 'id' : 'student_id', studentId).maybeSingle();
+    if (stErr || !stRow) {
+      if (typeof global.showToast === 'function') global.showToast('ไม่พบข้อมูลนักศึกษา', stErr?.message || studentId, 'error');
+      return;
+    }
+    const realSid = stRow.student_id || studentId;
+    const { data: rcList } = await _supabase.from('receipts').select('*').eq('student_id', realSid).eq('receipt_type', 'tuition').order('created_at', { ascending: false }).limit(5);
+    const lastRc = Array.isArray(rcList) ? (rcList.find(r => String(r.claim_status || '').toUpperCase() !== 'VOIDED') || null) : null;
+    const curTerm = (typeof global.resolveCurrentAcademicTerm === 'function') ? global.resolveCurrentAcademicTerm(global.cachedTermOpenDates, global.cachedTermCloseDates) : { yearBE: new Date().getFullYear() + 543, term: 1 };
+    const courses = Array.isArray(global.cachedCoursesList) ? global.cachedCoursesList : [];
+    const scheds = Array.isArray(global.cachedSchedulesList) ? global.cachedSchedulesList : [];
+    const defCourse = (lastRc && lastRc.item_code) || stRow.current_course || '';
+    const defSched = (lastRc && lastRc.schedule) || stRow.current_schedule || '';
+    let modal = document.getElementById('modalRestoreDropAssign');
+    if (modal) modal.remove();
+    modal = document.createElement('div');
+    modal.id = 'modalRestoreDropAssign';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;';
+    const courseOpts = courses.map(c => `<option value="${esc(c.code || c.id)}" ${String(c.code || c.id) === String(defCourse) ? 'selected' : ''}>${esc(c.code || c.id)} — ${esc(c.name || '')}</option>`).join('');
+    const schedOpts = scheds.map(s => `<option value="${esc(s.id)}" data-name="${esc(s.name || s.id)}" ${(String(s.id) === String(defSched) || String(s.name || '') === String(defSched)) ? 'selected' : ''}>${esc(s.name || s.id)}</option>`).join('');
+    modal.innerHTML = `<div style="background:#FFFFFF;color:#0F172A;border-radius:14px;width:100%;max-width:520px;box-shadow:0 20px 50px rgba(0,0,0,0.35);overflow:hidden;">
+      <div style="background:linear-gradient(135deg,#024731,#012C1E);color:#FDE68A;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
+        <strong><i class="fa-solid fa-rotate-left"></i> คืนสภาพนักศึกษากลับมาเรียน & จัดกลุ่ม</strong>
+        <button type="button" id="btnCloseRestoreDrop" style="background:transparent;border:none;color:#FDE68A;font-size:18px;cursor:pointer;">&times;</button>
+      </div>
+      <div style="padding:16px 18px;display:grid;gap:10px;font-size:13px;">
+        <div style="background:#FEF3C7;border:1px solid #F59E0B;border-radius:8px;padding:8px 12px;color:#0F172A;"><strong>${esc(stRow.full_name || studentName || realSid)}</strong> (${esc(realSid)}) · สถานะเดิม: <strong>${esc(stRow.status || 'DROPPED')}</strong></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <label>ปีการศึกษา<input id="inpRdYear" type="number" class="oca-input" value="${curTerm.yearBE}" style="width:100%;height:34px;color:#0F172A;background:#fff;"></label>
+          <label>เทอม<input id="inpRdTerm" type="number" min="1" max="6" class="oca-input" value="${curTerm.term}" style="width:100%;height:34px;color:#0F172A;background:#fff;"></label>
+        </div>
+        <label>คอร์สเรียน<select id="selRdCourse" class="oca-input" style="width:100%;height:34px;color:#0F172A;background:#fff;">${courseOpts}</select></label>
+        <label>รอบเวลาเรียน<select id="selRdSched" class="oca-input" style="width:100%;height:34px;color:#0F172A;background:#fff;">${schedOpts}</select></label>
+        <label>กลุ่มเรียน / ห้อง / อาจารย์<select id="selRdGroup" class="oca-input" style="width:100%;height:34px;color:#0F172A;background:#fff;"></select></label>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
+          <button type="button" id="btnCancelRestoreDrop" class="oca-btn-cancel-custom" style="padding:7px 14px;">ยกเลิก</button>
+          <button type="button" id="btnConfirmRestoreDrop" class="oca-btn-gold-submit" style="padding:7px 16px;">ยืนยันคืนสภาพ & จัดเข้ากลุ่ม</button>
+        </div>
+      </div>
+    </div>`;
+    document.body.appendChild(modal);
+    const refreshGroups = () => {
+      const c = document.getElementById('selRdCourse')?.value || '';
+      const s = document.getElementById('selRdSched')?.value || 'ALL';
+      const y = document.getElementById('inpRdYear')?.value || curTerm.yearBE;
+      const t = document.getElementById('inpRdTerm')?.value || curTerm.term;
+      const grpSel = document.getElementById('selRdGroup');
+      if (!grpSel) return;
+      const list = (typeof global.getCourseGroupInstructorList === 'function') ? (global.getCourseGroupInstructorList(c, s, t, y) || []) : [];
+      if (list.length > 0) {
+        grpSel.innerHTML = list.map(g => `<option value="${esc(g.section || 'A')}" data-room="${esc(g.room || '')}" data-teacher="${esc(g.lecturerName || '')}">กลุ่ม ${esc(g.section || 'A')} — ห้อง ${esc(g.room || '-')} (${esc(g.lecturerName || 'ไม่ระบุครู')})</option>`).join('');
+      } else {
+        grpSel.innerHTML = '<option value="A" data-room="" data-teacher="">กลุ่ม A (ยังไม่กำหนดครูในตารางสอน)</option>';
+      }
+    };
+    ['selRdCourse', 'selRdSched', 'inpRdYear', 'inpRdTerm'].forEach(id => document.getElementById(id)?.addEventListener('change', refreshGroups));
+    refreshGroups();
+    document.getElementById('btnCloseRestoreDrop').onclick = () => modal.remove();
+    document.getElementById('btnCancelRestoreDrop').onclick = () => modal.remove();
+    document.getElementById('btnConfirmRestoreDrop').onclick = async () => {
+      const btn = document.getElementById('btnConfirmRestoreDrop');
+      btn.disabled = true;
+      try {
+        const y = Number(document.getElementById('inpRdYear')?.value) || curTerm.yearBE;
+        const t = String(document.getElementById('inpRdTerm')?.value || curTerm.term);
+        const cCode = document.getElementById('selRdCourse')?.value || defCourse;
+        const sSel = document.getElementById('selRdSched');
+        const sName = sSel?.selectedOptions?.[0]?.dataset?.name || sSel?.value || defSched;
+        const gOpt = document.getElementById('selRdGroup')?.selectedOptions?.[0];
+        const gSec = gOpt?.value || 'A';
+        const gRoom = gOpt?.dataset?.room || '';
+        const gTeacher = gOpt?.dataset?.teacher || '';
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const dateStr = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear() + 543}`;
+        const officer = (typeof global.getAuditActor === 'function') ? global.getAuditActor() : { username: 'Staff', fullName: 'Staff' };
+        const restoreNote = `[กลับมาจากดรอป ${dateStr}: เทอม ${y}/${t} | ${cCode} | กลุ่ม ${gSec}${gRoom ? ' (' + gRoom + ')' : ''}] โดย ${officer.username || officer.fullName}`;
+        const nextNotes = [stRow.notes || '', restoreNote].filter(Boolean).join(' | ');
+        const { error: uErr } = await _supabase.from('students').update({ status: 'พร้อมเรียน', current_course: cCode, current_schedule: sName, notes: nextNotes }).eq('student_id', realSid);
+        if (uErr) throw uErr;
+        if (lastRc && lastRc.id) {
+          const { error: rErr } = await _supabase.from('receipts').update({ year_be: y, term: t, schedule: sName, class_group: gSec, room: gRoom, teacher_name: gTeacher || null }).eq('id', lastRc.id);
+          if (rErr) console.warn('[RestoreDrop] receipt update warn:', rErr.message);
+        }
+        try {
+          const { error: aErr } = await _supabase.from('security_audit_logs').insert([{
+            action: 'RESTORE_AND_ASSIGN_GROUP', username: officer.username, full_name: officer.fullName, role: officer.role || 'Staff',
+            device_id: 'OCA-SECURE', device_info: navigator ? navigator.userAgent : 'Browser',
+            details: `คืนสภาพ ${realSid} กลับมาจากดรอป → เทอม ${y}/${t} ${cCode} กลุ่ม ${gSec} (${gRoom})`, records: 1, status: 'SUCCESS'
+          }]);
+          if (aErr) console.warn('[RESTORE_AND_ASSIGN_GROUP] audit warn:', aErr.message);
+        } catch (_) {}
+        if (Array.isArray(global.cachedSearchStudentsData)) {
+          const hit = global.cachedSearchStudentsData.find(x => x.studentId === realSid || x.id === studentId);
+          if (hit) { hit.status = 'พร้อมเรียน'; hit.notes = nextNotes; hit.course = cCode; hit.schedule = sName; hit.classGroup = gSec; hit.room = gRoom; }
+        }
+        if (typeof global.broadcastOcaDataSync === 'function') {
+          global.broadcastOcaDataSync('students', 'UPDATE', { student_id: realSid });
+          global.broadcastOcaDataSync('receipts', 'UPDATE', { student_id: realSid, class_group: gSec });
+        }
+        if (global.OcaStudentNotify && typeof global.OcaStudentNotify.notifyStudentEvent === 'function') {
+          global.OcaStudentNotify.notifyStudentEvent(realSid, 'PROFILE_UPDATED', 'คืนสภาพการเรียนเรียบร้อย', `จัดเข้ากลุ่ม ${gSec}${gRoom ? ' (ห้อง ' + gRoom + ')' : ''}`, { url: './student/?tab=schedule' });
+        }
+        if (typeof global.filterAndRenderSearchStudents === 'function') global.filterAndRenderSearchStudents();
+        if (typeof global.showToast === 'function') global.showToast('คืนสภาพ & จัดกลุ่มสำเร็จ', `${realSid} → กลุ่ม ${gSec}`, 'success');
+        modal.remove();
+      } catch (err) {
+        btn.disabled = false;
+        if (typeof global.showToast === 'function') global.showToast('คืนสภาพไม่สำเร็จ', err?.message || String(err), 'error');
+      }
+    };
+  }
+
+  global.ocaSyncCourseLearningModeForModal = ocaSyncCourseLearningModeForModal;
+  global.ocaSaveCourseLearningMode = ocaSaveCourseLearningMode;
+  global.ocaApplyReceiptCourseLearningMode = ocaApplyReceiptCourseLearningMode;
+  global.ocaGuardBatchGroupTransfer = ocaGuardBatchGroupTransfer;
+  global.ocaGuardIndividualGroupTransfer = ocaGuardIndividualGroupTransfer;
+  global.ocaRecordGroupTransferUndo = ocaRecordGroupTransferUndo;
+  global.ocaUndoLastGroupTransfer = ocaUndoLastGroupTransfer;
+  global.ocaOpenRestoreDroppedStudentModal = ocaOpenRestoreDroppedStudentModal;
+
   global.OcaRoleSuite = {
     openQuickCardQrLookup,
     exportDailyChannelReconciliation,
