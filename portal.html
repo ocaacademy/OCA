@@ -74,22 +74,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=630"></script>
-  <script src="js/oca-shared-utils.js?v=630"></script>
+  <script src="js/oca-pricing-engine.js?v=631"></script>
+  <script src="js/oca-shared-utils.js?v=631"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=630"></script>
-<script src="js/oca-student-notify.js?v=630"></script>
+<script src="js/oca-hover-popover.js?v=631"></script>
+<script src="js/oca-student-notify.js?v=631"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=630" defer></script>
+  <script src="js/oca-staff-leave.js?v=631" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=630"></script>
-  <script src="js/oca-offline-queue.js?v=630"></script>
-  <script src="js/oca-rls-guard.js?v=630"></script>
-  <script src="js/oca-backup-ops.js?v=630"></script>
-  <script src="js/oca-i18n-inner.js?v=630"></script>
-  <script src="js/oca-role-enhancements.js?v=630"></script>
-  <script src="js/oca-system-manual.js?v=630"></script>
-  <script src="js/oca-camera-capture.js?v=630"></script>
+  <script src="js/oca-watchdog.js?v=631"></script>
+  <script src="js/oca-offline-queue.js?v=631"></script>
+  <script src="js/oca-rls-guard.js?v=631"></script>
+  <script src="js/oca-backup-ops.js?v=631"></script>
+  <script src="js/oca-i18n-inner.js?v=631"></script>
+  <script src="js/oca-role-enhancements.js?v=631"></script>
+  <script src="js/oca-system-manual.js?v=631"></script>
+  <script src="js/oca-camera-capture.js?v=631"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1116,8 +1116,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=630">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=630">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=631">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=631">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4259,8 +4259,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=630">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=630">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=631">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=631">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8863,7 +8863,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '630';
+      var LATEST_VERSION = '631';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -49746,9 +49746,8 @@ if (action === 'getDashboardStats') {
             inpBase.value = 0;
           }
         } else if (feeType === 'discountOther') {
-          const inpD = document.getElementById('inpRcptDiscount');
-          if (inpD) inpD.value = 0;
-        }
+          const inpD = document.getElementById('inpRcptDiscount'); if (inpD) inpD.value = 0;
+        } else if (feeType === 'otherRegFee') { window._rcptCustomOtherRegFee = 0; }
       } else {
         const st = getFeeItemStatus(item);
         if (st.active) {
@@ -49782,6 +49781,10 @@ if (action === 'getDashboardStats') {
               chk.checked = false;
               inp.value = 0;
             }
+          } else if (feeType === 'otherRegFee' && amt === 0) {
+            const _lpChk = (typeof resolveLateRegPenalty === 'function') ? resolveLateRegPenalty((Array.isArray(receiptCoursesList) ? receiptCoursesList.find(c => c.id === document.getElementById('selRcptCourse')?.value) : null)) : null;
+            const parsedO = (_lpChk && _lpChk.active && _lpChk.amount > 0) ? _lpChk.amount : Number(await showPromptModal('กรุณาระบุยอดค่าลงทะเบียนอื่นๆ (บาท):', '100', 'ค่าลงทะเบียนอื่นๆ'));
+            if (!isNaN(parsedO) && parsedO > 0) { if (!(_lpChk && _lpChk.active && _lpChk.amount > 0)) window._rcptCustomOtherRegFee = parsedO; inp.value = parsedO; const bO = document.getElementById('badgeAmount_otherRegFee'); if (bO) bO.innerHTML = `${parsedO} ฿ <i class="fa-solid fa-pen" style="font-size:9px;"></i>`; } else { chk.checked = false; window._rcptCustomOtherRegFee = 0; inp.value = 0; }
           } else {
             if (feeType === 'discountNormal' && window._rcptDiscountNormalUserEdited) {
               amt = Number(window._rcptDiscountNormalCustomVal != null ? window._rcptDiscountNormalCustomVal : inp.value) || 0;
@@ -50087,7 +50090,7 @@ if (action === 'getDashboardStats') {
             const lpCalc = resolveLateRegPenalty(cObjCalc);
             if (lpCalc && lpCalc.active && lpCalc.amount > 0) latePenAmt = lpCalc.amount;
           }
-          const combinedOther = baseOtherAmt + latePenAmt;
+          const combinedOther = baseOtherAmt + latePenAmt + Math.max(0, Number(window._rcptCustomOtherRegFee) || 0);
           if (combinedOther > 0) {
             if (inp) inp.value = combinedOther;
             return { active: true, amount: combinedOther };
@@ -50140,9 +50143,10 @@ if (action === 'getDashboardStats') {
           const extraIcon = attachedExamFee > 0 ? 'fa-file-pen' : 'fa-book';
           if (badgeOther) badgeOther.innerHTML = `${Number(otherRegFee).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ฿ <i class="fa-solid ${extraIcon}" style="font-size:9px;"></i>`;
           document.getElementById('tileRcptOtherRegFee')?.classList.add('active');
+        } else if (badgeOther && feeOther.active && otherRegFee > 0) {
+          badgeOther.innerHTML = `${Number(otherRegFee).toLocaleString('en-US')} ฿ <i class="fa-solid fa-pen" style="font-size:9px;"></i>`; document.getElementById('tileRcptOtherRegFee')?.classList.add('active');
         } else if (badgeOther && !feeOther.active) {
-          badgeOther.innerHTML = `0 ฿ <i class="fa-solid fa-lock" style="font-size:9px;"></i>`;
-          document.getElementById('tileRcptOtherRegFee')?.classList.remove('active');
+          badgeOther.innerHTML = `0 ฿ <i class="fa-solid fa-lock" style="font-size:9px;"></i>`; document.getElementById('tileRcptOtherRegFee')?.classList.remove('active');
         }
         transferFee = Math.max(0, feeTransfer.amount);
         if (isShippingDel) {
@@ -50700,7 +50704,7 @@ if (action === 'getDashboardStats') {
       // 3. เคลียร์ค่าธรรมเนียมและส่วนลดทั้งหมด
       const chkReg = document.getElementById('chkRcptApplyRegFee'); if (chkReg) chkReg.checked = false;
       const chkCard = document.getElementById('chkRcptApplyCardFee'); if (chkCard) chkCard.checked = false;
-      const chkOther = document.getElementById('chkRcptApplyOtherRegFee'); if (chkOther) chkOther.checked = false;
+      const chkOther = document.getElementById('chkRcptApplyOtherRegFee'); if (chkOther) chkOther.checked = false; window._rcptCustomOtherRegFee = 0;
       const chkTransfer = document.getElementById('chkRcptApplyTransferFee'); if (chkTransfer) chkTransfer.checked = false;
       const chkDiscNorm = document.getElementById('chkRcptApplyDiscountNormal'); if (chkDiscNorm) chkDiscNorm.checked = false;
       document.getElementById('boxDiscountNormal')?.classList.remove('active');
@@ -50816,7 +50820,7 @@ if (action === 'getDashboardStats') {
               const lpSave = resolveLateRegPenalty(cObjSave);
               if (lpSave && lpSave.active && lpSave.amount > 0) lateO = lpSave.amount;
             }
-            return baseO + lateO;
+            return baseO + lateO + Math.max(0, Number(window._rcptCustomOtherRegFee) || 0);
           }
           const item = (globalFeePresets && globalFeePresets.items && globalFeePresets.items[key]) || {};
           const st = (typeof getFeeItemStatus === 'function') ? getFeeItemStatus(item) : { active: true };
@@ -51290,7 +51294,7 @@ if (action === 'getDashboardStats') {
       const chkDiscOther = document.getElementById('chkRcptApplyDiscountOther');
       if (chkReg) chkReg.checked = false;
       if (chkCard) chkCard.checked = false;
-      if (chkOther) chkOther.checked = false;
+      if (chkOther) chkOther.checked = false; window._rcptCustomOtherRegFee = 0;
       if (chkTransfer) chkTransfer.checked = false;
       if (chkDiscNorm) chkDiscNorm.checked = false;
       if (chkDiscOther) chkDiscOther.checked = false;
@@ -85956,7 +85960,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=630';
+      const swPath = basePath + 'sw.js?v=631';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86116,7 +86120,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (630):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (631):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
