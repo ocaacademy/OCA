@@ -711,7 +711,13 @@
       if (typeof global.showModal === 'function') global.showModal('แจ้งเตือน', `นักศึกษาอยู่ในกลุ่ม ${targetSec} อยู่แล้ว กรุณาเลือกกลุ่มปลายทางอื่น`, 'warning');
       return { proceed: false };
     }
-    const warn = (!targetTeacher || /^อาจารย์ประจำกลุ่ม\s*/.test(targetTeacher)) ? '\n\n[คำเตือน] กลุ่มปลายทางยังไม่ได้ระบุครูผู้สอนจริงในตารางสอน' : '';
+    const cap = _getGroupTransferRoomCapacity(targetRoom);
+    const liveRoom = (global._ocaClassroomOccupancyState && global._ocaClassroomOccupancyState.byRoom) ? global._ocaClassroomOccupancyState.byRoom[String(targetRoom || '').trim().toUpperCase()] : null;
+    const curPeak = liveRoom ? Number(liveRoom.peakOccupancy || 0) : 0;
+    const indWarnParts = [];
+    if (!targetTeacher || /^อาจารย์ประจำกลุ่ม\s*/.test(targetTeacher)) indWarnParts.push('[คำเตือน] กลุ่มปลายทางยังไม่ได้ระบุครูผู้สอนจริงในตารางสอน');
+    if (cap > 0 && curPeak + 1 > cap) indWarnParts.push(`[คำเตือน] เกินความจุห้อง ${targetRoom} (${curPeak + 1}/${cap} คน) — ยังสามารถย้ายต่อได้`);
+    const warn = indWarnParts.length ? '\n\n' + indWarnParts.join('\n') : '';
     const msg = `ยืนยันการย้ายกลุ่มรายบุคคล?\n• นักศึกษา: ${rc.student_id} (${rc.buyer_name})\n• จาก: กลุ่ม ${curSec || '-'} | ห้อง ${rc.room || '-'} | อ.${rc.teacher_name || '-'}\n• ไปยัง: กลุ่ม ${targetSec} | ห้อง ${targetRoom || '-'} | อ.${targetTeacher || '-'}${warn}`;
     if (!(await global.showConfirmModal(msg))) return { proceed: false };
     return { proceed: true, snapshot: [{ id: rc.id, student_id: rc.student_id, class_group: rc.class_group || '', room: rc.room || '', teacher_name: rc.teacher_name || '', year_be: rc.year_be, term: rc.term }] };
@@ -835,6 +841,338 @@
     };
   }
 
+  // [v634] 4. Report 12 Decoupled Year/Term Selector (prevents old-year leak from Report 11)
+  function ocaEnsureExamRoomYearTermControls() {
+    if (document.getElementById('selReportExamRoomYear')) return;
+    const lvlSel = document.getElementById('selReportExamRoomLevel');
+    const host = lvlSel ? lvlSel.parentElement : null;
+    if (!host) return;
+    const curTerm = (typeof global.resolveCurrentAcademicTerm === 'function') ? global.resolveCurrentAcademicTerm() : { yearBE: String(new Date().getFullYear() + 543), term: '1' };
+    const curY = Number(curTerm.yearBE || (new Date().getFullYear() + 543));
+    const curT = String(curTerm.term || '1');
+    const selY = document.createElement('select');
+    selY.id = 'selReportExamRoomYear';
+    selY.className = 'oca-input';
+    selY.setAttribute('aria-label', 'ปีการศึกษาห้องสอบ');
+    selY.style.cssText = 'width:105px; height:34px; font-size:12.5px; font-weight:700;';
+    for (let y = curY + 2; y >= curY - 3; y--) {
+      const opt = document.createElement('option');
+      opt.value = String(y);
+      opt.textContent = String(y);
+      if (y === curY) opt.selected = true;
+      selY.appendChild(opt);
+    }
+    selY.onchange = () => { if (typeof global.loadExamRoomsReport === 'function') global.loadExamRoomsReport(true); };
+    const selT = document.createElement('select');
+    selT.id = 'selReportExamRoomTerm';
+    selT.className = 'oca-input';
+    selT.setAttribute('aria-label', 'ภาคเรียนห้องสอบ');
+    selT.style.cssText = 'width:105px; height:34px; font-size:12.5px; font-weight:700;';
+    [['ALL', 'ทุกเทอม'], ['1', 'เทอม 1'], ['2', 'เทอม 2'], ['3', 'เทอม 3'], ['4', 'เทอม 4'], ['5', 'เทอม 5']].forEach(([v, lbl]) => {
+      const opt = document.createElement('option');
+      opt.value = v;
+      opt.textContent = lbl;
+      if (v === curT) opt.selected = true;
+      selT.appendChild(opt);
+    });
+    selT.onchange = () => { if (typeof global.loadExamRoomsReport === 'function') global.loadExamRoomsReport(true); };
+    host.insertBefore(selT, lvlSel);
+    host.insertBefore(selY, selT);
+  }
+
+  // [v634] 5. Real-Time Classroom Occupancy, Over-Capacity Red Soft-Warning & Delete Protection
+  let _classroomOccPromise = null;
+  function _getActiveTermInfoForRoom() {
+    const yt = (typeof global.getResolvedActiveYearTerm === 'function') ? global.getResolvedActiveYearTerm() : { yearBE: String(new Date().getFullYear() + 543), term: '1' };
+    return { yearBE: String(yt.yearBE || (new Date().getFullYear() + 543)), term: String(yt.term || '1') };
+  }
+  function _normRoomKey(r) {
+    return String(r || '').trim().toUpperCase();
+  }
+  function _getSchedDisplayLabel(schedId) {
+    const sid = String(schedId || '').trim();
+    if (!sid || sid === 'UNSPECIFIED') return 'ไม่ระบุรอบ';
+    const list = Array.isArray(global.cachedSchedulesList) && global.cachedSchedulesList.length > 0
+      ? global.cachedSchedulesList
+      : (Array.isArray(global.OFFICIAL_DEFAULT_SCHEDULES) ? global.OFFICIAL_DEFAULT_SCHEDULES : []);
+    const hit = list.find(s => String(s.id || '').toUpperCase() === sid.toUpperCase() || String(s.name || '').trim() === sid);
+    const lbl = hit ? String(hit.name || hit.day_time || sid) : sid;
+    return lbl.length > 26 ? lbl.slice(0, 26) + '...' : lbl;
+  }
+  async function ocaRefreshClassroomOccupancyMap(force = false) {
+    const { yearBE, term } = _getActiveTermInfoForRoom();
+    const termKey = `${yearBE}_${term}`;
+    const prev = global._ocaClassroomOccupancyState;
+    if (!force && prev && prev.termKey === termKey && (Date.now() - (prev.loadedAt || 0) < 30000)) return prev;
+    if (_classroomOccPromise) return _classroomOccPromise;
+    _classroomOccPromise = (async () => {
+      const byRoom = {};
+      const ensureRoom = (rk) => {
+        if (!byRoom[rk]) byRoom[rk] = { roomKey: rk, slotStudents: {}, slotTotalMap: {}, peakOccupancy: 0, totalDistinctStudents: new Set(), usagesMap: {}, usages: [] };
+        return byRoom[rk];
+      };
+      // 1. Seed from course-group-instructor configuration map for active term
+      const termMapAll = global._courseGroupInstructorByTermMap || {};
+      const tMap = termMapAll[termKey] || termMapAll[`${yearBE}/${term}`] || {};
+      Object.keys(tMap).forEach(pairKey => {
+        const parts = pairKey.split('::');
+        const cCode = String(parts[0] || '').trim().toUpperCase();
+        const sId = String(parts[1] || 'ALL').trim().toUpperCase();
+        const groups = Array.isArray(tMap[pairKey]) ? tMap[pairKey] : [];
+        groups.forEach(g => {
+          const rk = _normRoomKey(g && g.room);
+          if (!rk) return;
+          const sec = String((g && g.section) || 'A').trim().toUpperCase() || 'A';
+          const rmObj = ensureRoom(rk);
+          const uKey = `${cCode}::${sId}::${sec}`;
+          if (!rmObj.usagesMap[uKey]) {
+            rmObj.usagesMap[uKey] = { courseCode: cCode, scheduleId: sId, scheduleLabel: _getSchedDisplayLabel(sId), section: sec, teacherName: String((g && g.lecturerName) || '').trim(), students: new Set(), studentCount: 0, slotTotal: 0 };
+          }
+        });
+      });
+      // 2. Count live non-voided tuition receipts for active term
+      if (typeof _supabase !== 'undefined' && _supabase) {
+        try {
+          const yr2 = yearBE.slice(-2);
+          const tNo = Number(term) || 1;
+          const tPrefix = yr2 + String(tNo);
+          const nextTPrefix = tNo < 5 ? (yr2 + String(tNo + 1)) : (String(Number(yr2) + 1).padStart(2, '0') + '0');
+          const runQuery = () => {
+            if (typeof global.fetchAllPaginatedSupabaseRows === 'function') {
+              return global.fetchAllPaginatedSupabaseRows(() => _supabase.from('receipts')
+                .select('student_id, item_code, schedule, class_group, room, teacher_name, claim_status, edit_notes, receipt_type')
+                .gte('receipt_no', tPrefix + '0000')
+                .lt('receipt_no', nextTPrefix + '0000')
+                .or('claim_status.is.null,claim_status.neq.VOIDED')
+                .order('receipt_no', { ascending: false }), 1000, 15000);
+            }
+            return _supabase.from('receipts')
+              .select('student_id, item_code, schedule, class_group, room, teacher_name, claim_status, edit_notes, receipt_type')
+              .gte('receipt_no', tPrefix + '0000')
+              .lt('receipt_no', nextTPrefix + '0000')
+              .or('claim_status.is.null,claim_status.neq.VOIDED')
+              .limit(1000)
+              .then(({ data, error }) => { if (error) throw error; return data || []; });
+          };
+          const rows = await runQuery();
+          (rows || []).forEach(r => {
+            if (!r) return;
+            if (typeof global.isReceiptVoided === 'function' && global.isReceiptVoided(r)) return;
+            const rt = String(r.receipt_type || '').trim().toLowerCase();
+            if (rt && rt !== 'tuition') return;
+            const rk = _normRoomKey(r.room);
+            if (!rk) return;
+            const sid = String(r.student_id || '').trim();
+            if (!sid) return;
+            const cCode = String(r.item_code || '').trim().toUpperCase() || '-';
+            const sIdRaw = (typeof global.resolveCanonicalScheduleId === 'function' ? global.resolveCanonicalScheduleId(r.schedule) : '') || String(r.schedule || '').trim() || 'UNSPECIFIED';
+            const sId = String(sIdRaw).toUpperCase();
+            const sec = String(r.class_group || 'A').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase() || 'A';
+            const rmObj = ensureRoom(rk);
+            if (!rmObj.slotStudents[sId]) rmObj.slotStudents[sId] = new Set();
+            rmObj.slotStudents[sId].add(sid);
+            rmObj.totalDistinctStudents.add(sid);
+            const uKey = `${cCode}::${sId}::${sec}`;
+            if (!rmObj.usagesMap[uKey]) {
+              rmObj.usagesMap[uKey] = { courseCode: cCode, scheduleId: sId, scheduleLabel: _getSchedDisplayLabel(sId), section: sec, teacherName: String(r.teacher_name || '').trim(), students: new Set(), studentCount: 0, slotTotal: 0 };
+            }
+            rmObj.usagesMap[uKey].students.add(sid);
+            if (!rmObj.usagesMap[uKey].teacherName && r.teacher_name) rmObj.usagesMap[uKey].teacherName = String(r.teacher_name).trim();
+          });
+        } catch (err) {
+          console.warn('[ocaRefreshClassroomOccupancyMap] warn:', err?.message || err);
+        }
+      }
+      // 3. Finalize per-slot totals & peak occupancy (never sum across different time slots)
+      Object.keys(byRoom).forEach(rk => {
+        const rmObj = byRoom[rk];
+        let peak = 0;
+        Object.keys(rmObj.slotStudents).forEach(sId => {
+          const cnt = rmObj.slotStudents[sId].size;
+          rmObj.slotTotalMap[sId] = cnt;
+          if (cnt > peak) peak = cnt;
+        });
+        rmObj.peakOccupancy = peak;
+        rmObj.totalStudentCount = rmObj.totalDistinctStudents.size;
+        rmObj.usages = Object.values(rmObj.usagesMap).map(u => ({
+          courseCode: u.courseCode,
+          scheduleId: u.scheduleId,
+          scheduleLabel: u.scheduleLabel,
+          section: u.section,
+          teacherName: u.teacherName,
+          studentCount: u.students.size,
+          slotTotal: rmObj.slotTotalMap[u.scheduleId] || u.students.size
+        })).sort((a, b) => b.studentCount - a.studentCount || a.courseCode.localeCompare(b.courseCode));
+      });
+      const nextState = { termKey, yearBE, term, loadedAt: Date.now(), byRoom };
+      global._ocaClassroomOccupancyState = nextState;
+      _classroomOccPromise = null;
+      if (document.getElementById('tbodyClassrooms') && typeof global.ocaRenderClassroomsTableEnhanced === 'function') {
+        global.ocaRenderClassroomsTableEnhanced();
+      }
+      if (typeof global.ocaCheckReceiptRoomCapacityWarning === 'function') {
+        global.ocaCheckReceiptRoomCapacityWarning();
+      }
+      return nextState;
+    })().catch(err => {
+      _classroomOccPromise = null;
+      console.warn('[ocaRefreshClassroomOccupancyMap] failed:', err?.message || err);
+      return prev || { termKey, byRoom: {}, loadedAt: 0 };
+    });
+    return _classroomOccPromise;
+  }
+
+  function ocaRenderClassroomsTableEnhanced() {
+    const tbody = document.getElementById('tbodyClassrooms');
+    const badge = document.getElementById('classroomsCountBadge');
+    const list = Array.isArray(global.cachedClassroomsList) ? global.cachedClassroomsList : [];
+    if (badge) badge.textContent = `${list.length} ห้อง`;
+    if (!tbody) return;
+    const esc = (s) => (typeof global.escapeHtml === 'function' ? global.escapeHtml(String(s ?? '')) : String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+    const lang = global._currentSystemLang || 'th';
+    const emptyMsg = lang === 'zh' ? '暂无教室记录，请点击 “+ 新增教室”' : (lang === 'en' ? 'No classrooms found. Please click "+ New Classroom"' : 'ยังไม่มีรายการห้องเรียน กรุณากด "+ เพิ่มห้องเรียนใหม่"');
+    if (list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:25px; color:var(--text-muted);"><i class="fa-solid fa-door-open" style="margin-right:6px;"></i> ${emptyMsg}</td></tr>`;
+      return;
+    }
+    const { yearBE, term } = _getActiveTermInfoForRoom();
+    const termKey = `${yearBE}_${term}`;
+    const state = global._ocaClassroomOccupancyState;
+    if (!state || state.termKey !== termKey || (Date.now() - (state.loadedAt || 0) > 30000)) {
+      if (!_classroomOccPromise) ocaRefreshClassroomOccupancyMap(false);
+    }
+    const byRoom = (state && state.termKey === termKey && state.byRoom) ? state.byRoom : {};
+    tbody.innerHTML = list.map(r => {
+      const safeRoomNo = esc(r.roomNo || '');
+      const cap = Math.max(1, Number(r.capacity) || 30);
+      const rmInfo = byRoom[_normRoomKey(r.roomNo)] || null;
+      const peak = rmInfo ? Number(rmInfo.peakOccupancy || 0) : 0;
+      const usages = rmInfo && Array.isArray(rmInfo.usages) ? rmInfo.usages : [];
+      const isOver = peak > cap;
+      const isNear = !isOver && peak >= Math.ceil(cap * 0.85) && peak > 0;
+      const pct = Math.min(100, Math.round((peak / cap) * 100));
+      const rowBg = isOver ? 'background:rgba(239,68,68,0.08);' : '';
+      const barColor = isOver ? '#DC2626' : (isNear ? '#D97706' : '#059669');
+      const capBadge = isOver
+        ? `<div style="display:inline-flex; align-items:center; gap:4px; margin-top:4px; padding:2px 8px; border-radius:999px; background:#FEE2E2; color:#B91C1C; border:1px solid #EF4444; font-size:10.5px; font-weight:800; white-space:nowrap;"><i class="fa-solid fa-triangle-exclamation"></i> เกินความจุ +${peak - cap} คน</div>`
+        : (isNear
+          ? `<div style="display:inline-flex; align-items:center; gap:4px; margin-top:4px; padding:2px 8px; border-radius:999px; background:#FEF3C7; color:#92400E; border:1px solid #F59E0B; font-size:10.5px; font-weight:700; white-space:nowrap;">ใกล้เต็ม</div>`
+          : '');
+      const loadingHint = (!state || state.termKey !== termKey);
+      const capHtml = `
+        <div style="font-family:monospace; font-size:13px; font-weight:800; color:${isOver ? '#B91C1C' : 'var(--text-main)'}; white-space:nowrap;">${loadingHint ? `... / ${cap}` : `${peak} / ${cap}`} คน</div>
+        <div style="width:92px; height:6px; border-radius:999px; background:rgba(148,163,184,0.28); margin:4px auto 0 auto; overflow:hidden;"><div style="width:${pct}%; height:100%; background:${barColor}; border-radius:999px;"></div></div>
+        ${capBadge}
+      `;
+      let usageHtml = '';
+      if (loadingHint) {
+        usageHtml = '<span style="font-size:11.5px; color:var(--text-muted);"><i class="fa-solid fa-spinner fa-spin"></i> กำลังคำนวณจำนวน น.ศ. ...</span>';
+      } else if (usages.length === 0) {
+        usageHtml = `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:10px; background:rgba(148,163,184,0.12); color:var(--text-muted); border:1px solid rgba(148,163,184,0.28); font-size:11px;">ยังไม่มีคอร์สใช้งานในเทอม ${esc(term)}/${esc(yearBE)}</span>`;
+      } else {
+        usageHtml = `<div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">` + usages.slice(0, 6).map(u => {
+          const uOver = u.slotTotal > cap;
+          const chipStyle = uOver
+            ? 'background:#FEE2E2; color:#B91C1C; border:1px solid #EF4444;'
+            : 'background:rgba(56,189,248,0.12); color:#0369A1; border:1px solid rgba(56,189,248,0.35);';
+          return `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:8px; font-size:11px; font-weight:700; ${chipStyle}" title="${esc(u.teacherName || '')}"><span style="font-family:monospace;">${esc(u.courseCode)}</span> กลุ่ม ${esc(u.section)} &bull; ${esc(u.scheduleLabel)} <strong>(${u.studentCount}/${cap})</strong></span>`;
+        }).join('') + (usages.length > 6 ? `<span style="font-size:11px; color:var(--text-muted);">+${usages.length - 6} รายการ</span>` : '') + (isOver ? `<button type="button" onclick="if(typeof openGroupTransferModal==='function')openGroupTransferModal();" style="padding:2px 9px; font-size:11px; font-weight:800; border-radius:8px; border:1px solid #DC2626; background:#DC2626; color:#FFFFFF; cursor:pointer; white-space:nowrap;"><i class="fa-solid fa-people-arrows"></i> แยกกลุ่ม</button>` : '') + `</div>`;
+      }
+      return `
+        <tr style="border-bottom:1px solid rgba(255,255,255,0.05); ${rowBg}">
+          <td style="padding:10px 16px; font-weight:800; color:${isOver ? '#DC2626' : '#0284C7'}; font-family:monospace; font-size:13.5px; white-space:nowrap;">${safeRoomNo}</td>
+          <td style="padding:10px 16px; font-size:13px; color:var(--text-main);">
+            <div style="font-weight:600;">${esc(r.name || '-')}</div>
+            <div style="font-size:11px; color:var(--text-muted);">${esc(r.notes || '')}</div>
+          </td>
+          <td style="padding:10px 12px; text-align:center;">${capHtml}</td>
+          <td style="padding:10px 14px; font-size:12px; color:var(--text-muted);">${usageHtml}</td>
+          <td style="padding:10px 16px; text-align:center;">
+            <div style="display:flex; justify-content:center; gap:6px;">
+              <button type="button" aria-label="แก้ไขห้องเรียน" class="oca-btn-action" style="padding:4px 8px; font-size:11px; color:#0284C7; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.3); border-radius:6px; cursor:pointer;" data-room-no="${safeRoomNo}" onclick="openClassroomModal(this.dataset.roomNo)" title="แก้ไขห้องเรียน"><i class="fa-solid fa-pen-to-square"></i></button>
+              <button type="button" aria-label="ลบห้องเรียน" class="oca-btn-action" style="padding:4px 8px; font-size:11px; color:#DC2626; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); border-radius:6px; cursor:pointer;" data-room-no="${safeRoomNo}" onclick="deleteClassroomItem(this.dataset.roomNo)" title="ลบห้องเรียน"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </td>
+        </tr>`;
+    }).join('');
+  }
+
+  function ocaCheckReceiptRoomCapacityWarning() {
+    const inpRoom = document.getElementById('txtRcptRoom');
+    if (!inpRoom) return;
+    let warnEl = document.getElementById('ocaReceiptRoomCapWarning');
+    const rmRaw = String(inpRoom.value || '').trim();
+    if (!rmRaw || (typeof global.receiptCurrentType !== 'undefined' && global.receiptCurrentType !== 'tuition')) {
+      if (warnEl) warnEl.style.display = 'none';
+      return;
+    }
+    const cap = _getGroupTransferRoomCapacity(rmRaw);
+    if (!cap) {
+      if (warnEl) warnEl.style.display = 'none';
+      return;
+    }
+    const { yearBE, term } = _getActiveTermInfoForRoom();
+    const state = global._ocaClassroomOccupancyState;
+    if (!state || state.termKey !== `${yearBE}_${term}`) {
+      if (!_classroomOccPromise) ocaRefreshClassroomOccupancyMap(false);
+      if (warnEl) warnEl.style.display = 'none';
+      return;
+    }
+    const rmInfo = state.byRoom[_normRoomKey(rmRaw)];
+    if (!rmInfo) {
+      if (warnEl) warnEl.style.display = 'none';
+      return;
+    }
+    const selS = document.getElementById('selRcptSchedule');
+    const sVal = String(selS?.value || '').trim();
+    const optS = selS && selS.selectedIndex >= 0 ? selS.options[selS.selectedIndex] : null;
+    let sId = (optS && optS.dataset && optS.dataset.scheduleId) ? optS.dataset.scheduleId : '';
+    if (!sId && typeof global.resolveCanonicalScheduleId === 'function') sId = global.resolveCanonicalScheduleId(sVal) || '';
+    const sKey = String(sId || sVal || '').toUpperCase();
+    const curCount = (sKey && rmInfo.slotTotalMap && rmInfo.slotTotalMap[sKey] !== undefined) ? Number(rmInfo.slotTotalMap[sKey]) : Number(rmInfo.peakOccupancy || 0);
+    if (curCount < cap) {
+      if (warnEl) warnEl.style.display = 'none';
+      return;
+    }
+    if (!warnEl) {
+      warnEl = document.createElement('div');
+      warnEl.id = 'ocaReceiptRoomCapWarning';
+      warnEl.setAttribute('role', 'status');
+      warnEl.style.cssText = 'margin-top:6px; padding:7px 10px; border-radius:8px; background:#FEE2E2; color:#B91C1C; border:1.5px solid #EF4444; font-size:11.5px; font-weight:700; line-height:1.4;';
+      const host = inpRoom.parentElement || inpRoom;
+      host.appendChild(warnEl);
+    }
+    const esc = (s) => (typeof global.escapeHtml === 'function' ? global.escapeHtml(String(s ?? '')) : String(s ?? ''));
+    const overBy = Math.max(0, (curCount + 1) - cap);
+    warnEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> เกินความจุห้อง ${esc(rmRaw)} (ปัจจุบัน ${curCount}/${cap} คน${overBy > 0 ? ', เกิน +' + overBy + ' คน' : ''}) — ยังสามารถรับสมัครเพิ่มต่อได้ แล้วค่อยแยกกลุ่มเรียนภายหลังในเมนู จัดการห้องเรียน`;
+    warnEl.style.display = 'block';
+  }
+
+  async function ocaDeleteClassroomWithUsageCheck(roomNo) {
+    await ocaRefreshClassroomOccupancyMap(false);
+    const { yearBE, term } = _getActiveTermInfoForRoom();
+    const state = global._ocaClassroomOccupancyState;
+    const rmInfo = (state && state.byRoom) ? state.byRoom[_normRoomKey(roomNo)] : null;
+    const usages = (rmInfo && Array.isArray(rmInfo.usages)) ? rmInfo.usages : [];
+    const totalStudents = rmInfo ? Number(rmInfo.totalStudentCount || 0) : 0;
+    if (usages.length > 0 || totalStudents > 0) {
+      const lines = usages.slice(0, 8).map(u => `• ${u.courseCode} กลุ่ม ${u.section} (${u.scheduleLabel}) — ${u.studentCount} คน`).join('\n');
+      const extra = usages.length > 8 ? `\n• และอีก ${usages.length - 8} รายการ...` : '';
+      const warnMsg = `[คำเตือน] ห้องเรียน ${roomNo} ยังมีคอร์สหรือนักศึกษาใช้งานอยู่ในเทอม ${term}/${yearBE}!\n` +
+        `จำนวนนักศึกษารวม: ${totalStudents} คน (${usages.length} กลุ่มเรียน)\n\n` +
+        `${lines}${extra}\n\n` +
+        `หมายเหตุ: การลบจะนำห้องนี้ออกจากตัวเลือกใหม่ แต่ประวัติเลขห้องในใบเสร็จเก่าจะยังคงอยู่\n` +
+        `ต้องการดำเนินการลบห้องเรียน ${roomNo} ต่อหรือไม่?`;
+      return await global.showConfirmModal(warnMsg);
+    }
+    return await global.showConfirmModal(`ยืนยันการลบห้องเรียน ${roomNo} หรือไม่?`);
+  }
+
+  global.ocaEnsureExamRoomYearTermControls = ocaEnsureExamRoomYearTermControls;
+  global.ocaRefreshClassroomOccupancyMap = ocaRefreshClassroomOccupancyMap;
+  global.ocaRenderClassroomsTableEnhanced = ocaRenderClassroomsTableEnhanced;
+  global.ocaCheckReceiptRoomCapacityWarning = ocaCheckReceiptRoomCapacityWarning;
+  global.ocaDeleteClassroomWithUsageCheck = ocaDeleteClassroomWithUsageCheck;
   global.ocaSyncCourseLearningModeForModal = ocaSyncCourseLearningModeForModal;
   global.ocaSaveCourseLearningMode = ocaSaveCourseLearningMode;
   global.ocaApplyReceiptCourseLearningMode = ocaApplyReceiptCourseLearningMode;
