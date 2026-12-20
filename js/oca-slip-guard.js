@@ -424,9 +424,9 @@
       }
       const sbClient = sbOverride || global._supabase;
       if (sbClient && typeof sbClient.from === 'function') {
-        const { data: row, error: err } = await sbClient.from('fee_settings').select('name').eq('key', 'slip_guard_config').maybeSingle();
-        if (!err && row && row.name && String(row.name).trim().startsWith('{')) {
-          const parsed = JSON.parse(String(row.name));
+        const { data: row, error: err } = await sbClient.from('app_settings').select('value').eq('key', 'slip_guard_config').maybeSingle();
+        if (!err && row && row.value !== undefined && row.value !== null) {
+          const parsed = (typeof row.value === 'string') ? JSON.parse(row.value) : row.value;
           if (parsed && typeof parsed === 'object') {
             _cachedSlipGuardConfig = { ...DEFAULT_SLIP_GUARD_CONFIG, ...parsed };
             global._ocaSlipGuardConfigLoaded = true;
@@ -736,7 +736,7 @@
               if (qr && qr.data) {
                 result.qrRaw = qr.data;
                 const parsed = parseThaiBankSlipQrStrict(qr.data);
-                if (parsed && parsed.crcFailed) {
+                if (cfg.strictCrc16 !== false && parsed && parsed.crcFailed) {
                   return {
                     blocked: true,
                     code: 'INVALID_QR_CRC',
