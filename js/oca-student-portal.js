@@ -15,7 +15,36 @@
   const SUPABASE_ANON_KEY = (global.OcaSharedUtils && global.OcaSharedUtils.CONFIG && global.OcaSharedUtils.CONFIG.SUPABASE_ANON_KEY) || 'sb_publishable_LLxdgD2RTMYpl8ygAK3v9w_vRAbqpWQ';
   const SESSION_KEY = 'oca_student_session';
   const STUDENT_AUTH_KEY = 'oca_student_sb_auth';
-  const LS_SWR_TTL_MS = 5 * 60 * 1000;
+  const LS_SWR_TTL_MS = 60 * 1000;
+
+  function broadcastToStaffSync(table, action, payload) {
+    if (!_sb || typeof _sb.channel !== 'function') return;
+    try {
+      const ch = _sb.channel('oca-global-realtime-sync');
+      let cleaned = false;
+      const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        clearTimeout(safetyTimer);
+        try { if (typeof _sb.removeChannel === 'function') _sb.removeChannel(ch); } catch (_) {}
+      };
+      const safetyTimer = setTimeout(cleanup, 6000);
+      ch.subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          ch.send({
+            type: 'broadcast',
+            event: 'oca_data_sync',
+            payload: { table, action, payload: payload || {}, ts: Date.now() }
+          }).then(cleanup, cleanup);
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          cleanup();
+        } else if (status === 'CLOSED') {
+          cleaned = true;
+          clearTimeout(safetyTimer);
+        }
+      });
+    } catch (_) {}
+  }
 
   function readLsSwr(key, ttlMs = LS_SWR_TTL_MS) {
     try {
@@ -2319,7 +2348,7 @@
       }
       saveFamilyProfile(sid, formatStudentDisplayName(studentRow));
       logStudentAudit('STUDENT_LOGIN_SUCCESS', `Student ${sid} signed in via Student WebApp`, 'SUCCESS', sid, formatStudentDisplayName(studentRow));
-      await enterApp('home');
+      await enterApp('home', true);
     } catch (err) {
       const nextFails = (guard.fails || 0) + 1;
       const nextLock = nextFails >= MAX_LOGIN_FAILS ? (Date.now() + LOCKOUT_MS) : 0;
@@ -2510,6 +2539,7 @@
       sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: false }));
       logStudentAudit('STUDENT_REGISTER', `New student registered: ${newSid} (${fullName})`, 'SUCCESS', newSid, fullName);
       notifyStaffBackgroundPush('student', 'นักศึกษาใหม่ลงทะเบียน', `${fullName} (${newSid})`);
+      broadcastToStaffSync('students', 'INSERT', { student_id: newSid });
       const sidLbl = document.getElementById('lblRegSuccessSid');
       if (sidLbl) sidLbl.textContent = newSid;
       document.getElementById('modalRegSuccessSid')?.classList.remove('st-hidden');
@@ -2524,16 +2554,22 @@
     }
   }
 
-  async function enterApp(defaultTab) {
+  async function enterApp(defaultTab, forceRefresh = false) {
     if (!_student) return;
     const sid = String(_student.student_id || '').trim();
     showOnlyView('viewStudentApp');
     resetIdleTimer();
     renderHeaderAndProfile();
     switchTab(defaultTab || 'home');
-    await loadStudentAppData();
+    await loadStudentAppData(Boolean(forceRefresh));
     if (!_student || String(_student.student_id || '').trim() !== sid) return;
     subscribeStudentNotifications();
+    if (_sb && global.OcaNoticeBoard && typeof global.OcaNoticeBoard.subscribeStudentNotices === 'function') {
+      global.OcaNoticeBoard.subscribeStudentNotices(_sb, async () => {
+        await loadNoticeBoard();
+        if (_student) showToast(t('noticeBoardTitle'));
+      });
+    }
     loadNoticeBoard().catch(() => {});
   }
 
@@ -3195,7 +3231,7 @@
       _safeQ(Array.isArray(cachedScheds)
         ? Promise.resolve({ data: cachedScheds, error: null })
         : _sb.from('schedules').select('id,name,day_time,is_active').eq('is_active', true).order('id', { ascending: true }).then((r) => { if (!r.error && Array.isArray(r.data)) writeLsSwr('schedules_v1', r.data); return r; })),
-      _safeQ(_sb.from('receipts').select('id,receipt_no,student_id,buyer_name,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,card_fee,other_reg_fee,discount_normal,discount_other,grand_total,payment_method,payment_ref,delivery_method,tracking_number,schedule,learning_mode,teacher_name,room,class_group,claim_status,edit_notes,created_at', { count: 'exact' }).eq('student_id', sid).order('created_at', { ascending: false }).limit(100)),
+      _safeQ(_sb.from('receipts').select('id,receipt_no,student_id,buyer_name,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,card_fee,other_reg_fee,transfer_fee,shipping_fee,discount_normal,discount_other,grand_total,payment_method,payment_ref,delivery_method,tracking_number,schedule,learning_mode,teacher_name,room,class_group,claim_status,edit_notes,created_at', { count: 'exact' }).eq('student_id', sid).order('created_at', { ascending: false }).limit(100)),
       _safeQ(_sb.from('fee_settings').select('key,name,amount,mode,updated_at').like('key', 'pending_slip%:' + sid)),
       _safeQ(_sb.from('fee_settings').select('key,name,amount,mode,updated_at').eq('key', 'student_notif:' + sid).maybeSingle()),
       _safeQ(fetchBatchedConfigFeeSettings(forceRefresh)),
@@ -3206,7 +3242,7 @@
     if (resRc && resRc.error) {
       await hydrateStudentJwtSession(true).catch(() => {});
       if (!_student || String(_student.student_id || '').trim() !== sid) return;
-      resRc = await _safeQ(_sb.from('receipts').select('id,receipt_no,student_id,buyer_name,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,card_fee,other_reg_fee,discount_normal,discount_other,grand_total,payment_method,payment_ref,delivery_method,tracking_number,schedule,learning_mode,teacher_name,room,class_group,claim_status,edit_notes,created_at', { count: 'exact' }).eq('student_id', sid).order('created_at', { ascending: false }).limit(100));
+      resRc = await _safeQ(_sb.from('receipts').select('id,receipt_no,student_id,buyer_name,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,card_fee,other_reg_fee,transfer_fee,shipping_fee,discount_normal,discount_other,grand_total,payment_method,payment_ref,delivery_method,tracking_number,schedule,learning_mode,teacher_name,room,class_group,claim_status,edit_notes,created_at', { count: 'exact' }).eq('student_id', sid).order('created_at', { ascending: false }).limit(100));
       if (!_student || String(_student.student_id || '').trim() !== sid) return;
     }
     const allCfgRows = (resBatchCfg && Array.isArray(resBatchCfg.data)) ? resBatchCfg.data : [];
@@ -3437,7 +3473,7 @@
     renderScheduleTab();
     renderFinanceTab();
     renderHomeSlipRejectedBanner();
-    if (_student && String(_student.status || '').trim().toUpperCase() === 'SLIP_REJECTED' && _pendingSlips.length === 0) {
+    if (hasActiveSlipRejection()) {
       const ackKey = 'oca_st_ack_reject_' + String(_student.student_id || '');
       const rejSig = String(_latestRejectReason || 'SLIP_REJECTED');
       try {
@@ -4251,10 +4287,12 @@
     try {
       if (!(await verifyImageMagicBytes(file))) { showToast(t('errMagicBytes')); return; }
       if (!_student || String(_student.student_id || '').trim() !== sid) return;
+      let slipGuardMeta = null;
       if (global.OcaSlipGuard && typeof global.OcaSlipGuard.verifySlipBeforeUpload === 'function') {
         const gRes = await global.OcaSlipGuard.verifySlipBeforeUpload(file, _sb);
         if (!_student || String(_student.student_id || '').trim() !== sid) return;
         if (gRes && gRes.blocked) throw new Error(gRes.reason || t('errDupSlip'));
+        slipGuardMeta = gRes || null;
       }
       const deliv = document.getElementById('selCheckoutDelivery')?.value || 'รับเอง';
       const selSchedVal = (document.getElementById('selCheckoutSched')?.value || '').trim();
@@ -4326,6 +4364,11 @@
         lp: b.latePenalty,
         sf: b.shipping
       };
+      if (slipGuardMeta) {
+        if (slipGuardMeta.sha256) extraMeta.sh = String(slipGuardMeta.sha256).trim();
+        if (slipGuardMeta.dhash) extraMeta.dh = String(slipGuardMeta.dhash).trim();
+        if (slipGuardMeta.transRef) extraMeta.ref = String(slipGuardMeta.transRef).trim();
+      }
       if (extraCoursesList.length > 0) extraMeta.ec = extraCoursesList;
       if (bookItemsList.length > 0) {
         extraMeta.eb = bookItemsList;
@@ -4377,6 +4420,7 @@
       const { error: pErr } = await _sb.from('fee_settings').upsert(slipUpsertRows, { onConflict: 'key' });
       if (pErr) throw pErr;
       notifyStaffBackgroundPush('slip', 'มีสลิปใหม่รอตรวจสอบ', `${sid} • ${summaryName} (฿${Number(total || 0).toLocaleString('en-US')})`);
+      broadcastToStaffSync('pending_slips', 'INSERT', { student_id: sid });
       if (!_student || String(_student.student_id || '').trim() !== sid) return;
       if (String(_student.status || '').trim().toUpperCase() === 'SLIP_REJECTED') {
         const { error: rstErr } = await _sb.from('students').update({ status: 'PENDING_PAYMENT_VERIFICATION' }).eq('student_id', sid);
@@ -4417,8 +4461,14 @@
     }
   }
 
+  function hasActiveSlipRejection() {
+    if (!_student || _pendingSlips.length > 0) return false;
+    if (String(_student.status || '').trim().toUpperCase() === 'SLIP_REJECTED') return true;
+    return Array.isArray(_notifs) && _notifs.some(n => String((n && n.mode) || '').trim().toUpperCase() === 'SLIP_REJECTED');
+  }
+
   function renderSlipRejectedBannerHtml() {
-    if (!_student || String(_student.status || '').trim().toUpperCase() !== 'SLIP_REJECTED' || _pendingSlips.length > 0) return '';
+    if (!hasActiveSlipRejection()) return '';
     const reasonLine = _latestRejectReason ? `<div style="font-size:12.5px;margin-top:4px;opacity:0.92;">${esc(_latestRejectReason)}</div>` : '';
     const isDarkTheme = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark';
     const rejectColor = isDarkTheme ? '#FCA5A5' : '#DC2626';
@@ -4499,6 +4549,7 @@
         if (!_student || String(_student.student_id || '').trim() !== sid) return;
         if (!validMagic) { showToast(t('errImgType')); return; }
       }
+      let topupGuardMeta = null;
       const slipGuard = global.OcaSlipGuard;
       if (slipGuard && typeof slipGuard.verifySlipBeforeUpload === 'function') {
         const guardRes = await slipGuard.verifySlipBeforeUpload(file, _sb);
@@ -4507,6 +4558,7 @@
           showToast(guardRes.reason || t('errDuplicateSlip') || 'สลิปนี้ถูกใช้งานในระบบแล้ว กรุณาใช้สลิปใหม่');
           return;
         }
+        topupGuardMeta = guardRes || null;
       }
       const ext = (file.name && file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
       const safeExt = /^(jpg|jpeg|png|webp)$/.test(ext) ? ext : 'jpg';
@@ -4516,13 +4568,28 @@
       const { error: privErr } = await _sb.storage.from('payment-slips').upload(topupPrivName, file, upOpts);
       if (privErr) throw privErr;
       if (!_student || String(_student.student_id || '').trim() !== sid) return;
-      const { error: fsErr } = await _sb.from('fee_settings').upsert([{
+      const topupNowIso = new Date().toISOString();
+      const topupRows = [{
         key: 'pending_slip_topup:' + sid,
         name: String(path).slice(0, 90),
         amount: sfAmt,
         mode: 'TOPUP_PENDING',
-        updated_at: new Date().toISOString()
-      }], { onConflict: 'key' });
+        updated_at: topupNowIso
+      }];
+      if (topupGuardMeta && (topupGuardMeta.sha256 || topupGuardMeta.dhash || topupGuardMeta.transRef)) {
+        topupRows.push({
+          key: 'pending_slip_topup_g:' + sid,
+          name: [
+            String(topupGuardMeta.sha256 || '').trim().slice(0, 40),
+            String(topupGuardMeta.dhash || '').trim().slice(0, 16),
+            String(topupGuardMeta.transRef || '').trim().slice(0, 30)
+          ].join('|').slice(0, 90),
+          amount: sfAmt,
+          mode: 'TOPUP_GUARD',
+          updated_at: topupNowIso
+        });
+      }
+      const { error: fsErr } = await _sb.from('fee_settings').upsert(topupRows, { onConflict: 'key' });
       if (fsErr) throw fsErr;
       const { error: audErr } = await _sb.from('security_audit_logs').insert([{
         action: 'STUDENT_TOPUP_SLIP',
@@ -4537,6 +4604,7 @@
       }]);
       if (audErr) console.warn('[submitTopupSlip] audit log warning:', audErr.message);
       notifyStaffBackgroundPush('slip', 'มีสลิปโอนส่วนต่างรอตรวจ', `${sid} • +฿${sfAmt.toLocaleString('en-US')}`);
+      broadcastToStaffSync('pending_slips', 'UPDATE', { student_id: sid, topup: true });
       if (!_student || String(_student.student_id || '').trim() !== sid) return;
       closeTopupSlipModal();
       showToast(_currentLang === 'en' ? 'Top-up slip submitted successfully' : (_currentLang === 'zh' ? '补款水单已提交' : 'ส่งสลิปโอนส่วนต่างเรียบร้อยแล้ว รอเจ้าหน้าที่ตรวจสอบ'));
@@ -4995,6 +5063,7 @@
           logStudentAudit('STUDENT_PROFILE_UPDATE', `Student ${sid} updated personal profile`, 'SUCCESS');
         }
         showToast(t('profSaveSuccess'));
+        broadcastToStaffSync('students', 'UPDATE', { student_id: sid });
       } catch (err) {
         if (_student && String(_student.student_id || '').trim() === sid) {
           const isDupCid = err && (err.code === '23505' || String(err.message || '').includes('DUPLICATE_CITIZEN_ID'));
@@ -5148,9 +5217,10 @@
     subscribeBroadcastNoticeChannel();
     const hasPending = Array.isArray(_pendingSlips) && _pendingSlips.length > 0;
     const hasApkBridge = Boolean(getAndroidBridge());
+    const keepPersonalChannel = Boolean(_student && _student.student_id);
     const existing = global._activeStudentNotifChannel;
     if (!forceOpen && !hasPending) {
-      if (!hasApkBridge) {
+      if (!hasApkBridge && !keepPersonalChannel) {
         if (existing && typeof _sb.removeChannel === 'function') {
           try { _sb.removeChannel(existing); } catch (_) {}
         }
@@ -5170,6 +5240,13 @@
     _activeStudentNotifSid = sid;
     global._activeStudentNotifChannel = _sb
       .channel('oca_student_notif_' + sid)
+      .on('broadcast', { event: 'student_force_logout' }, (msg) => {
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
+        const p = (msg && msg.payload) ? msg.payload : msg;
+        if (p && p.studentId && String(p.studentId) !== sid) return;
+        logout();
+        showToast(t('errAccountSuspended'));
+      })
       .on('broadcast', { event: 'student_receipt_issued' }, async (msg) => {
         if (!_student || String(_student.student_id || '').trim() !== sid) return;
         const p = (msg && msg.payload) ? msg.payload : msg;
@@ -5536,11 +5613,17 @@
       if (modeUpper === 'SLIP_PENDING_REVIEW') iconHtml = '<i class="fa-solid fa-hourglass-half" style="color:#D97706;"></i>';
       else if (modeUpper === 'SLIP_REJECTED') iconHtml = '<i class="fa-solid fa-circle-xmark" style="color:#DC2626;"></i>';
       else if (modeUpper === 'SHORTFALL') iconHtml = '<i class="fa-solid fa-triangle-exclamation" style="color:#D97706;"></i>';
+      else if (modeUpper.startsWith('CARD_')) iconHtml = '<i class="fa-solid fa-id-card" style="color:#0284C7;"></i>';
+      else if (modeUpper.startsWith('SHIPPING')) iconHtml = '<i class="fa-solid fa-truck-fast" style="color:#059669;"></i>';
+      else if (modeUpper.startsWith('GROUP_') || modeUpper.startsWith('COURSE_')) iconHtml = '<i class="fa-solid fa-people-arrows" style="color:#7C3AED;"></i>';
+      else if (modeUpper === 'PROFILE_UPDATED') iconHtml = '<i class="fa-solid fa-user-check" style="color:#0D9488;"></i>';
+      const amtNum = Number(n.amount || 0);
+      const amtPrefix = amtNum > 0 ? `฿${amtNum.toLocaleString('en-US', { minimumFractionDigits: 2 })} • ` : '';
       return `
         <div class="st-notif-receipt" onclick="OcaStudentPortal.onNotifItemClick(${idx})" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;">
           <div style="min-width:0;flex:1;">
             <div style="font-size:13.5px;font-weight:700;">${iconHtml} ${esc(n.name || '-')}</div>
-            <div class="st-muted-text" style="font-size:12px;margin-top:2px;">฿${Number(n.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} • ${esc(n.mode || '')} • ${esc(dt)}</div>
+            <div class="st-muted-text" style="font-size:12px;margin-top:2px;">${amtPrefix}${esc(n.mode || '')} • ${esc(dt)}</div>
           </div>
           <i class="fa-solid fa-chevron-right st-muted-text" style="font-size:11px;flex-shrink:0;"></i>
         </div>`;
@@ -5548,6 +5631,10 @@
 
     const combined = noticeHtml.concat(receiptHtml);
     list.innerHTML = combined.length ? combined.join('') : `<div class="st-muted-text" style="font-size:13px;">${esc(t('noNotifsMsg'))}</div>`;
+  }
+
+  function navigateFromNotifTarget(tabName) {
+    if (tabName) switchTab(tabName);
   }
 
   function onNotifItemClick(idx) {
@@ -5574,14 +5661,31 @@
       openTopupSlipModal();
       return;
     }
+    let targetTab = '';
+    let targetLabel = '';
+    if (modeUpper.startsWith('CARD_')) {
+      targetTab = 'card';
+      targetLabel = _currentLang === 'en' ? 'Open ID Card' : (_currentLang === 'zh' ? '查看学生证' : 'ไปที่บัตรนักศึกษา');
+    } else if (modeUpper.startsWith('GROUP_') || modeUpper.startsWith('COURSE_')) {
+      targetTab = 'schedule';
+      targetLabel = _currentLang === 'en' ? 'Open Schedule' : (_currentLang === 'zh' ? '查看课表' : 'ไปที่ตารางเรียน');
+    } else if (modeUpper.startsWith('SHIPPING')) {
+      targetTab = 'finance';
+      targetLabel = _currentLang === 'en' ? 'Open Finance' : (_currentLang === 'zh' ? '查看财务' : 'ไปที่การเงิน/พัสดุ');
+    }
     const dt = n.updated_at ? new Date(n.updated_at).toLocaleString('th-TH') : '-';
-    const amtStr = `฿${Number(n.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+    const amtNum = Number(n.amount || 0);
+    const amtLine = amtNum > 0
+      ? `${_currentLang === 'en' ? 'Amount' : (_currentLang === 'zh' ? '金额' : 'ยอดเงิน')}: ฿${amtNum.toLocaleString('en-US', { minimumFractionDigits: 2 })}\n`
+      : '';
     showStudentDialog({
-      mode: 'alert',
+      mode: targetTab ? 'confirm' : 'alert',
       tone: modeUpper === 'SLIP_REJECTED' ? 'error' : (modeUpper === 'SHORTFALL' || modeUpper === 'SLIP_PENDING_REVIEW' ? 'warn' : 'info'),
       title: nameStr || t('notifModalTitle'),
-      message: `${_currentLang === 'en' ? 'Amount' : (_currentLang === 'zh' ? '金额' : 'ยอดเงิน')}: ${amtStr}\n${_currentLang === 'en' ? 'Status' : (_currentLang === 'zh' ? '状态' : 'สถานะ')}: ${modeStr || '-'}\n${_currentLang === 'en' ? 'Time' : (_currentLang === 'zh' ? '时间' : 'เวลา')}: ${dt}`,
-      confirmText: t('dlgAck')
+      message: `${amtLine}${_currentLang === 'en' ? 'Status' : (_currentLang === 'zh' ? '状态' : 'สถานะ')}: ${modeStr || '-'}\n${_currentLang === 'en' ? 'Time' : (_currentLang === 'zh' ? '时间' : 'เวลา')}: ${dt}`,
+      confirmText: targetTab ? targetLabel : t('dlgAck'),
+      cancelText: targetTab ? t('dlgAck') : undefined,
+      onConfirm: targetTab ? () => navigateFromNotifTarget(targetTab) : undefined
     });
   }
 
