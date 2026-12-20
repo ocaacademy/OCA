@@ -47,7 +47,10 @@
         const expMs = Number(parsed.expires_at || 0) * 1000;
         if (expMs > 0 && Date.now() >= (expMs - 5 * 60 * 1000) && typeof _sb.auth.refreshSession === 'function') {
           const { data: refData, error: refErr } = await _sb.auth.refreshSession({ refresh_token: parsed.refresh_token });
-          if (!_student || String(_student.student_id || '').trim() !== initialSid || sessionStorage.getItem(STUDENT_AUTH_KEY) !== raw) return false;
+          if (!_student || String(_student.student_id || '').trim() !== initialSid || sessionStorage.getItem(STUDENT_AUTH_KEY) !== raw) {
+            if (!_student && typeof _sb.auth.signOut === 'function') _sb.auth.signOut().catch(() => {});
+            return false;
+          }
           if (!refErr && refData && refData.session && refData.session.access_token) {
             sessionStorage.setItem(STUDENT_AUTH_KEY, JSON.stringify({
               access_token: refData.session.access_token,
@@ -62,7 +65,10 @@
           access_token: parsed.access_token,
           refresh_token: parsed.refresh_token
         });
-        if (!_student || String(_student.student_id || '').trim() !== initialSid || sessionStorage.getItem(STUDENT_AUTH_KEY) !== raw) return false;
+        if (!_student || String(_student.student_id || '').trim() !== initialSid || sessionStorage.getItem(STUDENT_AUTH_KEY) !== raw) {
+          if (!_student && typeof _sb.auth.signOut === 'function') _sb.auth.signOut().catch(() => {});
+          return false;
+        }
         return !error;
       }
     } catch (_) {}
@@ -2510,11 +2516,14 @@
   }
 
   async function enterApp(defaultTab) {
+    if (!_student) return;
+    const sid = String(_student.student_id || '').trim();
     showOnlyView('viewStudentApp');
     resetIdleTimer();
     renderHeaderAndProfile();
     switchTab(defaultTab || 'home');
     await loadStudentAppData();
+    if (!_student || String(_student.student_id || '').trim() !== sid) return;
     subscribeStudentNotifications();
     loadNoticeBoard().catch(() => {});
   }
@@ -4169,6 +4178,8 @@
     if (_isSubmittingEnrollment) return;
     const items = _checkoutItems.length ? _checkoutItems : (_checkoutCourse ? [_checkoutCourse] : []);
     if (!_sb || !_student || !items.length) return;
+    const sid = String(_student.student_id || '').trim();
+    if (!sid) return;
     if (!isEnrollmentWindowOpen()) { showToast(t('errEnrollClosed')); return; }
     if (_pendingSlips.length > 0) { showToast(t('errPendingSlipExists')); return; }
     const fileInput = document.getElementById('inpCheckoutSlipFile');
@@ -4182,16 +4193,18 @@
 
     try {
       if (!(await verifyImageMagicBytes(file))) { showToast(t('errMagicBytes')); return; }
+      if (!_student || String(_student.student_id || '').trim() !== sid) return;
       if (global.OcaSlipGuard && typeof global.OcaSlipGuard.verifySlipBeforeUpload === 'function') {
         const gRes = await global.OcaSlipGuard.verifySlipBeforeUpload(file, _sb);
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         if (gRes && gRes.blocked) throw new Error(gRes.reason || t('errDupSlip'));
       }
-      const sid = String(_student.student_id).trim();
       const deliv = document.getElementById('selCheckoutDelivery')?.value || 'รับเอง';
       const selSchedVal = (document.getElementById('selCheckoutSched')?.value || '').trim();
       const b = computeCheckoutBreakdown(items, deliv, selSchedVal);
       const total = b.total;
       const { yearBE, term } = await resolveActiveYearTerm();
+      if (!_student || String(_student.student_id || '').trim() !== sid) return;
       const ext = (file.name.split('.').pop() || 'jpg').replace(/[^a-zA-Z0-9]/g, '');
       const privName = `student_slip_${sid}_${Date.now()}.${ext}`;
       const path = 'payment-slips/' + privName;
@@ -4199,6 +4212,7 @@
       let storedPath = path;
       const { error: privErr } = await _sb.storage.from('payment-slips').upload(privName, file, upOpts);
       if (privErr) throw privErr;
+      if (!_student || String(_student.student_id || '').trim() !== sid) return;
 
       const firstItem = items[0] || {};
       const codesStr = items.map(c => c.code || c.name).filter(Boolean).join('+');
@@ -4280,6 +4294,7 @@
       }
       const { error: delChunkErr } = await _sb.from('fee_settings').delete().like('key', 'pending_slip_c%:' + sid);
       if (delChunkErr) console.warn('[submitEnrollment] stale chunk cleanup warning:', delChunkErr.message || delChunkErr);
+      if (!_student || String(_student.student_id || '').trim() !== sid) return;
       const nowIso = new Date().toISOString();
       const slipUpsertRows = [
         { key: 'pending_slip:' + sid, name: summaryName, amount: total, mode: 'PENDING', updated_at: nowIso },
@@ -4336,7 +4351,9 @@
         confirmText: t('dlgAck')
       });
     } catch (err) {
-      showToast(`${t('slipSubmitFail')} ${err.message || err}`);
+      if (_student && String(_student.student_id || '').trim() === sid) {
+        showToast(`${t('slipSubmitFail')} ${err.message || err}`);
+      }
     } finally {
       _isSubmittingEnrollment = false;
       if (btn) btn.disabled = false;
@@ -4405,6 +4422,10 @@
   async function submitTopupSlip() {
     if (_isSubmittingTopup || !_student || !_student.student_id || !_pendingShortfall || !_sb) return;
     if (typeof ensureOnlineOrToast === 'function' && !ensureOnlineOrToast()) return;
+    const sid = String(_student.student_id || '').trim();
+    if (!sid) return;
+    const sfAmt = Math.max(0, Number(_pendingShortfall.amount || 0));
+    const stFullName = String(_student.full_name || sid);
     const inp = document.getElementById('inpStudentTopupSlipFile');
     const file = inp && inp.files && inp.files[0];
     if (!file) { showToast(t('errNeedSlip') || 'กรุณาแนบรูปสลิปโอนส่วนต่าง'); return; }
@@ -4418,12 +4439,13 @@
       }
       if (typeof verifyImageMagicBytes === 'function') {
         const validMagic = await verifyImageMagicBytes(file);
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         if (!validMagic) { showToast(t('errImgType')); return; }
       }
-      const sid = String(_student.student_id).trim();
       const slipGuard = global.OcaSlipGuard;
       if (slipGuard && typeof slipGuard.verifySlipBeforeUpload === 'function') {
         const guardRes = await slipGuard.verifySlipBeforeUpload(file, _sb);
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         if (guardRes && guardRes.blocked) {
           showToast(guardRes.reason || t('errDuplicateSlip') || 'สลิปนี้ถูกใช้งานในระบบแล้ว กรุณาใช้สลิปใหม่');
           return;
@@ -4436,7 +4458,7 @@
       const path = 'payment-slips/' + topupPrivName;
       const { error: privErr } = await _sb.storage.from('payment-slips').upload(topupPrivName, file, upOpts);
       if (privErr) throw privErr;
-      const sfAmt = Math.max(0, Number(_pendingShortfall.amount || 0));
+      if (!_student || String(_student.student_id || '').trim() !== sid) return;
       const { error: fsErr } = await _sb.from('fee_settings').upsert([{
         key: 'pending_slip_topup:' + sid,
         name: String(path).slice(0, 90),
@@ -4448,7 +4470,7 @@
       const { error: audErr } = await _sb.from('security_audit_logs').insert([{
         action: 'STUDENT_TOPUP_SLIP',
         username: sid,
-        full_name: String(_student.full_name || sid),
+        full_name: stFullName,
         role: 'STUDENT',
         device_id: 'STUDENT_WEBAPP',
         device_info: navigator ? navigator.userAgent : 'Browser',
@@ -4458,12 +4480,15 @@
       }]);
       if (audErr) console.warn('[submitTopupSlip] audit log warning:', audErr.message);
       notifyStaffBackgroundPush('slip', 'มีสลิปโอนส่วนต่างรอตรวจ', `${sid} • +฿${sfAmt.toLocaleString('en-US')}`);
+      if (!_student || String(_student.student_id || '').trim() !== sid) return;
       closeTopupSlipModal();
       showToast(_currentLang === 'en' ? 'Top-up slip submitted successfully' : (_currentLang === 'zh' ? '补款水单已提交' : 'ส่งสลิปโอนส่วนต่างเรียบร้อยแล้ว รอเจ้าหน้าที่ตรวจสอบ'));
       await loadStudentAppData(true);
     } catch (err) {
       console.error('[submitTopupSlip] error:', err);
-      showToast((err && err.message) || t('errTopupSubmitFailed'));
+      if (_student && String(_student.student_id || '').trim() === sid) {
+        showToast((err && err.message) || t('errTopupSubmitFailed'));
+      }
     } finally {
       _isSubmittingTopup = false;
       if (btn) btn.disabled = false;
@@ -4696,20 +4721,24 @@
   async function saveAiPhoto() {
     if (!ensureOnlineOrToast()) return;
     if (!_sb || !_student || !_pendingAiPhoto || !_pendingAiPhoto.blob) return;
+    const sid = String(_student.student_id || '').trim();
+    if (!sid) return;
     const btn = document.getElementById('btnSaveAiPhoto');
     if (btn) btn.disabled = true;
     try {
-      const sid = String(_student.student_id).trim();
       const path = `student_ai_${sid}_${Date.now()}.jpg`;
       const { error: upErr } = await _sb.storage.from('student-photos').upload(path, _pendingAiPhoto.blob, { contentType: 'image/jpeg', cacheControl: '604800', upsert: true });
       if (upErr) throw upErr;
+      if (!_student || String(_student.student_id || '').trim() !== sid) return;
       const pubUrl = _sb.storage.from('student-photos').getPublicUrl(path)?.data?.publicUrl;
       if (!pubUrl) throw new Error('Public URL failed');
       const { error: rpcErr } = await _sb.rpc('student_portal_update_profile', { p_student_id: sid, p_photo_url: pubUrl });
       if (rpcErr) {
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         const { error: updErr } = await _sb.from('students').update({ photo_url: pubUrl }).eq('student_id', sid);
         if (updErr) throw updErr;
       }
+      if (!_student || String(_student.student_id || '').trim() !== sid) return;
       _student.photo_url = pubUrl;
       sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: _needsDobSetup }));
       renderHeaderAndProfile();
@@ -4717,7 +4746,9 @@
       logStudentAudit('STUDENT_PHOTO_UPDATE', `Student ${sid} updated profile portrait`, 'SUCCESS');
       showToast(t('photoSaveSuccess'));
     } catch (err) {
-      showToast(`${t('photoSaveFail')} ${err.message || err}`);
+      if (_student && String(_student.student_id || '').trim() === sid) {
+        showToast(`${t('photoSaveFail')} ${err.message || err}`);
+      }
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -4727,6 +4758,8 @@
     if (ev) ev.preventDefault();
     if (!ensureOnlineOrToast()) return;
     if (!_sb || !_student) return;
+    const initialSid = String(_student.student_id || '').trim();
+    if (!initialSid) return;
     const dobIso = normalizeDobIso(document.getElementById('profDob')?.value || '');
     if (!dobIso) { showToast(t('errBadDob')); return; }
     const rawPhoneInp = (document.getElementById('profPhone')?.value || '').trim();
@@ -4783,10 +4816,11 @@
     if (!String(prevExt.company_tax_id || '').trim() && companyTaxId) newlyLocked.push(`${t('fldCompanyTaxId')}: ${companyTaxId}`);
 
     const executeSaveProfile = async () => {
+      if (!_student || String(_student.student_id || '').trim() !== initialSid) return;
+      const sid = initialSid;
       const btn = document.getElementById('btnSaveProfile');
       if (btn) btn.disabled = true;
       try {
-        const sid = String(_student.student_id).trim();
         const checkCid = (!hadId && citizenId) ? citizenId : '';
         const checkPass = (passportNo && passportNo !== _student.passport_no) ? passportNo : '';
         if (checkCid || checkPass) {
@@ -4836,6 +4870,7 @@
             }
           }
         }
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         const phone = rawPhoneInp;
         const lineId = (document.getElementById('profLine')?.value || '').trim();
         const email = (document.getElementById('profEmail')?.value || '').trim();
@@ -4878,6 +4913,7 @@
           updated_at: new Date().toISOString()
         };
         const { data: updRows, error: updErr } = await _sb.from('students').update(extendedFields).eq('student_id', sid).select('*');
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
         if (!updErr && Array.isArray(updRows) && updRows.length > 0) {
           _student = updRows[0];
         } else {
@@ -4885,6 +4921,7 @@
             p_student_id: sid, p_birth_date: dobIso, p_phone: phone, p_line_id: lineId, p_email: email, p_address: address,
             p_emergency_name: emergName, p_emergency_phone: emergPhone, p_emergency_relation: emergRel
           });
+          if (!_student || String(_student.student_id || '').trim() !== sid) return;
           if (rpcErr) throw (updErr || rpcErr);
           Object.assign(_student, { prefix, birth_date: dobIso, phone_number: phone, line_id: lineId, email, address, emergency_name: emergName, emergency_phone: emergPhone, emergency_relation: emergRel, notes });
         }
@@ -4902,8 +4939,10 @@
         }
         showToast(t('profSaveSuccess'));
       } catch (err) {
-        const isDupCid = err && (err.code === '23505' || String(err.message || '').includes('DUPLICATE_CITIZEN_ID'));
-        showToast(isDupCid ? t('profDupId') : `${t('profSaveFail')} ${err.message || err}`);
+        if (_student && String(_student.student_id || '').trim() === sid) {
+          const isDupCid = err && (err.code === '23505' || String(err.message || '').includes('DUPLICATE_CITIZEN_ID'));
+          showToast(isDupCid ? t('profDupId') : `${t('profSaveFail')} ${err.message || err}`);
+        }
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -5294,9 +5333,12 @@
           });
         }
         if (reg && reg.pushManager && _sb && _student) {
-          const { data: vapidRow, error: vErr } = await _sb.from('fee_settings').select('name').eq('key', 'student_vapid_public_key').maybeSingle();
+          const sid = String(_student.student_id || '').trim();
+          const { data: vapidRow, error: vErr } = sid ? await _sb.from('fee_settings').select('name').eq('key', 'student_vapid_public_key').maybeSingle() : { data: null, error: null };
+          if (!_student || String(_student.student_id || '').trim() !== sid) return;
           if (!vErr && vapidRow && vapidRow.name) {
             const existingSub = await reg.pushManager.getSubscription();
+            if (!_student || String(_student.student_id || '').trim() !== sid) return;
             let sub = existingSub;
             if (existingSub && !existingSub.endpoint) {
               try { await existingSub.unsubscribe(); } catch (_) {}
@@ -5305,8 +5347,8 @@
             if (!sub) {
               sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidRow.name.trim()) });
             }
+            if (!_student || String(_student.student_id || '').trim() !== sid) return;
             const jsonStr = JSON.stringify(sub);
-            const sid = String(_student.student_id || '').trim();
             const chunks = [];
             for (let i = 0; i < jsonStr.length; i += 85) chunks.push(jsonStr.slice(i, i + 85));
             const nowIso = new Date().toISOString();
@@ -5324,6 +5366,7 @@
             } else {
               pushPersisted = true;
             }
+            if (!_student || String(_student.student_id || '').trim() !== sid) return;
             const { data: oldRows, error: oldErr } = await _sb.from('fee_settings').select('key').like('key', `student_push_sub:${sid}:%`);
             if (!oldErr && Array.isArray(oldRows)) {
               const keep = new Set(upsertRows.map(r => r.key));
@@ -5340,6 +5383,7 @@
         console.warn('[enableNotifications]', pushEx && pushEx.message ? pushEx.message : pushEx);
       }
     }
+    if (!_student) return;
     if (pushPersisted) {
       showToast(t('notifEnabledToast'));
     } else {
@@ -5538,6 +5582,7 @@
   }
 
   async function openReceiptDetail(rcNo) {
+    const sid = _student ? String(_student.student_id || '').trim() : '';
     let r = _receipts.find(x => String(x.receipt_no) === String(rcNo));
     if (!r) return;
     if (_sb) {
@@ -5550,6 +5595,7 @@
         if (!liveErr && liveRow) r = liveRow;
       } catch (_) {}
     }
+    if (sid && (!_student || String(_student.student_id || '').trim() !== sid)) return;
 
     const fmtAmt = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2 });
     const dtStr = r.created_at ? new Date(r.created_at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
@@ -6816,6 +6862,7 @@
           if (!_student || String(_student.student_id || '').trim() !== bootSid) return;
           enterApp(tabParam).catch((err) => {
             console.error('[boot enterApp]', err);
+            if (!_student || String(_student.student_id || '').trim() !== bootSid) return;
             try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
             showOnlyView('viewStudentAuth');
           });
