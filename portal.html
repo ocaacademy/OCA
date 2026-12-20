@@ -76,22 +76,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=657"></script>
-  <script src="js/oca-shared-utils.js?v=657"></script>
+  <script src="js/oca-pricing-engine.js?v=658"></script>
+  <script src="js/oca-shared-utils.js?v=658"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=657"></script>
-<script src="js/oca-student-notify.js?v=657"></script>
+<script src="js/oca-hover-popover.js?v=658"></script>
+<script src="js/oca-student-notify.js?v=658"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=657" defer></script>
+  <script src="js/oca-staff-leave.js?v=658" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=657"></script>
-  <script src="js/oca-offline-queue.js?v=657"></script>
-  <script src="js/oca-rls-guard.js?v=657"></script>
-  <script src="js/oca-backup-ops.js?v=657"></script>
-  <script src="js/oca-i18n-inner.js?v=657"></script>
-  <script src="js/oca-role-enhancements.js?v=657"></script>
-  <script src="js/oca-system-manual.js?v=657"></script>
-  <script src="js/oca-camera-capture.js?v=657"></script>
+  <script src="js/oca-watchdog.js?v=658"></script>
+  <script src="js/oca-offline-queue.js?v=658"></script>
+  <script src="js/oca-rls-guard.js?v=658"></script>
+  <script src="js/oca-backup-ops.js?v=658"></script>
+  <script src="js/oca-i18n-inner.js?v=658"></script>
+  <script src="js/oca-role-enhancements.js?v=658"></script>
+  <script src="js/oca-system-manual.js?v=658"></script>
+  <script src="js/oca-camera-capture.js?v=658"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1118,8 +1118,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=657">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=657">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=658">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=658">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4300,8 +4300,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=657">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=657">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=658">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=658">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8904,7 +8904,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '657';
+      var LATEST_VERSION = '658';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -21787,6 +21787,7 @@ body.printing-report #printReportContainer {
       return 'u_' + hex.slice(0, 32);
     }
     window.getSafeStaffAvatarKey = getSafeStaffAvatarKey;
+    window.getStaffAvatarUrl = function(u) { const r = String(u || '').toLowerCase().trim(), k = getSafeStaffAvatarKey(r); return (typeof _ocaStaffAvatars !== 'undefined' && (_ocaStaffAvatars[k] || _ocaStaffAvatars[r])) || localStorage.getItem('oca_staff_avatar_' + k) || (r !== k ? localStorage.getItem('oca_staff_avatar_' + r) : '') || ''; };
     async function uploadStaffAvatarToStorage(dataUriOrBlob, username) {
       if (!dataUriOrBlob) return '';
       if (typeof dataUriOrBlob === 'string' && (dataUriOrBlob.startsWith('http://') || dataUriOrBlob.startsWith('https://'))) {
@@ -21865,7 +21866,7 @@ body.printing-report #printReportContainer {
       try {
         if (typeof _supabase === 'undefined' || !_supabase) return;
         if (typeof sessionStorage === 'undefined' || !sessionStorage.getItem('oca_staff_sb_auth')) return;
-        const { data, error } = await _supabase.from('fee_settings').select('key, name, updated_at').like('key', 'staff_avatar:%');
+        const { data, error } = await (typeof withSupabaseRetry === 'function' ? withSupabaseRetry(() => _supabase.from('fee_settings').select('key, name, updated_at').like('key', 'staff_avatar:%')) : _supabase.from('fee_settings').select('key, name, updated_at').like('key', 'staff_avatar:%'));
         if (!error && Array.isArray(data)) {
           data.forEach(r => {
             if (r.key && r.name) {
@@ -21896,6 +21897,7 @@ body.printing-report #printReportContainer {
               if (typeof applyUserPermissions === 'function') applyUserPermissions(curU);
             }
           }
+          if (Array.isArray(cachedUsersList) && cachedUsersList.length > 0 && typeof renderUsersListTable === 'function') { cachedUsersList.forEach(u => { const a = window.getStaffAvatarUrl(u.username); if (a) u.avatarUrl = a; }); renderUsersListTable(cachedUsersList); }
         }
       } catch (e) {
         console.warn('[StaffAvatars] initStaffAvatarsCloud error:', e);
@@ -23295,7 +23297,7 @@ body.printing-report #printReportContainer {
           if (pubUrl) {
             _ocaStaffAvatars[uK] = pubUrl;
             const curU = (typeof getSavedCurrentUser === 'function') ? getSavedCurrentUser() : null;
-            if (curU && (curU.username || '').toLowerCase() === uK) {
+            if (curU && (getSafeStaffAvatarKey(curU.username) === uK || (curU.username || '').toLowerCase() === uK)) {
               const updatedCurU = { ...curU, avatarUrl: pubUrl };
               try { saveCurrentUser(updatedCurU); } catch(_) {}
               if (typeof applyUserPermissions === 'function') applyUserPermissions(updatedCurU);
@@ -23312,7 +23314,7 @@ body.printing-report #printReportContainer {
           delete _ocaStaffAvatars[uK];
           try { localStorage.removeItem('oca_staff_avatar_' + uK); } catch(_) {}
           const curU = (typeof getSavedCurrentUser === 'function') ? getSavedCurrentUser() : null;
-          if (curU && (curU.username || '').toLowerCase() === uK) {
+          if (curU && (getSafeStaffAvatarKey(curU.username) === uK || (curU.username || '').toLowerCase() === uK)) {
             const updatedCurU = { ...curU, avatarUrl: '' };
             try { saveCurrentUser(updatedCurU); } catch(_) {}
             if (typeof applyUserPermissions === 'function') applyUserPermissions(updatedCurU);
@@ -24027,7 +24029,7 @@ body.printing-report #printReportContainer {
                 role: parsedUser.role || 'Staff',
                 permissions: userPerms,
                 deviceId: params.deviceId || 'OCA-DEVICE-SECURE',
-                avatarUrl: (typeof _ocaStaffAvatars !== 'undefined' && _ocaStaffAvatars[u]) ? _ocaStaffAvatars[u] : (localStorage.getItem('oca_staff_avatar_' + u) || '')
+                avatarUrl: (typeof window.getStaffAvatarUrl === 'function') ? window.getStaffAvatarUrl(u) : ((typeof _ocaStaffAvatars !== 'undefined' && _ocaStaffAvatars[u]) ? _ocaStaffAvatars[u] : (localStorage.getItem('oca_staff_avatar_' + u) || ''))
               };
               try {
                 try {
@@ -29436,7 +29438,7 @@ if (action === 'getDashboardStats') {
                 deviceId: deviceId,
                 assignedSchedule: (typeof getResolvedTeacherSchedule === 'function' ? getResolvedTeacherSchedule(u.username, u) : '') || 'ALL',
                 createdAt: u.createdAt || u.created_at || new Date().toISOString(),
-                avatarUrl: (typeof _ocaStaffAvatars !== 'undefined' && _ocaStaffAvatars[uLower]) ? _ocaStaffAvatars[uLower] : (localStorage.getItem('oca_staff_avatar_' + uLower) || '')
+                avatarUrl: (typeof window.getStaffAvatarUrl === 'function') ? window.getStaffAvatarUrl(uLower) : ((typeof _ocaStaffAvatars !== 'undefined' && _ocaStaffAvatars[uLower]) ? _ocaStaffAvatars[uLower] : (localStorage.getItem('oca_staff_avatar_' + uLower) || ''))
               };
             });
             return { success: true, users: users };
@@ -44952,7 +44954,8 @@ if (action === 'getDashboardStats') {
         for (const code of candidateCodes) {
           const pairKey = `${code}::${sId}`;
           if (Array.isArray(tMap[pairKey]) && tMap[pairKey].length > 0) {
-            return JSON.parse(JSON.stringify(tMap[pairKey]));
+            const _arr = JSON.parse(JSON.stringify(tMap[pairKey]));
+            return (typeof window.sortClassGroupList === 'function') ? window.sortClassGroupList(_arr) : _arr;
           }
         }
       } else {
@@ -44964,7 +44967,7 @@ if (action === 'getDashboardStats') {
             }
           });
         });
-        if (allGroups.length > 0) return JSON.parse(JSON.stringify(allGroups));
+        if (allGroups.length > 0) { const _arr = JSON.parse(JSON.stringify(allGroups)); return (typeof window.sortClassGroupList === 'function') ? window.sortClassGroupList(_arr) : _arr; }
       }
       // Check localStorage oca_roster_cfg_${y}_${t}_${cCode}_${sId}
       const curY = String(yearVal || '2569').trim();
@@ -44975,7 +44978,8 @@ if (action === 'getDashboardStats') {
           if (localCfg) {
             const parsed = JSON.parse(localCfg);
             if (parsed && Array.isArray(parsed.groups) && parsed.groups.length > 0) {
-              return JSON.parse(JSON.stringify(parsed.groups));
+              const _arr = JSON.parse(JSON.stringify(parsed.groups));
+              return (typeof window.sortClassGroupList === 'function') ? window.sortClassGroupList(_arr) : _arr;
             }
           }
         } catch (_) {}
@@ -44984,7 +44988,8 @@ if (action === 'getDashboardStats') {
       if ((curY === '2569' && curT === '5') || !termVal) {
         for (const code of candidateCodes) {
           if ((sId === 'SCH-01' || sId === 'ALL') && DEFAULT_TERM_695_CLASS_MAP[code]) {
-            return JSON.parse(JSON.stringify(DEFAULT_TERM_695_CLASS_MAP[code]));
+            const _arr = JSON.parse(JSON.stringify(DEFAULT_TERM_695_CLASS_MAP[code]));
+            return (typeof window.sortClassGroupList === 'function') ? window.sortClassGroupList(_arr) : _arr;
           }
         }
       }
@@ -64020,7 +64025,7 @@ if (action === 'getDashboardStats') {
                 ${(() => {
                   const uK = (u.username || '').toLowerCase();
                   const safeUNameHtml = escapeHtml(u.username || '');
-                  const av = u.avatarUrl || (typeof _ocaStaffAvatars !== 'undefined' ? _ocaStaffAvatars[uK] : '') || localStorage.getItem('oca_staff_avatar_' + uK);
+                  const av = u.avatarUrl || (typeof window.getStaffAvatarUrl === 'function' ? window.getStaffAvatarUrl(uK) : ((typeof _ocaStaffAvatars !== 'undefined' ? _ocaStaffAvatars[uK] : '') || localStorage.getItem('oca_staff_avatar_' + uK)));
                   if (av) {
                     return `<img src="${escapeHtml(av)}" alt="${safeUNameHtml}" style="width:32px; height:32px; min-width:32px; min-height:32px; flex-shrink:0; border-radius:50%; object-fit:cover; border:1.5px solid var(--color-gold); cursor:pointer;" data-username="${safeUNameHtml}" onclick="openEditUserModal(this.dataset.username)" title="คลิกเพื่อแก้ไขผู้ใช้งาน/เปลี่ยนรูปโปรไฟล์">`;
                   }
@@ -64611,7 +64616,7 @@ if (action === 'getDashboardStats') {
       if (isEdit) isEdit.value = 'true';
       if (origU) origU.value = username;
       const uK = (username || '').toLowerCase();
-      const existingAvatar = (user && user.avatarUrl) || (typeof _ocaStaffAvatars !== 'undefined' ? _ocaStaffAvatars[uK] : '') || localStorage.getItem('oca_staff_avatar_' + uK);
+      const existingAvatar = (user && user.avatarUrl) || (typeof window.getStaffAvatarUrl === 'function' ? window.getStaffAvatarUrl(uK) : ((typeof _ocaStaffAvatars !== 'undefined' ? _ocaStaffAvatars[uK] : '') || localStorage.getItem('oca_staff_avatar_' + uK)));
       const avInp = document.getElementById('inpModalUserAvatarData'); if (avInp) avInp.value = existingAvatar || '';
       const avFile = document.getElementById('inpModalUserAvatarFile'); if (avFile) avFile.value = '';
       const avPrev = document.getElementById('previewModalUserAvatar');
@@ -64848,9 +64853,10 @@ if (action === 'getDashboardStats') {
                 }
               } catch (upErr) {
                 console.warn('Avatar upload to storage error:', upErr);
+                if (typeof showToast === 'function') showToast('อัปโหลดรูปขึ้น Cloud ไม่สำเร็จ', 'รูปจะแสดงเฉพาะเครื่องนี้ชั่วคราว กรุณาลองบันทึกใหม่อีกครั้ง', 'warning');
                 finalAvatarUrl = avVal;
               }
-              if (typeof _ocaStaffAvatars !== 'undefined') _ocaStaffAvatars[uK] = finalAvatarUrl;
+              if (typeof _ocaStaffAvatars !== 'undefined') { _ocaStaffAvatars[uK] = finalAvatarUrl; if (typeof getSafeStaffAvatarKey === 'function') _ocaStaffAvatars[getSafeStaffAvatarKey(uK)] = finalAvatarUrl; }
               if (typeof callGasApi === 'function' && finalAvatarUrl && finalAvatarUrl.startsWith('avatars/')) {
                 callGasApi('saveStaffAvatar', { username: uK, avatarData: finalAvatarUrl }, 'POST').catch(err => console.warn('saveStaffAvatar save warn:', err));
               }
@@ -79579,7 +79585,7 @@ function openPublicRegisterView() {
         if (!codePart) return;
         if (String(schedPart || '').toUpperCase() === String(sId || '').toUpperCase()) offeredSet.add(codePart);
       });
-      const offered = Array.from(offeredSet);
+      const offered = Array.from(offeredSet).sort((a, b) => String(a || '').localeCompare(String(b || ''), 'en', { numeric: true, sensitivity: 'base' }));
       const _cgLang = window._currentSystemLang || (typeof localStorage !== 'undefined' && localStorage.getItem('oca_lang')) || 'th';
       const _cgAllTxt = _cgLang === 'en' ? '-- All Courses in This Schedule --' : (_cgLang === 'zh' ? '-- 该时段全部课程 --' : '-- ทุกคอร์สเรียนในรอบเวลานี้ --');
       let html = restricted ? '' : `<option value="ALL" data-i18n-locked="true">${_cgAllTxt}</option>`;
@@ -85946,7 +85952,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=657';
+      const swPath = basePath + 'sw.js?v=658';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86106,7 +86112,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (657):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (658):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
