@@ -76,22 +76,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=660"></script>
-  <script src="js/oca-shared-utils.js?v=660"></script>
+  <script src="js/oca-pricing-engine.js?v=661"></script>
+  <script src="js/oca-shared-utils.js?v=661"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=660"></script>
-<script src="js/oca-student-notify.js?v=660"></script>
+<script src="js/oca-hover-popover.js?v=661"></script>
+<script src="js/oca-student-notify.js?v=661"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=660" defer></script>
+  <script src="js/oca-staff-leave.js?v=661" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=660"></script>
-  <script src="js/oca-offline-queue.js?v=660"></script>
-  <script src="js/oca-rls-guard.js?v=660"></script>
-  <script src="js/oca-backup-ops.js?v=660"></script>
-  <script src="js/oca-i18n-inner.js?v=660"></script>
-  <script src="js/oca-role-enhancements.js?v=660"></script>
-  <script src="js/oca-system-manual.js?v=660"></script>
-  <script src="js/oca-camera-capture.js?v=660"></script>
+  <script src="js/oca-watchdog.js?v=661"></script>
+  <script src="js/oca-offline-queue.js?v=661"></script>
+  <script src="js/oca-rls-guard.js?v=661"></script>
+  <script src="js/oca-backup-ops.js?v=661"></script>
+  <script src="js/oca-i18n-inner.js?v=661"></script>
+  <script src="js/oca-role-enhancements.js?v=661"></script>
+  <script src="js/oca-system-manual.js?v=661"></script>
+  <script src="js/oca-camera-capture.js?v=661"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1118,8 +1118,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=660">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=660">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=661">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=661">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4300,8 +4300,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=660">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=660">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=661">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=661">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8904,7 +8904,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '660';
+      var LATEST_VERSION = '661';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -25652,14 +25652,8 @@ if (action === 'getDashboardStats') {
             year: y,
             total: reg[y].total
           }));
-          let rcOnlineCount = 0;
-          let rcOnsiteCount = 0;
-          let rcHybridCount = 0;
-          let pickupCount = 0;
-          let shippingCount = 0;
-          let claimedCount = 0;
-          let pendingCount = 0;
-          let totalRevenue = 0;
+          let rcOnlineCount = 0, rcOnsiteCount = 0, rcHybridCount = 0, pickupCount = 0, shippingCount = 0, claimedCount = 0, pendingCount = 0, totalRevenue = 0;
+          const rcUniqueYearSids = new Set(), rcUniqueTermSids = { '1': new Set(), '2': new Set(), '3': new Set(), '4': new Set(), '5': new Set() };
           try {
             // Keyset paginated indexed query (avoids PostgREST 1,000-row cap and high-offset timeouts)
             let lastRevRcNo = null;
@@ -25667,7 +25661,7 @@ if (action === 'getDashboardStats') {
             const revPageSize = 1000;
             while (revPageCount < 100) {
               let qRev = _supabase.from('receipts')
-                .select('receipt_no, receipt_type, learning_mode, delivery_method, claim_status, grand_total, edit_notes')
+                .select('receipt_no, student_id, term, receipt_type, learning_mode, delivery_method, claim_status, grand_total, edit_notes')
                 .gte('receipt_no', minYrId)
                 .lt('receipt_no', maxYrId)
                 .order('receipt_no', { ascending: true })
@@ -25683,6 +25677,8 @@ if (action === 'getDashboardStats') {
                 const rType = String(r.receipt_type || '').trim().toLowerCase();
                 const isTuitionRcpt = !rType || rType === 'tuition';
                 if (isTuitionRcpt) {
+                  const rSid = String(r.student_id || '').trim();
+                  if (rSid) { rcUniqueYearSids.add(rSid); const rT = String(r.term || String(r.receipt_no || '').charAt(2) || '').trim(); if (rcUniqueTermSids[rT]) rcUniqueTermSids[rT].add(rSid); }
                   const normMode = (typeof window.normalizeLearningMode === 'function')
                     ? window.normalizeLearningMode(r.learning_mode, '')
                     : String(r.learning_mode || '').trim();
@@ -25705,6 +25701,10 @@ if (action === 'getDashboardStats') {
           } catch (eRc) {
             console.warn('[Report Receipts Aggregation Fallback]', eRc);
           }
+          if (Number(targetYearBE) >= 2570 && rcUniqueYearSids.size > 0) {
+            ['1', '2', '3', '4', '5'].forEach(t => { if (rcUniqueTermSids[t].size > 0) termCounts[t] = Math.max(Number(termCounts[t] || 0), rcUniqueTermSids[t].size); });
+          }
+          const finalYearStudents = (Number(targetYearBE) >= 2570 && rcUniqueYearSids.size > 0) ? rcUniqueYearSids.size : totalYearStudents;
           const modes = {
             Online: rcOnlineCount,
             Onsite: rcOnsiteCount,
@@ -25771,7 +25771,7 @@ if (action === 'getDashboardStats') {
             fileStatus: 'ปกติ (Optimal)'
           };
           const dashObj = {
-            totalStudents: totalYearStudents,
+            totalStudents: finalYearStudents,
             totalAllStudents: stCount || 0,
             totalCourses: cCount || 7,
             totalRevenue: totalRevenue,
@@ -27521,6 +27521,24 @@ if (action === 'getDashboardStats') {
             totalCount = (!yrTotRes.error && typeof yrTotRes.count === 'number')
               ? Math.max(0, yrTotRes.count - ((!yrDelRes.error && typeof yrDelRes.count === 'number') ? yrDelRes.count : 0))
               : stList.length;
+            if (Number(validYear) >= 2570) {
+              try {
+                const { data: yrRcRows, error: yrRcErr } = await _supabase.from('receipts')
+                  .select('student_id, receipt_type, claim_status, edit_notes, item_name')
+                  .gte('receipt_no', minId).lt('receipt_no', maxId)
+                  .or('claim_status.is.null,claim_status.neq.VOIDED').limit(2000);
+                if (!yrRcErr && Array.isArray(yrRcRows) && yrRcRows.length > 0) {
+                  const haveIds = new Set(stList.map(s => String(s.student_id || '').trim()).filter(Boolean));
+                  const retIds = Array.from(new Set(yrRcRows.filter(r => { const rt = String(r?.receipt_type || '').trim().toLowerCase(); return r && !isReceiptVoided(r) && (!rt || rt === 'tuition') && !String(r.item_name || '').includes('ค่าธรรมเนียมย้ายคอร์ส'); }).map(r => String(r.student_id || '').trim()).filter(id => id && !haveIds.has(id))));
+                  if (retIds.length > 0) {
+                    const retStRows = await fetchBatchedSupabaseIn('students', REPORT_STUDENT_COLS, 'student_id', retIds, 80);
+                    (retStRows || []).forEach(s => { if (s && !isStudentDeleted(s) && s.student_id && !haveIds.has(String(s.student_id).trim())) { haveIds.add(String(s.student_id).trim()); stList.push(s); } });
+                    stList.sort((a, b) => String(a.student_id || '').localeCompare(String(b.student_id || ''), undefined, { numeric: true }));
+                    totalCount = Math.max(totalCount, stList.length);
+                  }
+                }
+              } catch (retErr) { console.warn('[getStudentReport returning merge]', retErr); }
+            }
             // Map delivery method + room/class_group/teacher_name from receipts for exact fetched students
             try {
               if (stList.length > 0) {
@@ -27533,7 +27551,13 @@ if (action === 'getDashboardStats') {
                   80
                 );
                 if (Array.isArray(recDelivery) && recDelivery.length > 0) {
-                  recDelivery.sort((a, b) => String(b.receipt_no || '').localeCompare(String(a.receipt_no || '')));
+                  const _yrPfxPref = String(yrPrefix || '');
+                  recDelivery.sort((a, b) => {
+                    const aCur = _yrPfxPref && String(a.receipt_no || '').startsWith(_yrPfxPref) ? 1 : 0;
+                    const bCur = _yrPfxPref && String(b.receipt_no || '').startsWith(_yrPfxPref) ? 1 : 0;
+                    if (aCur !== bCur) return bCur - aCur;
+                    return String(b.receipt_no || '').localeCompare(String(a.receipt_no || ''));
+                  });
                   const delivMap = {};
                   const rcMetaMap = {};
                   recDelivery.forEach(r => {
@@ -85936,7 +85960,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=660';
+      const swPath = basePath + 'sw.js?v=661';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86096,7 +86120,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (660):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (661):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
