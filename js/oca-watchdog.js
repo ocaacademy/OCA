@@ -160,20 +160,150 @@
 
   let _telemetryInstalled = false;
   let _telemetryCount = 0;
+  const _errorDedupMap = new Map();
+  const MAX_ERROR_BUFFER = 50;
+  const DEDUP_WINDOW_MS = 5 * 60 * 1000;
+  const MAX_DB_TELEMETRY_PER_SESSION = 5;
+
+  function _isAdminRole() {
+    try {
+      const u = (typeof global.getSavedCurrentUser === 'function') ? global.getSavedCurrentUser() : null;
+      const r = String((u && u.role) || '').toLowerCase();
+      return r.includes('admin');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function _escapeHtmlLite(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function _isIgnoredNoise(msg) {
+    const m = String(msg || '').trim();
+    if (!m) return true;
+    const lower = m.toLowerCase();
+    return m === 'Script error.'
+      || lower.includes('resizeobserver')
+      || lower.includes('[ocawatchdog]')
+      || lower.includes('extension://')
+      || lower.includes('non-error promise rejection');
+  }
+
+  function getRuntimeErrors() {
+    return Array.isArray(global._ocaRuntimeErrorLog) ? global._ocaRuntimeErrorLog.slice() : [];
+  }
+
+  function clearRuntimeErrors() {
+    global._ocaRuntimeErrorLog = [];
+    _errorDedupMap.clear();
+    return true;
+  }
+
+  function openRuntimeErrorModal() {
+    const existing = document.getElementById('ocaRuntimeErrorModal');
+    if (existing) existing.remove();
+    const logs = getRuntimeErrors();
+    const modal = document.createElement('div');
+    modal.id = 'ocaRuntimeErrorModal';
+    modal.style.cssText = 'position:fixed; inset:0; z-index:99999; background:rgba(2,6,23,0.68); display:flex; align-items:center; justify-content:center; padding:16px;';
+    const rowsHtml = logs.length === 0
+      ? `<div style="padding:28px; text-align:center; color:#475569; font-size:13.5px;">${_t('ไม่พบข้อผิดพลาด (Console / Network Error) ในเซสชันนี้', 'No Console or Network errors captured in this session.', '当前会话未检测到控制台或网络错误。')}</div>`
+      : logs.map(item => `
+        <div style="border:1px solid #CBD5E1; border-left:4px solid #DC2626; border-radius:8px; padding:10px 12px; margin-bottom:8px; background:#FFFFFF;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:11.5px; color:#334155; margin-bottom:4px;">
+            <strong style="color:#991B1B;">${_escapeHtmlLite(item.kind)}${item.count > 1 ? ` (×${item.count})` : ''}</strong>
+            <span>${_escapeHtmlLite(item.ts)}</span>
+          </div>
+          <div style="font-size:12.5px; color:#0F172A; word-break:break-word; font-family:monospace;">${_escapeHtmlLite(item.msg)}</div>
+          ${item.src ? `<div style="font-size:11px; color:#475569; margin-top:3px; word-break:break-all;">${_escapeHtmlLite(item.src)}</div>` : ''}
+        </div>
+      `).join('');
+
+    modal.innerHTML = `
+      <div style="width:100%; max-width:680px; max-height:85vh; display:flex; flex-direction:column; background:#F8FAFC; color:#0F172A; border-radius:14px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+        <div style="padding:14px 18px; background:#0F172A; color:#FFFFFF; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+          <div style="font-weight:700; font-size:14.5px;"><i class="fa-solid fa-shield-halved" style="color:#F59E0B; margin-right:8px;"></i>${_t('ระบบเฝ้าระวัง Console & Network Error (Admin)', 'Console & Network Error Watchdog (Admin)', '控制台与网络错误监控 (管理员)')}</div>
+          <button type="button" id="btnCloseRuntimeErrModal" style="background:none; border:none; color:#FFFFFF; font-size:18px; cursor:pointer;" aria-label="Close">&times;</button>
+        </div>
+        <div style="padding:14px 18px; overflow-y:auto; flex:1;">${rowsHtml}</div>
+        <div style="padding:12px 18px; border-top:1px solid #CBD5E1; background:#FFFFFF; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <button type="button" id="btnClearRuntimeErrLog" style="padding:7px 14px; border-radius:8px; border:1px solid #94A3B8; background:#FFFFFF; color:#0F172A; font-size:12.5px; font-weight:600; cursor:pointer;">${_t('ล้างรายการ', 'Clear Log', '清空记录')}</button>
+          <button type="button" id="btnCopyRuntimeErrLog" style="padding:7px 14px; border-radius:8px; border:none; background:#0F3D2E; color:#FFFFFF; font-size:12.5px; font-weight:700; cursor:pointer;">${_t('คัดลอกรายงาน Error', 'Copy Error Report', '复制错误报告')}</button>
+        </div>
+      </div>
+    `;
+    modal.addEventListener('click', (ev) => { if (ev.target === modal) modal.remove(); });
+    document.body.appendChild(modal);
+    const btnClose = document.getElementById('btnCloseRuntimeErrModal');
+    if (btnClose) btnClose.onclick = () => modal.remove();
+    const btnClear = document.getElementById('btnClearRuntimeErrLog');
+    if (btnClear) btnClear.onclick = () => { clearRuntimeErrors(); modal.remove(); };
+    const btnCopy = document.getElementById('btnCopyRuntimeErrLog');
+    if (btnCopy) {
+      btnCopy.onclick = async () => {
+        const text = logs.map(x => `[${x.ts}] ${x.kind} (x${x.count}): ${x.msg}${x.src ? ' @ ' + x.src : ''}`).join('\n') || 'No errors';
+        try {
+          await navigator.clipboard.writeText(text);
+          if (typeof global.showToast === 'function') global.showToast(_t('คัดลอกแล้ว', 'Copied', '已复制'), _t('คัดลอกรายงาน Error เรียบร้อย', 'Error report copied', '已复制错误报告'), 'success');
+        } catch (_) {}
+      };
+    }
+  }
+
   function installRuntimeErrorTelemetry(getSupabaseClientFn, portalName) {
     if (_telemetryInstalled || typeof global.addEventListener !== 'function') return;
     _telemetryInstalled = true;
+    global._ocaRuntimeErrorLog = Array.isArray(global._ocaRuntimeErrorLog) ? global._ocaRuntimeErrorLog : [];
+
     const reportErr = async (kind, msg, src) => {
-      if (_telemetryCount >= 3) return;
       const cleanMsg = String(msg || '').trim();
-      if (!cleanMsg || cleanMsg === 'Script error.' || cleanMsg.includes('ResizeObserver')) return;
+      if (_isIgnoredNoise(cleanMsg)) return;
+      const fp = `${kind}::${cleanMsg.slice(0, 120)}`;
+      const now = Date.now();
+      const prev = _errorDedupMap.get(fp);
+      const tsStr = new Date(now).toLocaleTimeString('th-TH', { hour12: false });
+
+      if (prev && (now - prev.lastAt) < DEDUP_WINDOW_MS) {
+        prev.entry.count = (prev.entry.count || 1) + 1;
+        prev.entry.ts = tsStr;
+        prev.lastAt = now;
+        return;
+      }
+
+      const entry = {
+        id: `err_${now}_${Math.random().toString(36).slice(2, 6)}`,
+        ts: tsStr,
+        kind: String(kind || 'ERROR'),
+        msg: cleanMsg.slice(0, 420),
+        src: String(src || '').slice(0, 200),
+        count: 1
+      };
+      _errorDedupMap.set(fp, { lastAt: now, entry });
+      global._ocaRuntimeErrorLog.unshift(entry);
+      if (global._ocaRuntimeErrorLog.length > MAX_ERROR_BUFFER) {
+        global._ocaRuntimeErrorLog.length = MAX_ERROR_BUFFER;
+      }
+
+      if (_isAdminRole()) {
+        pushUniqueWatchdogNotifs([{
+          id: `watchdog_err_${fp.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48)}_${Math.floor(now / DEDUP_WINDOW_MS)}`,
+          action: 'CONSOLE_WATCHDOG_ERROR',
+          teacher_name: _t('Watchdog ระบบ', 'System Watchdog', '系统监控'),
+          details: `[${entry.kind}] ${entry.msg.slice(0, 140)}`,
+          created_at: new Date(now).toISOString(),
+          read: false
+        }]);
+      }
+
+      if (_telemetryCount >= MAX_DB_TELEMETRY_PER_SESSION) return;
       _telemetryCount += 1;
       try {
         const sb = typeof getSupabaseClientFn === 'function' ? getSupabaseClientFn() : null;
         if (!sb || !sb.auth || typeof sb.auth.getSession !== 'function') return;
         const sess = await sb.auth.getSession();
         if (!sess || !sess.data || !sess.data.session || !sess.data.session.access_token) return;
-        const details = `[${kind}] ${cleanMsg}${src ? ' @ ' + String(src) : ''}`.slice(0, 450);
+        const details = `[${entry.kind}] ${entry.msg}${entry.src ? ' @ ' + entry.src : ''}`.slice(0, 450);
         const { error } = await sb.from('security_audit_logs').insert({
           action: 'CLIENT_RUNTIME_ERROR',
           status: 'FAILED',
@@ -183,6 +313,7 @@
         if (error) console.warn('[OcaWatchdog] telemetry insert warning:', error.message);
       } catch (_) {}
     };
+
     global.addEventListener('error', (ev) => {
       reportErr('JS_ERROR', ev && ev.message, ev && ev.filename ? `${ev.filename}:${ev.lineno || 0}` : '');
     });
@@ -191,11 +322,47 @@
       const msg = (r && r.message) ? r.message : String(r || '');
       reportErr('PROMISE_REJECTION', msg, '');
     });
+
+    if (typeof console !== 'undefined' && typeof console.error === 'function' && !console.error._ocaWrapped) {
+      const origConsoleError = console.error.bind(console);
+      const wrappedConsoleError = function (...args) {
+        origConsoleError(...args);
+        try {
+          const text = args.map(a => (a && a.message) ? a.message : (typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
+          reportErr('CONSOLE_ERROR', text, '');
+        } catch (_) {}
+      };
+      wrappedConsoleError._ocaWrapped = true;
+      console.error = wrappedConsoleError;
+    }
+
+    if (typeof global.fetch === 'function' && !global.fetch._ocaWrapped) {
+      const origFetch = global.fetch.bind(global);
+      const wrappedFetch = async function (...args) {
+        const res = await origFetch(...args);
+        try {
+          const rawUrl = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url ? args[0].url : '');
+          if (rawUrl && rawUrl.includes('supabase.co') && res && res.status >= 400) {
+            const isAudit = rawUrl.includes('security_audit_logs');
+            const isPublicStorage404 = res.status === 404 && rawUrl.includes('/storage/v1/object/public/');
+            if (!isAudit && !isPublicStorage404) {
+              reportErr(`SUPABASE_HTTP_${res.status}`, `${res.status} ${res.statusText || 'HTTP Error'}`, rawUrl.split('?')[0].slice(-120));
+            }
+          }
+        } catch (_) {}
+        return res;
+      };
+      wrappedFetch._ocaWrapped = true;
+      global.fetch = wrappedFetch;
+    }
   }
 
   global.OcaWatchdog = {
     runCheck,
     isPrivilegedFinanceRole,
-    installRuntimeErrorTelemetry
+    installRuntimeErrorTelemetry,
+    getRuntimeErrors,
+    clearRuntimeErrors,
+    openRuntimeErrorModal
   };
 })(window);
