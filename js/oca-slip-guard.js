@@ -409,7 +409,7 @@
     );
   }
 
-  async function loadSlipGuardConfig(force = false) {
+  async function loadSlipGuardConfig(force = false, sbOverride = null) {
     if (!force && global._ocaSlipGuardConfigLoaded) {
       return { ..._cachedSlipGuardConfig };
     }
@@ -420,6 +420,18 @@
           _cachedSlipGuardConfig = { ...DEFAULT_SLIP_GUARD_CONFIG, ...stored };
           global._ocaSlipGuardConfigLoaded = true;
           return { ..._cachedSlipGuardConfig };
+        }
+      }
+      const sbClient = sbOverride || global._supabase;
+      if (sbClient && typeof sbClient.from === 'function') {
+        const { data: row, error: err } = await sbClient.from('fee_settings').select('name').eq('key', 'slip_guard_config').maybeSingle();
+        if (!err && row && row.name && String(row.name).trim().startsWith('{')) {
+          const parsed = JSON.parse(String(row.name));
+          if (parsed && typeof parsed === 'object') {
+            _cachedSlipGuardConfig = { ...DEFAULT_SLIP_GUARD_CONFIG, ...parsed };
+            global._ocaSlipGuardConfigLoaded = true;
+            return { ..._cachedSlipGuardConfig };
+          }
         }
       }
     } catch (err) {
@@ -690,7 +702,7 @@
 
   async function verifySlipBeforeUpload(file, sb) {
     if (!file || !(file instanceof Blob)) return { blocked: false };
-    const cfg = await loadSlipGuardConfig(false).catch(() => ({ ...DEFAULT_SLIP_GUARD_CONFIG }));
+    const cfg = await loadSlipGuardConfig(false, sb).catch(() => ({ ...DEFAULT_SLIP_GUARD_CONFIG }));
     const result = { blocked: false, reason: '', sha256: '', dhash: '', transRef: '', qrRaw: '' };
     try {
       if (global.crypto && global.crypto.subtle && typeof file.arrayBuffer === 'function') {
@@ -724,6 +736,17 @@
               if (qr && qr.data) {
                 result.qrRaw = qr.data;
                 const parsed = parseThaiBankSlipQrStrict(qr.data);
+                if (parsed && parsed.crcFailed) {
+                  return {
+                    blocked: true,
+                    code: 'INVALID_QR_CRC',
+                    reason: parsed.reason || 'QR Code บนสลิปไม่ถูกต้อง (CRC-16 ไม่ผ่าน กรุณาตรวจสอบสลิปจริง)',
+                    sha256: result.sha256,
+                    dhash: result.dhash,
+                    transRef: '',
+                    qrRaw: result.qrRaw
+                  };
+                }
                 if (parsed && parsed.valid && parsed.transRef) {
                   result.transRef = parsed.transRef;
                 }
