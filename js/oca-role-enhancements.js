@@ -1022,6 +1022,7 @@
       if (typeof global.ocaCheckReceiptRoomCapacityWarning === 'function') {
         global.ocaCheckReceiptRoomCapacityWarning();
       }
+      ocaSyncClassroomOverCapSidebarBadges();
       return nextState;
     })().catch(err => {
       _classroomOccPromise = null;
@@ -1536,6 +1537,7 @@
       global._ocaPendingCardStudents = pending;
       global._ocaPendingCardLoadedAt = Date.now();
       _renderPendingCardQueueRows();
+      ocaSyncPendingCardSidebarBadges();
       return pending;
     } catch (err) {
       console.warn('[ocaLoadPendingCardQueue] error:', err?.message || err);
@@ -1543,6 +1545,58 @@
       return [];
     }
   }
+  function ocaSyncPendingCardSidebarBadges() {
+    const readyCnt = (Array.isArray(global._ocaPendingCardStudents) ? global._ocaPendingCardStudents : []).filter(s => s && s.hasPhoto).length;
+    ['badgeCatRegPendingCards', 'badgeNavCardPending'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.textContent = String(readyCnt);
+        el.style.display = readyCnt > 0 ? 'inline-block' : 'none';
+      }
+    });
+  }
+  function ocaSyncClassroomOverCapSidebarBadges() {
+    const list = Array.isArray(global.cachedClassroomsList) ? global.cachedClassroomsList : [];
+    const state = global._ocaClassroomOccupancyState;
+    const byRoom = (state && state.byRoom) ? state.byRoom : {};
+    let overCapCnt = 0;
+    list.forEach(r => {
+      if (!r) return;
+      const cap = Math.max(1, Number(r.capacity) || 30);
+      const rmInfo = byRoom[_normRoomKey(r.roomNo)] || null;
+      const peak = rmInfo ? Number(rmInfo.peakOccupancy || 0) : 0;
+      if (cap > 0 && peak > cap) overCapCnt++;
+    });
+    ['badgeCatAcadOverCap', 'badgeSubRoomsOverCap'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.textContent = String(overCapCnt);
+        el.style.display = overCapCnt > 0 ? 'inline-block' : 'none';
+      }
+    });
+  }
+  let _ocaActionBadgesInFlight = false;
+  global.ocaRefreshStaffActionBadges = async function(opts = {}) {
+    if (_ocaActionBadgesInFlight) return;
+    _ocaActionBadgesInFlight = true;
+    try {
+      const tasks = [];
+      if (opts.canCard && typeof ocaLoadPendingCardQueue === 'function') {
+        tasks.push(ocaLoadPendingCardQueue(false).catch(() => {}));
+      }
+      if (opts.canCourses && typeof ocaRefreshClassroomOccupancyMap === 'function') {
+        tasks.push(ocaRefreshClassroomOccupancyMap(false).catch(() => {}));
+      }
+      if (tasks.length > 0) await Promise.all(tasks);
+      if (opts.canCard) ocaSyncPendingCardSidebarBadges();
+      if (opts.canCourses) ocaSyncClassroomOverCapSidebarBadges();
+    } finally {
+      _ocaActionBadgesInFlight = false;
+    }
+  };
+  global.ocaSyncPendingCardSidebarBadges = ocaSyncPendingCardSidebarBadges;
+  global.ocaSyncClassroomOverCapSidebarBadges = ocaSyncClassroomOverCapSidebarBadges;
+
   function ocaPreloadCardPhotoVerified(url, timeoutMs = 10000) {
     const cleanUrl = String(url || '').trim();
     if (!_hasValidCardPhotoUrl(cleanUrl)) return Promise.resolve({ ok: false, reason: 'NO_PHOTO' });
