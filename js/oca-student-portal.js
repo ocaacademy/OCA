@@ -6542,6 +6542,9 @@
       sessionStorage.removeItem(ACTIVE_TAB_KEY);
       sessionStorage.removeItem(CART_KEY);
     } catch (_) {}
+    if (global.OcaWatchdog && typeof global.OcaWatchdog.clearRuntimeErrors === 'function') {
+      try { global.OcaWatchdog.clearRuntimeErrors(); } catch (_) {}
+    }
     const sidInp = document.getElementById('inpLoginSid');
     const secInp = document.getElementById('inpLoginSecret');
     const eyeIc = document.getElementById('iconLoginSecretEye');
