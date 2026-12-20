@@ -76,22 +76,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=656"></script>
-  <script src="js/oca-shared-utils.js?v=656"></script>
+  <script src="js/oca-pricing-engine.js?v=657"></script>
+  <script src="js/oca-shared-utils.js?v=657"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=656"></script>
-<script src="js/oca-student-notify.js?v=656"></script>
+<script src="js/oca-hover-popover.js?v=657"></script>
+<script src="js/oca-student-notify.js?v=657"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=656" defer></script>
+  <script src="js/oca-staff-leave.js?v=657" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=656"></script>
-  <script src="js/oca-offline-queue.js?v=656"></script>
-  <script src="js/oca-rls-guard.js?v=656"></script>
-  <script src="js/oca-backup-ops.js?v=656"></script>
-  <script src="js/oca-i18n-inner.js?v=656"></script>
-  <script src="js/oca-role-enhancements.js?v=656"></script>
-  <script src="js/oca-system-manual.js?v=656"></script>
-  <script src="js/oca-camera-capture.js?v=656"></script>
+  <script src="js/oca-watchdog.js?v=657"></script>
+  <script src="js/oca-offline-queue.js?v=657"></script>
+  <script src="js/oca-rls-guard.js?v=657"></script>
+  <script src="js/oca-backup-ops.js?v=657"></script>
+  <script src="js/oca-i18n-inner.js?v=657"></script>
+  <script src="js/oca-role-enhancements.js?v=657"></script>
+  <script src="js/oca-system-manual.js?v=657"></script>
+  <script src="js/oca-camera-capture.js?v=657"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1118,8 +1118,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=656">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=656">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=657">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=657">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4300,8 +4300,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=656">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=656">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=657">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=657">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8904,7 +8904,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '656';
+      var LATEST_VERSION = '657';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -22147,7 +22147,7 @@ body.printing-report #printReportContainer {
             const feeRow = {
               key: feeKey,
               name: safeVal,
-              mode: String(category || 'general').slice(0, 90),
+              mode: String(category || 'general').slice(0, 50),
               amount: 0,
               updated_at: new Date().toISOString()
             };
@@ -26650,15 +26650,16 @@ if (action === 'getDashboardStats') {
           let _rcTeacher = (params.teacherName || params.teacher_name || '').toString().trim(), _rcRoom = (params.room || '').toString().trim(), _rcGroup = (params.classGroup || params.class_group || '').toString().trim();
           const _rcTypeLower = String(params.type || 'tuition').toLowerCase(), _rcItemCode = params.itemCode || params.courseId || '';
           if (_rcTypeLower === 'tuition' && !_rcGroup && validStudentId) {
-            try { const { data: _prevRc } = await _supabase.from('receipts').select('class_group, claim_status').eq('student_id', validStudentId).eq('receipt_type', 'tuition').not('class_group', 'is', null).neq('class_group', '').order('created_at', { ascending: false }).limit(5); const _hitPrev = Array.isArray(_prevRc) ? _prevRc.find(r => r && r.class_group && String(r.claim_status || '').toUpperCase() !== 'VOIDED') : null; if (_hitPrev) _rcGroup = String(_hitPrev.class_group).trim(); } catch (_) {}
+            try { const { data: _prevRc } = await _supabase.from('receipts').select('class_group, schedule, claim_status').eq('student_id', validStudentId).eq('receipt_type', 'tuition').order('created_at', { ascending: false }).limit(8); const _hitPrev = Array.isArray(_prevRc) ? _prevRc.find(r => r && String(r.claim_status || '').toUpperCase() !== 'VOIDED' && (String(r.class_group || '').trim() || /กลุ่ม\s*[A-Za-z0-9]+/i.test(String(r.schedule || '')))) : null; if (_hitPrev) { const _mP = String(_hitPrev.schedule || '').match(/กลุ่ม\s*([A-Za-z0-9]+)/i); _rcGroup = String(_hitPrev.class_group || (_mP ? _mP[1] : '')).replace(/^กลุ่ม\s*/i, '').trim().toUpperCase(); } } catch (_) {}
           }
           if (_rcTypeLower === 'tuition' && _rcItemCode && typeof getCourseGroupInstructorList === 'function') {
             try {
-              const _grps = getCourseGroupInstructorList(_rcItemCode, (typeof resolveCanonicalScheduleId === 'function') ? resolveCanonicalScheduleId(params.scheduleName || params.schedule || '') : '', rcTerm, rcYear) || [];
-              const _secKey = _rcGroup.replace(/^กลุ่ม\s*/i, '').trim().toUpperCase() || 'A', _matchedG = _grps.find(g => String(g.section || 'A').trim().toUpperCase() === _secKey) || _grps[0];
-              if (_matchedG) { if (!_rcTeacher && _matchedG.lecturerName) _rcTeacher = String(_matchedG.lecturerName).trim(); if (!_rcRoom && _matchedG.room) _rcRoom = String(_matchedG.room).trim(); if ((_matchedG.lecturerName || _matchedG.room || !_rcGroup) && (_grps.length === 1 || !_rcGroup) && _matchedG.section) _rcGroup = String(_matchedG.section).trim(); }
+              const _grps = getCourseGroupInstructorList(_rcItemCode, params.scheduleName || params.schedule || '', rcTerm, rcYear) || [];
+              const _secKey = _rcGroup.replace(/^กลุ่ม\s*/i, '').trim().toUpperCase(), _matchedG = (_secKey ? _grps.find(g => String(g.section || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase() === _secKey) : null) || _grps[0];
+              if (_matchedG) { if (!_rcTeacher && _matchedG.lecturerName) _rcTeacher = String(_matchedG.lecturerName).trim(); if (!_rcRoom && _matchedG.room) _rcRoom = String(_matchedG.room).trim(); if (_matchedG.section && (!_rcGroup || !_grps.some(g => String(g.section || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase() === _secKey))) _rcGroup = String(_matchedG.section).trim(); }
             } catch (_) {}
           }
+          if (_rcTypeLower === 'tuition' && !_rcGroup) _rcGroup = 'A';
           const receiptData = {
             receipt_type: _rcTypeLower, student_id: validStudentId, buyer_name: params.fullName || params.buyerName || '',
             citizen_id: (params.citizenId || '').toString().replace(/[^0-9A-Za-z]/g, '').slice(0, 20), address: params.address || fallbackStudentAddress || '',
@@ -44934,7 +44935,7 @@ if (action === 'getDashboardStats') {
     window.getCourseGroupInstructorTermKey = getCourseGroupInstructorTermKey;
     function getCourseGroupInstructorList(courseCode, scheduleId, termVal, yearVal) {
       const cCode = String(courseCode || '').trim().toUpperCase();
-      const sId = String(scheduleId || 'ALL').trim().toUpperCase();
+      const rawSId = String(scheduleId || 'ALL').trim(), sId = (rawSId.toUpperCase() === 'ALL') ? 'ALL' : ((typeof resolveCanonicalScheduleId === 'function' ? resolveCanonicalScheduleId(rawSId) : '') || rawSId).toUpperCase();
       const tKey = getCourseGroupInstructorTermKey(termVal, yearVal);
       const altKey = `${String(yearVal || '2569').trim()}/${String(termVal || '5').trim()}`;
       const map = window._courseGroupInstructorByTermMap || {};
@@ -45182,7 +45183,7 @@ if (action === 'getDashboardStats') {
       const t = String(termVal || _activeYT.term || 5);
       const tKey = `${y}_${t}`;
       const cCode = String(courseCode || '').trim().toUpperCase();
-      const sId = String(scheduleId || 'ALL').trim().toUpperCase();
+      const rawSId = String(scheduleId || 'ALL').trim(), sId = (rawSId.toUpperCase() === 'ALL') ? 'ALL' : ((typeof resolveCanonicalScheduleId === 'function' ? resolveCanonicalScheduleId(rawSId) : '') || rawSId).toUpperCase();
       const map = {};
       if (window._courseGroupInstructorByTermMap && window._courseGroupInstructorByTermMap[tKey]) {
         const curTermMap = window._courseGroupInstructorByTermMap[tKey];
@@ -51211,7 +51212,7 @@ if (action === 'getDashboardStats') {
                   key: 'receipt_slip:' + res.receiptNo,
                   name: slipStoragePath,
                   amount: Number(grandTotal || 0),
-                  mode: String(handover.slipRef || 'COUNTER_VERIFIED').slice(0, 90),
+                  mode: String(handover.slipRef || 'COUNTER_VERIFIED').slice(0, 50),
                   updated_at: new Date().toISOString()
                 }], { onConflict: 'key' }).then(({ error: slipUpsertErr }) => {
                   if (slipUpsertErr) {
@@ -63772,7 +63773,7 @@ if (action === 'getDashboardStats') {
           const { error } = await supabaseClient.from('fee_settings').upsert([
             {
               key: 'cfg_cashier_payee',
-              mode: `${mode}:${staffVal}`.slice(0, 90),
+              mode: `${mode}:${staffVal}`.slice(0, 50),
               name: payeeName.slice(0, 90),
               updated_at: new Date().toISOString()
             }
@@ -63782,7 +63783,7 @@ if (action === 'getDashboardStats') {
           } else if (typeof broadcastOcaDataSync === 'function') {
             broadcastOcaDataSync('fee_settings', 'UPDATE', {
               key: 'cfg_cashier_payee',
-              mode: `${mode}:${staffVal}`.slice(0, 90),
+              mode: `${mode}:${staffVal}`.slice(0, 50),
               name: payeeName.slice(0, 90)
             });
           }
@@ -79872,7 +79873,7 @@ function openPublicRegisterView() {
             (Array.isArray(cachedCoursesList) && cachedCoursesList.some(c => (c.id === targetCourseUp || c.code === targetCourseUp) && c.name && cCode.includes(c.name.toUpperCase())));
           if (!matchCourse) return false;
           const stSecUp = String(st.class_group || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
-          let matchSec = !targetSecUp || stSecUp === targetSecUp || !_isMultiSec;
+          let matchSec = !targetSecUp || (stSecUp ? stSecUp === targetSecUp : !_isMultiSec);
           if (!matchSec && !stSecUp && st.teacher_name && _targetGrpObj && _targetGrpObj.lecturerName) {
             matchSec = isLecturerAssignedToTeacher(st.teacher_name, { fullName: _targetGrpObj.lecturerName, username: _targetGrpObj.lecturerName });
           }
@@ -80448,11 +80449,11 @@ function openPublicRegisterView() {
                 const sid = String(s.student_id || '').trim(), rcList = rcEnrollBySid.get(sid) || [], cs = (s.current_schedule || '').trim(), csCanon = (typeof resolveCanonicalScheduleId === 'function' && cs) ? resolveCanonicalScheduleId(cs) : cs, cc = (s.current_course || '').trim();
                 const nGrp = String(s.notes || '').match(/\[กลุ่ม:\s*([A-Za-z0-9]+)/i), sSec = nGrp ? nGrp[1].toUpperCase() : '';
                 if (rcList.length > 0) {
-                  return rcList.some(r => { const rs = String(r.schedule || '').trim(), rc = (typeof resolveCanonicalScheduleId === 'function' && rs) ? resolveCanonicalScheduleId(rs) : rs, okS = !activeSched || rs === schedThaiName || rs === activeSched || rs.includes(schedThaiName) || rs.includes(activeSched) || (activeCanonSched && rc === activeCanonSched), rSec = String(r.class_group || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase() || sSec, tOk = !r.teacher_name || !isStrictTeacherRole || isLecturerAssignedToTeacher(r.teacher_name, user), okSec = !targetSec || rSec === targetSec || (!_isMultiSecC && Boolean(targetC)); return okS && (!targetC || String(r.item_code || '').trim().toUpperCase() === targetC || String(r.item_name || '').toUpperCase().includes(targetC)) && (okSec || (!rSec && tOk)); });
+                  return rcList.some(r => { const rs = String(r.schedule || '').trim(), rc = (typeof resolveCanonicalScheduleId === 'function' && rs) ? resolveCanonicalScheduleId(rs) : rs, okS = !activeSched || rs === schedThaiName || rs === activeSched || rs.includes(schedThaiName) || rs.includes(activeSched) || (activeCanonSched && rc === activeCanonSched), rSec = String(r.class_group || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase() || sSec, tOk = !r.teacher_name || !isStrictTeacherRole || isLecturerAssignedToTeacher(r.teacher_name, user), okSec = !targetSec || (rSec ? rSec === targetSec : (!_isMultiSecC && Boolean(targetC))); return okS && (!targetC || String(r.item_code || '').trim().toUpperCase() === targetC || String(r.item_name || '').toUpperCase().includes(targetC)) && (okSec || (!rSec && tOk)); });
                 }
                 const matchStSched = !activeSched || cs === schedThaiName || cs === activeSched || cs.includes(schedThaiName) || cs.includes(activeSched) || (activeCanonSched && csCanon === activeCanonSched);
                 const hasRealCourse = Boolean(cc && cc !== '-' && cc !== 'รอเลือกคอร์ส' && cc !== 'หลักสูตรทั่วไป'), matchCourse = Boolean(targetC && (cc.toUpperCase() === targetC || cc.toUpperCase().includes(targetC)));
-                return targetC ? (matchStSched && matchCourse && (!targetSec || !sSec || sSec === targetSec || !_isMultiSecC)) : (hasRealCourse && matchStSched);
+                return targetC ? (matchStSched && matchCourse && (!targetSec || (sSec ? sSec === targetSec : !_isMultiSecC))) : (hasRealCourse && matchStSched);
               });
             }
           }
@@ -80646,7 +80647,7 @@ function openPublicRegisterView() {
       renderTeacherContactsTable(_teacherContactsData);
       let crmSavedOk = false;
       if (typeof _supabase !== 'undefined' && _supabase && studentId) {
-        const crmRow = { key: 'crm_note_' + String(studentId).slice(0, 60), name: String(item.crmNote || '').slice(0, 90), mode: String(uname || 'teacher').slice(0, 90), amount: item.isContacted ? 1 : 0, updated_at: new Date().toISOString() };
+        const crmRow = { key: 'crm_note_' + String(studentId).slice(0, 60), name: String(item.crmNote || '').slice(0, 90), mode: String(uname || 'teacher').slice(0, 50), amount: item.isContacted ? 1 : 0, updated_at: new Date().toISOString() };
         try {
           const { error } = await _supabase.from('fee_settings').upsert([crmRow], { onConflict: 'key' });
           if (error) {
@@ -80690,7 +80691,7 @@ function openPublicRegisterView() {
       let noteSavedOk = false;
       if (typeof _supabase !== 'undefined' && _supabase && studentId) {
         const cleanNote = String(notes || '').slice(0, 90);
-        const crmRow = { key: `crm_note_${String(studentId).slice(0, 60)}`, name: cleanNote, mode: String(uname || 'teacher').slice(0, 90), amount: (item && item.isContacted) ? 1 : 0, updated_at: new Date().toISOString() };
+        const crmRow = { key: `crm_note_${String(studentId).slice(0, 60)}`, name: cleanNote, mode: String(uname || 'teacher').slice(0, 50), amount: (item && item.isContacted) ? 1 : 0, updated_at: new Date().toISOString() };
         try {
           const { error } = await _supabase.from('fee_settings').upsert([crmRow], { onConflict: 'key' });
           if (error) {
@@ -84985,7 +84986,7 @@ function openPublicRegisterView() {
                 </label>
                 <input type="number" id="inpVerifySlipActualAmount" class="oca-input" step="0.01" min="0" value="${initialActual}" oninput="onVerifySlipActualAmountInput()" style="width:100%; box-sizing:border-box; font-size:18px; font-weight:800; font-family:monospace; padding:10px 12px;" />
               </div>
-
+              ${(typeof window.ocaBuildVerifySlipGroupSelectHtml === 'function') ? window.ocaBuildVerifySlipGroupSelectHtml(info) : ''}
               <div id="boxVerifySlipVarianceBanner" style="border-radius:10px; border:1.5px solid #10B981; background:#DCFCE7; color:#166534; padding:10px 14px; font-size:13.5px; font-weight:800; display:flex; align-items:center; gap:8px;"></div>
               <div id="panelVerifySlipExact" style="display:none; background:var(--bg-subcard); border:1px solid var(--border-soft); border-radius:12px; padding:14px;">
                 <div style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">ยอดโอนตรงกับยอดค่าเล่าเรียนสุทธิ สามารถอนุมัติและออกใบเสร็จรับเงินได้ทันที</div>
@@ -85089,7 +85090,7 @@ function openPublicRegisterView() {
               key: 'pending_slip_var:' + studentId,
               name: ('โอนขาด รอโอนเพิ่ม ' + studentId).slice(0, 90),
               amount: shortfall,
-              mode: String(actualTransfer).slice(0, 90),
+              mode: String(actualTransfer).slice(0, 50),
               updated_at: new Date().toISOString()
             }], { onConflict: 'key' });
             if (varErr) throw varErr;
@@ -85122,7 +85123,8 @@ function openPublicRegisterView() {
         topupMethod: document.getElementById('selVerifyUnderMethod')?.value || 'CASH',
         topupRef: (document.getElementById('inpVerifyUnderRef')?.value || '').trim(),
         refundMethod: document.getElementById('selVerifyOverRefundMethod')?.value || 'คืนเงินสดหน้าเคาน์เตอร์',
-        refundNote: (document.getElementById('inpVerifyOverRefundNote')?.value || '').trim()
+        refundNote: (document.getElementById('inpVerifyOverRefundNote')?.value || '').trim(),
+        selectedGroup: (typeof window.ocaReadVerifySlipGroupSelection === 'function') ? window.ocaReadVerifySlipGroupSelection() : null
       };
       closeVerifySlipVarianceModal();
       await approvePendingSlip(studentId, varianceOpts);
@@ -85243,22 +85245,23 @@ function openPublicRegisterView() {
       }
       return Object.assign(rcPayload, overrides);
     }
-    function applySlipGroupTeacherRoom(rcPayload, info, canonicalCourseCode, term, yearBE) {
+    function applySlipGroupTeacherRoom(rcPayload, info, canonicalCourseCode, term, yearBE, selectedGroupObj = null) {
+      if (selectedGroupObj && selectedGroupObj.section) {
+        rcPayload.classGroup = String(selectedGroupObj.section).trim();
+        if (selectedGroupObj.room) rcPayload.room = String(selectedGroupObj.room).trim();
+        if (selectedGroupObj.lecturerName) rcPayload.teacherName = String(selectedGroupObj.lecturerName).trim();
+        return rcPayload;
+      }
       if (!rcPayload.classGroup && info.groupSection) rcPayload.classGroup = info.groupSection;
       if (!rcPayload.teacherName && info.instructorName) rcPayload.teacherName = info.instructorName;
-      if ((!rcPayload.classGroup || !rcPayload.teacherName || !rcPayload.room) && typeof getCourseGroupInstructorList === 'function') {
+      if (rcPayload.classGroup && (!rcPayload.teacherName || !rcPayload.room) && typeof getCourseGroupInstructorList === 'function') {
         try {
-          const gList = getCourseGroupInstructorList(canonicalCourseCode || info.course || '', info.schedule || 'SCH-01', term, yearBE);
+          const gList = getCourseGroupInstructorList(canonicalCourseCode || info.course || '', info.schedule || '', term, yearBE);
           if (Array.isArray(gList) && gList.length > 0) {
-            const mg = (rcPayload.classGroup ? gList.find(g => String(g.section || '').toUpperCase() === String(rcPayload.classGroup).toUpperCase()) : null) || gList[0];
-            if (!rcPayload.classGroup && mg.section) rcPayload.classGroup = mg.section;
-            if (!rcPayload.teacherName && mg.lecturerName) rcPayload.teacherName = mg.lecturerName;
-            if (!rcPayload.room && mg.room) rcPayload.room = mg.room;
+            const mg = gList.find(g => String(g.section || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase() === String(rcPayload.classGroup).replace(/^กลุ่ม\s*/i, '').trim().toUpperCase());
+            if (mg) { if (!rcPayload.teacherName && mg.lecturerName) rcPayload.teacherName = mg.lecturerName; if (!rcPayload.room && mg.room) rcPayload.room = mg.room; }
           }
         } catch (_) {}
-      }
-      if (!rcPayload.classGroup && (!rcPayload.type || rcPayload.type === 'tuition')) {
-        rcPayload.classGroup = 'A';
       }
       return rcPayload;
     }
@@ -85383,7 +85386,7 @@ function openPublicRegisterView() {
           grandTotal: rTotal, paymentMethod: sv.paymentMethod, paymentRef: info.slipRef || 'ONLINE_SLIP_VERIFIED',
           ...(sv.editNotes ? { editNotes: sv.editNotes } : {})
         };
-        const rcPayloadFinal = applySlipGroupTeacherRoom(mergeSlipBooks(rcPayload, info, sv, appBaseFee, canonicalCourseCode), info, canonicalCourseCode, term, yearBE);
+        const rcPayloadFinal = applySlipGroupTeacherRoom(mergeSlipBooks(rcPayload, info, sv, appBaseFee, canonicalCourseCode), info, canonicalCourseCode, term, yearBE, varianceOpts?.selectedGroup || null);
         const rcRes = await callGasApi('saveReceipt', rcPayloadFinal, 'POST');
         if (!rcRes || !rcRes.success) {
           throw new Error((rcRes && rcRes.message) || 'ไม่สามารถออกใบเสร็จรับเงินได้');
@@ -85419,7 +85422,7 @@ function openPublicRegisterView() {
               key: 'receipt_slip:' + rcRes.receiptNo,
               name: storageRelativePath,
               amount: Number(sv.actualSlipAmount || appGrandTotal || info.expectedFee || rcPayload.grandTotal || 0),
-              mode: String(info.slipRef || 'ONLINE_VERIFIED').slice(0, 90),
+              mode: String(info.slipRef || 'ONLINE_VERIFIED').slice(0, 50),
               updated_at: new Date().toISOString()
             }], { onConflict: 'key' });
             if (slipUpsertErr) throw slipUpsertErr;
@@ -85448,7 +85451,7 @@ function openPublicRegisterView() {
                 key: creditKey,
                 name: ('เครดิตสะสม นศ. ' + studentId).slice(0, 90),
                 amount: newCreditTotal,
-                mode: String(rcRes.receiptNo || 'SLIP_OVERPAY').slice(0, 90),
+                mode: String(rcRes.receiptNo || 'SLIP_OVERPAY').slice(0, 50),
                 updated_at: new Date().toISOString()
               }], { onConflict: 'key' });
               if (creditUpsertErr) throw creditUpsertErr;
@@ -85461,13 +85464,11 @@ function openPublicRegisterView() {
           }
         }
         // 3. Remove pending slip record (including chunked metadata) from fee_settings
-        const { error: delPendingErr } = await _supabase
-          .from('fee_settings')
-          .delete()
-          .like('key', 'pending_slip%:' + studentId);
-        if (delPendingErr) {
-          console.warn('[approvePendingSlip] pending_slip delete warning:', delPendingErr);
-        }
+        const _delKeys = Array.from(new Set([...(Array.isArray(slipRows) ? slipRows.map(r => r && r.key).filter(Boolean) : []), makeFeeSettingKey(OCA_CONSTANTS.FEE_KEY_PREFIXES.PENDING_SLIP, studentId), 'pending_slip_url:' + studentId, 'pending_slip_var:' + studentId, 'pending_slip_topup:' + studentId]));
+        let { error: delPendingErr } = await _supabase.from('fee_settings').delete().in('key', _delKeys);
+        if (delPendingErr) { ({ error: delPendingErr } = await _supabase.from('fee_settings').delete().in('key', _delKeys)); }
+        if (delPendingErr) console.warn('[approvePendingSlip] pending_slip delete warning:', delPendingErr);
+        window._ocaFinSlipsCache = null;
         approveSucceeded = true;
         if (typeof logSecurityAuditAction === 'function') {
           const vDiff = varianceOpts ? Number(varianceOpts.varianceAmount ?? varianceOpts.diff ?? 0) : 0;
@@ -85652,11 +85653,11 @@ function openPublicRegisterView() {
             .eq('student_id', studentId)
             .eq('status', 'PENDING_PAYMENT_VERIFICATION');
           if (stErr) throw stErr;
-          const { error: delErr } = await _supabase
-            .from('fee_settings')
-            .delete()
-            .like('key', 'pending_slip%:' + studentId);
+          const _rejKeys = [makeFeeSettingKey(OCA_CONSTANTS.FEE_KEY_PREFIXES.PENDING_SLIP, studentId), 'pending_slip_url:' + studentId, 'pending_slip_var:' + studentId, 'pending_slip_topup:' + studentId];
+          let { error: delErr } = await _supabase.from('fee_settings').delete().in('key', _rejKeys);
+          if (delErr) { ({ error: delErr } = await _supabase.from('fee_settings').delete().in('key', _rejKeys)); }
           if (delErr) throw delErr;
+          window._ocaFinSlipsCache = null;
           let shouldAutoBlacklist = true;
           if (isFakeOrDup && window.OcaSlipGuard && typeof window.OcaSlipGuard.loadConfig === 'function') {
             try {
@@ -85945,7 +85946,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=656';
+      const swPath = basePath + 'sw.js?v=657';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86105,7 +86106,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (656):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (657):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
