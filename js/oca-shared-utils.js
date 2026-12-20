@@ -345,6 +345,64 @@
         }
       } catch (_) {}
     });
+    const resolveFixedLearningModeByCourse = function (itemsOrCourse) {
+      const arr = (Array.isArray(itemsOrCourse) ? itemsOrCourse : (itemsOrCourse ? [itemsOrCourse] : []))
+        .filter(c => c && !c._isExamItem && String(c.level || '').toUpperCase() !== 'EXAM' && String(c.level || '').toUpperCase() !== 'BOOKS' && !/^BK-/i.test(String(c.code || '')));
+      if (!arr.length) return 'Onsite';
+      const modes = new Set();
+      arr.forEach(c => {
+        const code = String(c.code || c.id || '').trim().toUpperCase();
+        const name = String(c.name || c.title || '').trim();
+        const hasOn = /online/i.test(name);
+        const hasOs = /onsite/i.test(name);
+        if (/hybrid/i.test(name) || (hasOn && hasOs)) modes.add('Hybrid');
+        else if (hasOn || /^(O[A-Z0-9]|SS)/i.test(code)) modes.add('Online');
+        else modes.add('Onsite');
+      });
+      if (modes.has('Hybrid') || (modes.has('Online') && modes.has('Onsite'))) return 'Hybrid';
+      return modes.has('Online') ? 'Online' : 'Onsite';
+    };
+    const formatExamDateThaiBe = function (isoStr) {
+      const s = String(isoStr || '').trim();
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return s || '-';
+      return `${m[3]}/${m[2]}/${Number(m[1]) + 543}`;
+    };
+    const getExamRegWindowStatus = function (ex, nowDate) {
+      if (!ex) return { open: true, reason: 'OPEN', labelTh: 'เปิดรับสมัคร', labelEn: 'Open', labelZh: '开放报名' };
+      const openD = String(ex.regOpenDate || (ex._examMeta && ex._examMeta.regOpenDate) || '').trim();
+      const closeD = String(ex.regCloseDate || (ex._examMeta && ex._examMeta.regCloseDate) || '').trim();
+      const today = nowDate ? String(nowDate).slice(0, 10) : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      if (openD && today < openD) return { open: false, reason: 'NOT_YET_OPEN', labelTh: `ยังไม่เปิดรับสมัคร (เปิด ${formatExamDateThaiBe(openD)})`, labelEn: `Opens ${formatExamDateThaiBe(openD)}`, labelZh: `未开放 (${formatExamDateThaiBe(openD)})` };
+      if (closeD && today > closeD) return { open: false, reason: 'CLOSED', labelTh: `ปิดรับสมัครแล้ว (ปิด ${formatExamDateThaiBe(closeD)})`, labelEn: `Closed ${formatExamDateThaiBe(closeD)}`, labelZh: `已截止 (${formatExamDateThaiBe(closeD)})` };
+      return { open: true, reason: 'OPEN', labelTh: 'เปิดรับสมัคร', labelEn: 'Open', labelZh: '开放报名' };
+    };
+    const formatExamReceiptRemarks = function (examItems) {
+      const arr = Array.isArray(examItems) ? examItems.filter(Boolean) : [];
+      if (!arr.length) return '';
+      return arr.map(ex => {
+        const parts = [];
+        const eDate = ex.examDate || ex.ed || '';
+        const aDate = ex.admitCardDate || ex.ac || '';
+        const time = ex.time || ex.tm || '';
+        const room = ex.room || ex.rm || '';
+        if (eDate) parts.push(`วันสอบ: ${formatExamDateThaiBe(eDate)}${time ? ` (${time})` : ''}`);
+        if (aDate) parts.push(`วันรับบัตรสอบ: ${formatExamDateThaiBe(aDate)}`);
+        if (room) parts.push(`ห้องสอบ: ${room}`);
+        return parts.join(' | ');
+      }).filter(Boolean).join(' / ');
+    };
+    window.resolveFixedLearningModeByCourse = resolveFixedLearningModeByCourse;
+    window.formatExamDateThaiBe = formatExamDateThaiBe;
+    window.getExamRegWindowStatus = getExamRegWindowStatus;
+    window.formatExamReceiptRemarks = formatExamReceiptRemarks;
+    window.selectBatchTransferFirstN = function (nOrHalf) {
+      const cbs = Array.from(document.querySelectorAll('#tbBatchTransferStudents .chk-batch-student'));
+      if (!cbs.length) return;
+      const count = nOrHalf === 'half' ? Math.ceil(cbs.length / 2) : Math.max(0, Math.min(cbs.length, parseInt(nOrHalf, 10) || 0));
+      cbs.forEach((cb, idx) => { cb.checked = idx < count; });
+      if (typeof window.updateBatchTransferCount === 'function') window.updateBatchTransferCount();
+    };
   }
 
   return {
