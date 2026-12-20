@@ -307,7 +307,10 @@
         const { error } = await sb.from('security_audit_logs').insert({
           action: 'CLIENT_RUNTIME_ERROR',
           status: 'FAILED',
-          teacher_name: String(portalName || 'StaffPortal').slice(0, 80),
+          username: String(portalName || 'StaffPortal').slice(0, 80),
+          full_name: String(portalName || 'StaffPortal').slice(0, 80),
+          role: 'System',
+          device_id: 'OCA-WATCHDOG',
           details
         });
         if (error) console.warn('[OcaWatchdog] telemetry insert warning:', error.message);
@@ -325,10 +328,16 @@
 
     if (typeof console !== 'undefined' && typeof console.error === 'function' && !console.error._ocaWrapped) {
       const origConsoleError = console.error.bind(console);
+      const safeStr = (a) => {
+        if (a && a.message) return String(a.message);
+        if (typeof a === 'string') return a;
+        if (typeof a === 'bigint') return a.toString();
+        try { return JSON.stringify(a); } catch (_) { return String(a); }
+      };
       const wrappedConsoleError = function (...args) {
         origConsoleError(...args);
         try {
-          const text = args.map(a => (a && a.message) ? a.message : (typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
+          const text = args.map(safeStr).join(' ');
           reportErr('CONSOLE_ERROR', text, '');
         } catch (_) {}
       };
@@ -339,13 +348,25 @@
     if (typeof global.fetch === 'function' && !global.fetch._ocaWrapped) {
       const origFetch = global.fetch.bind(global);
       const wrappedFetch = async function (...args) {
-        const res = await origFetch(...args);
+        const arg0 = args[0];
+        const rawUrl = typeof arg0 === 'string'
+          ? arg0
+          : ((typeof URL !== 'undefined' && arg0 instanceof URL) ? arg0.href : (arg0 && arg0.url ? arg0.url : ''));
+        let res;
         try {
-          const rawUrl = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url ? args[0].url : '');
+          res = await origFetch(...args);
+        } catch (netErr) {
+          if (rawUrl && rawUrl.includes('supabase.co') && !rawUrl.includes('security_audit_logs')) {
+            reportErr('SUPABASE_NETWORK_ERROR', (netErr && netErr.message) ? netErr.message : String(netErr), rawUrl.split('?')[0].slice(-120));
+          }
+          throw netErr;
+        }
+        try {
           if (rawUrl && rawUrl.includes('supabase.co') && res && res.status >= 400) {
             const isAudit = rawUrl.includes('security_audit_logs');
             const isPublicStorage404 = res.status === 404 && rawUrl.includes('/storage/v1/object/public/');
-            if (!isAudit && !isPublicStorage404) {
+            const isSignStorage400 = res.status === 400 && rawUrl.includes('/storage/v1/object/sign/');
+            if (!isAudit && !isPublicStorage404 && !isSignStorage400) {
               reportErr(`SUPABASE_HTTP_${res.status}`, `${res.status} ${res.statusText || 'HTTP Error'}`, rawUrl.split('?')[0].slice(-120));
             }
           }
