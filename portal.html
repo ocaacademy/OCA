@@ -76,22 +76,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=664"></script>
-  <script src="js/oca-shared-utils.js?v=664"></script>
+  <script src="js/oca-pricing-engine.js?v=665"></script>
+  <script src="js/oca-shared-utils.js?v=665"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=664"></script>
-<script src="js/oca-student-notify.js?v=664"></script>
+<script src="js/oca-hover-popover.js?v=665"></script>
+<script src="js/oca-student-notify.js?v=665"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=664" defer></script>
+  <script src="js/oca-staff-leave.js?v=665" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=664"></script>
-  <script src="js/oca-offline-queue.js?v=664"></script>
-  <script src="js/oca-rls-guard.js?v=664"></script>
-  <script src="js/oca-backup-ops.js?v=664"></script>
-  <script src="js/oca-i18n-inner.js?v=664"></script>
-  <script src="js/oca-role-enhancements.js?v=664"></script>
-  <script src="js/oca-system-manual.js?v=664"></script>
-  <script src="js/oca-camera-capture.js?v=664"></script>
+  <script src="js/oca-watchdog.js?v=665"></script>
+  <script src="js/oca-offline-queue.js?v=665"></script>
+  <script src="js/oca-rls-guard.js?v=665"></script>
+  <script src="js/oca-backup-ops.js?v=665"></script>
+  <script src="js/oca-i18n-inner.js?v=665"></script>
+  <script src="js/oca-role-enhancements.js?v=665"></script>
+  <script src="js/oca-system-manual.js?v=665"></script>
+  <script src="js/oca-camera-capture.js?v=665"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1118,8 +1118,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=664">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=664">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=665">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=665">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4300,8 +4300,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=664">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=664">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=665">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=665">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8904,7 +8904,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '664';
+      var LATEST_VERSION = '665';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -31482,18 +31482,12 @@ if (action === 'getDashboardStats') {
       const torsoMaxX = Math.floor(w * 0.82);
       const isBgPixel = (idx) => {
         if (alphaArr && alphaArr[idx] >= 0.45) return false;
-        const cx = idx % w;
-        const cy = (idx - cx) / w;
-        const inCoreTorso = cy >= torsoTopY && cx >= torsoMinX && cx <= torsoMaxX;
-        if (inCoreTorso && alphaArr && alphaArr[idx] >= 0.25) return false;
-        const j = idx * 4;
-        const sR = srcPixels[j];
-        const sG = srcPixels[j + 1];
-        const sB = srcPixels[j + 2];
-        const luma = 0.299 * sR + 0.587 * sG + 0.114 * sB;
-        const distBg = Math.hypot(sR - refR, sG - refG, sB - refB);
-        const maxDist = inCoreTorso ? 32 : 44;
-        const maxLumaDiff = inCoreTorso ? 22 : 30;
+        const cx = idx % w, cy = (idx - cx) / w;
+        const inTorsoBand = cy >= torsoTopY, inCoreTorso = inTorsoBand && cx >= torsoMinX && cx <= torsoMaxX;
+        if (alphaArr && alphaArr[idx] >= (inCoreTorso ? 0.25 : (inTorsoBand ? 0.30 : 0.45))) return false;
+        const j = idx * 4, sR = srcPixels[j], sG = srcPixels[j + 1], sB = srcPixels[j + 2];
+        const luma = 0.299 * sR + 0.587 * sG + 0.114 * sB, distBg = Math.hypot(sR - refR, sG - refG, sB - refB);
+        const maxDist = inCoreTorso ? 32 : (inTorsoBand ? 34 : 44), maxLumaDiff = inCoreTorso ? 22 : (inTorsoBand ? 24 : 30);
         return distBg < maxDist && Math.abs(luma - bgLuma) < maxLumaDiff;
       };
       for (let x = 0; x < w; x++) {
@@ -85949,7 +85943,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=664';
+      const swPath = basePath + 'sw.js?v=665';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86109,7 +86103,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (664):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (665):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
