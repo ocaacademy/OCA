@@ -2008,6 +2008,44 @@
     } catch (_) {}
   }
 
+  function ocaBuildVerifySlipGroupSelectHtml(info) {
+    if (!info || typeof global.getCourseGroupInstructorList !== 'function') return '';
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    const rawCode = String(info.courseCode || '').trim() || (String(info.course || '').match(/\b([A-Z]{1,3}\d{3,4}[A-Z]?)\b/i) || [])[1] || '';
+    const act = (typeof global.resolveCurrentAcademicTerm === 'function' ? global.resolveCurrentAcademicTerm() : null) || { yearBE: 2570, term: 1 };
+    const yBE = Number(info.yearBE || act.yearBE) || act.yearBE;
+    const tNo = Number(info.term || act.term) || act.term;
+    const gList = rawCode ? (global.getCourseGroupInstructorList(rawCode, info.schedule || '', tNo, yBE) || []) : [];
+    if (!Array.isArray(gList) || gList.length === 0) return '';
+    const curSec = String(info.groupSection || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
+    const opts = gList.map(g => {
+      const sec = String(g.section || 'A').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase() || 'A';
+      const room = String(g.room || '').trim();
+      const lec = String(g.lecturerName || '').trim();
+      const val = esc(JSON.stringify({ section: sec, room, lecturerName: lec }));
+      const sel = (curSec && curSec === sec) ? ' selected' : '';
+      const label = `กลุ่ม ${esc(sec)}${room ? ' — ห้อง ' + esc(room) : ''}${lec ? ' (อ.' + esc(lec) + ')' : ''}`;
+      return `<option value="${val}"${sel}>${label}</option>`;
+    }).join('');
+    return `<div style="background:var(--bg-subcard); border:1px solid var(--border-soft); border-radius:12px; padding:12px 14px;">
+      <label for="selVerifySlipGroupRoom" style="display:block; font-size:12.5px; font-weight:700; color:var(--text-main); margin-bottom:6px;"><i class="fa-solid fa-users-rectangle" style="color:var(--color-gold); margin-right:6px;"></i>กลุ่มเรียน &amp; ห้องเรียน (ตรวจสอบก่อนออกใบเสร็จ)</label>
+      <select id="selVerifySlipGroupRoom" class="oca-input" style="width:100%; box-sizing:border-box; font-size:13px; padding-right:28px; text-overflow:ellipsis;">
+        <option value="">อัตโนมัติ (ยึดกลุ่มเดิมของ น.ศ. / กลุ่มแรกในรอบเวลา)</option>
+        ${opts}
+      </select>
+    </div>`;
+  }
+  function ocaReadVerifySlipGroupSelection() {
+    const el = document.getElementById('selVerifySlipGroupRoom');
+    if (!el || !el.value) return null;
+    try {
+      const obj = JSON.parse(el.value);
+      return (obj && obj.section) ? { section: String(obj.section).trim(), room: String(obj.room || '').trim(), lecturerName: String(obj.lecturerName || '').trim() } : null;
+    } catch (_) { return null; }
+  }
+
+  global.ocaBuildVerifySlipGroupSelectHtml = ocaBuildVerifySlipGroupSelectHtml;
+  global.ocaReadVerifySlipGroupSelection = ocaReadVerifySlipGroupSelection;
   global.ocaNotifyShippedStudents = ocaNotifyShippedStudents;
   global.ocaLockApprovedSlipGuard = ocaLockApprovedSlipGuard;
   global.ocaBroadcastStudentForceLogout = ocaBroadcastStudentForceLogout;
