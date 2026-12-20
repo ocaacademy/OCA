@@ -154,7 +154,7 @@
       sx = Math.round((img.naturalWidth - sw) / 2);
     } else {
       sh = Math.round(img.naturalWidth / dstRatio);
-      sy = Math.max(0, Math.round((img.naturalHeight - sh) * 0.25));
+      sy = Math.max(0, Math.round((img.naturalHeight - sh) * 0.14));
     }
     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
     return c;
@@ -166,11 +166,30 @@
     const tmp = document.createElement('canvas');
     tmp.width = size;
     tmp.height = size;
+    const mCanvas = document.createElement('canvas');
+    mCanvas.width = size;
+    mCanvas.height = size;
     let inTensor = null;
     let out = null;
     try {
+      const scale = Math.min(size / Math.max(1, srcCanvas.width), size / Math.max(1, srcCanvas.height));
+      const drawW = Math.max(1, Math.round(srcCanvas.width * scale));
+      const drawH = Math.max(1, Math.round(srcCanvas.height * scale));
+      const padX = Math.floor((size - drawW) / 2);
+      const padY = Math.floor((size - drawH) / 2);
       const tCtx = tmp.getContext('2d');
-      tCtx.drawImage(srcCanvas, 0, 0, size, size);
+      let padColor = '#ffffff';
+      try {
+        const sPx = srcCanvas.getContext('2d').getImageData(0, 0, Math.min(8, srcCanvas.width), Math.min(8, srcCanvas.height)).data;
+        let sr = 0, sg = 0, sb = 0, sc = 0;
+        for (let p = 0; p < sPx.length; p += 4) { sr += sPx[p]; sg += sPx[p + 1]; sb += sPx[p + 2]; sc++; }
+        if (sc > 0) padColor = `rgb(${Math.round(sr / sc)},${Math.round(sg / sc)},${Math.round(sb / sc)})`;
+      } catch (_) {}
+      tCtx.fillStyle = padColor;
+      tCtx.fillRect(0, 0, size, size);
+      tCtx.imageSmoothingEnabled = true;
+      tCtx.imageSmoothingQuality = 'high';
+      tCtx.drawImage(srcCanvas, padX, padY, drawW, drawH);
       const pixels = tCtx.getImageData(0, 0, size, size).data;
       const P = size * size;
       const tensorData = new Float32Array(3 * P);
@@ -189,9 +208,6 @@
         if (outTensor[i] > maxV) maxV = outTensor[i];
       }
       const span = Math.max(1e-5, maxV - minV);
-      const mCanvas = document.createElement('canvas');
-      mCanvas.width = size;
-      mCanvas.height = size;
       const mCtx = mCanvas.getContext('2d');
       const mImg = mCtx.createImageData(size, size);
       for (let i = 0; i < P; i++) {
@@ -202,11 +218,16 @@
         mImg.data[i * 4 + 3] = a;
       }
       mCtx.putImageData(mImg, 0, 0);
-      return mCanvas;
+      const cropCanvas = document.createElement('canvas');
+      cropCanvas.width = drawW;
+      cropCanvas.height = drawH;
+      cropCanvas.getContext('2d').drawImage(mCanvas, padX, padY, drawW, drawH, 0, 0, drawW, drawH);
+      return cropCanvas;
     } finally {
       try { if (inTensor && typeof inTensor.dispose === 'function') inTensor.dispose(); } catch (_) {}
       try { if (out) Object.values(out).forEach(t => { if (t && typeof t.dispose === 'function') t.dispose(); }); } catch (_) {}
       tmp.width = 0; tmp.height = 0;
+      mCanvas.width = 0; mCanvas.height = 0;
     }
   }
 
@@ -456,6 +477,72 @@
     return isExtBg;
   }
 
+  function refineAlphaWithGuidedFilter(srcPixels, alphaArr, w, h) {
+    if (!srcPixels || !alphaArr || !w || !h) return alphaArr;
+    const N = w * h;
+    const r = 2;
+    const eps = 0.0015;
+    const I = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const j = i * 4;
+      I[i] = (0.299 * srcPixels[j] + 0.587 * srcPixels[j + 1] + 0.114 * srcPixels[j + 2]) / 255;
+    }
+    const boxBlur = (src, radius) => {
+      const dst = new Float32Array(N);
+      const temp = new Float32Array(N);
+      for (let y = 0; y < h; y++) {
+        const row = y * w;
+        let sum = 0, cnt = 0;
+        for (let x = 0; x <= Math.min(radius, w - 1); x++) { sum += src[row + x]; cnt++; }
+        for (let x = 0; x < w; x++) {
+          const addX = x + radius, subX = x - radius - 1;
+          if (x > 0) {
+            if (addX < w) { sum += src[row + addX]; cnt++; }
+            if (subX >= 0) { sum -= src[row + subX]; cnt--; }
+          }
+          temp[row + x] = sum / cnt;
+        }
+      }
+      for (let x = 0; x < w; x++) {
+        let sum = 0, cnt = 0;
+        for (let y = 0; y <= Math.min(radius, h - 1); y++) { sum += temp[y * w + x]; cnt++; }
+        for (let y = 0; y < h; y++) {
+          const addY = y + radius, subY = y - radius - 1;
+          if (y > 0) {
+            if (addY < h) { sum += temp[addY * w + x]; cnt++; }
+            if (subY >= 0) { sum -= temp[subY * w + x]; cnt--; }
+          }
+          dst[y * w + x] = sum / cnt;
+        }
+      }
+      return dst;
+    };
+    const mean_I = boxBlur(I, r);
+    const mean_p = boxBlur(alphaArr, r);
+    const II = new Float32Array(N);
+    const Ip = new Float32Array(N);
+    for (let i = 0; i < N; i++) { II[i] = I[i] * I[i]; Ip[i] = I[i] * alphaArr[i]; }
+    const mean_II = boxBlur(II, r);
+    const mean_Ip = boxBlur(Ip, r);
+    const a = new Float32Array(N);
+    const b = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const var_I = Math.max(0, mean_II[i] - mean_I[i] * mean_I[i]);
+      const cov_Ip = mean_Ip[i] - mean_I[i] * mean_p[i];
+      const aVal = cov_Ip / (var_I + eps);
+      a[i] = aVal;
+      b[i] = mean_p[i] - aVal * mean_I[i];
+    }
+    const mean_a = boxBlur(a, r);
+    const mean_b = boxBlur(b, r);
+    const q = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const val = mean_a[i] * I[i] + mean_b[i];
+      q[i] = val < 0 ? 0 : (val > 1 ? 1 : val);
+    }
+    return q;
+  }
+
   function applyRimDecontaminationAndComposite(srcCanvas, maskCanvas, bgHex) {
     const W = srcCanvas.width, H = srcCanvas.height;
     const N = W * H;
@@ -477,8 +564,46 @@
     }
 
     isolatePrimarySubjectAlpha(alphaFloat, W, H);
-    sealInteriorPortraitHoles(alphaFloat, W, H);
+    const isExtBg = sealInteriorPortraitHoles(alphaFloat, W, H);
     const origBg = sampleBackdropColorFromMask(srcPixels, alphaFloat, W, H);
+
+    // [v665] Horizontal Head/Glasses & Torso Notch Closure (protects eyeglasses glare & white collars/shoulders)
+    const headStartY = Math.floor(H * 0.10), headEndY = Math.floor(H * 0.48);
+    for (let y = headStartY; y < headEndY; y++) {
+      const row = y * W;
+      let leftFg = -1, rightFg = -1;
+      for (let x = 0; x < W; x++) { if (alphaFloat[row + x] >= 0.55) { if (leftFg === -1) leftFg = x; rightFg = x; } }
+      if (leftFg !== -1 && rightFg > leftFg) {
+        for (let x = leftFg + 1; x < rightFg; x++) {
+          const idx = row + x;
+          if (!isExtBg[idx]) alphaFloat[idx] = Math.max(alphaFloat[idx], 0.98);
+        }
+      }
+    }
+    for (let y = headEndY; y < H; y++) {
+      const row = y * W;
+      let leftFg = -1, rightFg = -1;
+      for (let x = 0; x < W; x++) { if (alphaFloat[row + x] >= 0.55) { if (leftFg === -1) leftFg = x; rightFg = x; } }
+      if (leftFg !== -1 && rightFg > leftFg) {
+        for (let x = leftFg + 1; x < rightFg; x++) {
+          const idx = row + x;
+          if (origBg) {
+            const jT = idx * 4;
+            const dRefT = Math.hypot(srcPixels[jT] - origBg.r, srcPixels[jT + 1] - origBg.g, srcPixels[jT + 2] - origBg.b);
+            if (dRefT < 36 && alphaFloat[idx] < 0.50) continue;
+          }
+          if (!isExtBg[idx] || alphaFloat[idx] >= 0.35) alphaFloat[idx] = 1.0;
+        }
+      }
+    }
+
+    // [v665] Guided Filter edge alignment (preserves fine hair strands while keeping solid interiors intact)
+    const refinedAlpha = refineAlphaWithGuidedFilter(srcPixels, alphaFloat, W, H);
+    for (let i = 0; i < N; i++) {
+      if (alphaFloat[i] >= 0.98) alphaFloat[i] = 1.0;
+      else if (alphaFloat[i] <= 0.02) alphaFloat[i] = 0.0;
+      else alphaFloat[i] = refinedAlpha[i];
+    }
 
     let bgR = 128, bgG = 0, bgB = 0;
     const cleanHex = String(bgHex || TARGET_BG_HEX).replace('#', '');
@@ -499,7 +624,7 @@
       for (let x = 0; x < W; x++) {
         const i = y * W + x;
         let a = alphaFloat[i];
-        if (a <= 0.06) {
+        if (a <= 0.04) {
           outData[i * 4] = bgR;
           outData[i * 4 + 1] = bgG;
           outData[i * 4 + 2] = bgB;
@@ -531,11 +656,11 @@
             fr = Math.round(fr * 0.25 + (sumR / cnt) * 0.75);
             fg = Math.round(fg * 0.25 + (sumG / cnt) * 0.75);
             fb = Math.round(fb * 0.25 + (sumB / cnt) * 0.75);
-          } else if (origBg) {
+          } else if (origBg && y < Math.floor(H * 0.45) && a < 0.45) {
             const bgDist = Math.hypot(fr - origBg.r, fg - origBg.g, fb - origBg.b);
-            if (bgDist < 75) a *= 0.25;
+            if (bgDist < 42) a *= 0.55;
           }
-          a = Math.min(1, Math.max(0, (a - 0.06) / 0.88));
+          a = Math.min(1, Math.max(0, (a - 0.04) / 0.90));
         } else {
           a = 1.0;
         }
