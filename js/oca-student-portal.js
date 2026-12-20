@@ -143,6 +143,7 @@
   let _courseLatePenalties = {};
   let _customLatePenaltyRules = [];
   let _courseAudiences = {};
+  let _courseModes = {};
   let _enrollWindow = null;
   let _lockedCategories = new Set();
   let _bankAccountInfo = 'โรงเรียนวิทยสถานแห่งวัฒนธรรมตะวันออก (OCA)';
@@ -3059,6 +3060,7 @@
       'key.like.course_disc_%',
       'key.like.disc_rule_%',
       'key.like.course_audience_%',
+      'key.like.course_mode_%',
       'key.like.exam_%',
       'key.like.tb:%',
       'key.like.custom_fee_%',
@@ -3177,12 +3179,13 @@
     const resLocks = { data: allCfgRows.filter(r => String(r.key || '').startsWith('kiosk_cat_lock:')), error: resBatchCfg.error };
     const resCourseDisc = { data: allCfgRows.filter(r => String(r.key || '').startsWith('course_disc_')), error: resBatchCfg.error };
     const resAud = { data: allCfgRows.filter(r => String(r.key || '').startsWith('course_audience_')), error: resBatchCfg.error };
+    const resModes = { data: allCfgRows.filter(r => String(r.key || '').startsWith('course_mode_')), error: resBatchCfg.error };
     const resExams = { data: allCfgRows.filter(r => String(r.key || '').startsWith('exam_')), error: resBatchCfg.error };
     const resTextbooks = { data: allCfgRows.filter(r => String(r.key || '').startsWith('tb:')), error: resBatchCfg.error };
     const resCustomFees = { data: allCfgRows.filter(r => String(r.key || '').startsWith('custom_fee_')), error: resBatchCfg.error };
     const resLatePen = { data: allCfgRows.filter(r => String(r.key || '').startsWith('course_late_penalty_')), error: resBatchCfg.error };
     const resCustomLateRules = { data: allCfgRows.filter(r => String(r.key || '').startsWith('late_penalty_rule_')), error: resBatchCfg.error };
-    const resFees = { data: allCfgRows.filter(r => !String(r.key || '').startsWith('kiosk_cat_lock:') && !String(r.key || '').startsWith('course_disc_') && !String(r.key || '').startsWith('course_audience_') && !String(r.key || '').startsWith('exam_') && !String(r.key || '').startsWith('tb:') && !String(r.key || '').startsWith('custom_fee_') && !String(r.key || '').startsWith('course_late_penalty_') && !String(r.key || '').startsWith('late_penalty_rule_')), error: resBatchCfg.error };
+    const resFees = { data: allCfgRows.filter(r => !String(r.key || '').startsWith('kiosk_cat_lock:') && !String(r.key || '').startsWith('course_disc_') && !String(r.key || '').startsWith('course_audience_') && !String(r.key || '').startsWith('course_mode_') && !String(r.key || '').startsWith('exam_') && !String(r.key || '').startsWith('tb:') && !String(r.key || '').startsWith('custom_fee_') && !String(r.key || '').startsWith('course_late_penalty_') && !String(r.key || '').startsWith('late_penalty_rule_')), error: resBatchCfg.error };
 
     if (!resSt.error && !resSt.data) {
       logout();
@@ -3232,6 +3235,10 @@
     _courseAudiences = {};
     if (Array.isArray(resAud.data)) {
       resAud.data.forEach((r) => { if (r && r.key) _courseAudiences[r.key] = r.name || ''; });
+    }
+    _courseModes = {};
+    if (Array.isArray(resModes.data)) {
+      resModes.data.forEach((r) => { if (r && r.key) { _courseModes[r.key] = r.name || ''; _courseModes[r.key.replace('course_mode_', '').toUpperCase()] = r.name || ''; } });
     }
     const mapLockKeyToStudentCat = (rawKey) => {
       const k = String(rawKey || '').trim().toLowerCase();
@@ -4115,16 +4122,16 @@
     if (selMode) {
       if (selMode.parentElement) selMode.parentElement.style.display = isNonTuitionOnly ? 'none' : '';
       if (!isNonTuitionOnly) {
-        const fixedMode = (typeof global.resolveFixedLearningModeByCourse === 'function') ? global.resolveFixedLearningModeByCourse(items) : 'Onsite';
-        selMode.value = fixedMode;
-        selMode.disabled = true;
-        selMode.style.opacity = '0.88';
-        selMode.style.cursor = 'not-allowed';
+        const policy = (typeof global.resolveCourseLearningModePolicy === 'function') ? global.resolveCourseLearningModePolicy(items, _courseModes) : { mode: (typeof global.resolveFixedLearningModeByCourse === 'function' ? global.resolveFixedLearningModeByCourse(items) : 'Onsite'), locked: true };
+        selMode.value = policy.mode;
+        selMode.disabled = Boolean(policy.locked);
+        selMode.style.opacity = policy.locked ? '0.88' : '1';
+        selMode.style.cursor = policy.locked ? 'not-allowed' : 'pointer';
         const modeLbl = selMode.parentElement ? selMode.parentElement.querySelector('label') : null;
         if (modeLbl) {
           const baseLbl = _currentLang === 'en' ? 'Learning Mode' : (_currentLang === 'zh' ? '上课方式' : 'รูปแบบเรียน');
-          const lockTxt = _currentLang === 'en' ? 'Fixed by course' : (_currentLang === 'zh' ? '按课程固定' : 'กำหนดตามรหัสคอร์ส');
-          modeLbl.innerHTML = `${esc(baseLbl)} <span style="font-size:10.5px; color:#0369A1; font-weight:700;"><i class="fa-solid fa-lock"></i> ${esc(lockTxt)}</span>`;
+          const lockTxt = _currentLang === 'en' ? 'Fixed by course' : (_currentLang === 'zh' ? '按课程固定' : 'กำหนดตามคอร์ส');
+          modeLbl.innerHTML = policy.locked ? `${esc(baseLbl)} <span style="font-size:10.5px; color:#0369A1; font-weight:700;"><i class="fa-solid fa-lock"></i> ${esc(lockTxt)}</span>` : esc(baseLbl);
         }
       }
     }
