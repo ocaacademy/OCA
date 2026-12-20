@@ -74,22 +74,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=645"></script>
-  <script src="js/oca-shared-utils.js?v=645"></script>
+  <script src="js/oca-pricing-engine.js?v=646"></script>
+  <script src="js/oca-shared-utils.js?v=646"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=645"></script>
-<script src="js/oca-student-notify.js?v=645"></script>
+<script src="js/oca-hover-popover.js?v=646"></script>
+<script src="js/oca-student-notify.js?v=646"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=645" defer></script>
+  <script src="js/oca-staff-leave.js?v=646" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=645"></script>
-  <script src="js/oca-offline-queue.js?v=645"></script>
-  <script src="js/oca-rls-guard.js?v=645"></script>
-  <script src="js/oca-backup-ops.js?v=645"></script>
-  <script src="js/oca-i18n-inner.js?v=645"></script>
-  <script src="js/oca-role-enhancements.js?v=645"></script>
-  <script src="js/oca-system-manual.js?v=645"></script>
-  <script src="js/oca-camera-capture.js?v=645"></script>
+  <script src="js/oca-watchdog.js?v=646"></script>
+  <script src="js/oca-offline-queue.js?v=646"></script>
+  <script src="js/oca-rls-guard.js?v=646"></script>
+  <script src="js/oca-backup-ops.js?v=646"></script>
+  <script src="js/oca-i18n-inner.js?v=646"></script>
+  <script src="js/oca-role-enhancements.js?v=646"></script>
+  <script src="js/oca-system-manual.js?v=646"></script>
+  <script src="js/oca-camera-capture.js?v=646"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1116,8 +1116,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=645">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=645">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=646">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=646">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4298,8 +4298,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=645">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=645">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=646">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=646">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8902,7 +8902,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '645';
+      var LATEST_VERSION = '646';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -29941,7 +29941,7 @@ if (action === 'getDashboardStats') {
             updateFields.claim_status = 'CLAIMED';
           } else if (params.deliveryMethod !== undefined && (currentRc.claim_status === 'PENDING' || currentRc.claim_status === 'จัดส่งตามที่อยู่')) {
             const dmStr = String(params.deliveryMethod || '');
-            updateFields.claim_status = (dmStr.indexOf('ส่ง') !== -1) ? 'จัดส่งตามที่อยู่' : 'PENDING';
+            updateFields.claim_status = (typeof isShippingDeliveryMethod === 'function' ? isShippingDeliveryMethod(dmStr) : dmStr.indexOf('ส่ง') !== -1) ? 'จัดส่งตามที่อยู่' : 'PENDING';
           }
           updateFields.updated_at = new Date().toISOString();
           const { error: updErr } = await _supabase.from('receipts').update(updateFields).eq('receipt_no', rcNo);
@@ -73591,7 +73591,7 @@ function openPublicRegisterView() {
           }
           if (res && res.success) {
             const sid = res.studentId || '-';
-              // 1. Upload Slip to Supabase File Storage (Bucket: student-photos/slips/)
+              // 1. Upload Slip to Supabase Private Storage (Bucket: payment-slips, folder: slips/)
               let uploadedSlipUrl = '';
               if (pubPaymentSlipDataUri && typeof window.uploadPaymentSlipToStorage === 'function') {
                 try {
@@ -73726,7 +73726,7 @@ function openPublicRegisterView() {
                     discountAmount: regDiscAmt,
                     latePenaltyTotal: regLatePenAmt,
                     regFee: pubRegFee,
-                    otherRegFee: regLatePenAmt + extraBooksTotal + extraExamsTotal,
+                    otherRegFee: 0,
                     extraBooks: extraCartBooks,
                     extraExams: safeExtraExams,
                     examItemsTag: examItemsJsonTag,
@@ -84115,7 +84115,7 @@ function openPublicRegisterView() {
     }
     window.handlePubSlipUpload = handlePubSlipUpload;
     /**
-     * Upload Payment Slip Image to Supabase File Storage (Bucket: student-photos, folder: slips/)
+     * Upload Payment Slip Image to Supabase Private File Storage (Bucket: payment-slips, folder: slips/)
      */
     async function uploadPaymentSlipToStorage(dataUri, studentId) {
       if (!dataUri || !dataUri.startsWith('data:image/')) return '';
@@ -84138,15 +84138,14 @@ function openPublicRegisterView() {
       }
       const cleanSid = String(studentId || 'unknown').replace(/[^0-9A-Za-z_-]/g, '');
       const fileName = `slips/slip_${cleanSid}_${Date.now()}.jpg`;
-      const { data, error } = await _supabase.storage
-        .from('student-photos')
+      const { error } = await _supabase.storage
+        .from('payment-slips')
         .upload(fileName, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: true });
       if (error) {
         console.warn('[Storage] Slip upload error:', error);
         return '';
       }
-      const { data: pubData } = _supabase.storage.from('student-photos').getPublicUrl(fileName);
-      return pubData ? pubData.publicUrl : '';
+      return 'payment-slips/' + fileName;
     }
     window.uploadPaymentSlipToStorage = uploadPaymentSlipToStorage;
     /**
@@ -85031,7 +85030,7 @@ function openPublicRegisterView() {
                 </div>
               </div>
 
-              <div id="panelVerifySlipOver" style="display:none; background:var(--bg-subcard); border:1px solid #F59E0B; border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px;">
+              <div id="panelVerifySlipOver" style="display:none; background:var(--bg-subcard); border:1px solid #F59E0B; border-radius:12px; padding:14px; flex-direction:column; gap:10px;">
                 <div style="font-size:13px; font-weight:800; color:var(--text-main);">วิธีจัดการกรณียอดโอนเกิน:</div>
                 <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
                   <input type="radio" name="overVarianceMode" value="refund" checked onchange="onVerifySlipVarianceModeChange()" />
@@ -85184,9 +85183,12 @@ function openPublicRegisterView() {
       const extraBooksItemSummary = appExtraBooks.length > 0
         ? appExtraBooks.map(b => `${b.title || b.name || b.id} x${b.qty || 1}`).join(', ')
         : '';
+      const extraExamsItemSummary = appExtraExams.length > 0
+        ? appExtraExams.map(ex => ((typeof formatExamDisplayLevel === 'function') ? formatExamDisplayLevel(ex) : (ex.level || ex.group || 'HSK')) + (Number(ex.qty) > 1 ? ' x' + ex.qty : '')).join(', ')
+        : '';
       const combinedCourseName = (appIsBooksOnly || appIsBooksAndExamsOnly)
         ? (`ค่าตำราเรียน: ${extraBooksItemSummary}${appIsBooksAndExamsOnly ? ' + สมัครสอบวัดระดับ' : ''}`)
-        : (extraBooksItemSummary ? `${extraCoursesItemSummary} + ตำราเพิ่ม: ${extraBooksItemSummary}` : extraCoursesItemSummary);
+        : [extraCoursesItemSummary, extraBooksItemSummary ? `ตำราเพิ่ม: ${extraBooksItemSummary}` : '', extraExamsItemSummary ? `สมัครสอบ: ${extraExamsItemSummary}` : ''].filter(Boolean).join(' + ');
       const overrides = {
         deliveryMethod: appDeliveryMethod,
         shippingFee: appShippingFee,
@@ -85221,7 +85223,7 @@ function openPublicRegisterView() {
         overrides.baseAmount = appExamsTotal;
         overrides.regFee = 0;
         overrides.discountNormal = 0;
-      } else if (extraBooksItemSummary || hasMultiCourses) {
+      } else if (extraBooksItemSummary || extraExamsItemSummary || hasMultiCourses) {
         overrides.courseName = combinedCourseName;
         overrides.course = combinedCourseName;
         overrides.baseAmount = appBaseFee;
@@ -85933,7 +85935,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=645';
+      const swPath = basePath + 'sw.js?v=646';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86093,7 +86095,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (645):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (646):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
