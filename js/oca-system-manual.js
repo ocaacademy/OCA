@@ -197,10 +197,13 @@
             'Textbook Shipping shows the count of parcels waiting to be packed or shipped.',
             'Student Card Printing shows how many students already have portraits and are ready for CR-80 printing.',
             'Manage Classrooms displays a red warning badge only when a room exceeds its seat capacity.',
-            'Typing a search term from the Live System Status tab automatically jumps to matching guide cards.'
+            'Typing a search term from the Live System Status tab automatically jumps to matching guide cards.',
+            'Class groups are sorted alphabetically across every dropdown (A–Z first, then numbers), and staff profile photos sync automatically across devices.',
+            'When switching to a new term or academic year with zero copied class groups, a gold banner offers one-click access to the copy-from-previous-term tool.',
+            'Administrators receive deduplicated Console and Network error alerts in the notification bell with a copyable error report window.'
           ],
           tip: 'Badges automatically refresh after login and clear immediately when signing out.',
-          kw: 'badge notification pending slips shipping card printing over capacity classroom search manual'
+          kw: 'badge notification pending slips shipping card printing over capacity classroom search manual avatar sync sort group watchdog error'
         }
       ];
     }
@@ -334,10 +337,13 @@
             '教材邮寄显示待打包或待发货的订单数量。',
             '学生证打印显示已有照片且待打印实体卡的学生人数。',
             '教室管理仅在教室人数超过座位数时显示红色预警角标。',
-            '在系统实时状态页输入关键词搜索时，手册会自动跳转至匹配教程卡片。'
+            '在系统实时状态页输入关键词搜索时，手册会自动跳转至匹配教程卡片。',
+            '所有下拉列表中的班级分组均按字母顺序排列（先排字母，再排数字），教务人员头像会跨设备自动同步。',
+            '切换到尚未复制分组的新学期或新学年时，顶部会显示黄色提示横幅，可一键打开复制上一学期分组的工具。',
+            '管理员会在通知铃铛中收到去重后的控制台与网络错误提醒，并可打开报告窗口一键复制错误信息。'
           ],
           tip: '角标会在登录后自动加载，退出登录时自动清零。',
-          kw: '角标 提醒 待审核 凭证 邮寄 打印 教室 超容 搜索'
+          kw: '角标 提醒 待审核 凭证 邮寄 打印 教室 超容 搜索 头像同步 分组排序 监控'
         }
       ];
     }
@@ -475,10 +481,13 @@
           'พัสดุและตำราเรียน / บริการจัดส่งตำราเรียน: แสดงจำนวนรายการตำราที่รอจัดส่ง',
           'งานทะเบียน / ออกบัตรนักศึกษา: แสดงจำนวนนักศึกษาที่มีรูปถ่ายแล้วและรอพิมพ์บัตรแข็ง',
           'หลักสูตรและวิชาการ / จัดการห้องเรียน: แสดงป้ายสีแดงเฉพาะเมื่อมีห้องเรียนจำนวนคนเกินความจุ',
-          'เมื่อพิมพ์คำค้นหาจากแท็บสถานะระบบในคู่มือ ระบบจะสลับไปยังหัวข้อคู่มือที่ตรงกันอัตโนมัติ'
+          'เมื่อพิมพ์คำค้นหาจากแท็บสถานะระบบในคู่มือ ระบบจะสลับไปยังหัวข้อคู่มือที่ตรงกันอัตโนมัติ',
+          'กลุ่มเรียนในทุกเมนูเรียงตามตัวอักษรอัตโนมัติ (A–Z ก่อน ตามด้วยตัวเลข) และรูปโปรไฟล์เจ้าหน้าที่ซิงค์ข้ามอุปกรณ์อัตโนมัติเมื่อล็อกอินเครื่องอื่น',
+          'เมื่อเปิดภาคเรียนหรือปีการศึกษาใหม่ที่ยังไม่มีผังกลุ่ม ระบบจะแสดงแถบแนะนำสีทองให้กดเปิดเครื่องมือคัดลอกผังกลุ่มจากเทอมก่อนได้ทันที',
+          'ผู้ดูแลระบบจะได้รับการแจ้งเตือนปัญหา Console และ Network Error แบบไม่ซ้ำในกระดิ่งแจ้งเตือน พร้อมปุ่มคัดลอกรายงานส่งตรวจสอบ'
         ],
         tip: 'ป้ายแจ้งเตือนจะโหลดอัตโนมัติหลังเข้าสู่ระบบ และล้างเป็นศูนย์ทันทีเมื่อออกจากระบบ',
-        kw: 'badge ป้ายแจ้งเตือน รอตรวจสลิป จัดส่งตำรา ออกบัตร ห้องเรียนเกินความจุ ค้นหาคู่มือ'
+        kw: 'badge ป้ายแจ้งเตือน รอตรวจสลิป จัดส่งตำรา ออกบัตร ห้องเรียนเกินความจุ ค้นหาคู่มือ รูปโปรไฟล์ข้ามเครื่อง เรียงกลุ่ม เฝ้าระวัง error'
       }
     ];
   }
