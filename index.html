@@ -74,22 +74,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=632"></script>
-  <script src="js/oca-shared-utils.js?v=632"></script>
+  <script src="js/oca-pricing-engine.js?v=633"></script>
+  <script src="js/oca-shared-utils.js?v=633"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=632"></script>
-<script src="js/oca-student-notify.js?v=632"></script>
+<script src="js/oca-hover-popover.js?v=633"></script>
+<script src="js/oca-student-notify.js?v=633"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=632" defer></script>
+  <script src="js/oca-staff-leave.js?v=633" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=632"></script>
-  <script src="js/oca-offline-queue.js?v=632"></script>
-  <script src="js/oca-rls-guard.js?v=632"></script>
-  <script src="js/oca-backup-ops.js?v=632"></script>
-  <script src="js/oca-i18n-inner.js?v=632"></script>
-  <script src="js/oca-role-enhancements.js?v=632"></script>
-  <script src="js/oca-system-manual.js?v=632"></script>
-  <script src="js/oca-camera-capture.js?v=632"></script>
+  <script src="js/oca-watchdog.js?v=633"></script>
+  <script src="js/oca-offline-queue.js?v=633"></script>
+  <script src="js/oca-rls-guard.js?v=633"></script>
+  <script src="js/oca-backup-ops.js?v=633"></script>
+  <script src="js/oca-i18n-inner.js?v=633"></script>
+  <script src="js/oca-role-enhancements.js?v=633"></script>
+  <script src="js/oca-system-manual.js?v=633"></script>
+  <script src="js/oca-camera-capture.js?v=633"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1116,8 +1116,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=632">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=632">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=633">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=633">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4259,8 +4259,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=632">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=632">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=633">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=633">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8863,7 +8863,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '632';
+      var LATEST_VERSION = '633';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -10750,7 +10750,7 @@ body.printing-report #printReportContainer {
                     <option value="รอชำระเงิน">รอชำระเงิน</option>
                     <option value="รอตรวจสอบเอกสาร">รอตรวจสอบเอกสาร</option>
                     <option value="สำเร็จการศึกษา">สำเร็จการศึกษา</option>
-                    <option value="DROPPED">ดรอปเรียน</option>
+                    <option value="DROPPED">ดรอปเรียน</option><option value="RETURNED_DROP">กลับมาจากดรอป</option>
                     <option value="ลาออก">ลาออก / ยกเลิก</option>
                   </select>
               </div>
@@ -24802,6 +24802,8 @@ body { margin:0; padding:0; background-color:#e2e8f0; font-family:'Noto Sans Tha
               if (f.key.startsWith('course_audience_')) {
                 const cId = f.key.replace('course_audience_', '');
                 matrixDiscountMap[cId] = f.name;
+              } else if (f.key.startsWith('course_mode_')) {
+                window._ocaCourseModesMap = window._ocaCourseModesMap || {}; window._ocaCourseModesMap[f.key] = String(f.name || '').trim(); window._ocaCourseModesMap[f.key.replace('course_mode_', '').toUpperCase()] = String(f.name || '').trim();
               } else if (f.key.startsWith('course_level_')) {
                 const cId = f.key.replace('course_level_', '');
                 courseLevelMap[cId] = f.name;
@@ -35124,6 +35126,7 @@ if (action === 'getDashboardStats') {
           const card = (s.smartCardUid || '').toString().trim();
           if (selStatus === 'ผูกบัตรแล้ว') return Boolean(card && card !== '-');
           if (selStatus === 'ยังไม่ผูกบัตร') return (!card || card === '-');
+          if (selStatus === 'RETURNED_DROP') return Boolean(typeof window.ocaIsReturnedFromDrop === 'function' && window.ocaIsReturnedFromDrop(s));
           return st === selStatus || st.includes(selStatus);
         });
       }
@@ -35414,6 +35417,7 @@ if (action === 'getDashboardStats') {
       } else {
         statusBadge = '<span style="background:rgba(245,158,11,0.15); color:var(--accent-amber); border:1px solid rgba(217,119,6,0.4); border-radius:6px; font-size:11.5px; padding:2px 7px; white-space:nowrap;" title="ยังไม่มีการผูกรหัสบัตร RFID"><i class="fa-solid fa-id-card" style="font-size:10px; margin-right:3px;"></i> ยังไม่ผูกบัตร</span>';
       }
+      if (typeof window.ocaIsReturnedFromDrop === 'function' && window.ocaIsReturnedFromDrop(s)) statusBadge += ' <span style="background:#FEF3C7; color:#92400E; border:1px solid #F59E0B; border-radius:6px; font-size:11px; font-weight:700; padding:2px 6px; white-space:nowrap;">กลับมาจากดรอป</span>';
       const photo = s.photoUrl || s.photo || s.photo_url || '';
       const hasPhoto = Boolean(photo && (photo.startsWith('http://') || photo.startsWith('https://') || photo.startsWith('data:image/')));
       const photoThumb = hasPhoto
@@ -44457,7 +44461,7 @@ if (action === 'getDashboardStats') {
           const currentLevel = item.level || (typeof detectCourseLevel === 'function' ? detectCourseLevel(item) : 'คอร์สขั้นต้น');
           if (selLevel) selLevel.value = currentLevel;
           const selAudience = document.getElementById('selCourseAudience');
-          if (selAudience) selAudience.value = item.target_audience || item.targetAudience || (isKidsCourse(item) ? 'kids' : 'adult');
+          if (selAudience) selAudience.value = item.target_audience || item.targetAudience || (isKidsCourse(item) ? 'kids' : 'adult'); if (typeof window.ocaSyncCourseLearningModeForModal === 'function') window.ocaSyncCourseLearningModeForModal(item);
           const inpDiscount = document.getElementById('inpCourseDiscountNormal');
           if (inpDiscount) {
             const cd = (item.custom_discount_normal !== undefined && item.custom_discount_normal !== null)
@@ -44484,7 +44488,7 @@ if (action === 'getDashboardStats') {
         const selLevel = document.getElementById('selCourseLevel');
         if (selLevel) selLevel.value = 'คอร์สขั้นต้น';
         const selAudience = document.getElementById('selCourseAudience');
-        if (selAudience) selAudience.value = 'adult';
+        if (selAudience) selAudience.value = 'adult'; if (typeof window.ocaSyncCourseLearningModeForModal === 'function') window.ocaSyncCourseLearningModeForModal(null);
         const inpDiscount = document.getElementById('inpCourseDiscountNormal');
         if (inpDiscount) inpDiscount.value = '';
         const chkActive = document.getElementById('chkCourseIsActive');
@@ -44666,7 +44670,7 @@ if (action === 'getDashboardStats') {
         .then(res => {
           if (btnSubmit) btnSubmit.disabled = false;
           if (res && res.success !== false) {
-            closeCourseModal();
+            if (typeof window.ocaSaveCourseLearningMode === 'function') window.ocaSaveCourseLearningMode(id, id); closeCourseModal();
             toast('สำเร็จ', 'บันทึกคอร์ส ' + name + ' เรียบร้อย', '✓');
             if (typeof showActivitySuccessPopup === 'function') showActivitySuccessPopup('บันทึกคอร์สเรียนสำเร็จ', 'บันทึกข้อมูลคอร์ส ' + name + ' เรียบร้อยแล้ว', 'success');
             _lastCoursesManagerLoadedAt = 0;
@@ -45825,15 +45829,11 @@ if (action === 'getDashboardStats') {
       const targetSec = selTarget ? selTarget.value : 'B';
       const opt = selTarget ? selTarget.selectedOptions[0] : null;
       const targetRoom = opt ? (opt.dataset.room || targetSec) : targetSec;
-      if (selSource && selSource.value === targetSec && selSource.value !== 'ALL') {
-        showModal('แจ้งเตือน', `กลุ่มต้นทางและกลุ่มปลายทางเป็นกลุ่มเดียวกัน (กลุ่ม ${targetSec}) กรุณาเลือกกลุ่มปลายทางอื่น`, 'warning');
-        return;
-      }
-      if (!(await showConfirmModal(`ยืนยันการโอนย้ายนักศึกษาจำนวน ${checkedBoxes.length} คน ไปยัง กลุ่ม ${targetSec} (ห้อง ${targetRoom}) หรือไม่?`))) {
-        return;
-      }
-      const selectedReceiptIds = checkedBoxes.map(b => b.dataset.id).filter(Boolean);
-      const selectedStudentIds = checkedBoxes.map(b => b.dataset.sid).filter(Boolean);
+      if (selSource && selSource.value === targetSec && selSource.value !== 'ALL') { showModal('แจ้งเตือน', `กลุ่มต้นทางและกลุ่มปลายทางเป็นกลุ่มเดียวกัน (กลุ่ม ${targetSec}) กรุณาเลือกกลุ่มปลายทางอื่น`, 'warning'); return; }
+      const _batchGuard = (typeof window.ocaGuardBatchGroupTransfer === 'function') ? await window.ocaGuardBatchGroupTransfer(checkedBoxes, targetSec, targetRoom, (opt ? (opt.dataset.lecturer || opt.dataset.teacher || '').trim() : ''), y, t) : { proceed: await showConfirmModal(`ยืนยันการโอนย้ายนักศึกษาจำนวน ${checkedBoxes.length} คน ไปยัง กลุ่ม ${targetSec} (ห้อง ${targetRoom}) หรือไม่?`), filteredBoxes: checkedBoxes, snapshot: [] };
+      if (!_batchGuard || !_batchGuard.proceed) return;
+      const selectedReceiptIds = (_batchGuard.filteredBoxes || checkedBoxes).map(b => b.dataset.id).filter(Boolean);
+      const selectedStudentIds = (_batchGuard.filteredBoxes || checkedBoxes).map(b => b.dataset.sid).filter(Boolean);
       const btn = document.getElementById('btnExecuteBatchTransfer');
       if (btn) {
         btn.disabled = true;
@@ -45850,7 +45850,7 @@ if (action === 'getDashboardStats') {
             .in('id', selectedReceiptIds)
             .eq('year_be', y)
             .eq('term', t);
-          if (error) throw error;
+          if (error) throw error; if (typeof window.ocaRecordGroupTransferUndo === 'function') window.ocaRecordGroupTransferUndo(_batchGuard.snapshot);
           if (selectedStudentIds.length > 0) {
             try {
               const { data: stRows, error: stFetchErr } = await _supabase.from('students').select('*').in('student_id', selectedStudentIds);
@@ -46080,9 +46080,8 @@ if (action === 'getDashboardStats') {
       const targetSec = selTarget ? selTarget.value : 'B';
       const targetRoom = opt ? (opt.dataset.room || targetSec) : targetSec;
       const remark = (document.getElementById('inpIndividualTransferRemark')?.value || '').trim();
-      if (!(await showConfirmModal(`ยืนยันการโอนย้ายนักศึกษา ${rc.student_id} (${rc.buyer_name}) เข้าสู่ กลุ่ม ${targetSec} (ห้อง ${targetRoom}) หรือไม่?`))) {
-        return;
-      }
+      const _indGuard = (typeof window.ocaGuardIndividualGroupTransfer === 'function') ? await window.ocaGuardIndividualGroupTransfer(rc, targetSec, targetRoom, (opt ? (opt.dataset.lecturer || opt.dataset.teacher || '').trim() : '')) : { proceed: await showConfirmModal(`ยืนยันการโอนย้ายนักศึกษา ${rc.student_id} (${rc.buyer_name}) เข้าสู่ กลุ่ม ${targetSec} (ห้อง ${targetRoom}) หรือไม่?`), snapshot: [] };
+      if (!_indGuard || !_indGuard.proceed) return;
       const btn = document.getElementById('btnExecuteIndivTransfer');
       if (btn) {
         btn.disabled = true;
@@ -46096,8 +46095,7 @@ if (action === 'getDashboardStats') {
           let q = _supabase.from('receipts').update(rcUpdateObj).eq('id', rc.id);
           if (rc.year_be) q = q.eq('year_be', rc.year_be);
           if (rc.term) q = q.eq('term', rc.term);
-          const { error } = await q;
-          if (error) throw error;
+          const { error } = await q; if (error) throw error; if (typeof window.ocaRecordGroupTransferUndo === 'function') window.ocaRecordGroupTransferUndo(_indGuard.snapshot);
           try {
             const { data: stRow, error: stReadErr } = await _supabase.from('students').select('notes').eq('student_id', rc.student_id).maybeSingle();
             if (stReadErr) throw stReadErr;
@@ -49417,9 +49415,7 @@ if (action === 'getDashboardStats') {
       if (course) {
         // Sync search input if user clicked dropdown directly
         const inpSearch = document.getElementById('inpRcptCourseSearch');
-        if (inpSearch && document.activeElement !== inpSearch) {
-          inpSearch.value = course.code || course.name || '';
-        }
+        if (inpSearch && document.activeElement !== inpSearch) { inpSearch.value = course.code || course.name || ''; } if (typeof window.ocaApplyReceiptCourseLearningMode === 'function') window.ocaApplyReceiptCourseLearningMode(course);
         const inpFee = document.getElementById('inpRcptBaseFee');
         if (inpFee) {
           if (window.receiptActivePreset === 'transfer') {
@@ -74672,6 +74668,7 @@ function openPublicRegisterView() {
     }
     const _restoringStudentIds = new Set();
     async function restoreDroppedStudent(studentId, studentName) {
+      if (typeof window.ocaOpenRestoreDroppedStudentModal === 'function') return window.ocaOpenRestoreDroppedStudentModal(studentId, studentName);
       studentId = String(studentId || '').trim();
       if (!studentId) return;
       if (_restoringStudentIds.has(studentId)) return;
@@ -85963,7 +85960,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=632';
+      const swPath = basePath + 'sw.js?v=633';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86123,7 +86120,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (632):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (633):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
