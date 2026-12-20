@@ -1649,6 +1649,50 @@
     }
   }
 
+  function updateStudentNavBadges() {
+    const setNavBadge = (id, text, tone) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('st-nav-badge--danger', 'st-nav-badge--warn', 'st-nav-badge--ok');
+      if (!text) {
+        el.textContent = '';
+        el.classList.add('st-hidden');
+        return;
+      }
+      el.textContent = text;
+      el.classList.add(`st-nav-badge--${tone || 'warn'}`);
+      el.classList.remove('st-hidden');
+    };
+    if (!_student) {
+      setNavBadge('badgeStNavFinance', '', 'warn');
+      setNavBadge('badgeStNavProfile', '', 'warn');
+      setNavBadge('badgeStNavCard', '', 'warn');
+      return;
+    }
+    const hasShortfall = Boolean(_pendingShortfall && Number(_pendingShortfall.amount || 0) > 0);
+    if (hasActiveSlipRejection() || hasShortfall) {
+      setNavBadge('badgeStNavFinance', '!', 'danger');
+    } else {
+      const pendCnt = Array.isArray(_pendingSlips) ? _pendingSlips.length : 0;
+      const claimCnt = Array.isArray(_receipts)
+        ? _receipts.filter(r => String(r.claim_status || '').trim().toUpperCase() === 'PENDING').length
+        : 0;
+      const finTotal = pendCnt + claimCnt;
+      setNavBadge('badgeStNavFinance', finTotal > 0 ? String(finTotal) : '', 'warn');
+    }
+    let missingCnt = 0;
+    if (_needsDobSetup || !String(_student.birth_date || _student.dob || '').trim()) missingCnt++;
+    if (!String(_student.citizen_id || '').trim()) missingCnt++;
+    if (!String(_student.phone_number || '').trim()) missingCnt++;
+    if (!String(_student.photo_url || '').trim()) missingCnt++;
+    setNavBadge('badgeStNavProfile', missingCnt > 0 ? String(missingCnt) : '', 'warn');
+    const hasUid = Boolean(String(_student.smart_card_uid || '').trim());
+    const isPrinted = String(_student.notes || '').includes('[CARD_PRINTED');
+    if (!hasUid && isPrinted) setNavBadge('badgeStNavCard', 'OK', 'ok');
+    else if (!String(_student.photo_url || '').trim()) setNavBadge('badgeStNavCard', '!', 'warn');
+    else setNavBadge('badgeStNavCard', '', 'warn');
+  }
+
   function syncHomePendingBadge() {
     const pendEl = document.getElementById('lblHomePending');
     if (pendEl) {
@@ -1656,6 +1700,7 @@
         ? `${t('slipPendingCount')} ${_pendingSlips.length} ${t('itemsUnit')}`
         : t('noSlipPending');
     }
+    updateStudentNavBadges();
   }
 
   function setLang(lang) {
@@ -4837,6 +4882,7 @@
       `).join('');
       pendBox.innerHTML = sfHtml + rejHtml + pendHtml;
     }
+    updateStudentNavBadges();
     const rcBox = document.getElementById('boxStudentReceiptsList');
     if (!rcBox) return;
     if (!_receipts.length) {
@@ -6443,6 +6489,7 @@
     _pendingRegPhoto = null;
     _pendingAiPhoto = null;
     _student = null;
+    updateStudentNavBadges();
     _needsDobSetup = false;
     _courses = [];
     _schedules = [];
