@@ -229,7 +229,7 @@
     const ref = String(o.ref || '').trim();
     const nowIso = new Date().toISOString();
     const msgName = (String(title || '') + (body ? ' - ' + String(body) : '')).slice(0, 90);
-    const modeVal = (ref ? (ev + ':' + ref) : ev).slice(0, 90);
+    const modeVal = (ref ? (ev + ':' + ref) : ev).slice(0, 50);
     try {
       const { error: upErr } = await sb.from('fee_settings').upsert([{
         key: 'student_notif:' + sid,
