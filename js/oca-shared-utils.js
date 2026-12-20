@@ -393,6 +393,43 @@
       }).filter(Boolean).join(' / ');
     };
     window.resolveFixedLearningModeByCourse = resolveFixedLearningModeByCourse;
+    const resolveCourseLearningModePolicy = function (itemsOrCourse, courseModesMap) {
+      const arr = (Array.isArray(itemsOrCourse) ? itemsOrCourse : (itemsOrCourse ? [itemsOrCourse] : []))
+        .filter(c => c && !c._isExamItem && String(c.level || '').toUpperCase() !== 'EXAM' && String(c.level || '').toUpperCase() !== 'BOOKS' && !/^BK-/i.test(String(c.code || '')));
+      if (!arr.length) return { mode: 'Onsite', locked: true, configured: '' };
+      const map = (courseModesMap && typeof courseModesMap === 'object') ? courseModesMap : {};
+      let anyFlexible = false;
+      let anyConfigured = '';
+      const fixedModes = new Set();
+      arr.forEach(c => {
+        const cid = String(c.id || '').trim();
+        const ccode = String(c.code || '').trim();
+        const raw = String(map['course_mode_' + cid] || map['course_mode_' + ccode] || map[cid] || map[ccode] || map[cid.toUpperCase()] || map[ccode.toUpperCase()] || '').trim();
+        if (/^flexible$/i.test(raw)) {
+          anyFlexible = true;
+          if (!anyConfigured) anyConfigured = 'Flexible';
+          fixedModes.add(resolveFixedLearningModeByCourse([c]));
+        } else if (/^(Onsite|Online|Hybrid)$/i.test(raw)) {
+          const norm = /^online$/i.test(raw) ? 'Online' : (/^hybrid$/i.test(raw) ? 'Hybrid' : 'Onsite');
+          if (!anyConfigured) anyConfigured = norm;
+          fixedModes.add(norm);
+        } else {
+          fixedModes.add(resolveFixedLearningModeByCourse([c]));
+        }
+      });
+      const mode = (fixedModes.has('Hybrid') || (fixedModes.has('Online') && fixedModes.has('Onsite')))
+        ? 'Hybrid'
+        : (fixedModes.has('Online') ? 'Online' : 'Onsite');
+      return { mode, locked: !anyFlexible, configured: anyConfigured };
+    };
+    const ocaIsReturnedFromDrop = function (studentObj) {
+      if (!studentObj) return false;
+      const st = String(studentObj.status || '').trim().toUpperCase();
+      if (!st || st === 'DROPPED' || st === 'DELETED' || st.includes('ดรอป') || st.includes('ลาออก')) return false;
+      return /\[(?:คืนสภาพ|กลับมาจากดรอป)/.test(String(studentObj.notes || ''));
+    };
+    window.resolveCourseLearningModePolicy = resolveCourseLearningModePolicy;
+    window.ocaIsReturnedFromDrop = ocaIsReturnedFromDrop;
     window.formatExamDateThaiBe = formatExamDateThaiBe;
     window.getExamRegWindowStatus = getExamRegWindowStatus;
     window.formatExamReceiptRemarks = formatExamReceiptRemarks;
