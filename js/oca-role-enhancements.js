@@ -1700,6 +1700,9 @@
           const nextNotes = curNotes ? `${curNotes} ${tag}` : tag;
           const { error: updErr } = await _supabase.from('students').update({ notes: nextNotes }).eq('student_id', r.student_id);
           if (updErr) console.warn('[ocaMarkStudentsCardPrinted] update warn:', updErr.message);
+          else if (global.OcaStudentNotify && typeof global.OcaStudentNotify.notifyStudentEvent === 'function') {
+            global.OcaStudentNotify.notifyStudentEvent(r.student_id, 'CARD_READY', 'บัตรนักศึกษาพร้อมรับแล้ว', 'สถาบันดำเนินการพิมพ์บัตรประจำตัวนักศึกษาเรียบร้อยแล้ว สามารถติดต่อรับบัตรได้ที่สถาบัน', { url: './student/?tab=card' });
+          }
         }
       } catch (err) {
         console.warn('[ocaMarkStudentsCardPrinted] error:', err?.message || err);
@@ -1856,6 +1859,17 @@
     });
   }
 
+  function ocaNotifyShippedStudents(updatedRows, trackingNo) {
+    if (!global.OcaStudentNotify || typeof global.OcaStudentNotify.notifyStudentEvent !== 'function') return;
+    const sids = Array.from(new Set((Array.isArray(updatedRows) ? updatedRows : []).map(r => String((r && r.student_id) || '').trim()).filter(Boolean)));
+    const trk = String(trackingNo || '').trim();
+    const msg = (trk && trk.toUpperCase() !== 'SHIPPED') ? `เลขพัสดุ: ${trk}` : 'สถาบันดำเนินการจัดส่งตำราเรียนให้คุณแล้ว';
+    sids.forEach(sid => {
+      global.OcaStudentNotify.notifyStudentEvent(sid, 'SHIPPING_UPDATED', 'จัดส่งตำราเรียนเรียบร้อยแล้ว', msg, { url: './student/?tab=finance' });
+    });
+  }
+
+  global.ocaNotifyShippedStudents = ocaNotifyShippedStudents;
   global.ocaEnsureReceiptHistoryYearFilter = ocaEnsureReceiptHistoryYearFilter;
   global.ocaFilterReceiptsHistoryByYear = ocaFilterReceiptsHistoryByYear;
   global.ocaEnsureShippingYearFilter = ocaEnsureShippingYearFilter;
