@@ -156,13 +156,14 @@
     const courseLateMap = p.courseLatePenalties || {};
     const isKidsFn = typeof p.isCourseKidsFn === 'function' ? p.isCourseKidsFn : (() => false);
     return items.reduce((acc, c) => {
+      const cQty = Math.max(1, Number(c && c.qty) || 1);
       const lp = courseLateMap['course_late_penalty_' + c.id] || courseLateMap['course_late_penalty_' + c.code];
       const lpMode = String((lp && lp.name) || '').trim().toLowerCase();
       if (lpMode === 'none') return acc;
-      if (lp && Number(lp.amount || 0) > 0 && isFeeRuleActive(lp, nowDate)) return acc + Number(lp.amount);
-      if (lpMode === 'kids') return acc + baseKidsLate;
-      if (lpMode === 'adult') return acc + baseAdultLate;
-      return acc + (isKidsFn(c) ? baseKidsLate : baseAdultLate);
+      if (lp && Number(lp.amount || 0) > 0 && isFeeRuleActive(lp, nowDate)) return acc + (Number(lp.amount) * cQty);
+      if (lpMode === 'kids') return acc + (baseKidsLate * cQty);
+      if (lpMode === 'adult') return acc + (baseAdultLate * cQty);
+      return acc + ((isKidsFn(c) ? baseKidsLate : baseAdultLate) * cQty);
     }, 0);
   }
 
