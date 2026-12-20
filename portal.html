@@ -76,22 +76,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=659"></script>
-  <script src="js/oca-shared-utils.js?v=659"></script>
+  <script src="js/oca-pricing-engine.js?v=660"></script>
+  <script src="js/oca-shared-utils.js?v=660"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=659"></script>
-<script src="js/oca-student-notify.js?v=659"></script>
+<script src="js/oca-hover-popover.js?v=660"></script>
+<script src="js/oca-student-notify.js?v=660"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=659" defer></script>
+  <script src="js/oca-staff-leave.js?v=660" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=659"></script>
-  <script src="js/oca-offline-queue.js?v=659"></script>
-  <script src="js/oca-rls-guard.js?v=659"></script>
-  <script src="js/oca-backup-ops.js?v=659"></script>
-  <script src="js/oca-i18n-inner.js?v=659"></script>
-  <script src="js/oca-role-enhancements.js?v=659"></script>
-  <script src="js/oca-system-manual.js?v=659"></script>
-  <script src="js/oca-camera-capture.js?v=659"></script>
+  <script src="js/oca-watchdog.js?v=660"></script>
+  <script src="js/oca-offline-queue.js?v=660"></script>
+  <script src="js/oca-rls-guard.js?v=660"></script>
+  <script src="js/oca-backup-ops.js?v=660"></script>
+  <script src="js/oca-i18n-inner.js?v=660"></script>
+  <script src="js/oca-role-enhancements.js?v=660"></script>
+  <script src="js/oca-system-manual.js?v=660"></script>
+  <script src="js/oca-camera-capture.js?v=660"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1118,8 +1118,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=659">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=659">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=660">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=660">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4300,8 +4300,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=659">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=659">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=660">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=660">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8904,7 +8904,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '659';
+      var LATEST_VERSION = '660';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -79691,7 +79691,7 @@ function openPublicRegisterView() {
         return cs === schedName || cs === scheduleId || cs.includes(schedName) || cs.includes(scheduleId);
       };
       // 1. Load active students for this schedule from Supabase receipts & students
-      let studentsList = [];
+      let studentsList = [], _rosterDbOk = false;
       const stTeacherMap = new Map();
       const curYT = (typeof resolveCurrentAcademicTerm === 'function' ? resolveCurrentAcademicTerm() : null) || { yearBE: 2569, term: 5 };
       const yBE = Number(curYT && curYT.yearBE) || getDynamicFallbackYearBE();
@@ -79823,12 +79823,13 @@ function openPublicRegisterView() {
           if (stTeacherMap.size > 0) {
             studentsList = Array.from(stTeacherMap.values());
           }
+          _rosterDbOk = true;
         } catch (e) {
           console.warn('[Teacher Roster DB] query error:', e);
         }
       }
-      // Fallback from cache or dbMasterData if DB query had no results
-      if (studentsList.length === 0) {
+      // Fallback from cache or dbMasterData ONLY on offline/DB error (strict year+term filter)
+      if (studentsList.length === 0 && !_rosterDbOk) {
         try {
           let allStudents = [];
           if (typeof window.dbMasterData !== 'undefined' && window.dbMasterData && window.dbMasterData.students) {
@@ -79841,8 +79842,8 @@ function openPublicRegisterView() {
             studentsList = allStudents.filter(s => {
               const stU = String(s?.status || '').toUpperCase();
               if (!s || (typeof isStudentDeleted === 'function' && isStudentDeleted(s)) || stU === 'DROPPED' || stU === 'SLIP_REJECTED' || stU === 'PENDING_PAYMENT_VERIFICATION' || stU === 'CANCELLED' || stU.includes('ดรอป') || stU.includes('ลาออก') || stU.includes('รอตรวจสลิป') || stU.includes('รอชำระเงิน')) return false;
-              const cs = (s.current_schedule || s.schedule || '').trim();
-              return isRosterScheduleMatch(cs);
+              const matchYT = (Number(s.year_be) === yBE && Number(s.term) === tNo) || String(s.student_id || '').startsWith(tPrefix);
+              return matchYT && isRosterScheduleMatch((s.current_schedule || s.schedule || '').trim());
             });
           }
         } catch (_) {}
@@ -79877,7 +79878,7 @@ function openPublicRegisterView() {
             matchSec = isLecturerAssignedToTeacher(st.teacher_name, { fullName: _targetGrpObj.lecturerName, username: _targetGrpObj.lecturerName });
           }
           const isFirstGroup = _cgGroups.length > 0 && String(_cgGroups[0].section || 'A').trim().toUpperCase() === targetSecUp;
-          if (!matchSec && _isMultiSec && !stSecUp && isFirstGroup) {
+          if (!matchSec && _isMultiSec && !stSecUp && isFirstGroup && !isTeacherRbacRestricted(user)) {
             matchSec = true;
             st.missing_class_group = true;
           }
@@ -79927,32 +79928,17 @@ function openPublicRegisterView() {
           }
         } catch (attEx) { if (_rosterSeq === window._ocaTeacherRosterSeq && typeof showToast === 'function') showToast('แจ้งเตือน', 'โหลดข้อมูลเช็กชื่อจากระบบไม่สำเร็จ', 'warning', 3000); }
       }
+      const _attCgParts = (document.getElementById('selTeacherCourseGroup')?.value || '').split('::');
+      const _attScope = (_attCgParts[0] && _attCgParts[0] !== 'ALL') ? `_${String(_attCgParts[0]).trim().toUpperCase()}_${String(_attCgParts[1] || 'ALL').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase() || 'ALL'}` : '';
       try {
-        const localCacheKey = `oca_teacher_att_${scheduleId}_${attDate}`;
-        const raw = localStorage.getItem(localCacheKey);
-        if (raw) {
-          const arr = JSON.parse(raw);
-          if (Array.isArray(arr)) {
-            arr.forEach(r => { if (r.student_id && !savedAttMap[r.student_id]) savedAttMap[r.student_id] = r; });
-          }
-        }
+        const raw = localStorage.getItem(`oca_teacher_att_${scheduleId}_${attDate}${_attScope}`);
+        if (raw) { const arr = JSON.parse(raw); if (Array.isArray(arr)) arr.forEach(r => { if (r.student_id && !savedAttMap[r.student_id]) savedAttMap[r.student_id] = r; }); }
       } catch (_) {}
       try {
-        const userKey = user ? `oca_att_${user.username}_${scheduleId}_${attDate}` : null;
-        const genKey = `oca_att_${scheduleId}_${attDate}`;
-        if (userKey) {
-          const rawUser = localStorage.getItem(userKey);
-          if (rawUser) {
-            const list = JSON.parse(rawUser);
-            if (Array.isArray(list)) list.forEach(r => { if (r.student_id && !savedAttMap[r.student_id]) savedAttMap[r.student_id] = r; });
-          }
-        } else {
-          const rawGen = localStorage.getItem(genKey);
-          if (rawGen) {
-            const list = JSON.parse(rawGen);
-            if (Array.isArray(list)) list.forEach(r => { if (r.student_id && !savedAttMap[r.student_id]) savedAttMap[r.student_id] = r; });
-          }
-        }
+        const userKey = user ? `oca_att_${user.username}_${scheduleId}_${attDate}${_attScope}` : null;
+        const genKey = `oca_att_${scheduleId}_${attDate}${_attScope}`;
+        const rawScoped = localStorage.getItem(userKey || genKey);
+        if (rawScoped) { const list = JSON.parse(rawScoped); if (Array.isArray(list)) list.forEach(r => { if (r.student_id && !savedAttMap[r.student_id]) savedAttMap[r.student_id] = r; }); }
       } catch (_) {}
       // 3. Merge roster with exact saved attendance status & notes
       if (_rosterSeq !== window._ocaTeacherRosterSeq) return;
@@ -80116,7 +80102,8 @@ function openPublicRegisterView() {
           localStorage.setItem(key, JSON.stringify(Array.from(bySid.values())));
         } catch (_) {}
       };
-      mergeAttCacheRows(`oca_att_${user.username}_${scheduleId}_${attDate}`, rows);
+      const _attSaveScope = attCourseCode ? `_${String(attCourseCode).trim().toUpperCase()}_${String(attClassGroup || 'ALL').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase() || 'ALL'}` : '';
+      mergeAttCacheRows(`oca_att_${user.username}_${scheduleId}_${attDate}${_attSaveScope}`, rows);
       try {
         localStorage.setItem('oca_teacher_selected_schedule', scheduleId);
         localStorage.setItem('oca_teacher_selected_date', attDate);
@@ -80142,10 +80129,10 @@ function openPublicRegisterView() {
         window.OcaOfflineQueue.enqueue('TEACHER_ATTENDANCE', {
           summary: `อาจารย์ ${user.fullName || user.username} เช็คชื่อห้อง ${schedName}: มา ${pCount}, สาย ${lCount}, ลา ${lvCount}, ขาด ${aCount}`,
           schedule_id: scheduleId, schedule_name: schedName, course_code: attCourseCode, class_group: attClassGroup, attendance_date: attDate, rows, total: rows.length, present: pCount, late: lCount, leave: lvCount, absent: aCount
-        }, `att_${scheduleId}_${attCourseCode || 'ALL'}_${attDate}`);
+        }, `att_${scheduleId}_${attCourseCode || 'ALL'}_${attClassGroup || 'ALL'}_${attDate}`);
       }
       // 3. Cache attendance to local storage for instant offline access (merged by student_id)
-      mergeAttCacheRows(`oca_teacher_att_${scheduleId}_${attDate}`, rows);
+      mergeAttCacheRows(`oca_teacher_att_${scheduleId}_${attDate}${_attSaveScope}`, rows);
       // 4. Multi-channel Real-time Broadcast to Course Attendance Tracking & Reports
       try {
         if (typeof _ocaRealtimeChannel !== 'undefined' && _ocaRealtimeChannel && _ocaRealtimeChannel.state === 'joined') {
@@ -80392,6 +80379,7 @@ function openPublicRegisterView() {
       }
       // 2. Fetch students for this teacher's course and schedule
       let students = [];
+      let _crmDbOk = false, _crmYearNum = 0, _crmTermNum = 0, _crmTPrefix = '';
       if (typeof _supabase !== 'undefined' && _supabase) {
         try {
           const activeYT = (typeof getResolvedActiveYearTerm === 'function') ? getResolvedActiveYearTerm() : { yearBE: String(new Date().getFullYear() + 543), term: '5' };
@@ -80400,6 +80388,7 @@ function openPublicRegisterView() {
           const nextPrefix = String(Number(yrPrefix) + 1).padStart(2, '0');
           const activeTermNum = Number(activeYT.term) || 5;
           const tPrefix = yrPrefix + String(activeTermNum);
+          _crmYearNum = activeYearNum; _crmTermNum = activeTermNum; _crmTPrefix = tPrefix;
           const nextTPrefix = (activeTermNum < 5) ? (yrPrefix + String(activeTermNum + 1)) : (String(Number(yrPrefix) + 1).padStart(2, '0') + '0');
           const [rawData, termRcData] = await Promise.all([
             fetchAllPaginatedSupabaseRows(() =>
@@ -80448,7 +80437,7 @@ function openPublicRegisterView() {
                 const sid = String(s.student_id || '').trim(), rcList = rcEnrollBySid.get(sid) || [], cs = (s.current_schedule || '').trim(), csCanon = (typeof resolveCanonicalScheduleId === 'function' && cs) ? resolveCanonicalScheduleId(cs) : cs, cc = (s.current_course || '').trim();
                 const nGrp = String(s.notes || '').match(/\[กลุ่ม:\s*([A-Za-z0-9]+)/i), sSec = nGrp ? nGrp[1].toUpperCase() : '';
                 if (rcList.length > 0) {
-                  return rcList.some(r => { const rs = String(r.schedule || '').trim(), rc = (typeof resolveCanonicalScheduleId === 'function' && rs) ? resolveCanonicalScheduleId(rs) : rs, okS = !activeSched || rs === schedThaiName || rs === activeSched || rs.includes(schedThaiName) || rs.includes(activeSched) || (activeCanonSched && rc === activeCanonSched), rSec = String(r.class_group || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase() || sSec, tOk = !r.teacher_name || !isStrictTeacherRole || isLecturerAssignedToTeacher(r.teacher_name, user), okSec = !targetSec || (rSec ? rSec === targetSec : (!_isMultiSecC && Boolean(targetC))); return okS && (!targetC || String(r.item_code || '').trim().toUpperCase() === targetC || String(r.item_name || '').toUpperCase().includes(targetC)) && (okSec || (!rSec && tOk)); });
+                  return rcList.some(r => { const rs = String(r.schedule || '').trim(), rc = (typeof resolveCanonicalScheduleId === 'function' && rs) ? resolveCanonicalScheduleId(rs) : rs, okS = !activeSched || rs === schedThaiName || rs === activeSched || rs.includes(schedThaiName) || rs.includes(activeSched) || (activeCanonSched && rc === activeCanonSched), rSec = String(r.class_group || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase() || sSec, hasT = Boolean(String(r.teacher_name || '').trim()), tOk = hasT && (!isStrictTeacherRole || isLecturerAssignedToTeacher(r.teacher_name, user)), okSec = !targetSec || (rSec ? rSec === targetSec : (!_isMultiSecC && Boolean(targetC))); return okS && (!targetC || String(r.item_code || '').trim().toUpperCase() === targetC || String(r.item_name || '').toUpperCase().includes(targetC)) && (okSec || (!rSec && hasT && tOk)); });
                 }
                 const matchStSched = !activeSched || cs === schedThaiName || cs === activeSched || cs.includes(schedThaiName) || cs.includes(activeSched) || (activeCanonSched && csCanon === activeCanonSched);
                 const hasRealCourse = Boolean(cc && cc !== '-' && cc !== 'รอเลือกคอร์ส' && cc !== 'หลักสูตรทั่วไป'), matchCourse = Boolean(targetC && (cc.toUpperCase() === targetC || cc.toUpperCase().includes(targetC)));
@@ -80456,19 +80445,21 @@ function openPublicRegisterView() {
               });
             }
           }
+          _crmDbOk = true;
         } catch (e) {
           console.warn('[Teacher CRM] students query error:', e);
         }
       }
-      // 4. Fallback to cached master data if still empty (skip for unassigned TEACHER role)
+      // 4. Fallback to cached master data ONLY on offline/DB error (strict year+term filter)
       const selCgFb = document.getElementById('selTeacherCourseGroup');
       const cgValFb = selCgFb ? selCgFb.value : 'ALL';
       const isStrictTeacherFb = (typeof isTeacherRbacRestricted === 'function') ? isTeacherRbacRestricted(user) : (String(user?.role || user?.userRole || '').trim().toLowerCase() === 'teacher');
-      if (students.length === 0 && !(isStrictTeacherFb && cgValFb === '') && window.dbMasterData && Array.isArray(window.dbMasterData.students)) {
+      if (students.length === 0 && !_crmDbOk && !(isStrictTeacherFb && cgValFb === '') && window.dbMasterData && Array.isArray(window.dbMasterData.students)) {
         const activeCanonFallback = (typeof resolveCanonicalScheduleId === 'function' && activeSched) ? resolveCanonicalScheduleId(activeSched) : activeSched;
         const targetCFb = String((cgValFb && cgValFb !== 'ALL') ? cgValFb.split('::')[0] : teacherCourse).trim().toUpperCase();
         students = window.dbMasterData.students.filter(s => {
           if (!s || (typeof isStudentDeleted === 'function' && isStudentDeleted(s))) return false;
+          if (_crmYearNum && !((Number(s.year_be) === _crmYearNum && Number(s.term) === _crmTermNum) || String(s.student_id || '').startsWith(_crmTPrefix))) return false;
           const stUp = String(s.status || '').trim().toUpperCase();
           if (stUp === 'CANCELLED' || stUp === 'DROPPED' || stUp === 'SLIP_REJECTED' || stUp.includes('ดรอป') || stUp.includes('ลาออก')) return false;
           const cs = (s.current_schedule || s.schedule || '').trim();
@@ -85945,7 +85936,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=659';
+      const swPath = basePath + 'sw.js?v=660';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86105,7 +86096,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (659):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (660):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
