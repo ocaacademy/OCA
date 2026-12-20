@@ -1885,9 +1885,17 @@
       const amt = Math.max(0, Number(amount || info.expectedFee || 0));
       const nowIso = new Date().toISOString();
       const byKey = new Map();
+      const courseName = String(info.course || '').trim();
       const addRows = (refVal, shaVal, dhashVal) => {
         const cleanRef = String(refVal || '').trim();
-        const safeRef = (cleanRef && cleanRef !== 'ONLINE_SLIP_VERIFIED' && cleanRef !== 'ONLINE_VERIFIED') ? cleanRef : '';
+        const isRealRef = Boolean(
+          cleanRef &&
+          cleanRef !== 'ONLINE_SLIP_VERIFIED' &&
+          cleanRef !== 'ONLINE_VERIFIED' &&
+          cleanRef !== courseName &&
+          /^[A-Za-z0-9_-]{6,64}$/.test(cleanRef)
+        );
+        const safeRef = isRealRef ? cleanRef : '';
         const cleanSha = String(shaVal || '').trim();
         const cleanDh = String(dhashVal || '').trim();
         if (!safeRef && !cleanSha && !cleanDh) return;
