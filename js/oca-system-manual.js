@@ -186,6 +186,21 @@
           ],
           tip: 'Student IDs sort ascending in every Staff and Teacher menu.',
           kw: 'report attendance rbac settings leave audit'
+        },
+        {
+          num: 10, icon: 'fa-solid fa-bell', color: '#f59e0b', badge: 'Live Badges',
+          title: 'Auto-Loaded Sidebar Notification Badges & Quick Manual Search',
+          where: 'Left Sidebar Menu & User Guide Search',
+          desc: 'See pending work immediately after signing in without opening each menu first.',
+          steps: [
+            'Finance & Pending Slips shows the live count of transfer slips awaiting verification.',
+            'Textbook Shipping shows the count of parcels waiting to be packed or shipped.',
+            'Student Card Printing shows how many students already have portraits and are ready for CR-80 printing.',
+            'Manage Classrooms displays a red warning badge only when a room exceeds its seat capacity.',
+            'Typing a search term from the Live System Status tab automatically jumps to matching guide cards.'
+          ],
+          tip: 'Badges automatically refresh after login and clear immediately when signing out.',
+          kw: 'badge notification pending slips shipping card printing over capacity classroom search manual'
         }
       ];
     }
@@ -308,6 +323,21 @@
           ],
           tip: '所有教务与教师列表均按学号升序排列。',
           kw: '报表 点名 权限 请假'
+        },
+        {
+          num: 10, icon: 'fa-solid fa-bell', color: '#f59e0b', badge: '实时角标',
+          title: '侧边栏待办角标提醒与手册快速搜索',
+          where: '左侧菜单栏与使用手册搜索框',
+          desc: '登录后无需逐个点开菜单，即可一眼掌握全部待办工作数量。',
+          steps: [
+            '财务与待审核凭证显示等待核验的转账凭证数量。',
+            '教材邮寄显示待打包或待发货的订单数量。',
+            '学生证打印显示已有照片且待打印实体卡的学生人数。',
+            '教室管理仅在教室人数超过座位数时显示红色预警角标。',
+            '在系统实时状态页输入关键词搜索时，手册会自动跳转至匹配教程卡片。'
+          ],
+          tip: '角标会在登录后自动加载，退出登录时自动清零。',
+          kw: '角标 提醒 待审核 凭证 邮寄 打印 教室 超容 搜索'
         }
       ];
     }
@@ -434,6 +464,21 @@
         ],
         tip: 'รายชื่อรหัสนักศึกษาในทุกเมนูทั้งระบบเจ้าหน้าที่และอาจารย์จะเรียงจากน้อยไปมากเสมอ',
         kw: 'report รายงาน เช็คชื่อ หลายคอร์ส rbac วันลา settings audit'
+      },
+      {
+        num: 10, icon: 'fa-solid fa-bell', color: '#f59e0b', badge: 'แจ้งเตือนอัตโนมัติ',
+        title: 'ป้ายแจ้งเตือนคิวงานบนเมนูซ้าย & การค้นหาคู่มืออัตโนมัติ',
+        where: 'แถบเมนูซ้าย และ ช่องค้นหาในคู่มือการใช้งาน',
+        desc: 'เห็นจำนวนงานค้างทันทีหลังเข้าสู่ระบบ โดยไม่ต้องคลิกเปิดเช็คทีละเมนู',
+        steps: [
+          'การเงินและใบเสร็จ / รอตรวจสลิป: แสดงจำนวนสลิปโอนเงินที่รอเจ้าหน้าที่ตรวจสอบ',
+          'พัสดุและตำราเรียน / บริการจัดส่งตำราเรียน: แสดงจำนวนรายการตำราที่รอจัดส่ง',
+          'งานทะเบียน / ออกบัตรนักศึกษา: แสดงจำนวนนักศึกษาที่มีรูปถ่ายแล้วและรอพิมพ์บัตรแข็ง',
+          'หลักสูตรและวิชาการ / จัดการห้องเรียน: แสดงป้ายสีแดงเฉพาะเมื่อมีห้องเรียนจำนวนคนเกินความจุ',
+          'เมื่อพิมพ์คำค้นหาจากแท็บสถานะระบบในคู่มือ ระบบจะสลับไปยังหัวข้อคู่มือที่ตรงกันอัตโนมัติ'
+        ],
+        tip: 'ป้ายแจ้งเตือนจะโหลดอัตโนมัติหลังเข้าสู่ระบบ และล้างเป็นศูนย์ทันทีเมื่อออกจากระบบ',
+        kw: 'badge ป้ายแจ้งเตือน รอตรวจสลิป จัดส่งตำรา ออกบัตร ห้องเรียนเกินความจุ ค้นหาคู่มือ'
       }
     ];
   }
@@ -465,20 +510,23 @@
       return [
         { num: 1, icon: 'fa-solid fa-right-to-bracket', color: '#047857', badge: 'First Login', title: 'Login, Default 123456 & ID Lookup', where: 'Student Portal | Login Screen', desc: 'Help students sign in easily on their first visit.', steps: ['Enter 7-digit Student ID and 8-digit birth date (DDMMYYYY in B.E.).', 'Legacy students without a birth date may enter 123456 once and then set their real birth date in Profile.', 'Use Check Student ID on the login screen if a student forgets their ID.'], tip: 'The portal also has its own User Guide button on both Login and Menu.', kw: 'student login 123456 lookup' },
         { num: 2, icon: 'fa-solid fa-book-open', color: '#0284c7', badge: 'Slip Guard', title: 'Course Selection, Renewals & Slip Resubmission', where: 'Student Portal | Menu: Courses & Slip', desc: 'Students enroll, pay via QR, and attach their bank slip.', steps: ['Select course, schedule, and delivery method (learning mode follows the course automatically).', 'Scan the QR code, upload a clear transfer slip, and submit.', 'If staff rejects a slip, a red banner appears on Home — the student can resubmit a new slip directly (status returns to Pending Verification).'], tip: 'Duplicate slips are blocked automatically by the system.', kw: 'student course slip resubmit reject' },
-        { num: 3, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'A5 & PNG', title: 'ID Card Status, Receipts (PNG / A5) & Notifications', where: 'Student Portal | Menu: Student Card / Finance / Bell', desc: 'Self-service tracking reduces counter inquiries.', steps: ['Student Card tab shows digital card (front/back) and physical card status (Preparing / Ready / RFID Linked).', 'Finance & Shipping tab opens any receipt to download PNG or click Print Receipt (A5).', 'Notification bell receives live alerts for card ready, RFID linked, shipping updates, slip rejection, and announcements.'], tip: 'Students can also open this guide inside the Student Portal menu.', kw: 'student card receipt a5 png notification' }
+        { num: 3, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'A5 & PNG', title: 'ID Card Status, Receipts (PNG / A5) & Notifications', where: 'Student Portal | Menu: Student Card / Finance / Bell', desc: 'Self-service tracking reduces counter inquiries.', steps: ['Student Card tab shows digital card (front/back) and physical card status (Preparing / Ready / RFID Linked).', 'Finance & Shipping tab opens any receipt to download PNG or click Print Receipt (A5).', 'Notification bell receives live alerts for card ready, RFID linked, shipping updates, slip rejection, and announcements.'], tip: 'Students can also open this guide inside the Student Portal menu.', kw: 'student card receipt a5 png notification' },
+        { num: 4, icon: 'fa-solid fa-bell', color: '#047857', badge: 'Action Badges', title: 'Sidebar Action Badges (What Each Color Means)', where: 'Student Portal | Left Sidebar Menu', desc: 'Quick visual indicators highlight only menus that need student attention.', steps: ['Finance & Shipping: Red ! means a slip was rejected or shortfall needs top-up; Amber number counts pending slips or unclaimed textbooks.', 'Profile & Photo: Amber number shows how many required fields are still missing (disappears automatically once saved).', 'Student ID Card: Green OK means your physical card is printed and ready for pickup; Amber ! means your portrait photo is still missing.'], tip: 'All badges update automatically and clear on sign-out.', kw: 'student badge finance profile card missing ok pending' }
       ];
     }
     if (lang === 'zh') {
       return [
         { num: 1, icon: 'fa-solid fa-right-to-bracket', color: '#047857', badge: '首次登录', title: '登录、初始密码 123456 与查学号', where: '学生端 | 登录页面', desc: '协助学生顺利完成首次登录。', steps: ['输入 7 位学号和 8 位佛历出生日期。', '未登记生日的老学员可输入 123456 登录并在个人资料中补充真实生日。', '忘记学号时使用登录页“查询学号”功能。'], tip: '学生端登录页与侧边栏均内置《使用指南》按钮。', kw: '学生 登录 123456 查询学号' },
         { num: 2, icon: 'fa-solid fa-book-open', color: '#0284c7', badge: '防重凭证', title: '选课续报与驳回水单重传', where: '学生端 | 菜单：选课与上传凭证', desc: '学生自助选课、扫码付款并上传凭证。', steps: ['选择课程、时段及教材领取方式（授课模式由课程自动锁定）。', '扫码转账并上传清晰水单提交审核。', '若水单被驳回，首页会出现红色提示横幅，学生可直接重传（状态自动恢复为待审核）。'], tip: '重复水单会被系统自动拦截。', kw: '学生 选课 水单 驳回 重传' },
-        { num: 3, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'A5 & PNG', title: '学生证进度、收据（PNG / A5）与通知', where: '学生端 | 菜单：学生证 / 财务 / 通知', desc: '学生可自助查询各项进度。', steps: ['“学生证”页显示电子卡及实体卡状态（制作中 / 待领取 / 已绑定 RFID）。', '“财务与物流”页支持保存 PNG 或点击“打印收据 (A5)”。', '通知铃铛实时接收制卡、物流、水单结果与公告推送。'], tip: '支持手机与电脑端多语言（TH/EN/ZH）显示。', kw: '学生 卡 收据 a5 png 通知' }
+        { num: 3, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'A5 & PNG', title: '学生证进度、收据（PNG / A5）与通知', where: '学生端 | 菜单：学生证 / 财务 / 通知', desc: '学生可自助查询各项进度。', steps: ['“学生证”页显示电子卡及实体卡状态（制作中 / 待领取 / 已绑定 RFID）。', '“财务与物流”页支持保存 PNG 或点击“打印收据 (A5)”。', '通知铃铛实时接收制卡、物流、水单结果与公告推送。'], tip: '支持手机与电脑端多语言（TH/EN/ZH）显示。', kw: '学生 卡 收据 a5 png 通知' },
+        { num: 4, icon: 'fa-solid fa-bell', color: '#047857', badge: '待办角标', title: '侧边栏提醒角标说明', where: '学生端 | 左侧导航菜单', desc: '仅在需要学生本人处理时显示彩色提示角标。', steps: ['财务与物流：红色感叹号表示凭证被驳回或金额不足需补缴；黄色数字表示待审核或待领取教材数量。', '个人资料与照片：黄色数字表示尚未填写的必填项数量（保存齐全后自动消失）。', '学生证：绿色标识表示实体卡已制作完成可到校领取；黄色感叹号表示尚未上传证件照。'], tip: '角标随状态实时更新，退出登录时自动清空。', kw: '学生 角标 财务 资料 学生证 待办' }
       ];
     }
     return [
       { num: 1, icon: 'fa-solid fa-right-to-bracket', color: '#047857', badge: 'เข้าใช้งานครั้งแรก', title: 'วิธีล็อกอิน รหัสเริ่มต้น 123456 & เช็ครหัส น.ศ.', where: 'ระบบนักศึกษา | หน้าเข้าสู่ระบบ', desc: 'ใช้สำหรับแนะนำนักศึกษาเมื่อโทรหรือทัก LINE สอบถามวิธีเข้าใช้งาน', steps: ['กรอกรหัส น.ศ. 7 หลัก และวันเดือนปีเกิด 8 หลัก (เช่น 15052540)', 'น.ศ. เก่าที่ยังไม่มีวันเกิดในระบบ กรอก 123456 เพื่อเข้าแล้วตั้งวันเกิดจริงในหน้าประวัติส่วนตัว', 'หากจำรหัสไม่ได้ กดปุ่ม "ตรวจสอบรหัสนักศึกษา" บนหน้าเข้าสู่ระบบ'], tip: 'ระบบนักศึกษามีปุ่ม "คู่มือการใช้งาน" ให้นักศึกษาเปิดอ่านเองได้ทั้งหน้าล็อกอินและในเมนูหลังล็อกอิน', kw: 'student นักศึกษา ล็อกอิน 123456 ลืมรหัส' },
       { num: 2, icon: 'fa-solid fa-book-open', color: '#0284c7', badge: 'ส่งสลิปใหม่ได้', title: 'เลือกคอร์ส ต่อคอร์ส แนบสลิป & กรณีสลิปถูกปฏิเสธ', where: 'ระบบนักศึกษา | เมนู: เลือกคอร์ส & แนบสลิป', desc: 'ขั้นตอนสมัครเรียนออนไลน์และแก้ปัญหาเมื่อสลิปไม่ผ่าน', steps: ['เลือกรอบเวลาเรียนและวิธีรับตำรา (รูปแบบการเรียนจะตรงตามที่เจ้าหน้าที่ตั้งไว้ในคอร์สอัตโนมัติ)', 'สแกน QR ชำระเงินตามยอดสุทธิ แนบสลิปที่ชัดเจน และกดส่งใบสมัคร', 'หากสลิปถูกปฏิเสธ จะมีแถบเตือนสีแดงบนหน้าแรก น.ศ. กดส่งสลิปใหม่ได้ทันที (สถานะจะเปลี่ยนกลับเป็นรอตรวจสลิปอัตโนมัติ)'], tip: 'ระบบป้องกันการใช้สลิปซ้ำอัตโนมัติ', kw: 'student สมัครคอร์ส แนบสลิป ปฏิเสธ ส่งใหม่' },
-      { num: 3, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'PNG & A5', title: 'บัตร น.ศ. จริง, พิมพ์ใบเสร็จ A5 & กระดิ่งแจ้งเตือน', where: 'ระบบนักศึกษา | เมนู: บัตรนักศึกษา / การเงิน & พัสดุ', desc: 'ช่วยลดภาระการตอบแชทซ้ำๆ เพราะนักศึกษาเช็คสถานะเองได้ครบ', steps: ['แท็บบัตรนักศึกษา: ดูบัตรดิจิทัลหน้า-หลัง และป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)', 'แท็บการเงิน & พัสดุ: เปิดดูใบเสร็จเพื่อบันทึกรูป PNG หรือกดปุ่ม "พิมพ์ใบเสร็จ (A5)" ได้ทันที', 'กระดิ่งแจ้งเตือน: รับแจ้งเตือนสดเมื่อบัตรเสร็จ ผูก RFID แล้ว อัปเดตพัสดุ ปฏิเสธสลิป และประกาศใหม่'], tip: 'รองรับทั้ง 3 ภาษา (TH / EN / ZH) และปรับหน้าจอเหมาะกับมือถือ 100%', kw: 'student บัตรจริง ใบเสร็จ a5 png แจ้งเตือน พัสดุ' }
+      { num: 3, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'PNG & A5', title: 'บัตร น.ศ. จริง, พิมพ์ใบเสร็จ A5 & กระดิ่งแจ้งเตือน', where: 'ระบบนักศึกษา | เมนู: บัตรนักศึกษา / การเงิน & พัสดุ', desc: 'ช่วยลดภาระการตอบแชทซ้ำๆ เพราะนักศึกษาเช็คสถานะเองได้ครบ', steps: ['แท็บบัตรนักศึกษา: ดูบัตรดิจิทัลหน้า-หลัง และป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)', 'แท็บการเงิน & พัสดุ: เปิดดูใบเสร็จเพื่อบันทึกรูป PNG หรือกดปุ่ม "พิมพ์ใบเสร็จ (A5)" ได้ทันที', 'กระดิ่งแจ้งเตือน: รับแจ้งเตือนสดเมื่อบัตรเสร็จ ผูก RFID แล้ว อัปเดตพัสดุ ปฏิเสธสลิป และประกาศใหม่'], tip: 'รองรับทั้ง 3 ภาษา (TH / EN / ZH) และปรับหน้าจอเหมาะกับมือถือ 100%', kw: 'student บัตรจริง ใบเสร็จ a5 png แจ้งเตือน พัสดุ' },
+      { num: 4, icon: 'fa-solid fa-bell', color: '#047857', badge: 'ป้ายแจ้งเตือน', title: 'ความหมายป้ายแจ้งเตือนบนเมนูซ้าย (Action Badges)', where: 'ระบบนักศึกษา | แถบเมนูซ้าย', desc: 'ป้ายสีจะแสดงเฉพาะเมนูที่นักศึกษามีรายการต้องตรวจสอบหรือดำเนินการจริง', steps: ['การเงิน & พัสดุ: ป้ายแดง (!) หมายถึงสลิปถูกปฏิเสธหรือยอดไม่ครบต้องส่งใหม่; ป้ายสีส้มแสดงจำนวนรายการรอตรวจหรือรอรับตำรา', 'ประวัติส่วนตัว & รูปโปรไฟล์: ป้ายสีส้มแสดงจำนวนข้อมูลสำคัญที่ยังกรอกไม่ครบ (จะหายอัตโนมัติเมื่อบันทึกครบ)', 'บัตรนักศึกษา: ป้ายสีเขียว (OK) หมายถึงบัตรแข็งพิมพ์เสร็จพร้อมรับที่สถาบัน; ป้ายสีส้ม (!) หมายถึงยังไม่ได้อัปโหลดรูปถ่ายทำบัตร'], tip: 'ป้ายจะอัปเดตอัตโนมัติและล้างค่าทันทีเมื่อออกจากระบบ', kw: 'student ป้ายแจ้งเตือน badge การเงิน ประวัติ บัตรนักศึกษา' }
     ];
   }
 
