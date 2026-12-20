@@ -76,22 +76,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=661"></script>
-  <script src="js/oca-shared-utils.js?v=661"></script>
+  <script src="js/oca-pricing-engine.js?v=662"></script>
+  <script src="js/oca-shared-utils.js?v=662"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=661"></script>
-<script src="js/oca-student-notify.js?v=661"></script>
+<script src="js/oca-hover-popover.js?v=662"></script>
+<script src="js/oca-student-notify.js?v=662"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=661" defer></script>
+  <script src="js/oca-staff-leave.js?v=662" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=661"></script>
-  <script src="js/oca-offline-queue.js?v=661"></script>
-  <script src="js/oca-rls-guard.js?v=661"></script>
-  <script src="js/oca-backup-ops.js?v=661"></script>
-  <script src="js/oca-i18n-inner.js?v=661"></script>
-  <script src="js/oca-role-enhancements.js?v=661"></script>
-  <script src="js/oca-system-manual.js?v=661"></script>
-  <script src="js/oca-camera-capture.js?v=661"></script>
+  <script src="js/oca-watchdog.js?v=662"></script>
+  <script src="js/oca-offline-queue.js?v=662"></script>
+  <script src="js/oca-rls-guard.js?v=662"></script>
+  <script src="js/oca-backup-ops.js?v=662"></script>
+  <script src="js/oca-i18n-inner.js?v=662"></script>
+  <script src="js/oca-role-enhancements.js?v=662"></script>
+  <script src="js/oca-system-manual.js?v=662"></script>
+  <script src="js/oca-camera-capture.js?v=662"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1118,8 +1118,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=661">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=661">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=662">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=662">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4300,8 +4300,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=661">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=661">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=662">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=662">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8904,7 +8904,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '661';
+      var LATEST_VERSION = '662';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -57398,40 +57398,28 @@ if (action === 'getDashboardStats') {
               renderProgress(students.length, totalStudents || students.length, 'กำลังดึงข้อมูลทะเบียนนักศึกษา...');
               if (chunk.length < pageSize) break;
             }
+            if (isYr && Number(yearFilter) >= 2570 && window.ocaMergeReturningMinistryStudents) totalStudents = Math.max(totalStudents, await window.ocaMergeReturningMinistryStudents(students, yearFilter, isActiveMinistryStudent));
           }
           if (yearFilter !== 'ALL' && /^\d{4}$/.test(yearFilter)) {
-            const yrPrefix = yearFilter.slice(-2);
-            const nextPrefix = String(Number(yrPrefix) + 1).padStart(2, '0');
-            const minId = yrPrefix + '00000';
-            const maxId = nextPrefix + '00000';
-            let lastYrRcNo = null;
-            let rcPageCount = 0;
+            const yrPrefix = yearFilter.slice(-2), nextPrefix = String(Number(yrPrefix) + 1).padStart(2, '0'), minId = yrPrefix + '00000', maxId = nextPrefix + '00000';
+            let lastYrRcNo = null, rcPageCount = 0;
             while (rcPageCount < maxMinistryPages) {
               if (thisLoadSeq !== _ministryLoadSeq) return;
-              let yrRcQ = _supabase.from('receipts')
-                .select('student_id, item_name, receipt_no, created_at, claim_status, edit_notes, receipt_type')
-                .gte('receipt_no', minId)
-                .lt('receipt_no', maxId)
-                .order('receipt_no', { ascending: false })
-                .limit(1000);
+              let yrRcQ = _supabase.from('receipts').select('student_id, item_name, receipt_no, created_at, claim_status, edit_notes, receipt_type').gte('receipt_no', minId).lt('receipt_no', maxId).order('receipt_no', { ascending: false }).limit(1000);
               if (lastYrRcNo) yrRcQ = yrRcQ.lt('receipt_no', lastYrRcNo);
               const { data: rcChunk, error: rcErr } = await yrRcQ;
               if (rcErr) { console.warn('[Ministry Report] receipts chunk error:', rcErr); break; }
               if (!rcChunk || rcChunk.length === 0) break;
               receipts.push(...rcChunk.filter(r => !isReceiptVoided(r)));
-              lastYrRcNo = rcChunk[rcChunk.length - 1].receipt_no;
-              rcPageCount += 1;
+              lastYrRcNo = rcChunk[rcChunk.length - 1].receipt_no; rcPageCount += 1;
               if (rcChunk.length < 1000 || !lastYrRcNo) break;
             }
           } else {
             // ALL years: Load historical academic JSON shards (yr_36..yr_67) in batches
-            const shardYears = [];
-            for (let y = 36; y <= 67; y++) shardYears.push(`yr_${y}`);
-            const batchSize = 5;
-            for (let i = 0; i < shardYears.length; i += batchSize) {
+            const shardYears = [], batchSize = 5; for (let y = 36; y <= 67; y++) shardYears.push(`yr_${y}`);
+            for (let i = 0; i < shardYears.length; i += 5) {
               if (thisLoadSeq !== _ministryLoadSeq) return;
-              const batch = shardYears.slice(i, i + batchSize);
-              await Promise.all(batch.map(async (sName) => {
+              await Promise.all(shardYears.slice(i, i + 5).map(async (sName) => {
                 try {
                   let json = window._ocaAcademicShards ? window._ocaAcademicShards[sName] : null;
                   if (!json) {
@@ -57854,7 +57842,8 @@ if (action === 'getDashboardStats') {
           const transferYr = (typeof window.withSupabaseRetry === 'function')
             ? await window.withSupabaseRetry(runTransferred, { retries: 2, baseDelayMs: 400, label: `loadDeferralReport:transfer:${yrNum}` })
             : await runTransferred();
-          [...(droppedYr || []), ...(transferYr || [])].forEach(s => {
+          const _defByYr = (yrNum >= 2570 && typeof window.ocaFetchDeferralsByYearBE === 'function') ? await window.ocaFetchDeferralsByYearBE(yrNum, defCols) : [];
+          [...(droppedYr || []), ...(transferYr || []), ...(_defByYr || [])].forEach(s => {
             if (s && s.student_id && !mergedMap.has(s.student_id)) mergedMap.set(s.student_id, s);
           });
         }
@@ -85960,7 +85949,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=661';
+      const swPath = basePath + 'sw.js?v=662';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86120,7 +86109,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (661):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (662):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
