@@ -67,7 +67,7 @@
         {
           num: 1, icon: 'fa-solid fa-chart-pie', color: '#10b981', badge: 'Start Here',
           title: 'Dashboard & Global Active Term',
-          where: '#tabDashboard | All staff roles',
+          where: 'Menu: Dashboard | All staff roles',
           desc: 'Check active academic term, daily KPIs, and pending slip badges before starting daily operations.',
           steps: [
             'Verify the active year/term banner at the top of the screen.',
@@ -80,7 +80,7 @@
         {
           num: 2, icon: 'fa-solid fa-user-plus', color: '#0284c7', badge: 'Duplicate Guard',
           title: 'New Student Enrollment & Maroon AI Photo',
-          where: '#tabEnroll | Admin, Registrar, Cashier',
+          where: 'Menu: New Student Enrollment | Admin, Registrar, Cashier',
           desc: 'Register new students with citizen ID Modulo-11 validation, duplicate blocking, and automatic maroon portrait background.',
           steps: [
             'Choose New or Returning Student at Step 0; enter Citizen ID (13 digits) or Passport No.',
@@ -88,13 +88,13 @@
             'Fill contact & emergency info, then select course and schedule locked to that course.',
             'Save to generate the official 7-digit ID (YY+T+NNNN, e.g. 7010001).'
           ],
-          tip: 'The database trigger blocks duplicate Citizen IDs automatically from year 2569 onward.',
+          tip: 'The system blocks duplicate Citizen IDs automatically from year 2569 onward.',
           kw: 'enroll register photo ai maroon duplicate citizen id'
         },
         {
           num: 3, icon: 'fa-solid fa-magnifying-glass', color: '#f59e0b', badge: 'Drop & Restore',
           title: 'Student Search, Edit, Drop & Cross-Term Restore',
-          where: '#tabSearch | All authorized roles',
+          where: 'Menu: Student Search | All authorized roles',
           desc: 'Instant search by ID, name, phone, or RFID tap. Manage drops and returning students cleanly.',
           steps: [
             'Search student by name, ID, phone, or tap their MIFARE RFID card on the USB reader.',
@@ -108,7 +108,7 @@
         {
           num: 4, icon: 'fa-solid fa-graduation-cap', color: '#8b5cf6', badge: 'Occupancy & Split',
           title: 'Courses, Learning Mode & Classroom Management',
-          where: '#tabCourses & Classroom Submenu | Admin, Academic, Registrar',
+          where: 'Menu: Courses & Classroom Management | Admin, Academic, Registrar',
           desc: 'Configure courses, per-course learning mode, real-time room occupancy, and split oversized groups.',
           steps: [
             'Create or edit a course and set its Learning Mode (Onsite / Online / Hybrid / Flexible) directly on the course.',
@@ -122,7 +122,7 @@
         {
           num: 5, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'CR-80 Queue & Batch',
           title: 'Pending Card Queue & CR-80 Printing (Single / Batch)',
-          where: '#tabCard | Admin, Registrar',
+          where: 'Menu: Student ID Card | Admin, Registrar',
           desc: 'Print official CR-80 PVC cards (85.6 x 54 mm) one-by-one or safely in preloaded batches up to 30 cards.',
           steps: [
             'Review the Pending Student ID Card Queue (hover photo to verify student identity).',
@@ -136,7 +136,7 @@
         {
           num: 6, icon: 'fa-solid fa-receipt', color: '#10b981', badge: '5.5"x8" + A5',
           title: 'Cashier Receipts (Dot-Matrix & A5) + Slip Verification',
-          where: '#tabReceipts & #tabFinancial | Admin, Cashier',
+          where: 'Menu: Receipts & Financial Hub | Admin, Cashier',
           desc: 'Issue continuous Dot-Matrix receipts or A5 printouts, review Student Portal slips with hover popover, and reject invalid slips.',
           steps: [
             'Select student, receipt type (tuition/book/exam), course, schedule, and group (defaults to group A if omitted).',
@@ -150,7 +150,7 @@
         {
           num: 7, icon: 'fa-solid fa-book-bookmark', color: '#06b6d4', badge: 'One-Time QR',
           title: 'Textbook Claim QR Scanner',
-          where: '#tabTextbooks | Staff, Registrar, Admin',
+          where: 'Menu: Textbook Claim | Staff, Registrar, Admin',
           desc: 'Scan receipt QR codes to release textbooks once. All paid statuses may claim their textbooks.',
           steps: [
             'Click Open QR Scanner and scan the QR code printed on the student receipt (paper or Student Portal screen).',
@@ -163,7 +163,7 @@
         {
           num: 8, icon: 'fa-solid fa-boxes-packing', color: '#6366f1', badge: 'Carry-Over Safe',
           title: 'Shipping Orders & HSK/YCT Exam Windows',
-          where: '#tabShipping & Exam Settings | Staff, Admin',
+          where: 'Menu: Shipping & Exam Settings | Staff, Admin',
           desc: 'Print shipping labels, filter by academic year (keeping unshipped carry-over orders), and manage bulk HSK/YCT registration windows.',
           steps: [
             'In Shipping, use the year filter (unshipped parcels from prior terms stay visible so nothing is missed).',
@@ -176,7 +176,7 @@
         {
           num: 9, icon: 'fa-solid fa-chart-line', color: '#0ea5e9', badge: '7 Reports + RBAC',
           title: 'Analytics Reports (7 Views), Settings & Staff Leave',
-          where: '#tabReport & #tabSettings | Academic, Admin',
+          where: 'Menu: Reports & System Settings | Academic, Admin',
           desc: 'View term-isolated reports, attendance tracking (multi-course safe), staff leave approvals, and RBAC permissions.',
           steps: [
             'Select the desired year/term in Report Center (all reports are scoped cleanly to the selected term).',
@@ -194,7 +194,7 @@
         {
           num: 1, icon: 'fa-solid fa-chart-pie', color: '#10b981', badge: '每日起点',
           title: '总览仪表盘与当前学期',
-          where: '#tabDashboard | 所有教务角色',
+          where: '菜单：总览仪表盘 | 所有教务角色',
           desc: '每日开始工作前先核对当前学年/学期、实时 KPI 与待审水单徽章。',
           steps: [
             '检查顶部横幅显示的当前招生学年与学期。',
@@ -207,7 +207,7 @@
         {
           num: 2, icon: 'fa-solid fa-user-plus', color: '#0284c7', badge: '防重拦截',
           title: '新生报名与酒红色背景 AI 证件照',
-          where: '#tabEnroll | 管理员、注册处、收银',
+          where: '菜单：新生报名 | 管理员、注册处、收银',
           desc: '支持身份证校验（Modulo-11）、数据库级防重及 AI 自动替换酒红色标准证件照背景。',
           steps: [
             '在 Step 0 选择新生或老生，输入 13 位身份证号或护照号。',
@@ -221,7 +221,7 @@
         {
           num: 3, icon: 'fa-solid fa-magnifying-glass', color: '#f59e0b', badge: '休学/复学',
           title: '学员搜索、休学与跨学期复学',
-          where: '#tabSearch | 所有授权角色',
+          where: '菜单：学员搜索 | 所有授权角色',
           desc: '支持学号、姓名、电话或刷 RFID 卡秒搜，并安全管理休学与复学。',
           steps: [
             '输入关键词或将 MIFARE 卡轻触读卡器即可调出档案。',
@@ -234,7 +234,7 @@
         {
           num: 4, icon: 'fa-solid fa-graduation-cap', color: '#8b5cf6', badge: '容量与分班',
           title: '课程、授课模式与教室容量管理',
-          where: '#tabCourses 与教室管理子菜单',
+          where: '菜单：课程与教室管理',
           desc: '按课程配置授课模式、实时查看教室占用率（X/Y 人）并拆分大班。',
           steps: [
             '在课程编辑中直接设定授课模式（Onsite / Online / Hybrid / Flexible）。',
@@ -248,7 +248,7 @@
         {
           num: 5, icon: 'fa-solid fa-id-card', color: '#d97706', badge: '批量制卡',
           title: '待制卡队列与 CR-80 制卡（单张/批量）',
-          where: '#tabCard | 管理员、注册处',
+          where: '菜单：学生证制作 | 管理员、注册处',
           desc: '支持单张打印或最多 30 张安全批量打印 CR-80 实体学生证（1 卡 1 页，杜绝错图）。',
           steps: [
             '在待制卡队列勾选学员，悬停照片核对本人。',
@@ -261,7 +261,7 @@
         {
           num: 6, icon: 'fa-solid fa-receipt', color: '#10b981', badge: '针式 + A5',
           title: '收银收据（5.5"x8" 针式 & A5）与水单审核',
-          where: '#tabReceipts 与 #tabFinancial',
+          where: '菜单：收据与财务中心',
           desc: '支持针式连续纸与 A5 双尺寸打印，悬停放大查看水单并支持一键退回重传。',
           steps: [
             '选择学员、费用类型、课程、时段与班组（未填班组默认归入 A 组）。',
@@ -274,7 +274,7 @@
         {
           num: 7, icon: 'fa-solid fa-book-bookmark', color: '#06b6d4', badge: '一次性核销',
           title: '教材二维码扫码核销',
-          where: '#tabTextbooks | 教务、管理员',
+          where: '菜单：教材领取核销 | 教务、管理员',
           desc: '扫描收据二维码一次性发放教材，所有已缴费状态均可领取。',
           steps: [
             '打开扫码器扫描纸质或学生端屏幕上的收据二维码。',
@@ -287,7 +287,7 @@
         {
           num: 8, icon: 'fa-solid fa-boxes-packing', color: '#6366f1', badge: '跨期保留',
           title: '物流寄送与 HSK/YCT 报名窗口设置',
-          where: '#tabShipping 与考试设置',
+          where: '菜单：物流寄送与考试设置',
           desc: '按年筛选包裹（自动保留未寄出的往期包裹），批量设置 HSK/YCT 考试日程。',
           steps: [
             '在物流页选择年份，批量打印面单（最多 50 单/批）并标记已寄出。',
@@ -299,7 +299,7 @@
         {
           num: 9, icon: 'fa-solid fa-chart-line', color: '#0ea5e9', badge: '7 类报表',
           title: '统计报表中心、权限 RBAC 与请假审批',
-          where: '#tabReport 与 #tabSettings',
+          where: '菜单：统计报表与系统设置',
           desc: '报表按所选学期严格隔离；点名报表支持同一学生多课程完整显示。',
           steps: [
             '在报表中心选择学年与学期，查看 7 类专项报表。',
@@ -315,7 +315,7 @@
       {
         num: 1, icon: 'fa-solid fa-chart-pie', color: '#10b981', badge: 'จุดเริ่มต้น',
         title: 'ภาพรวมสถาบัน & ตรวจสอบเทอมที่เปิดรับสมัคร',
-        where: '#tabDashboard | ทุกตำแหน่งตามสิทธิ์',
+        where: 'เมนู: ภาพรวมสถาบัน | ทุกตำแหน่งตามสิทธิ์',
         desc: 'ก่อนเริ่มงานประจำวัน ให้ตรวจปีการศึกษา/ภาคเรียนที่เปิดรับสมัคร และเช็คตัวเลขสลิปรอตรวจสอบ',
         steps: [
           'ดูแถบปีการศึกษา/เทอมปัจจุบันด้านบนสุดของหน้าจอ (ใช้ร่วมกันทั้งระบบเจ้าหน้าที่และนักศึกษา)',
@@ -328,7 +328,7 @@
       {
         num: 2, icon: 'fa-solid fa-user-plus', color: '#0284c7', badge: 'บล็อกบัตรซ้ำ',
         title: 'รับสมัครนักเรียนใหม่ & ถ่ายรูปพื้นหลังแดงเลือดหมู (AI)',
-        where: '#tabEnroll | Admin, Registrar, Cashier',
+        where: 'Menu: New Student Enrollment | Admin, Registrar, Cashier',
         desc: 'ลงทะเบียน น.ศ. ใหม่พร้อมตรวจสอบเลขบัตร ปชช. Modulo-11, บล็อกเลขซ้ำระดับฐานข้อมูล และตัดพื้นหลังสีแดงเลือดหมูอัตโนมัติ',
         steps: [
           'เลือกสถานะ น.ศ. ใหม่ / เก่า ใน Step 0 แล้วกรอกเลขบัตรประชาชน 13 หลัก หรือพาสปอร์ต',
@@ -336,13 +336,13 @@
           'กรอกข้อมูลติดต่อ/ฉุกเฉิน เลือกคอร์สเรียนและรอบเวลาที่เปิดสอนจริงของคอร์สนั้น',
           'กดบันทึกเพื่อสร้างรหัสนักศึกษา 7 หลัก (YY+T+NNNN เช่น 7010001)'
         ],
-        tip: 'ฐานข้อมูลมี Trigger ป้องกันเลขบัตรประชาชนซ้ำอัตโนมัติตั้งแต่ปี 2569 เป็นต้นไป',
+        tip: 'ระบบป้องกันเลขบัตรประชาชนซ้ำอัตโนมัติตั้งแต่ปี 2569 เป็นต้นไป',
         kw: 'enroll รับสมัคร ถ่ายรูป พื้นหลังแดงเลือดหมู บัตรซ้ำ ai'
       },
       {
         num: 3, icon: 'fa-solid fa-magnifying-glass', color: '#f59e0b', badge: 'ดรอป & กลับเรียน',
         title: 'ค้นหาประวัติ ดรอปเรียน & กลับเข้าเรียนข้ามเทอม',
-        where: '#tabSearch | ทุกตำแหน่งตามสิทธิ์',
+        where: 'เมนู: ค้นหาและประวัตินักศึกษา | ทุกตำแหน่งตามสิทธิ์',
         desc: 'ค้นหาทันทีด้วยรหัส ชื่อ เบอร์โทร หรือแตะบัตร RFID พร้อมจัดการสถานะดรอปเรียนและกลับเข้าเรียน',
         steps: [
           'พิมพ์คำค้นหรือแตะบัตร MIFARE RFID ที่เครื่องอ่านเพื่อเปิดประวัติ น.ศ. (วางเมาส์บนรูปเพื่อขยายดู)',
@@ -356,7 +356,7 @@
       {
         num: 4, icon: 'fa-solid fa-graduation-cap', color: '#8b5cf6', badge: 'ความจุ & แยกกลุ่ม',
         title: 'คอร์สเรียน รูปแบบการเรียน & จัดการห้องเรียน',
-        where: '#tabCourses & เมนูย่อยจัดการห้องเรียน | Admin, Academic, Registrar',
+        where: 'เมนู: คอร์สเรียน และ จัดการห้องเรียน | แอดมิน, ฝ่ายวิชาการ, ทะเบียน',
         desc: 'กำหนดรูปแบบการเรียนรายคอร์ส ดูความจุห้องแบบเรียลไทม์ (X/Y คน) และแยกกลุ่มเรียนจากกลุ่มใหญ่',
         steps: [
           'สร้าง/แก้ไขคอร์สเรียน แล้วกำหนด "รูปแบบการเรียน" (Onsite / Online / Hybrid / Flexible) ที่ตัวคอร์สได้เลย',
@@ -370,7 +370,7 @@
       {
         num: 5, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'คิวบัตร & พิมพ์กลุ่ม',
         title: 'คิวรอออกบัตร & พิมพ์บัตรนักศึกษา CR-80 (เดี่ยว/กลุ่ม)',
-        where: '#tabCard | Admin, Registrar',
+        where: 'Menu: Student ID Card | Admin, Registrar',
         desc: 'แสดงรายชื่อ น.ศ. ที่ยังไม่ออกบัตร และสั่งพิมพ์บัตรพลาสติกแข็ง CR-80 แบบปลอดภัยไม่ดึงรูปมั่ว (สูงสุด 30 ใบ/รอบ)',
         steps: [
           'เปิดเมนูออกบัตร ดูตาราง "คิวรอออกบัตร" (วางเมาส์ที่รูปเพื่อขยายตรวจสอบตัวตนก่อนพิมพ์)',
@@ -384,7 +384,7 @@
       {
         num: 6, icon: 'fa-solid fa-receipt', color: '#10b981', badge: 'หัวเข็ม + A5',
         title: 'แคชเชียร์ใบเสร็จ (หัวเข็ม 5.5"×8" & A5) + ตรวจสลิป',
-        where: '#tabReceipts & #tabFinancial | Admin, Cashier',
+        where: 'Menu: Receipts & Financial Hub | Admin, Cashier',
         desc: 'ออกใบเสร็จได้ทั้งกระดาษต่อเนื่องหัวเข็ม 5.5"×8" และขนาด A5 พร้อม Slip Hover Popover ในคิวตรวจสลิป',
         steps: [
           'เลือกนักศึกษา ประเภทรายการ (ค่าเล่าเรียน/ตำรา/สอบ) คอร์ส รอบเวลา และกลุ่มเรียน (ถ้าว่างระบบใส่กลุ่ม A ให้อัตโนมัติ)',
@@ -398,7 +398,7 @@
       {
         num: 7, icon: 'fa-solid fa-book-bookmark', color: '#06b6d4', badge: 'One-Time QR',
         title: 'สแกน QR ตรวจรับตำราเรียน',
-        where: '#tabTextbooks | เจ้าหน้าที่, ธุรการ, แอดมิน',
+        where: 'เมนู: ตรวจรับตำราเรียน | เจ้าหน้าที่, ธุรการ, แอดมิน',
         desc: 'สแกน QR Code จากใบเสร็จเพื่อจ่ายตำราได้ 1 ครั้ง ป้องกันรับซ้ำ 100% (ทุกสถานะที่ชำระเงินแล้วรับได้)',
         steps: [
           'กดเปิดกล้องสแกนเนอร์ แล้วส่อง QR Code บนใบเสร็จกระดาษหรือหน้าจอระบบนักศึกษา',
@@ -411,7 +411,7 @@
       {
         num: 8, icon: 'fa-solid fa-boxes-packing', color: '#6366f1', badge: 'กรองปี & สอบ HSK',
         title: 'จัดส่งพัสดุ & ตั้งค่าวันเปิด-ปิดสอบ HSK/YCT แบบกลุ่ม',
-        where: '#tabShipping & ตั้งค่าสอบ | เจ้าหน้าที่, แอดมิน',
+        where: 'เมนู: พัสดุและจัดส่ง และ ตั้งค่าสอบ | เจ้าหน้าที่, แอดมิน',
         desc: 'พิมพ์ใบปะหน้าพัสดุพร้อมกรองตามปี (คงพัสดุค้างส่งข้ามปีไม่หาย) และตั้งวันรับสมัครสอบ HSK/YCT ทุกเลเวลได้ในคลิกเดียว',
         steps: [
           'ในเมนูจัดส่ง เลือกปีการศึกษาที่ต้องการ (พัสดุที่ยังไม่จัดส่งจากปีก่อนจะแสดงค้างไว้เสมอเพื่อไม่ให้ตกหล่น)',
@@ -424,7 +424,7 @@
       {
         num: 9, icon: 'fa-solid fa-chart-line', color: '#0ea5e9', badge: '7 รายงาน + RBAC',
         title: 'ศูนย์รายงานสถิติ 7 ด้าน, ตั้งค่าสิทธิ์ & วันลาเจ้าหน้าที่',
-        where: '#tabReport & #tabSettings | ฝ่ายวิชาการ, แอดมิน',
+        where: 'เมนู: ศูนย์รายงานสถิติ และ ตั้งค่าระบบ | ฝ่ายวิชาการ, แอดมิน',
         desc: 'รายงานทุกเมนูแยกตามปี/เทอมชัดเจน (ไม่มีข้อมูลปีเก่าปนปีใหม่) พร้อมรายงานเช็คชื่อที่รองรับ น.ศ. ลงหลายคอร์ส',
         steps: [
           'เลือกปีการศึกษาและเทอมในศูนย์รายงานทั้ง 7 เมนูย่อยก่อนพิมพ์หรือส่งออก Excel/CSV',
@@ -441,44 +441,44 @@
   function buildTeacherGuides(lang) {
     if (lang === 'en') {
       return [
-        { num: 1, icon: 'fa-solid fa-mobile-screen-button', color: '#10b981', badge: 'Mobile Ready', title: 'Login & Check Daily Teaching Schedule', where: '#tabTeacher | Teachers, Admin', desc: 'Open the Staff Portal on mobile or tablet and sign in with your teacher account.', steps: ['Sign in with your assigned username and password.', 'Select the current schedule and course/group dropdown (shows only classes assigned to you).', 'Verify the room number and class time before starting attendance.'], tip: 'If your class group is missing, ask Admin to check course-group instructor mapping.', kw: 'teacher login schedule mobile' },
-        { num: 2, icon: 'fa-solid fa-user-check', color: '#0284c7', badge: 'Auto-Save', title: 'Take Student Attendance (Sorted by ID)', where: '#tabTeacher | Teachers', desc: 'Mark Present, Late, Leave, or Absent with real-time auto-save to the cloud.', steps: ['Choose the class date, schedule, and course/group.', 'Students appear sorted by Student ID ascending; unpaid/pending-slip students are excluded automatically.', 'Tap Present / Late / Leave / Absent (or Mark All Present) and add notes if needed.', 'Wait for auto-save confirmation — changes sync immediately to Report 4.'], tip: 'If you see an amber [No Group] badge next to a student, ask Academic staff to assign their class group.', kw: 'teacher attendance check-in auto-save' },
-        { num: 3, icon: 'fa-solid fa-clock', color: '#f59e0b', badge: 'GPS / Work Log', title: 'Work Time Check-In / Check-Out & Leave', where: '#tabTeacher | Teachers', desc: 'Record teaching arrival/departure times accurately for payroll verification.', steps: ['Allow browser GPS permission when prompted (required for on-campus check-in).', 'Tap Check-In on arrival and Check-Out after finishing class.', 'Submit leave requests with supporting attachment if unavailable.'], tip: 'Timestamps are recorded by the cloud server to prevent manual tampering.', kw: 'teacher check-in time log gps leave' }
+        { num: 1, icon: 'fa-solid fa-mobile-screen-button', color: '#10b981', badge: 'Mobile Ready', title: 'Login & Check Daily Teaching Schedule', where: 'Menu: Teacher Portal | Teachers, Admin', desc: 'Open the Staff Portal on mobile or tablet and sign in with your teacher account.', steps: ['Sign in with your assigned username and password.', 'Select the current schedule and course/group dropdown (shows only classes assigned to you).', 'Verify the room number and class time before starting attendance.'], tip: 'If your class group is missing, ask Admin to check course-group instructor mapping.', kw: 'teacher login schedule mobile' },
+        { num: 2, icon: 'fa-solid fa-user-check', color: '#0284c7', badge: 'Auto-Save', title: 'Take Student Attendance (Sorted by ID)', where: 'Menu: Teacher Portal | Teachers', desc: 'Mark Present, Late, Leave, or Absent with real-time auto-save to the cloud.', steps: ['Choose the class date, schedule, and course/group.', 'Students appear sorted by Student ID ascending; unpaid/pending-slip students are excluded automatically.', 'Tap Present / Late / Leave / Absent (or Mark All Present) and add notes if needed.', 'Wait for auto-save confirmation — changes sync immediately to Report 4.'], tip: 'If you see an amber [No Group] badge next to a student, ask Academic staff to assign their class group.', kw: 'teacher attendance check-in auto-save' },
+        { num: 3, icon: 'fa-solid fa-clock', color: '#f59e0b', badge: 'GPS / Work Log', title: 'Work Time Check-In / Check-Out & Leave', where: 'Menu: Teacher Portal | Teachers', desc: 'Record teaching arrival/departure times accurately for payroll verification.', steps: ['Allow browser GPS permission when prompted (required for on-campus check-in).', 'Tap Check-In on arrival and Check-Out after finishing class.', 'Submit leave requests with supporting attachment if unavailable.'], tip: 'Timestamps are recorded by the cloud server to prevent manual tampering.', kw: 'teacher check-in time log gps leave' }
       ];
     }
     if (lang === 'zh') {
       return [
-        { num: 1, icon: 'fa-solid fa-mobile-screen-button', color: '#10b981', badge: '移动端适配', title: '登录并查看当日课表', where: '#tabTeacher | 教师、管理员', desc: '在手机或平板打开教务系统并使用教师账号登录。', steps: ['输入分配的教师账号和密码登录。', '选择课程时段与班组（仅显示本人负责的班级）。', '上课前核对教室与上课时间。'], tip: '如未看到本人班组，请联系教务管理员核对排课绑定。', kw: '教师 登录 课表 手机' },
-        { num: 2, icon: 'fa-solid fa-user-check', color: '#0284c7', badge: '自动保存', title: '课堂点名（按学号升序排列）', where: '#tabTeacher | 教师', desc: '支持出勤、迟到、请假、缺勤一键点名并实时同步至云端。', steps: ['选择日期、时段和班组。', '系统按学号从小到大显示已缴费学员（自动过滤未缴费/待审核学员）。', '点击对应状态或“全部出勤”，并可填写备注。', '系统自动保存并实时同步至报表 4。'], tip: '若姓名旁显示黄色 [未指定班组] 标签，请提醒教务人员补全班组。', kw: '教师 点名 自动保存' },
-        { num: 3, icon: 'fa-solid fa-clock', color: '#f59e0b', badge: 'GPS 考勤', title: '上下班打卡与请假申请', where: '#tabTeacher | 教师', desc: '准确记录授课考勤时间供教学与薪资统计使用。', steps: ['按提示允许浏览器定位权限（GPS）。', '到校点击签到，下课点击签退。', '如需请假，填写日期并上传证明附件提交审批。'], tip: '打卡时间由云端服务器记录，防止手动篡改。', kw: '教师 打卡 定位 请假' }
+        { num: 1, icon: 'fa-solid fa-mobile-screen-button', color: '#10b981', badge: '移动端适配', title: '登录并查看当日课表', where: '菜单：教师端 | 教师、管理员', desc: '在手机或平板打开教务系统并使用教师账号登录。', steps: ['输入分配的教师账号和密码登录。', '选择课程时段与班组（仅显示本人负责的班级）。', '上课前核对教室与上课时间。'], tip: '如未看到本人班组，请联系教务管理员核对排课绑定。', kw: '教师 登录 课表 手机' },
+        { num: 2, icon: 'fa-solid fa-user-check', color: '#0284c7', badge: '自动保存', title: '课堂点名（按学号升序排列）', where: '菜单：教师端 | 教师', desc: '支持出勤、迟到、请假、缺勤一键点名并实时同步至云端。', steps: ['选择日期、时段和班组。', '系统按学号从小到大显示已缴费学员（自动过滤未缴费/待审核学员）。', '点击对应状态或“全部出勤”，并可填写备注。', '系统自动保存并实时同步至报表 4。'], tip: '若姓名旁显示黄色 [未指定班组] 标签，请提醒教务人员补全班组。', kw: '教师 点名 自动保存' },
+        { num: 3, icon: 'fa-solid fa-clock', color: '#f59e0b', badge: 'GPS 考勤', title: '上下班打卡与请假申请', where: '菜单：教师端 | 教师', desc: '准确记录授课考勤时间供教学与薪资统计使用。', steps: ['按提示允许浏览器定位权限（GPS）。', '到校点击签到，下课点击签退。', '如需请假，填写日期并上传证明附件提交审批。'], tip: '打卡时间由云端服务器记录，防止手动篡改。', kw: '教师 打卡 定位 请假' }
       ];
     }
     return [
-      { num: 1, icon: 'fa-solid fa-mobile-screen-button', color: '#10b981', badge: 'ใช้งานบนมือถือ', title: 'เข้าสู่ระบบ & ดูตารางสอนของตนเอง', where: '#tabTeacher | อาจารย์ผู้สอน, แอดมิน', desc: 'เปิดระบบผ่านสมาร์ทโฟนหรือแท็บเล็ต เพื่อตรวจสอบรอบเวลา ห้องเรียน และกลุ่มที่รับผิดชอบ', steps: ['ล็อกอินด้วยบัญชีอาจารย์ที่ได้รับจากแอดมิน', 'เลือกรอบเวลาเรียนและคอร์ส/กลุ่มเรียน (ระบบแสดงเฉพาะห้องที่ตนเองสอน)', 'ตรวจสอบห้องเรียนและจำนวนนักศึกษาก่อนเริ่มเช็คชื่อ'], tip: 'หากไม่พบห้องสอนของตน ให้แจ้งฝ่ายวิชาการตรวจสอบการผูกชื่อผู้สอนกับกลุ่มเรียน', kw: 'teacher อาจารย์ ตารางสอน มือถือ' },
-      { num: 2, icon: 'fa-solid fa-user-check', color: '#0284c7', badge: 'บันทึกอัตโนมัติ', title: 'เช็คชื่อนักศึกษา (เรียงรหัสน้อยไปมาก)', where: '#tabTeacher | อาจารย์ผู้สอน', desc: 'แตะเลือกสถานะ มา / สาย / ลา / ขาด ระบบบันทึกขึ้นคลาวด์ทันทีและซิงค์ตรงเข้าสู่รายงานที่ 4 ของเจ้าหน้าที่', steps: ['เลือกวันที่สอน รอบเวลา และคอร์ส/กลุ่มเรียน', 'รายชื่อจะเรียงตามรหัส น.ศ. จากน้อยไปมาก (คัด น.ศ. ที่ยังไม่ชำระเงิน/รอตรวจสลิปออกอัตโนมัติ)', 'แตะเลือกสถานะรายคน หรือกด "มาทั้งหมด" พร้อมพิมพ์หมายเหตุได้ตามต้องการ', 'รอสักครู่ระบบจะบันทึกอัตโนมัติและซิงค์ขึ้นรายงานเจ้าหน้าที่ทันที'], tip: 'หากพบป้ายสีเหลือง [ยังไม่ระบุกลุ่ม] แปลว่าใบเสร็จเดิมยังไม่ได้ระบุกลุ่มเรียน ให้แจ้งเจ้าหน้าที่เข้าไปแก้ไข', kw: 'teacher เช็คชื่อ เรียงรหัส อัตโนมัติ' },
-      { num: 3, icon: 'fa-solid fa-clock', color: '#f59e0b', badge: 'GPS & วันลา', title: 'ลงเวลาเข้า-ออกงาน & ส่งใบลา', where: '#tabTeacher | อาจารย์ผู้สอน', desc: 'บันทึกเวลาปฏิบัติงานจริงอ้างอิงจากเซิร์ฟเวอร์เพื่อสรุปชั่วโมงสอนและค่าตอบแทน', steps: ['อนุญาตสิทธิ์ตำแหน่ง GPS เมื่อเบราว์เซอร์สอบถาม', 'กดปุ่มเข้างานเมื่อถึงสถาบัน และออกงานเมื่อเสร็จสิ้นการสอน', 'กรณีลาสอน ให้ส่งใบลาพร้อมแนบหลักฐานผ่านเมนูแจ้งลา'], tip: 'เวลาเข้า-ออกงานอ้างอิงจากเซิร์ฟเวอร์คลาวด์เพื่อความโปร่งใสและป้องกันการแก้ไขย้อนหลัง', kw: 'teacher ลงเวลา gps ใบลา' }
+      { num: 1, icon: 'fa-solid fa-mobile-screen-button', color: '#10b981', badge: 'ใช้งานบนมือถือ', title: 'เข้าสู่ระบบ & ดูตารางสอนของตนเอง', where: 'เมนู: พอร์ทัลอาจารย์ | อาจารย์ผู้สอน, แอดมิน', desc: 'เปิดระบบผ่านสมาร์ทโฟนหรือแท็บเล็ต เพื่อตรวจสอบรอบเวลา ห้องเรียน และกลุ่มที่รับผิดชอบ', steps: ['ล็อกอินด้วยบัญชีอาจารย์ที่ได้รับจากแอดมิน', 'เลือกรอบเวลาเรียนและคอร์ส/กลุ่มเรียน (ระบบแสดงเฉพาะห้องที่ตนเองสอน)', 'ตรวจสอบห้องเรียนและจำนวนนักศึกษาก่อนเริ่มเช็คชื่อ'], tip: 'หากไม่พบห้องสอนของตน ให้แจ้งฝ่ายวิชาการตรวจสอบการผูกชื่อผู้สอนกับกลุ่มเรียน', kw: 'teacher อาจารย์ ตารางสอน มือถือ' },
+      { num: 2, icon: 'fa-solid fa-user-check', color: '#0284c7', badge: 'บันทึกอัตโนมัติ', title: 'เช็คชื่อนักศึกษา (เรียงรหัสน้อยไปมาก)', where: 'เมนู: พอร์ทัลอาจารย์ | อาจารย์ผู้สอน', desc: 'แตะเลือกสถานะ มา / สาย / ลา / ขาด ระบบบันทึกขึ้นคลาวด์ทันทีและซิงค์ตรงเข้าสู่รายงานที่ 4 ของเจ้าหน้าที่', steps: ['เลือกวันที่สอน รอบเวลา และคอร์ส/กลุ่มเรียน', 'รายชื่อจะเรียงตามรหัส น.ศ. จากน้อยไปมาก (คัด น.ศ. ที่ยังไม่ชำระเงิน/รอตรวจสลิปออกอัตโนมัติ)', 'แตะเลือกสถานะรายคน หรือกด "มาทั้งหมด" พร้อมพิมพ์หมายเหตุได้ตามต้องการ', 'รอสักครู่ระบบจะบันทึกอัตโนมัติและซิงค์ขึ้นรายงานเจ้าหน้าที่ทันที'], tip: 'หากพบป้ายสีเหลือง [ยังไม่ระบุกลุ่ม] แปลว่าใบเสร็จเดิมยังไม่ได้ระบุกลุ่มเรียน ให้แจ้งเจ้าหน้าที่เข้าไปแก้ไข', kw: 'teacher เช็คชื่อ เรียงรหัส อัตโนมัติ' },
+      { num: 3, icon: 'fa-solid fa-clock', color: '#f59e0b', badge: 'GPS & วันลา', title: 'ลงเวลาเข้า-ออกงาน & ส่งใบลา', where: 'เมนู: พอร์ทัลอาจารย์ | อาจารย์ผู้สอน', desc: 'บันทึกเวลาปฏิบัติงานจริงอ้างอิงจากเซิร์ฟเวอร์เพื่อสรุปชั่วโมงสอนและค่าตอบแทน', steps: ['อนุญาตสิทธิ์ตำแหน่ง GPS เมื่อเบราว์เซอร์สอบถาม', 'กดปุ่มเข้างานเมื่อถึงสถาบัน และออกงานเมื่อเสร็จสิ้นการสอน', 'กรณีลาสอน ให้ส่งใบลาพร้อมแนบหลักฐานผ่านเมนูแจ้งลา'], tip: 'เวลาเข้า-ออกงานอ้างอิงจากเซิร์ฟเวอร์คลาวด์เพื่อความโปร่งใสและป้องกันการแก้ไขย้อนหลัง', kw: 'teacher ลงเวลา gps ใบลา' }
     ];
   }
 
   function buildStudentGuides(lang) {
     if (lang === 'en') {
       return [
-        { num: 1, icon: 'fa-solid fa-right-to-bracket', color: '#047857', badge: 'First Login', title: 'Login, Default 123456 & ID Lookup', where: '/student/ | Student Portal', desc: 'Help students sign in easily on their first visit.', steps: ['Enter 7-digit Student ID and 8-digit birth date (DDMMYYYY in B.E.).', 'Legacy students without a birth date may enter 123456 once and then set their real birth date in Profile.', 'Use Check Student ID on the login screen if a student forgets their ID.'], tip: 'The portal also has its own User Guide button on both Login and Menu.', kw: 'student login 123456 lookup' },
-        { num: 2, icon: 'fa-solid fa-book-open', color: '#0284c7', badge: 'Slip Guard', title: 'Course Selection, Renewals & Slip Resubmission', where: '/student/ -> Courses & Slip', desc: 'Students enroll, pay via QR, and attach their bank slip.', steps: ['Select course, schedule, and delivery method (learning mode follows the course automatically).', 'Scan the QR code, upload a clear transfer slip, and submit.', 'If staff rejects a slip, a red banner appears on Home — the student can resubmit a new slip directly (status returns to Pending Verification).'], tip: 'Duplicate slips are blocked automatically by OcaSlipGuard.', kw: 'student course slip resubmit reject' },
-        { num: 3, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'A5 & PNG', title: 'ID Card Status, Receipts (PNG / A5) & Notifications', where: '/student/ -> Card / Finance / Bell', desc: 'Self-service tracking reduces counter inquiries.', steps: ['Student Card tab shows digital card (front/back) and physical card status (Preparing / Ready / RFID Linked).', 'Finance & Shipping tab opens any receipt to download PNG or click Print Receipt (A5).', 'Notification bell receives live alerts for card ready, RFID linked, shipping updates, slip rejection, and announcements.'], tip: 'Students can also open this guide inside the Student Portal menu.', kw: 'student card receipt a5 png notification' }
+        { num: 1, icon: 'fa-solid fa-right-to-bracket', color: '#047857', badge: 'First Login', title: 'Login, Default 123456 & ID Lookup', where: 'Student Portal | Login Screen', desc: 'Help students sign in easily on their first visit.', steps: ['Enter 7-digit Student ID and 8-digit birth date (DDMMYYYY in B.E.).', 'Legacy students without a birth date may enter 123456 once and then set their real birth date in Profile.', 'Use Check Student ID on the login screen if a student forgets their ID.'], tip: 'The portal also has its own User Guide button on both Login and Menu.', kw: 'student login 123456 lookup' },
+        { num: 2, icon: 'fa-solid fa-book-open', color: '#0284c7', badge: 'Slip Guard', title: 'Course Selection, Renewals & Slip Resubmission', where: 'Student Portal | Menu: Courses & Slip', desc: 'Students enroll, pay via QR, and attach their bank slip.', steps: ['Select course, schedule, and delivery method (learning mode follows the course automatically).', 'Scan the QR code, upload a clear transfer slip, and submit.', 'If staff rejects a slip, a red banner appears on Home — the student can resubmit a new slip directly (status returns to Pending Verification).'], tip: 'Duplicate slips are blocked automatically by the system.', kw: 'student course slip resubmit reject' },
+        { num: 3, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'A5 & PNG', title: 'ID Card Status, Receipts (PNG / A5) & Notifications', where: 'Student Portal | Menu: Student Card / Finance / Bell', desc: 'Self-service tracking reduces counter inquiries.', steps: ['Student Card tab shows digital card (front/back) and physical card status (Preparing / Ready / RFID Linked).', 'Finance & Shipping tab opens any receipt to download PNG or click Print Receipt (A5).', 'Notification bell receives live alerts for card ready, RFID linked, shipping updates, slip rejection, and announcements.'], tip: 'Students can also open this guide inside the Student Portal menu.', kw: 'student card receipt a5 png notification' }
       ];
     }
     if (lang === 'zh') {
       return [
-        { num: 1, icon: 'fa-solid fa-right-to-bracket', color: '#047857', badge: '首次登录', title: '登录、初始密码 123456 与查学号', where: '/student/ | 学生端', desc: '协助学生顺利完成首次登录。', steps: ['输入 7 位学号和 8 位佛历出生日期。', '未登记生日的老学员可输入 123456 登录并在个人资料中补充真实生日。', '忘记学号时使用登录页“查询学号”功能。'], tip: '学生端登录页与侧边栏均内置《使用指南》按钮。', kw: '学生 登录 123456 查询学号' },
-        { num: 2, icon: 'fa-solid fa-book-open', color: '#0284c7', badge: '防重凭证', title: '选课续报与驳回水单重传', where: '/student/ -> 选课与上传凭证', desc: '学生自助选课、扫码付款并上传凭证。', steps: ['选择课程、时段及教材领取方式（授课模式由课程自动锁定）。', '扫码转账并上传清晰水单提交审核。', '若水单被驳回，首页会出现红色提示横幅，学生可直接重传（状态自动恢复为待审核）。'], tip: '重复水单会被系统自动拦截。', kw: '学生 选课 水单 驳回 重传' },
-        { num: 3, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'A5 & PNG', title: '学生证进度、收据（PNG / A5）与通知', where: '/student/ -> 学生证 / 财务 / 通知', desc: '学生可自助查询各项进度。', steps: ['“学生证”页显示电子卡及实体卡状态（制作中 / 待领取 / 已绑定 RFID）。', '“财务与物流”页支持保存 PNG 或点击“打印收据 (A5)”。', '通知铃铛实时接收制卡、物流、水单结果与公告推送。'], tip: '支持手机与电脑端多语言（TH/EN/ZH）显示。', kw: '学生 卡 收据 a5 png 通知' }
+        { num: 1, icon: 'fa-solid fa-right-to-bracket', color: '#047857', badge: '首次登录', title: '登录、初始密码 123456 与查学号', where: '学生端 | 登录页面', desc: '协助学生顺利完成首次登录。', steps: ['输入 7 位学号和 8 位佛历出生日期。', '未登记生日的老学员可输入 123456 登录并在个人资料中补充真实生日。', '忘记学号时使用登录页“查询学号”功能。'], tip: '学生端登录页与侧边栏均内置《使用指南》按钮。', kw: '学生 登录 123456 查询学号' },
+        { num: 2, icon: 'fa-solid fa-book-open', color: '#0284c7', badge: '防重凭证', title: '选课续报与驳回水单重传', where: '学生端 | 菜单：选课与上传凭证', desc: '学生自助选课、扫码付款并上传凭证。', steps: ['选择课程、时段及教材领取方式（授课模式由课程自动锁定）。', '扫码转账并上传清晰水单提交审核。', '若水单被驳回，首页会出现红色提示横幅，学生可直接重传（状态自动恢复为待审核）。'], tip: '重复水单会被系统自动拦截。', kw: '学生 选课 水单 驳回 重传' },
+        { num: 3, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'A5 & PNG', title: '学生证进度、收据（PNG / A5）与通知', where: '学生端 | 菜单：学生证 / 财务 / 通知', desc: '学生可自助查询各项进度。', steps: ['“学生证”页显示电子卡及实体卡状态（制作中 / 待领取 / 已绑定 RFID）。', '“财务与物流”页支持保存 PNG 或点击“打印收据 (A5)”。', '通知铃铛实时接收制卡、物流、水单结果与公告推送。'], tip: '支持手机与电脑端多语言（TH/EN/ZH）显示。', kw: '学生 卡 收据 a5 png 通知' }
       ];
     }
     return [
-      { num: 1, icon: 'fa-solid fa-right-to-bracket', color: '#047857', badge: 'เข้าใช้งานครั้งแรก', title: 'วิธีล็อกอิน รหัสเริ่มต้น 123456 & เช็ครหัส น.ศ.', where: '/student/ | ระบบนักศึกษา', desc: 'ใช้สำหรับแนะนำนักศึกษาเมื่อโทรหรือทัก LINE สอบถามวิธีเข้าใช้งาน', steps: ['กรอกรหัส น.ศ. 7 หลัก และวันเดือนปีเกิด 8 หลัก (เช่น 15052540)', 'น.ศ. เก่าที่ยังไม่มีวันเกิดในระบบ กรอก 123456 เพื่อเข้าแล้วตั้งวันเกิดจริงในหน้าประวัติส่วนตัว', 'หากจำรหัสไม่ได้ กดปุ่ม "ตรวจสอบรหัสนักศึกษา" บนหน้าเข้าสู่ระบบ'], tip: 'ระบบนักศึกษามีปุ่ม "คู่มือการใช้งาน" ให้นักศึกษาเปิดอ่านเองได้ทั้งหน้าล็อกอินและในเมนูหลังล็อกอิน', kw: 'student นักศึกษา ล็อกอิน 123456 ลืมรหัส' },
-      { num: 2, icon: 'fa-solid fa-book-open', color: '#0284c7', badge: 'ส่งสลิปใหม่ได้', title: 'เลือกคอร์ส ต่อคอร์ส แนบสลิป & กรณีสลิปถูกปฏิเสธ', where: '/student/ -> เลือกคอร์ส & แนบสลิป', desc: 'ขั้นตอนสมัครเรียนออนไลน์และแก้ปัญหาเมื่อสลิปไม่ผ่าน', steps: ['เลือกรอบเวลาเรียนและวิธีรับตำรา (รูปแบบการเรียนจะตรงตามที่เจ้าหน้าที่ตั้งไว้ในคอร์สอัตโนมัติ)', 'สแกน QR ชำระเงินตามยอดสุทธิ แนบสลิปที่ชัดเจน และกดส่งใบสมัคร', 'หากสลิปถูกปฏิเสธ จะมีแถบเตือนสีแดงบนหน้าแรก น.ศ. กดส่งสลิปใหม่ได้ทันที (สถานะจะเปลี่ยนกลับเป็นรอตรวจสลิปอัตโนมัติ)'], tip: 'ระบบป้องกันการใช้สลิปซ้ำอัตโนมัติด้วย OcaSlipGuard', kw: 'student สมัครคอร์ส แนบสลิป ปฏิเสธ ส่งใหม่' },
-      { num: 3, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'PNG & A5', title: 'บัตร น.ศ. จริง, พิมพ์ใบเสร็จ A5 & กระดิ่งแจ้งเตือน', where: '/student/ -> บัตรนักศึกษา / การเงิน & พัสดุ', desc: 'ช่วยลดภาระการตอบแชทซ้ำๆ เพราะนักศึกษาเช็คสถานะเองได้ครบ', steps: ['แท็บบัตรนักศึกษา: ดูบัตรดิจิทัลหน้า-หลัง และป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)', 'แท็บการเงิน & พัสดุ: เปิดดูใบเสร็จเพื่อบันทึกรูป PNG หรือกดปุ่ม "พิมพ์ใบเสร็จ (A5)" ได้ทันที', 'กระดิ่งแจ้งเตือน: รับแจ้งเตือนสดเมื่อบัตรเสร็จ ผูก RFID แล้ว อัปเดตพัสดุ ปฏิเสธสลิป และประกาศใหม่'], tip: 'รองรับทั้ง 3 ภาษา (TH / EN / ZH) และปรับหน้าจอเหมาะกับมือถือ 100%', kw: 'student บัตรจริง ใบเสร็จ a5 png แจ้งเตือน พัสดุ' }
+      { num: 1, icon: 'fa-solid fa-right-to-bracket', color: '#047857', badge: 'เข้าใช้งานครั้งแรก', title: 'วิธีล็อกอิน รหัสเริ่มต้น 123456 & เช็ครหัส น.ศ.', where: 'ระบบนักศึกษา | หน้าเข้าสู่ระบบ', desc: 'ใช้สำหรับแนะนำนักศึกษาเมื่อโทรหรือทัก LINE สอบถามวิธีเข้าใช้งาน', steps: ['กรอกรหัส น.ศ. 7 หลัก และวันเดือนปีเกิด 8 หลัก (เช่น 15052540)', 'น.ศ. เก่าที่ยังไม่มีวันเกิดในระบบ กรอก 123456 เพื่อเข้าแล้วตั้งวันเกิดจริงในหน้าประวัติส่วนตัว', 'หากจำรหัสไม่ได้ กดปุ่ม "ตรวจสอบรหัสนักศึกษา" บนหน้าเข้าสู่ระบบ'], tip: 'ระบบนักศึกษามีปุ่ม "คู่มือการใช้งาน" ให้นักศึกษาเปิดอ่านเองได้ทั้งหน้าล็อกอินและในเมนูหลังล็อกอิน', kw: 'student นักศึกษา ล็อกอิน 123456 ลืมรหัส' },
+      { num: 2, icon: 'fa-solid fa-book-open', color: '#0284c7', badge: 'ส่งสลิปใหม่ได้', title: 'เลือกคอร์ส ต่อคอร์ส แนบสลิป & กรณีสลิปถูกปฏิเสธ', where: 'ระบบนักศึกษา | เมนู: เลือกคอร์ส & แนบสลิป', desc: 'ขั้นตอนสมัครเรียนออนไลน์และแก้ปัญหาเมื่อสลิปไม่ผ่าน', steps: ['เลือกรอบเวลาเรียนและวิธีรับตำรา (รูปแบบการเรียนจะตรงตามที่เจ้าหน้าที่ตั้งไว้ในคอร์สอัตโนมัติ)', 'สแกน QR ชำระเงินตามยอดสุทธิ แนบสลิปที่ชัดเจน และกดส่งใบสมัคร', 'หากสลิปถูกปฏิเสธ จะมีแถบเตือนสีแดงบนหน้าแรก น.ศ. กดส่งสลิปใหม่ได้ทันที (สถานะจะเปลี่ยนกลับเป็นรอตรวจสลิปอัตโนมัติ)'], tip: 'ระบบป้องกันการใช้สลิปซ้ำอัตโนมัติ', kw: 'student สมัครคอร์ส แนบสลิป ปฏิเสธ ส่งใหม่' },
+      { num: 3, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'PNG & A5', title: 'บัตร น.ศ. จริง, พิมพ์ใบเสร็จ A5 & กระดิ่งแจ้งเตือน', where: 'ระบบนักศึกษา | เมนู: บัตรนักศึกษา / การเงิน & พัสดุ', desc: 'ช่วยลดภาระการตอบแชทซ้ำๆ เพราะนักศึกษาเช็คสถานะเองได้ครบ', steps: ['แท็บบัตรนักศึกษา: ดูบัตรดิจิทัลหน้า-หลัง และป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)', 'แท็บการเงิน & พัสดุ: เปิดดูใบเสร็จเพื่อบันทึกรูป PNG หรือกดปุ่ม "พิมพ์ใบเสร็จ (A5)" ได้ทันที', 'กระดิ่งแจ้งเตือน: รับแจ้งเตือนสดเมื่อบัตรเสร็จ ผูก RFID แล้ว อัปเดตพัสดุ ปฏิเสธสลิป และประกาศใหม่'], tip: 'รองรับทั้ง 3 ภาษา (TH / EN / ZH) และปรับหน้าจอเหมาะกับมือถือ 100%', kw: 'student บัตรจริง ใบเสร็จ a5 png แจ้งเตือน พัสดุ' }
     ];
   }
 
@@ -487,40 +487,40 @@
       { title: '1. Single Active Session', desc: 'One staff account can be active on one device at a time. New login kicks the old session via Realtime broadcast.' },
       { title: '2. Zero-Persistence Credentials', desc: 'Passwords are never remembered on disk; logout wipes all session storage, caches, and user filters.' },
       { title: '3. Admin-Only Password Reset', desc: 'No self-service password reset. Contact Admin directly to reset staff credentials.' },
-      { title: '4. Strict RBAC & Audit Logs', desc: 'Every tab, action, and DB policy checks user role and records actions permanently in security_audit_logs.' },
-      { title: '5. Duplicate Slip & Citizen ID Guards', desc: 'SHA-256/dHash slip guard prevents reuse; DB trigger blocks duplicate Citizen IDs and guards student self-updates.' },
+      { title: '4. Strict RBAC & Audit Logs', desc: 'Every tab, action, and DB policy checks user role and records actions permanently in the system activity log.' },
+      { title: '5. Duplicate Slip & Citizen ID Guards', desc: 'Automatic slip verification prevents reuse; duplicate Citizen IDs are blocked and student records are protected.' },
       { title: '6. Hardware & PDPA Compliance', desc: 'Receipts print on 5.5"x8" Dot-Matrix or A5. CR-80 ID cards never show Citizen ID or Passport numbers.' }
     ] : lang === 'zh' ? [
       { title: '1. 单设备在线互斥', desc: '同一教务账号仅允许一台设备在线，新登录会实时踢下旧设备。' },
       { title: '2. 零凭据落盘', desc: '严禁保存密码，退出登录时立即清空缓存与会话。' },
       { title: '3. 仅管理员重置密码', desc: '关闭自助找回密码，需联系管理员验证身份后重置。' },
       { title: '4. 严格 RBAC 与审计日志', desc: '所有菜单与数据操作均按角色控制并永久写入审计日志。' },
-      { title: '5. 水单与身份证防重护栏', desc: 'SHA-256/dHash 防重复水单；数据库触发器拦截重复身份证号。' },
+      { title: '5. 水单与身份证防重护栏', desc: '系统自动识别并拦截重复水单与重复身份证号。' },
       { title: '6. 硬件与 PDPA 合规', desc: '收据支持 5.5"x8" 针式与 A5 打印；CR-80 学生证绝不印制身份证号。' }
     ] : [
       { title: '1. บังคับ 1 บัญชีต่อ 1 เครื่อง', desc: 'ล็อกอินซ้อนเครื่องใหม่จะตัดเซสชันเครื่องเก่าอัตโนมัติผ่าน Realtime Broadcast เพื่อป้องกันการแชร์รหัส' },
       { title: '2. ไม่บันทึกรหัสผ่านลงเครื่อง', desc: 'ปิดการจดจำรหัสผ่าน และเมื่อกดออกจากระบบจะล้างแคช/ตัวกรอง/เซสชันทั้งหมดทันที' },
       { title: '3. รีเซ็ตรหัสผ่านเฉพาะ Admin', desc: 'ปิดระบบลืมรหัสผ่านหน้าเว็บถาวร หากพนักงานลืมรหัสต้องติดต่อ Admin ยืนยันตัวจริงเท่านั้น' },
-      { title: '4. Strict RBAC & Audit Log', desc: 'จำกัดสิทธิ์ตามตำแหน่งจริงทั้งหน้าบ้านและฐานข้อมูล พร้อมบันทึกประวัติทุกการกระทำลง security_audit_logs' },
-      { title: '5. กันสลิปซ้ำ & กันเลขบัตร ปชช. ซ้ำ', desc: 'OcaSlipGuard ตรวจสลิปซ้ำด้วย Hash/dHash/Ref และ DB Trigger บล็อกเลขบัตร ปชช. ซ้ำ รวมถึงคุมสถานะ น.ศ.' },
+      { title: '4. Strict RBAC & Audit Log', desc: 'จำกัดสิทธิ์ตามตำแหน่งจริงทั้งหน้าบ้านและฐานข้อมูล พร้อมบันทึกประวัติทุกการกระทำลงบันทึกประวัติการใช้งานระบบ' },
+      { title: '5. กันสลิปซ้ำ & กันเลขบัตร ปชช. ซ้ำ', desc: 'ระบบตรวจสลิปซ้ำอัตโนมัติ และบล็อกเลขบัตรประชาชนซ้ำทันที รวมถึงคุมสถานะ น.ศ.' },
       { title: '6. มาตรฐานฮาร์ดแวร์ & PDPA', desc: 'ใบเสร็จรองรับหัวเข็ม 5.5"x8" และ A5 ส่วนบัตร CR-80 ห้ามแสดงเลขบัตรประชาชน/พาสปอร์ตเด็ดขาด' }
     ];
 
     const faqs = lang === 'en' ? [
       { q: 'Dot-Matrix prints cut off?', a: 'Choose paper size 5.5"x8" in the printer driver and set browser margins to None (scale 100%). Or use Print A5 on laser/inkjet printers.' },
-      { q: 'CR-80 card alignment shifted?', a: 'Adjust X/Y Offset slider in #tabCard (within +/- 15mm) and disable browser headers/footers.' },
+      { q: 'CR-80 card alignment shifted?', a: 'Adjust X/Y Offset slider in the Student ID Card menu (within +/- 15mm) and disable browser headers/footers.' },
       { q: 'RFID reader does not detect card?', a: 'Place cursor in the search/UID input box, confirm USB HID connection, and tap 1-3 cm from the MIFARE 13.56 MHz reader.' },
-      { q: 'Student cannot resubmit rejected slip?', a: 'Verify the latest student portal refresh (v643+). The DB trigger now allows SLIP_REJECTED -> PENDING_PAYMENT_VERIFICATION.' }
+      { q: 'Student cannot resubmit rejected slip?', a: 'Refresh the Student Portal to the latest version. Students whose slip was rejected can now re-upload a new slip and return to Pending Verification.' }
     ] : lang === 'zh' ? [
       { q: '针式收据打印被裁切？', a: '驱动中选择 5.5"x8" 纸张，浏览器边距设为无、缩放 100%。也可使用 A5 打印按钮。' },
-      { q: 'CR-80 卡面偏移？', a: '在 #tabCard 调整 X/Y 偏移量（±15mm 内），并关闭浏览器页眉页脚。' },
+      { q: 'CR-80 卡面偏移？', a: '在“学生证制作”菜单调整 X/Y 偏移量（±15mm 内），并关闭浏览器页眉页脚。' },
       { q: 'RFID 读卡器无反应？', a: '确保光标位于输入框、USB 已连接，卡片距读卡器 1-3 厘米。' },
-      { q: '学生驳回后无法重传？', a: '确认已更新至 v643+，数据库触发器已放行 SLIP_REJECTED -> PENDING_PAYMENT_VERIFICATION。' }
+      { q: '学生驳回后无法重传？', a: '请刷新学生端至最新版本，被退回的水单现已支持直接重新上传并恢复为等待审核。' }
     ] : [
       { q: 'พิมพ์ใบเสร็จหัวเข็มตกขอบ?', a: 'เลือกขนาดกระดาษ 5.5"x8" ในไดรเวอร์เครื่องพิมพ์ ตั้ง Margins = None และ Scale = 100% หรือใช้ปุ่ม "พิมพ์ขนาด A5" กับเครื่องพิมพ์เลเซอร์/อิงค์เจ็ต' },
       { q: 'พิมพ์บัตร CR-80 เบี้ยว?', a: 'ปรับแถบ X/Y Offset ในหน้าออกบัตร (ไม่เกิน +/- 15 มม.) และปิด Headers and footers ในหน้าต่างพิมพ์' },
       { q: 'หัวอ่าน RFID ไม่เด้งข้อมูล?', a: 'ตรวจสอบว่าเสียบ USB แน่น คลิกเคอร์เซอร์ในช่องค้นหา/ผูกบัตร และแตะบัตร MIFARE 13.56 MHz ระยะ 1-3 ซม.' },
-      { q: 'น.ศ. โดนปฏิเสธสลิปแล้วส่งใหม่ไม่ได้?', a: 'ตรวจสอบว่าเปิดหน้าเว็บเวอร์ชันล่าสุด (v643+) ฐานข้อมูลเปิดทางให้เปลี่ยนจาก SLIP_REJECTED เป็น PENDING_PAYMENT_VERIFICATION แล้ว' }
+      { q: 'น.ศ. โดนปฏิเสธสลิปแล้วส่งใหม่ไม่ได้?', a: 'ให้กดรีเฟรชหน้าระบบนักศึกษาเป็นเวอร์ชันล่าสุด นักศึกษาที่สลิปถูกปฏิเสธสามารถแนบสลิปใหม่เพื่อให้กลับมาเป็นสถานะรอตรวจสลิปได้ทันที' }
     ];
     return { pillars, faqs };
   }
@@ -598,7 +598,7 @@
     if (footStatus) footStatus.innerHTML = '<i class="fa-solid fa-circle-check" style="color:#10b981; margin-right:4px;"></i> ' + esc(ui.footerStatus);
     const footUpdate = document.querySelector('#modalSystemManual .oca-custom-modal-box > div:last-child > div:last-child');
     if (footUpdate) {
-      const verStr = String(global.LATEST_VERSION || 'v643');
+      const verStr = String(global.LATEST_VERSION || 'v644');
       footUpdate.innerHTML = esc(ui.footerUpdatePrefix) + '<span id="manualLastUpdatedTime" style="color:var(--text-main); font-weight:700;">' + esc(verStr) + '</span>';
     }
 
@@ -645,7 +645,7 @@
 
     const secRtime = document.getElementById('sectionManualRealtime');
     if (secRtime) {
-      const ver = String(global.LATEST_VERSION || 'v643');
+      const ver = String(global.LATEST_VERSION || 'v644');
       const liveTitle = L === 'en' ? 'Live System Status' : (L === 'zh' ? '实时系统状态' : 'สถานะระบบปัจจุบัน (Realtime)');
       const stuCnt = (Array.isArray(global.cachedSearchStudentsData) ? global.cachedSearchStudentsData.length : 0) || '-';
       const courseCnt = (Array.isArray(global.cachedCoursesList) ? global.cachedCoursesList.length : 0) || '-';
