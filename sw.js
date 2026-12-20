@@ -1,4 +1,4 @@
-const CACHE_NAME = '649';
+const CACHE_NAME = '650';
 const IMMUTABLE_MEDIA_CACHE = 'oca-static-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
@@ -174,7 +174,7 @@ self.addEventListener('fetch', (event) => {
 
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetchWithSwTimeout(event.request, { cache: 'reload' }, 10000)
+      fetchWithSwTimeout(event.request, { cache: 'no-cache' }, 10000)
         .then((response) => {
           if (!response || response.status >= 500) {
             throw new Error('HTTP ' + (response ? response.status : 'NET'));
@@ -233,6 +233,22 @@ const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charse
           })
           .catch(() => cached || new Response('', { status: 408 }));
         return cached || networkFetch;
+      })
+    );
+    return;
+  }
+  const isVersionedAsset = isSameOrigin && /[?&]v=[^&]+/.test(event.request.url) && (reqPath.endsWith('.js') || reqPath.endsWith('.css'));
+  if (isVersionedAsset) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetchWithSwTimeout(event.request, {}, 6000).then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return res;
+        }).catch(() => new Response('Offline', { status: 503, statusText: 'Offline' }));
       })
     );
     return;
