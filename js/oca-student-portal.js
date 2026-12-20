@@ -3057,7 +3057,7 @@
           customLatePenaltyRules: _customLatePenaltyRules,
           isCourseKidsFn: isCourseKids
         })
-      : (!isNonTuitionOnly ? tuitionItems.reduce((acc, c) => {
+      : (!isEffNonTuition ? tuitionItems.reduce((acc, c) => {
           const lp = _courseLatePenalties['course_late_penalty_' + c.id] || _courseLatePenalties['course_late_penalty_' + c.code];
           const lpMode = String((lp && lp.name) || '').trim().toLowerCase();
           if (lpMode === 'none') return acc;
@@ -4374,7 +4374,8 @@
       const total = b.total;
       const { yearBE, term } = await resolveActiveYearTerm();
       if (!_student || String(_student.student_id || '').trim() !== sid) return;
-      const ext = (file.name.split('.').pop() || 'jpg').replace(/[^a-zA-Z0-9]/g, '');
+      const rawExt = (String(file.name || '').split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const ext = /^(jpg|jpeg|png|webp)$/.test(rawExt) ? rawExt : 'jpg';
       const privName = `student_slip_${sid}_${Date.now()}.${ext}`;
       const path = 'payment-slips/' + privName;
       const upOpts = { contentType: file.type || 'image/jpeg', cacheControl: '31536000', upsert: true };
