@@ -2996,10 +2996,14 @@
     const isExamOnly = items.length > 0 && items.every((c) => detectCategory(c) === 'EXAM');
     const isBookOnly = items.length > 0 && items.every((c) => detectCategory(c) === 'BOOKS');
     const isNonTuitionOnly = isExamOnly || isBookOnly;
+    const isEffNonTuition = isNonTuitionOnly || (items.length > 0 && items.every((c) => {
+      const cat = detectCategory(c);
+      return cat === 'EXAM' || cat === 'BOOKS';
+    }));
     const isNewStudent = !hasPaidTuitionHistory();
-    let regFee = (!isNonTuitionOnly && isNewStudent && isFeeRuleActive(_feeRules.regFee)) ? Number(_feeRules.regFee.amount) : 0;
-    let otherFee = (!isNonTuitionOnly && isFeeRuleActive(_feeRules.otherRegFee)) ? Number(_feeRules.otherRegFee.amount) : 0;
-    if (!isNonTuitionOnly && Array.isArray(_customFees) && _customFees.length > 0) {
+    let regFee = (!isEffNonTuition && isNewStudent && isFeeRuleActive(_feeRules.regFee)) ? Number(_feeRules.regFee.amount) : 0;
+    let otherFee = (!isEffNonTuition && isFeeRuleActive(_feeRules.otherRegFee)) ? Number(_feeRules.otherRegFee.amount) : 0;
+    if (!isEffNonTuition && Array.isArray(_customFees) && _customFees.length > 0) {
       _customFees.forEach((cf) => {
         if (!cf || !isFeeRuleActive(cf)) return;
         const amt = Number(cf.amount || 0);
@@ -3046,7 +3050,7 @@
     });
     const latePenalty = (global.OcaPricingEngine && typeof global.OcaPricingEngine.resolveLatePenalty === 'function')
       ? global.OcaPricingEngine.resolveLatePenalty({
-          isNonTuitionOnly,
+          isNonTuitionOnly: isEffNonTuition,
           tuitionItems,
           feeRules: _feeRules,
           courseLatePenalties: _courseLatePenalties,
@@ -3086,7 +3090,7 @@
     let baseDisc = 0;
     if (latePenalty > 0) {
       baseDisc = 0;
-    } else if (!isNonTuitionOnly && tuitionItems.length > 0) {
+    } else if (!isEffNonTuition && tuitionItems.length > 0) {
       tuitionItems.forEach((c) => {
         if (!c) return;
         const cQty = Math.max(1, Number(c.qty) || 1);
@@ -3121,7 +3125,7 @@
         baseDisc += Math.max(0, Number(unitDisc) || 0) * cQty;
       });
     }
-    const otherDisc = (!isNonTuitionOnly && isFeeRuleActive(_feeRules.discountOther)) ? Number(_feeRules.discountOther.amount) : 0;
+    const otherDisc = (!isEffNonTuition && isFeeRuleActive(_feeRules.discountOther)) ? Number(_feeRules.discountOther.amount) : 0;
     const discount = baseDisc + otherDisc;
     const total = (global.OcaPricingEngine && typeof global.OcaPricingEngine.calculateOrderGrandTotal === 'function')
       ? global.OcaPricingEngine.calculateOrderGrandTotal({
@@ -4329,6 +4333,18 @@
     if (btn) btn.disabled = true;
 
     try {
+      const { data: livePendingRow, error: livePendingErr } = await _sb
+        .from('fee_settings')
+        .select('key, mode')
+        .eq('key', 'pending_slip:' + sid)
+        .maybeSingle();
+      if (!livePendingErr && livePendingRow) {
+        const liveMode = String(livePendingRow.mode || '').toUpperCase();
+        if (liveMode === 'PENDING' || liveMode === 'APPROVING') {
+          showToast(t('errPendingSlipExists'));
+          return;
+        }
+      }
       if (!(await verifyImageMagicBytes(file))) { showToast(t('errMagicBytes')); return; }
       if (!_student || String(_student.student_id || '').trim() !== sid) return;
       let slipGuardMeta = null;
@@ -4353,26 +4369,29 @@
       if (privErr) throw privErr;
       if (!_student || String(_student.student_id || '').trim() !== sid) return;
 
-      const firstItem = items[0] || {};
-      const codesStr = items.map(c => c.code || c.name).filter(Boolean).join('+');
-      const primaryCourse = String(firstItem.name || firstItem.code || codesStr).trim();
-      const summaryName = primaryCourse.slice(0, 90);
-      const decodedExt = decodeStudentExtNotes(_student.notes || '');
-      const extObj = (decodedExt && decodedExt.ext) ? decodedExt.ext : {};
-      const extraCoursesList = items.slice(1).filter(c => {
+      const tuitionItemsList = items.filter(c => {
         const cat = detectCategory(c);
         return cat !== 'EXAM' && cat !== 'BOOKS';
-      }).map(c => ({
+      });
+      const isNonTuitionOrder = tuitionItemsList.length === 0;
+      const firstTuition = tuitionItemsList[0] || null;
+      const primaryCourse = firstTuition
+        ? String(firstTuition.name || firstTuition.code || '').trim()
+        : '';
+      const summaryName = (primaryCourse || items.map(c => c.name || c.code).filter(Boolean).join('+')).slice(0, 90);
+      const decodedExt = decodeStudentExtNotes(_student.notes || '');
+      const extObj = (decodedExt && decodedExt.ext) ? decodedExt.ext : {};
+      const extraCoursesList = tuitionItemsList.map(c => ({
         i: c.id || c.code || '',
         c: c.code || c.id || '',
         n: c.name || c.code || '',
-        q: 1,
+        q: Math.max(1, Number(c.qty) || 1),
         p: Math.max(0, Number(c.price) || 0)
       }));
       const bookItemsList = items.filter(c => detectCategory(c) === 'BOOKS').map(bk => ({
         i: bk.code || bk.id || '',
         n: bk.name || bk.code || '',
-        q: 1,
+        q: Math.max(1, Number(bk.qty) || 1),
         p: Math.max(0, Number(bk.price) || 0)
       }));
       const examItemsList = items.filter(c => detectCategory(c) === 'EXAM').map(ex => {
@@ -4381,7 +4400,7 @@
           i: ex.id || ex.code || '',
           lv: ex.name || ex.code || '',
           fm: ex.format || em.format || 'Paper',
-          q: 1,
+          q: Math.max(1, Number(ex.qty) || 1),
           p: Math.max(0, Number(ex.price) || 0),
           ed: em.examDate || ex.examDate || '',
           tm: em.time || ex.time || '',
@@ -4395,13 +4414,13 @@
         em: String(_student.email || '').trim(),
         li: String(_student.line_id || '').trim(),
         c: primaryCourse,
-        s: selSchedVal,
+        s: isNonTuitionOrder ? '-' : selSchedVal,
         y: yearBE,
         t: term,
         dm: deliv,
-        lm: (document.getElementById('selCheckoutMode')?.value || 'Onsite').trim(),
+        lm: isNonTuitionOrder ? '-' : (document.getElementById('selCheckoutMode')?.value || 'Onsite').trim(),
         md: hasPaidTuitionHistory() ? 'returning' : 'new',
-        bf: b.base,
+        bf: b.tuitionBase,
         rf: b.regFee,
         ob: b.otherFee,
         da: b.discount,
@@ -4418,19 +4437,11 @@
       if (extraCoursesList.length > 0) extraMeta.ec = extraCoursesList;
       if (bookItemsList.length > 0) {
         extraMeta.eb = bookItemsList;
-        if (items.every(c => detectCategory(c) === 'BOOKS')) {
-          extraMeta.bo = 1;
-          extraMeta.s = '-';
-          extraMeta.lm = '-';
-        }
+        if (isNonTuitionOrder) extraMeta.bo = 1;
       }
       if (examItemsList.length > 0) {
         extraMeta.ee = examItemsList;
-        if (items.every(c => detectCategory(c) === 'EXAM')) {
-          extraMeta.eo = 1;
-          extraMeta.s = '-';
-          extraMeta.lm = '-';
-        }
+        if (isNonTuitionOrder) extraMeta.eo = 1;
       }
       if (extObj.company_name) {
         extraMeta.cn = String(extObj.company_name).trim();
