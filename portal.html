@@ -74,22 +74,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=641"></script>
-  <script src="js/oca-shared-utils.js?v=641"></script>
+  <script src="js/oca-pricing-engine.js?v=642"></script>
+  <script src="js/oca-shared-utils.js?v=642"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=641"></script>
-<script src="js/oca-student-notify.js?v=641"></script>
+<script src="js/oca-hover-popover.js?v=642"></script>
+<script src="js/oca-student-notify.js?v=642"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=641" defer></script>
+  <script src="js/oca-staff-leave.js?v=642" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=641"></script>
-  <script src="js/oca-offline-queue.js?v=641"></script>
-  <script src="js/oca-rls-guard.js?v=641"></script>
-  <script src="js/oca-backup-ops.js?v=641"></script>
-  <script src="js/oca-i18n-inner.js?v=641"></script>
-  <script src="js/oca-role-enhancements.js?v=641"></script>
-  <script src="js/oca-system-manual.js?v=641"></script>
-  <script src="js/oca-camera-capture.js?v=641"></script>
+  <script src="js/oca-watchdog.js?v=642"></script>
+  <script src="js/oca-offline-queue.js?v=642"></script>
+  <script src="js/oca-rls-guard.js?v=642"></script>
+  <script src="js/oca-backup-ops.js?v=642"></script>
+  <script src="js/oca-i18n-inner.js?v=642"></script>
+  <script src="js/oca-role-enhancements.js?v=642"></script>
+  <script src="js/oca-system-manual.js?v=642"></script>
+  <script src="js/oca-camera-capture.js?v=642"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1116,8 +1116,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=641">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=641">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=642">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=642">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4259,8 +4259,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=641">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=641">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=642">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=642">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8863,7 +8863,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '641';
+      var LATEST_VERSION = '642';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -28240,7 +28240,7 @@ if (action === 'getDashboardStats') {
                   if (wErr) updateError = wErr;
                 }
               }
-              if ((params.status === 'SHIPPED' || updateObj.tracking_number) && typeof window.ocaNotifyShippedStudents === 'function') window.ocaNotifyShippedStudents(updatedRc, updateObj.tracking_number);
+              if ((params.status === 'SHIPPED' || updateObj.tracking_number) && typeof window.ocaNotifyShippedStudents === 'function') window.ocaNotifyShippedStudents(updatedRc, updateObj.tracking_number, targetIds);
             }
           }
           if (!updateError) {
@@ -28267,16 +28267,6 @@ if (action === 'getDashboardStats') {
               if (auditErr) console.warn('shipping audit log error:', auditErr);
             } catch (auditEx) {
               console.warn('shipping audit log exception:', auditEx);
-            }
-            if (tracking && targetIds.length > 0 && window.OcaStudentNotify && typeof window.OcaStudentNotify.notifyStudentEvent === 'function') {
-              try {
-                const { data: shipRcRows } = await _supabase.from('receipts').select('student_id, receipt_no').in('receipt_no', targetIds);
-                (shipRcRows || []).forEach(sr => {
-                  if (sr && sr.student_id) {
-                    window.OcaStudentNotify.notifyStudentEvent(sr.student_id, 'SHIPPING', 'จัดส่งตำราเรียนแล้ว', 'เลขพัสดุ: ' + tracking + ' (ใบเสร็จ #' + (sr.receipt_no || '') + ')', { ref: tracking, url: './student/?tab=finance' });
-                  }
-                });
-              } catch (_) {}
             }
           }
           return { success: !updateError, message: updateError ? updateError.message : 'บันทึกข้อมูลจัดส่งเรียบร้อย' };
@@ -29017,7 +29007,7 @@ if (action === 'getDashboardStats') {
               `student_slip:${sId}`,
               `pending_slip:${sId}`,
               `pending_slip_url:${sId}`,
-              `pending_slip_var:${sId}`,
+              `pending_slip_var:${sId}`, `pending_slip_topup:${sId}`, `pending_slip_topup_g:${sId}`,
               `crm_note_${sId}`,
               `student_credit_${sId}`,
               `student_notif:${sId}`
@@ -29041,6 +29031,7 @@ if (action === 'getDashboardStats') {
           if (!deletedStudent && deletedReceiptCount === 0) {
             return { success: false, message: 'ไม่พบข้อมูลนักศึกษาหรือใบเสร็จที่ตรงกับรหัส ' + sId + ' ในระบบ' };
           }
+          if (typeof broadcastOcaDataSync === 'function') broadcastOcaDataSync('students', 'DELETE', { student_id: sId }); if (typeof window.ocaBroadcastStudentForceLogout === 'function') window.ocaBroadcastStudentForceLogout(sId);
           // 3. บันทึกประวัติกิจกรรม Audit Log
           try {
             const actor = getAuditActor();
@@ -84489,6 +84480,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
               if (extra.s) item.schedule = extra.s;
               if (extra.y) item.yearBE = Number(extra.y);
               if (extra.t) item.term = Number(extra.t);
+              if (extra.dh) item.slipDhash = extra.dh; if (extra.ref) item.slipRef = extra.ref;
             }
           } catch (_) {}
         }
@@ -84497,6 +84489,8 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           item.topupSlipUrl = (typeof toPublicStorageUrl === 'function') ? toPublicStorageUrl(topupRow.name) : String(topupRow.name);
           item.topupAmount = Number(topupRow.amount || 0);
         }
+        const topupGuardRow = allRows.find(r => r && r.key === ('pending_slip_topup_g:' + sid)) || null;
+        if (topupGuardRow && topupGuardRow.name) { const tg = String(topupGuardRow.name).split('|'); if (tg[0]) item.topupSlipSha256 = tg[0]; if (tg[1]) item.topupSlipDhash = tg[1]; if (tg[2]) item.topupSlipRef = tg[2]; }
         const varRow = allRows.find(r => r && r.key === ('pending_slip_var:' + sid)) || null;
         if (varRow) {
           item.varianceShortfall = Math.max(0, Number(varRow.amount || 0));
@@ -84923,6 +84917,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           } else if (info.slipUrl) {
             info.slipUrl = await resolvePrivateSlipUrl(info.slipUrl);
           }
+          if (info.topupSlipUrl) info.topupSlipUrl = await resolvePrivateSlipUrl(info.topupSlipUrl);
           if (stRow) {
             info.fullName = (info.fullName && info.fullName !== '-') ? info.fullName : ((typeof formatStudentNameWithPrefix === 'function' ? formatStudentNameWithPrefix(stRow.prefix, stRow.full_name) : stRow.full_name) || '-');
             info.phone = info.phone || stRow.phone_number || '';
@@ -85396,7 +85391,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           courseName: info.course || '', course: info.course || '', schedule: info.schedule || '', scheduleName: info.schedule || '',
           materialType: 'รับเอกสารที่โรงเรียน', deliveryMethod: info.deliveryMethod || 'รับเอง', learningMode: info.learningMode || 'Onsite',
           baseAmount: appBaseFee !== undefined ? appBaseFee : (info.expectedFee !== undefined && info.expectedFee !== null ? Number(info.expectedFee) : 0),
-          regFee: appRegFee, cardFee: 0, otherRegFee: appLatePenalty, transferFee: 0, shippingFee: Math.max(0, Number(info.shippingFee || 0)), discountNormal: appDiscFee, discountOther: 0,
+          regFee: appRegFee, cardFee: 0, otherRegFee: appLatePenalty + Math.max(0, Number(info.otherRegFee || 0)), transferFee: 0, shippingFee: Math.max(0, Number(info.shippingFee || 0)), discountNormal: appDiscFee, discountOther: 0,
           grandTotal: rTotal, paymentMethod: sv.paymentMethod, paymentRef: info.slipRef || 'ONLINE_SLIP_VERIFIED',
           ...(sv.editNotes ? { editNotes: sv.editNotes } : {})
         };
@@ -85450,6 +85445,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
           } catch (slipUpsertErr) {
             console.warn('[approvePendingSlip] receipt_slip upsert error:', slipUpsertErr);
           }
+          if (typeof window.ocaLockApprovedSlipGuard === 'function') await window.ocaLockApprovedSlipGuard(info, studentId, rcRes.receiptNo, sv.actualSlipAmount || appGrandTotal || info.expectedFee || 0);
           if (false && sv.creditExcessToSave > 0 && !rcRes.duplicatePrevented) {
             try {
               const creditKey = 'student_credit_' + studentId;
@@ -85961,7 +85957,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=641';
+      const swPath = basePath + 'sw.js?v=642';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86121,7 +86117,7 @@ window.OCA_MANUAL_DATA = OCA_MANUAL_DATA;
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (641):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (642):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
