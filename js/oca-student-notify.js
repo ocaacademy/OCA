@@ -66,7 +66,7 @@
         key: 'student_notif:' + sid,
         name: safeName,
         amount: Number(grandTotal || 0),
-        mode: ('RECEIPT:' + rcNo).slice(0, 90),
+        mode: ('RECEIPT:' + rcNo).slice(0, 50),
         updated_at: new Date().toISOString()
       }], { onConflict: 'key' });
       if (upErr) console.warn('[OcaStudentNotify] fee_settings upsert warning:', upErr.message || upErr);
