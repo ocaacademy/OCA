@@ -1769,6 +1769,97 @@
     if (inp) inp.value = '';
   }
 
+  // [v638] 9. Year Filters for Receipt History & Shipping Orders (carry-over pending parcels preserved)
+  function _getActiveYearBeStr() {
+    const yt = (typeof global.getResolvedActiveYearTerm === 'function') ? global.getResolvedActiveYearTerm() : null;
+    return String((yt && yt.yearBE) || (new Date().getFullYear() + 543));
+  }
+  function _buildYearFilterSelect(id, ariaLabel, onChangeFn) {
+    const curY = Number(_getActiveYearBeStr()) || (new Date().getFullYear() + 543);
+    const sel = document.createElement('select');
+    sel.id = id;
+    sel.className = 'oca-input';
+    sel.setAttribute('aria-label', ariaLabel);
+    sel.style.cssText = 'height:36px; font-size:12.5px; font-weight:700; width:auto; min-width:118px; flex-shrink:0;';
+    const allOpt = document.createElement('option');
+    allOpt.value = 'ALL';
+    allOpt.textContent = 'ทุกปี พ.ศ.';
+    sel.appendChild(allOpt);
+    for (let y = curY + 2; y >= curY - 3; y--) {
+      const opt = document.createElement('option');
+      opt.value = String(y);
+      opt.textContent = `ปี ${y}`;
+      if (y === curY) opt.selected = true;
+      sel.appendChild(opt);
+    }
+    sel.onchange = onChangeFn;
+    return sel;
+  }
+  function _extractReceiptRowYearBe(row) {
+    if (!row) return '';
+    const rawY = row.yearBe || row.year_be || '';
+    if (/^\d{4}$/.test(String(rawY))) return String(rawY);
+    const rcNo = String(row.receiptNo || row.receipt_no || '').trim();
+    if (/^\d{7}$/.test(rcNo)) return '25' + rcNo.slice(0, 2);
+    const dt = String(row.createdAt || row.created_at || '').trim();
+    if (/^\d{4}-/.test(dt)) {
+      const yAd = Number(dt.slice(0, 4));
+      if (yAd > 1900 && yAd < 2400) return String(yAd + 543);
+    }
+    return '';
+  }
+  function ocaEnsureReceiptHistoryYearFilter() {
+    if (document.getElementById('selReceiptsHistoryYear')) return;
+    const inp = document.getElementById('inpRcptHistSearch');
+    if (!inp) return;
+    const host = (inp.parentElement && inp.parentElement.parentElement) ? inp.parentElement.parentElement : inp.parentElement;
+    if (!host) return;
+    const sel = _buildYearFilterSelect('selReceiptsHistoryYear', 'กรองปี พ.ศ. ประวัติใบเสร็จ', () => {
+      if (typeof global.filterReceiptHistoryTable === 'function') global.filterReceiptHistoryTable(true);
+    });
+    host.insertBefore(sel, inp.parentElement && inp.parentElement.parentElement === host ? inp.parentElement : inp);
+  }
+  function ocaFilterReceiptsHistoryByYear(list) {
+    ocaEnsureReceiptHistoryYearFilter();
+    const arr = Array.isArray(list) ? list : [];
+    const sel = document.getElementById('selReceiptsHistoryYear');
+    const yr = sel ? String(sel.value || 'ALL') : 'ALL';
+    if (yr === 'ALL') return arr;
+    return arr.filter(r => {
+      const ry = _extractReceiptRowYearBe(r);
+      return !ry || ry === yr;
+    });
+  }
+  function ocaEnsureShippingYearFilter() {
+    if (document.getElementById('selShippingYear')) return;
+    const statusSel = document.getElementById('selShippingStatus');
+    if (!statusSel || !statusSel.parentElement) return;
+    const sel = _buildYearFilterSelect('selShippingYear', 'กรองปี พ.ศ. รายการจัดส่งพัสดุ', () => {
+      if (typeof global.filterShippingOrders === 'function') global.filterShippingOrders(true);
+    });
+    statusSel.parentElement.insertBefore(sel, statusSel);
+  }
+  function ocaFilterShippingOrdersByYear(list) {
+    ocaEnsureShippingYearFilter();
+    const arr = Array.isArray(list) ? list : [];
+    const sel = document.getElementById('selShippingYear');
+    const yr = sel ? String(sel.value || 'ALL') : 'ALL';
+    if (yr === 'ALL') return arr;
+    return arr.filter(item => {
+      if (!item) return false;
+      const st = String(item.status || '').toUpperCase();
+      const hasTrack = Boolean(String(item.trackingNo || item.tracking_number || '').trim());
+      const isPending = !hasTrack && !['SHIPPED', 'DELIVERED', 'COMPLETED', 'CANCELLED', 'VOIDED'].includes(st);
+      if (isPending) return true;
+      const ry = _extractReceiptRowYearBe(item);
+      return !ry || ry === yr;
+    });
+  }
+
+  global.ocaEnsureReceiptHistoryYearFilter = ocaEnsureReceiptHistoryYearFilter;
+  global.ocaFilterReceiptsHistoryByYear = ocaFilterReceiptsHistoryByYear;
+  global.ocaEnsureShippingYearFilter = ocaEnsureShippingYearFilter;
+  global.ocaFilterShippingOrdersByYear = ocaFilterShippingOrdersByYear;
   global.ocaFetchRestoredDropRowsForTerm = ocaFetchRestoredDropRowsForTerm;
   global.ocaEnsureDropDeadlineField = ocaEnsureDropDeadlineField;
   global.ocaMountPendingCardQueuePanel = ocaMountPendingCardQueuePanel;
