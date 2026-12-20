@@ -3258,11 +3258,10 @@
       });
     }
     if (resExams && Array.isArray(resExams.data) && resExams.data.length > 0) {
-      const examMetaMap = {};
+      const examMetaMap = {}; const examWinMap = {};
       resExams.data.forEach((r) => {
-        if (r && r.key && r.key.startsWith('exam_meta:')) {
-          examMetaMap[r.key.replace('exam_meta:', '')] = String(r.name || '').trim();
-        }
+        if (r && r.key && r.key.startsWith('exam_meta:')) examMetaMap[r.key.replace('exam_meta:', '')] = String(r.name || '').trim();
+        else if (r && r.key && r.key.startsWith('exam_window:')) examWinMap[r.key.replace('exam_window:', '')] = { regOpenDate: r.start_date || '', regCloseDate: r.end_date || '' };
       });
       const existingCodes = new Set(_courses.map(c => String(c.code || '').toUpperCase()));
       resExams.data.forEach((r) => {
@@ -3288,6 +3287,8 @@
           _examMeta: {
             examDate: r.start_date || '',
             admitCardDate: r.end_date || '',
+            regOpenDate: (examWinMap[suffix] && examWinMap[suffix].regOpenDate) || '',
+            regCloseDate: (examWinMap[suffix] && examWinMap[suffix].regCloseDate) || '',
             time: examTime,
             room: examRoom,
             note: examMetaMap[suffix] || ''
@@ -4111,7 +4112,22 @@
       }).join('');
     }
     const selMode = document.getElementById('selCheckoutMode');
-    if (selMode && selMode.parentElement) selMode.parentElement.style.display = isNonTuitionOnly ? 'none' : '';
+    if (selMode) {
+      if (selMode.parentElement) selMode.parentElement.style.display = isNonTuitionOnly ? 'none' : '';
+      if (!isNonTuitionOnly) {
+        const fixedMode = (typeof global.resolveFixedLearningModeByCourse === 'function') ? global.resolveFixedLearningModeByCourse(items) : 'Onsite';
+        selMode.value = fixedMode;
+        selMode.disabled = true;
+        selMode.style.opacity = '0.88';
+        selMode.style.cursor = 'not-allowed';
+        const modeLbl = selMode.parentElement ? selMode.parentElement.querySelector('label') : null;
+        if (modeLbl) {
+          const baseLbl = _currentLang === 'en' ? 'Learning Mode' : (_currentLang === 'zh' ? '上课方式' : 'รูปแบบเรียน');
+          const lockTxt = _currentLang === 'en' ? 'Fixed by course' : (_currentLang === 'zh' ? '按课程固定' : 'กำหนดตามรหัสคอร์ส');
+          modeLbl.innerHTML = `${esc(baseLbl)} <span style="font-size:10.5px; color:#0369A1; font-weight:700;"><i class="fa-solid fa-lock"></i> ${esc(lockTxt)}</span>`;
+        }
+      }
+    }
     const selDeliv = document.getElementById('selCheckoutDelivery');
     if (selDeliv) {
       if (selDeliv.parentElement) selDeliv.parentElement.style.display = isExamOnly ? 'none' : '';
@@ -5687,7 +5703,16 @@
       </div>
 
       <div style="background:#F8FAFC;border:1px solid #BAE6FD;border-radius:4px;padding:6px 10px;font-size:11.5px;color:#1E293B;margin-bottom:8px;">
-        <div><strong>หมายเหตุ:</strong> กำหนดวันเปิดเรียน วันที่ <strong class="oca-dm-blue">${esc(termDateText)}</strong> <span style="color:#0369A1;">(ห้องเรียนสามารถมาดูได้ในวันเปิดเรียน)</span></div>
+        ${(() => {
+          const m = String(r.edit_notes || '').match(/\[EXAM_ITEMS:(\[[^\]]*\])\]/);
+          let exArr = [];
+          if (m) { try { exArr = JSON.parse(m[1]); } catch (_) {} }
+          const exRm = (exArr.length > 0 && typeof global.formatExamReceiptRemarks === 'function') ? global.formatExamReceiptRemarks(exArr) : '';
+          if (String(r.receipt_type || '').toLowerCase() === 'exam' && exRm) {
+            return `<div><strong>หมายเหตุสอบ:</strong> <strong class="oca-dm-blue">${esc(exRm)}</strong></div>`;
+          }
+          return `<div><strong>หมายเหตุ:</strong> กำหนดวันเปิดเรียน วันที่ <strong class="oca-dm-blue">${esc(termDateText)}</strong> <span style="color:#0369A1;">(ห้องเรียนสามารถมาดูได้ในวันเปิดเรียน)</span></div>${exRm ? `<div style="font-size:11px;margin-top:2px;color:#0369A1;"><strong>ข้อมูลสอบ:</strong> ${esc(exRm)}</div>` : ''}`;
+        })()}
         ${(r.class_group || r.teacher_name) ? `<div style="font-size:11px;margin-top:2px;color:#334155;">${r.class_group ? `กลุ่ม: <strong class="oca-dm-blue">${esc(r.class_group)}</strong> ` : ''}${r.teacher_name ? `| อาจารย์ผู้สอน: <strong class="oca-dm-blue">${esc(r.teacher_name)}</strong>` : ''}</div>` : ''}
         ${r.tracking_number ? `<div style="font-size:11.5px;font-weight:800;color:#0369A1;margin-top:3px;">Tracking: <span style="font-family:monospace;">${esc(r.tracking_number)}</span></div>` : ''}
         ${(r.edit_notes && !String(r.edit_notes).includes('[ยกเลิกใบเสร็จ')) ? `<div style="font-size:11px;color:#92400E;background:#FFFBEB;border:1px solid #FDE68A;border-radius:4px;padding:4px 8px;margin-top:4px;">${esc(r.edit_notes)}</div>` : ''}
