@@ -1695,12 +1695,23 @@
     let rafId = 0;
     const obs = new MutationObserver((mutations) => {
       if (_isApplyingI18n) return;
-      const needsSync = mutations.some((m) => m.type === 'childList' && m.addedNodes && m.addedNodes.length > 0);
-      if (!needsSync) return;
+      if ((_currentLang || 'th') === 'th') return;
+      const addedRoots = [];
+      for (const m of mutations) {
+        if (m.type === 'childList' && m.addedNodes && m.addedNodes.length > 0) {
+          for (const n of m.addedNodes) {
+            if (n && n.nodeType === 1) addedRoots.push(n);
+          }
+        }
+      }
+      if (addedRoots.length === 0) return;
       if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
         rafId = 0;
-        applyI18nToNode(document);
+        const roots = addedRoots.slice(0, 40);
+        for (const r of roots) {
+          if (r && r.isConnected) applyI18nToNode(r);
+        }
       });
     });
     obs.observe(document.body, { childList: true, subtree: true });
