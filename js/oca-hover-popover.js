@@ -282,7 +282,22 @@
       if (html) return { trigger: audBtn || audCell, html };
     }
 
+    // 7. Payment slip thumbnail hover preview (complements click-to-zoom #modalZoomSlip)
+    const slipEl = targetEl.closest('img[onclick*="zoomSlipModal"], img#imgEnrollSlipPreview, img#imgViewerSlip, [data-url][onclick*="zoomSlipModal"]');
+    if (slipEl && !slipEl.closest('#modalZoomSlip')) {
+      const slipUrl = String(slipEl.dataset?.url || slipEl.getAttribute('src') || '').trim();
+      const html = buildSlipPreview(slipUrl);
+      if (html) return { trigger: slipEl, html };
+    }
+
     return null;
+  }
+
+  function buildSlipPreview(urlRaw) {
+    const u = String(urlRaw || '').trim();
+    if (!u || !/^(https?:\/\/|data:image\/)/i.test(u)) return null;
+    const body = '<div style="text-align:center;"><img src="' + esc(u) + '" alt="Slip Preview" style="max-width:100%; max-height:290px; object-fit:contain; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc;"></div>';
+    return buildShell('ตัวอย่างสลิปโอนเงิน', 'คลิกเพื่อขยายเต็มจอ', body);
   }
 
   function buildAuditLogPreview(idx) {
