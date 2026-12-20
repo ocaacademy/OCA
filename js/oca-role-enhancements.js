@@ -2081,6 +2081,110 @@
   global.ocaGuardIndividualGroupTransfer = ocaGuardIndividualGroupTransfer;
   global.ocaRecordGroupTransferUndo = ocaRecordGroupTransferUndo;
   global.ocaUndoLastGroupTransfer = ocaUndoLastGroupTransfer;
+  // [v658] Alphabetical Class Group Sorter (A..Z first, then numeric 1, 2, 10, empty last)
+  function sortClassGroupList(list) {
+    if (!Array.isArray(list) || list.length <= 1) return list;
+    return list.slice().sort((a, b) => {
+      const sa = String((a && (a.section || a.group || a.class_group)) || '').trim();
+      const sb = String((b && (b.section || b.group || b.class_group)) || '').trim();
+      if (!sa && !sb) return 0;
+      if (!sa) return 1;
+      if (!sb) return -1;
+      const aNum = /^\d/.test(sa);
+      const bNum = /^\d/.test(sb);
+      if (aNum !== bNum) return aNum ? 1 : -1;
+      return sa.localeCompare(sb, 'en', { numeric: true, sensitivity: 'base' });
+    });
+  }
+
+  // [v658] New Term / New Year Empty Course-Group Rollover Helper Banner
+  let _rolloverBannerDismissedKey = '';
+  function ocaRefreshEmptyTermRolloverBanner() {
+    try {
+      const tableWrap = document.getElementById('boxCoursesTableWrap');
+      const cloneBar = document.getElementById('barCloneCourseOffering');
+      if (!tableWrap || !cloneBar) return;
+      const existing = document.getElementById('ocaEmptyTermRolloverBanner');
+      const curYT = (typeof global.resolveCurrentAcademicTerm === 'function' ? global.resolveCurrentAcademicTerm() : null) || {};
+      const selY = document.getElementById('selCourseFilterYear') || document.getElementById('selGlobalActiveYear');
+      const selT = document.getElementById('selCourseFilterTerm') || document.getElementById('selGlobalActiveTerm');
+      const yBE = String((selY && selY.value) || curYT.yearBE || (new Date().getFullYear() + 543)).trim();
+      const tNo = String((selT && selT.value) || curYT.term || '1').trim();
+      const termKey = `${yBE}_${tNo}`;
+      const cgMap = global._courseGroupInstructorByTermMap || {};
+      const curGroups = cgMap[termKey] || {};
+      const hasCurGroups = Object.keys(curGroups).length > 0;
+      const prevKeys = Object.keys(cgMap).filter(k => k !== termKey && cgMap[k] && Object.keys(cgMap[k]).length > 0).sort();
+      if (hasCurGroups || prevKeys.length === 0 || _rolloverBannerDismissedKey === termKey) {
+        if (existing) existing.remove();
+        return;
+      }
+      const prevKey = prevKeys[prevKeys.length - 1];
+      const [prevY, prevT] = prevKey.split('_');
+      const lang = String(global._currentSystemLang || 'th').toLowerCase();
+      const msgTitle = lang === 'en'
+        ? `New Term/Year Detected (${yBE} / Term ${tNo})`
+        : (lang === 'zh' ? `检测到新学年/新学期 (${yBE} / 第${tNo}学期)` : `ภาคเรียน/ปีการศึกษาใหม่ (${yBE} / เทอม ${tNo})`);
+      const msgBody = lang === 'en'
+        ? `This term has 0 copied class groups yet. Courses and classrooms remain safe. You can copy group/teacher setup from ${prevY} / Term ${prevT} in one click.`
+        : (lang === 'zh' ? `当前学期尚未复制班级分组，课程与教室数据均完好保留。可一键从 ${prevY} / 第${prevT}学期 复制分组与教师配置。` : `เทอมนี้ยังไม่มีผังกลุ่มเรียน (ข้อมูลคอร์สและห้องเรียนยังอยู่ครบ) กดคัดลอกผังกลุ่มและครูผู้สอนจากปี ${prevY} เทอม ${prevT} มาเริ่มใช้งานได้ทันที`);
+      const btnCopyLabel = lang === 'en' ? 'Open Copy Tool' : (lang === 'zh' ? '打开复制工具' : 'เปิดเครื่องมือคัดลอกผังกลุ่ม');
+      const btnCloseLabel = lang === 'en' ? 'Dismiss' : (lang === 'zh' ? '关闭' : 'ปิดการแจ้งเตือน');
+
+      const banner = existing || document.createElement('div');
+      banner.id = 'ocaEmptyTermRolloverBanner';
+      banner.setAttribute('role', 'status');
+      banner.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; padding:10px 14px; border-radius:10px; background:#FEF3C7; color:#111827; border:1.5px solid #F59E0B; font-size:12.5px; line-height:1.45;';
+      banner.innerHTML = `
+        <div style="display:flex; align-items:flex-start; gap:9px; flex:1; min-width:220px;">
+          <i class="fa-solid fa-circle-info" style="color:#B45309; font-size:15px; margin-top:2px; flex-shrink:0;"></i>
+          <div><strong style="color:#111827;">${msgTitle}</strong><div style="color:#1F2937; margin-top:2px;">${msgBody}</div></div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+          <button type="button" id="btnOcaRolloverOpenClone" style="padding:6px 12px; border-radius:8px; border:1px solid #B45309; background:#111827; color:#FFFFFF; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">${btnCopyLabel}</button>
+          <button type="button" id="btnOcaRolloverDismiss" style="padding:6px 10px; border-radius:8px; border:1px solid #D97706; background:#FFFFFF; color:#111827; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap;">${btnCloseLabel}</button>
+        </div>
+      `;
+      if (!existing && tableWrap.parentElement) {
+        tableWrap.parentElement.insertBefore(banner, tableWrap);
+      }
+      const btnOpen = document.getElementById('btnOcaRolloverOpenClone');
+      if (btnOpen) {
+        btnOpen.onclick = () => {
+          cloneBar.classList.remove('hidden');
+          cloneBar.style.display = 'flex';
+          const sy = document.getElementById('selCloneSourceYear');
+          const st = document.getElementById('selCloneSourceTerm');
+          if (sy && prevY) sy.value = prevY;
+          if (st && prevT) st.value = prevT;
+          cloneBar.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const cb = document.getElementById('btnCloneCourseOffering');
+          if (cb) setTimeout(() => cb.focus(), 250);
+        };
+      }
+      const btnDismiss = document.getElementById('btnOcaRolloverDismiss');
+      if (btnDismiss) {
+        btnDismiss.onclick = () => {
+          _rolloverBannerDismissedKey = termKey;
+          banner.remove();
+        };
+      }
+    } catch (_) {}
+  }
+
+  // Auto-check rollover banner when switching terms or opening Courses tab
+  if (typeof document !== 'undefined') {
+    document.addEventListener('change', (ev) => {
+      const id = ev && ev.target ? ev.target.id : '';
+      if (id === 'selCourseFilterYear' || id === 'selCourseFilterTerm' || id === 'selGlobalActiveYear' || id === 'selGlobalActiveTerm') {
+        setTimeout(ocaRefreshEmptyTermRolloverBanner, 250);
+      }
+    });
+    setTimeout(ocaRefreshEmptyTermRolloverBanner, 2800);
+  }
+
+  global.sortClassGroupList = sortClassGroupList;
+  global.ocaRefreshEmptyTermRolloverBanner = ocaRefreshEmptyTermRolloverBanner;
   global.ocaOpenRestoreDroppedStudentModal = ocaOpenRestoreDroppedStudentModal;
 
   global.OcaRoleSuite = {
