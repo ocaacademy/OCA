@@ -550,9 +550,9 @@
     wrap.style.cssText = 'grid-column:span 3 / span 3;';
     wrap.innerHTML = `<label class="oca-label" for="selCourseLearningMode" style="margin-bottom:5px; font-size:12px;">รูปแบบการเรียน (Learning Mode) *</label>
       <select id="selCourseLearningMode" class="oca-input" style="height:34px; font-size:12px; color-scheme:light; background-color:#ffffff; background:#ffffff; color:#0f172a; font-weight:600;">
-        <option value="Onsite">Onsite (ฟิกเรียนที่สถาบัน)</option>
-        <option value="Online">Online (ฟิกเรียนออนไลน์)</option>
-        <option value="Hybrid">Hybrid (ฟิกเรียนผสมผสาน)</option>
+        <option value="Onsite">Onsite (เรียนที่สถาบัน)</option>
+        <option value="Online">Online (เรียนออนไลน์)</option>
+        <option value="Hybrid">Hybrid (เรียนผสมผสาน)</option>
         <option value="Flexible">Flexible (ให้นักศึกษาเลือกเองได้)</option>
       </select>`;
     selAud.parentElement.parentNode.insertBefore(wrap, selAud.parentElement.nextSibling);
