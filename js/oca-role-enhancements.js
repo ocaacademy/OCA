@@ -1500,6 +1500,9 @@
         fetchStudents(),
         _supabase.from('security_audit_logs').select('details').eq('action', 'PRINT_STUDENT_CARD').order('created_at', { ascending: false }).limit(1000)
       ]);
+      const _cardHaveIds = new Set((rows || []).map(s => String(s && s.student_id || '').trim()).filter(Boolean));
+      const _retCardRows = await ocaFetchReturningStudentsForRange(tPrefix + '0000', nextTPrefix + '0000', cols, _cardHaveIds);
+      if (Array.isArray(_retCardRows) && _retCardRows.length > 0) rows.push(..._retCardRows);
       const printedSids = new Set();
       if (!auditRes.error && Array.isArray(auditRes.data)) {
         auditRes.data.forEach(log => {
@@ -2166,6 +2169,62 @@
     setTimeout(ocaRefreshEmptyTermRolloverBanner, 2800);
   }
 
+  // [v662] Shared Returning-Student & Deferral-By-Year Helpers (2570+)
+  async function ocaFetchReturningStudentsForRange(minId, maxId, cols, existingIdsSet) {
+    try {
+      if (typeof _supabase === 'undefined' || !_supabase) return [];
+      const { data: rcRows, error: rcErr } = await _supabase.from('receipts')
+        .select('student_id, receipt_type, claim_status, edit_notes, item_name')
+        .gte('receipt_no', minId).lt('receipt_no', maxId)
+        .or('claim_status.is.null,claim_status.neq.VOIDED').limit(2000);
+      if (rcErr || !Array.isArray(rcRows) || rcRows.length === 0) return [];
+      const have = existingIdsSet instanceof Set ? existingIdsSet : new Set();
+      const missingIds = Array.from(new Set(rcRows.filter(r => {
+        if (!r || (typeof global.isReceiptVoided === 'function' && global.isReceiptVoided(r))) return false;
+        const rt = String(r.receipt_type || '').trim().toLowerCase();
+        return (!rt || rt === 'tuition') && !String(r.item_name || '').includes('ค่าธรรมเนียมย้ายคอร์ส');
+      }).map(r => String(r.student_id || '').trim()).filter(id => id && !have.has(id))));
+      if (missingIds.length === 0 || typeof global.fetchBatchedSupabaseIn !== 'function') return [];
+      const fetched = await global.fetchBatchedSupabaseIn('students', cols, 'student_id', missingIds, 80);
+      return (fetched || []).filter(s => s && !(typeof global.isStudentDeleted === 'function' && global.isStudentDeleted(s)));
+    } catch (err) {
+      console.warn('[ocaFetchReturningStudentsForRange] warn:', err);
+      return [];
+    }
+  }
+
+  async function ocaFetchDeferralsByYearBE(yrNum, defCols) {
+    try {
+      if (typeof _supabase === 'undefined' || !_supabase || Number(yrNum) < 2570) return [];
+      const { data, error } = await _supabase.from('students')
+        .select(defCols)
+        .eq('year_be', Number(yrNum))
+        .in('status', ['DROPPED', 'TRANSFERRED', 'ย้ายเทอม', 'ย้ายกลุ่ม'])
+        .limit(500);
+      if (error) { console.warn('[ocaFetchDeferralsByYearBE] warn:', error.message); return []; }
+      return Array.isArray(data) ? data : [];
+    } catch (err) {
+      console.warn('[ocaFetchDeferralsByYearBE] warn:', err);
+      return [];
+    }
+  }
+
+  async function ocaMergeReturningMinistryStudents(students, yearFilter, isActiveFn) {
+    if (!Array.isArray(students) || Number(yearFilter) < 2570) return students.length;
+    const yp = String(yearFilter).slice(-2), np = String(Number(yp) + 1).padStart(2, '0');
+    const cols = 'student_id, prefix, full_name, citizen_id, current_course, current_schedule, status, created_at, notes';
+    const raw = await ocaFetchReturningStudentsForRange(yp + '00000', np + '00000', cols, new Set(students.map(s => String(s && s.student_id || '').trim())));
+    const filtered = typeof isActiveFn === 'function' ? raw.filter(isActiveFn) : raw;
+    if (filtered.length > 0) {
+      students.push(...filtered);
+      students.sort((a, b) => String(a.student_id || '').localeCompare(String(b.student_id || ''), undefined, { numeric: true }));
+    }
+    return students.length;
+  }
+
+  global.ocaMergeReturningMinistryStudents = ocaMergeReturningMinistryStudents;
+  global.ocaFetchReturningStudentsForRange = ocaFetchReturningStudentsForRange;
+  global.ocaFetchDeferralsByYearBE = ocaFetchDeferralsByYearBE;
   global.sortClassGroupList = sortClassGroupList;
   global.ocaRefreshEmptyTermRolloverBanner = ocaRefreshEmptyTermRolloverBanner;
   global.ocaOpenRestoreDroppedStudentModal = ocaOpenRestoreDroppedStudentModal;
