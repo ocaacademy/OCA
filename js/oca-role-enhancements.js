@@ -287,22 +287,26 @@
         if (body) body.innerHTML = '<div style="padding:16px;">ต้องมีข้อมูลอย่างน้อย 2 ภาคเรียนเพื่อเปรียบเทียบอัตราการเรียนต่อ</div>';
         return;
       }
-      const [prevRes, curRes] = await Promise.all([
-        sb.from('receipts').select('student_id, buyer_name, item_code, claim_status, edit_notes').eq('year_be', prev.year).eq('term', prev.term).eq('receipt_type', 'tuition').limit(5000),
-        sb.from('receipts').select('student_id, claim_status, edit_notes').eq('year_be', cur.year).eq('term', cur.term).eq('receipt_type', 'tuition').limit(5000),
+      const prevTPrefix = String(prev.year).slice(-2) + String(prev.term);
+      const prevNextPfx = prev.term < 5 ? (String(prev.year).slice(-2) + String(prev.term + 1)) : (String(prev.year + 1).slice(-2) + '0');
+      const curTPrefix = String(cur.year).slice(-2) + String(cur.term);
+      const curNextPfx = cur.term < 5 ? (String(cur.year).slice(-2) + String(cur.term + 1)) : (String(cur.year + 1).slice(-2) + '0');
+      const fetchRetRows = (minNo, maxNo, cols) => (typeof global.fetchAllPaginatedSupabaseRows === 'function'
+        ? global.fetchAllPaginatedSupabaseRows(() => sb.from('receipts').select(cols).gte('receipt_no', minNo).lt('receipt_no', maxNo).or('claim_status.is.null,claim_status.neq.VOIDED').order('receipt_no', { ascending: true }), 1000, 15000)
+        : sb.from('receipts').select(cols).gte('receipt_no', minNo).lt('receipt_no', maxNo).or('claim_status.is.null,claim_status.neq.VOIDED').limit(1000).then(({ data, error }) => { if (error) throw error; return data || []; }));
+      const [prevData, curData] = await Promise.all([
+        fetchRetRows(prevTPrefix + '0000', prevNextPfx + '0000', 'student_id, buyer_name, item_code, item_name, receipt_type, claim_status, edit_notes'),
+        fetchRetRows(curTPrefix + '0000', curNextPfx + '0000', 'student_id, item_name, receipt_type, claim_status, edit_notes'),
       ]);
-      if (prevRes.error) throw prevRes.error;
-      if (curRes.error) throw curRes.error;
+      const isValidRetRc = (r) => {
+        if (!r || String(r.claim_status || '').toUpperCase() === 'VOIDED' || String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ') || !r.student_id) return false;
+        const rt = String(r.receipt_type || '').trim().toLowerCase();
+        return (!rt || rt === 'tuition') && !String(r.item_name || '').includes('ค่าธรรมเนียมย้ายคอร์ส');
+      };
       const curSet = new Set();
-      (curRes.data || []).forEach((r) => {
-        if (String(r.claim_status || '').toUpperCase() !== 'VOIDED' && !String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ') && r.student_id) curSet.add(String(r.student_id));
-      });
+      (curData || []).forEach((r) => { if (isValidRetRc(r)) curSet.add(String(r.student_id)); });
       const prevMap = new Map();
-      (prevRes.data || []).forEach((r) => {
-        if (String(r.claim_status || '').toUpperCase() !== 'VOIDED' && !String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ') && r.student_id) {
-          prevMap.set(String(r.student_id), { name: r.buyer_name || '-', code: r.item_code || '-' });
-        }
-      });
+      (prevData || []).forEach((r) => { if (isValidRetRc(r)) prevMap.set(String(r.student_id), { name: r.buyer_name || '-', code: r.item_code || '-' }); });
       let returned = 0;
       const droppedList = [];
       prevMap.forEach((info, sid) => {
@@ -487,7 +491,7 @@
           try {
             const inputs = Array.from(body.querySelectorAll('input[data-seat-code]'));
             const payload = inputs.map((inp) => ({
-              key: ('seat_cap:' + inp.getAttribute('data-seat-code')).slice(0, 90),
+              key: ('seat_cap:' + inp.getAttribute('data-seat-code')).slice(0, 50),
               name: String(inp.getAttribute('data-seat-name') || '').slice(0, 90),
               amount: Math.max(0, Number(inp.value || 0)),
               mode: 'SEAT_CAP',
@@ -2117,15 +2121,20 @@
       if (!canManageCourses) return;
 
       const curYT = (typeof global.resolveCurrentAcademicTerm === 'function' ? global.resolveCurrentAcademicTerm() : null) || {};
-      const selY = document.getElementById('selCourseFilterYear') || document.getElementById('selGlobalActiveYear');
-      const selT = document.getElementById('selCourseFilterTerm') || document.getElementById('selGlobalActiveTerm');
-      const yBE = String((selY && selY.value) || curYT.yearBE || (new Date().getFullYear() + 543)).trim();
-      const tNo = String((selT && selT.value) || curYT.term || '1').trim();
+      const activeY = String(curYT.yearBE || (new Date().getFullYear() + 543)).trim();
+      const activeT = String(curYT.term || '1').trim();
+      const selY = document.getElementById('selCourseFilterYear');
+      const selT = document.getElementById('selCourseFilterTerm');
+      const yBE = String((selY && selY.value) || activeY).trim();
+      const tNo = String((selT && selT.value) || activeT).trim();
+      // Only auto-clone for the ACTIVE academic term (never mutate DB while previewing an older term)
+      if (yBE !== activeY || tNo !== activeT) return;
       const termKey = `${yBE}_${tNo}`;
       const cgMap = global._courseGroupInstructorByTermMap || {};
       const curGroups = cgMap[termKey] || {};
       const hasCurGroups = Object.keys(curGroups).length > 0;
-      const prevKeys = Object.keys(cgMap).filter(k => k !== termKey && /^\d{4}_\d$/.test(k) && cgMap[k] && Object.keys(cgMap[k]).length > 0).sort();
+      // Strictly earlier terms only (k < termKey) — never reverse-clone a future term into an older term
+      const prevKeys = Object.keys(cgMap).filter(k => k < termKey && /^\d{4}_\d$/.test(k) && cgMap[k] && Object.keys(cgMap[k]).length > 0).sort();
       if (hasCurGroups || prevKeys.length === 0 || _autoSeedDoneKeys.has(termKey) || _autoSeedInFlightKey === termKey) return;
 
       _autoSeedInFlightKey = termKey;
@@ -2158,11 +2167,17 @@
     }
   }
 
-  // Auto-check rollover banner when switching terms or opening Courses tab
+  function ocaResetRolloverState() {
+    _autoSeedInFlightKey = '';
+    _autoSeedDoneKeys.clear();
+  }
+  global.ocaResetRolloverState = ocaResetRolloverState;
+
+  // Auto-check rollover ONLY when changing Course Manager filter (NOT Global Active Year/Term preview before Save)
   if (typeof document !== 'undefined') {
     document.addEventListener('change', (ev) => {
       const id = ev && ev.target ? ev.target.id : '';
-      if (id === 'selCourseFilterYear' || id === 'selCourseFilterTerm' || id === 'selGlobalActiveYear' || id === 'selGlobalActiveTerm') {
+      if (id === 'selCourseFilterYear' || id === 'selCourseFilterTerm') {
         setTimeout(ocaRefreshEmptyTermRolloverBanner, 250);
       }
     });
@@ -2173,11 +2188,18 @@
   async function ocaFetchReturningStudentsForRange(minId, maxId, cols, existingIdsSet) {
     try {
       if (typeof _supabase === 'undefined' || !_supabase) return [];
-      const { data: rcRows, error: rcErr } = await _supabase.from('receipts')
-        .select('student_id, receipt_type, claim_status, edit_notes, item_name')
-        .gte('receipt_no', minId).lt('receipt_no', maxId)
-        .or('claim_status.is.null,claim_status.neq.VOIDED').limit(2000);
-      if (rcErr || !Array.isArray(rcRows) || rcRows.length === 0) return [];
+      const rcRows = (typeof global.fetchAllPaginatedSupabaseRows === 'function')
+        ? await global.fetchAllPaginatedSupabaseRows(() => _supabase.from('receipts')
+          .select('student_id, receipt_type, claim_status, edit_notes, item_name')
+          .gte('receipt_no', minId).lt('receipt_no', maxId)
+          .or('claim_status.is.null,claim_status.neq.VOIDED')
+          .order('receipt_no', { ascending: true }), 1000, 15000)
+        : await _supabase.from('receipts')
+          .select('student_id, receipt_type, claim_status, edit_notes, item_name')
+          .gte('receipt_no', minId).lt('receipt_no', maxId)
+          .or('claim_status.is.null,claim_status.neq.VOIDED').limit(1000)
+          .then(({ data, error }) => { if (error) throw error; return data || []; });
+      if (!Array.isArray(rcRows) || rcRows.length === 0) return [];
       const have = existingIdsSet instanceof Set ? existingIdsSet : new Set();
       const missingIds = Array.from(new Set(rcRows.filter(r => {
         if (!r || (typeof global.isReceiptVoided === 'function' && global.isReceiptVoided(r))) return false;
