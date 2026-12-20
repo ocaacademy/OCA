@@ -141,19 +141,31 @@
         .eq('key', 'student_push_enabled')
         .maybeSingle();
       if (!flagErr && pushFlag && Number(pushFlag.amount) === 1 && sb.functions && typeof sb.functions.invoke === 'function') {
-        for (let i = 0; i < channels.length; i++) {
-          const chSid = channels[i];
+        const isAll = channels.length === 1 && channels[0] === 'ALL';
+        const batchSize = 500;
+        if (isAll || channels.length === 1) {
           const pushPayload = {
-            studentId: chSid,
+            studentId: channels[0],
             title: safeTitle,
             body: safeBody,
             url: './student/?tab=home'
           };
           if (safeImg) pushPayload.image = safeImg;
-          const { error: fnErr } = await sb.functions.invoke('send-student-push', {
-            body: pushPayload
-          });
-          if (fnErr) console.warn('[OcaStudentNotify] Notice push warning:', chSid, fnErr.message || fnErr);
+          const { error: fnErr } = await sb.functions.invoke('send-student-push', { body: pushPayload });
+          if (fnErr) console.warn('[OcaStudentNotify] Notice push warning:', channels[0], fnErr.message || fnErr);
+        } else {
+          for (let i = 0; i < channels.length; i += batchSize) {
+            const chunk = channels.slice(i, i + batchSize);
+            const pushPayload = {
+              studentIds: chunk,
+              title: safeTitle,
+              body: safeBody,
+              url: './student/?tab=home'
+            };
+            if (safeImg) pushPayload.image = safeImg;
+            const { error: fnErr } = await sb.functions.invoke('send-student-push', { body: pushPayload });
+            if (fnErr) console.warn('[OcaStudentNotify] Notice batch push warning:', chunk.length, fnErr.message || fnErr);
+          }
         }
       }
       return true;
