@@ -4212,10 +4212,13 @@
     }
     const isBookOnly = items.every((c) => detectCategory(c) === 'BOOKS');
     const isExamOnly = items.every((c) => detectCategory(c) === 'EXAM');
-    const isNonTuitionOnly = isBookOnly || isExamOnly;
+    const isEffNonTuition = items.every((c) => {
+      const cat = detectCategory(c);
+      return cat === 'BOOKS' || cat === 'EXAM';
+    });
     const selSched = document.getElementById('selCheckoutSched');
     if (selSched) {
-      if (selSched.parentElement) selSched.parentElement.style.display = isNonTuitionOnly ? 'none' : '';
+      if (selSched.parentElement) selSched.parentElement.style.display = isEffNonTuition ? 'none' : '';
       let schedList = _schedules;
       const schedMap = _dbTermMeta && _dbTermMeta.scheduleCoursesMap;
       if (schedMap && Object.keys(schedMap).length > 0) {
@@ -4238,8 +4241,8 @@
     }
     const selMode = document.getElementById('selCheckoutMode');
     if (selMode) {
-      if (selMode.parentElement) selMode.parentElement.style.display = isNonTuitionOnly ? 'none' : '';
-      if (!isNonTuitionOnly) {
+      if (selMode.parentElement) selMode.parentElement.style.display = isEffNonTuition ? 'none' : '';
+      if (!isEffNonTuition) {
         const policy = (typeof global.resolveCourseLearningModePolicy === 'function') ? global.resolveCourseLearningModePolicy(items, _courseModes) : { mode: (typeof global.resolveFixedLearningModeByCourse === 'function' ? global.resolveFixedLearningModeByCourse(items) : 'Onsite'), locked: true };
         selMode.value = policy.mode;
         selMode.disabled = Boolean(policy.locked);
@@ -4286,9 +4289,11 @@
     const box = document.getElementById('boxCheckoutFeeBreakdown');
     const roundBox = document.getElementById('boxCheckoutRoundOpenDate');
     if (roundBox) {
-      const isBookOnly = items.every((c) => detectCategory(c) === 'BOOKS');
-      const isExamOnly = items.every((c) => detectCategory(c) === 'EXAM');
-      const openDt = (!isBookOnly && !isExamOnly && schedVal) ? resolveRoundOpenDate(schedVal) : '';
+      const isEffNonTuition = items.every((c) => {
+        const cat = detectCategory(c);
+        return cat === 'BOOKS' || cat === 'EXAM';
+      });
+      const openDt = (!isEffNonTuition && schedVal) ? resolveRoundOpenDate(schedVal) : '';
       if (openDt) {
         const lbl = _currentLang === 'en' ? 'Class Start Date' : (_currentLang === 'zh' ? '开课日期' : 'วันเปิดเรียนรอบนี้');
         roundBox.innerHTML = `<i class="fa-regular fa-calendar-check"></i> <span>${esc(lbl)}: <strong>${esc(openDt)}</strong></span>`;
@@ -4302,7 +4307,11 @@
       const codeLabel = items.map(c => c.code).join(', ');
       const isBookOnly = items.every((c) => detectCategory(c) === 'BOOKS');
       const isExamOnly = items.every((c) => detectCategory(c) === 'EXAM');
-      const baseFeeLabel = isBookOnly ? t('feeBooks') : (isExamOnly ? t('feeExam') : t('feeTuition'));
+      const isEffNonTuition = items.every((c) => {
+        const cat = detectCategory(c);
+        return cat === 'BOOKS' || cat === 'EXAM';
+      });
+      const baseFeeLabel = isBookOnly ? t('feeBooks') : (isExamOnly ? t('feeExam') : (isEffNonTuition ? `${t('feeBooks')} + ${t('feeExam')}` : t('feeTuition')));
       const rows = [`<div style="display:flex;justify-content:space-between;"><span>${esc(baseFeeLabel)} (${esc(codeLabel)})</span><span>฿${b.base.toLocaleString('en-US')}</span></div>`];
       if (b.regFee > 0) rows.push(`<div style="display:flex;justify-content:space-between;"><span>${esc(t('feeReg'))}</span><span>+฿${b.regFee.toLocaleString('en-US')}</span></div>`);
       if (b.otherFee > 0) rows.push(`<div style="display:flex;justify-content:space-between;"><span>${esc(t('feeOther'))}</span><span>+฿${b.otherFee.toLocaleString('en-US')}</span></div>`);
@@ -4338,7 +4347,12 @@
         .select('key, mode')
         .eq('key', 'pending_slip:' + sid)
         .maybeSingle();
-      if (!livePendingErr && livePendingRow) {
+      if (livePendingErr) {
+        console.warn('[submitEnrollment] live pending check error:', livePendingErr.message || livePendingErr);
+        showToast(`${t('slipSubmitFail')} ${livePendingErr.message || livePendingErr}`);
+        return;
+      }
+      if (livePendingRow) {
         const liveMode = String(livePendingRow.mode || '').toUpperCase();
         if (liveMode === 'PENDING' || liveMode === 'APPROVING') {
           showToast(t('errPendingSlipExists'));
@@ -4378,6 +4392,7 @@
       const primaryCourse = firstTuition
         ? String(firstTuition.name || firstTuition.code || '').trim()
         : '';
+      const codesStr = items.map(c => c.code || c.name).filter(Boolean).join('+');
       const summaryName = (primaryCourse || items.map(c => c.name || c.code).filter(Boolean).join('+')).slice(0, 90);
       const decodedExt = decodeStudentExtNotes(_student.notes || '');
       const extObj = (decodedExt && decodedExt.ext) ? decodedExt.ext : {};
@@ -4437,11 +4452,11 @@
       if (extraCoursesList.length > 0) extraMeta.ec = extraCoursesList;
       if (bookItemsList.length > 0) {
         extraMeta.eb = bookItemsList;
-        if (isNonTuitionOrder) extraMeta.bo = 1;
+        if (isNonTuitionOrder && examItemsList.length === 0) extraMeta.bo = 1;
       }
       if (examItemsList.length > 0) {
         extraMeta.ee = examItemsList;
-        if (isNonTuitionOrder) extraMeta.eo = 1;
+        if (isNonTuitionOrder && bookItemsList.length === 0) extraMeta.eo = 1;
       }
       if (extObj.company_name) {
         extraMeta.cn = String(extObj.company_name).trim();
