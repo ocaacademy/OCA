@@ -173,14 +173,19 @@
     if (!cleanBucket || !cleanPath || !supabaseClient || !supabaseClient.storage) return '';
     const cacheKey = cleanBucket + '/' + cleanPath;
     const cached = _signedSlipCache.get(cacheKey);
-    if (cached && cached.exp > Date.now() && cached.url) return cached.url;
+    if (cached && cached.exp > Date.now()) {
+      return cached.missing ? '' : (cached.url || '');
+    }
     try {
       const { data, error } = await supabaseClient.storage.from(cleanBucket).createSignedUrl(cleanPath, Number(ttlSec) || 3600);
       if (!error && data && data.signedUrl) {
         _signedSlipCache.set(cacheKey, { url: data.signedUrl, exp: Date.now() + 1800000 });
         return data.signedUrl;
       }
-    } catch (_) {}
+      _signedSlipCache.set(cacheKey, { url: '', missing: true, exp: Date.now() + 600000 });
+    } catch (_) {
+      _signedSlipCache.set(cacheKey, { url: '', missing: true, exp: Date.now() + 600000 });
+    }
     return '';
   }
 
