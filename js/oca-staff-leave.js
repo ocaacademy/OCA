@@ -417,7 +417,7 @@
       key: `${LEAVE_MASTER_PREFIX}${id}`,
       name: `${leaveObj.username}|${leaveObj.type}|${leaveObj.fullName}`.slice(0, 90),
       amount: Number(leaveObj.days || 1),
-      mode: String(leaveObj.status || 'PENDING_1').slice(0, 90),
+      mode: String(leaveObj.status || 'PENDING_1').slice(0, 50),
       start_date: leaveObj.startDate || null,
       end_date: leaveObj.endDate || null,
       updated_at: nowIso
