@@ -1,61 +1,675 @@
 /**
- * OCA System Manual Content Hydrator (v557)
- * Lazy-hydrates #manualContentBody on demand to keep index.html lean.
+ * OCA System Manual & Dual-Portal Step-by-Step SOP Engine (v643)
+ * Single source of truth for #modalSystemManual (5 tabs, TH/EN/ZH, zero emojis).
  */
 (function (global) {
   'use strict';
+
   let _hydrated = false;
-  const MANUAL_HTML = '      <!-- ========================================== -->\n      <!-- TAB 1: 10 MAIN MENUS USER GUIDE            -->\n            <!-- ========================================== -->\n      <!-- TAB 1: 10 MAIN MENUS USER GUIDE (SOP & QUOTAS) -->\n      <!-- ========================================== -->\n      <div id="sectionManualMenus" style="display:block;">\n        <div style="background:rgba(215,166,0,0.08); border-left:4px solid var(--color-gold); padding:12px 18px; border-radius:0 10px 10px 0; margin-bottom:20px; font-size:13px; color:var(--text-main); line-height:1.6;">\n          <div style="font-weight:700; color:var(--color-gold); font-size:14px; margin-bottom:4px;"><i class="fa-solid fa-circle-info" style="margin-right:6px;"></i>คู่มือปฏิบัติงานระบบสารสนเทศ OCA (Standard Operating Procedures - SOP)</div>\n\n          ระบบบริหารจัดการสถาบันภาษาและวัฒนธรรมตะวันออก (OCA) ออกแบบบนสถาปัตยกรรมคลาวด์ความเร็วสูง เชื่อมต่อฐานข้อมูลสดแบบ Realtime ปฏิบัติตามมาตรฐานควบคุมสิทธิ์ (RBAC) รองรับการค้นหาทันทีใน 0ms พร้อมควบคุมฮาร์ดแวร์เฉพาะทาง (เครื่องพิมพ์หัวเข็ม Dot-Matrix, เครื่องพิมพ์บัตร CR-80, หัวอ่าน RFID MIFARE) และปฏิบัติตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA) อย่างเคร่งครัด\n\n        </div>\n\n        <!-- MENU 1: DASHBOARD -->\n        <div class="card-manual-topic" data-keywords="dashboard ภาพรวม สถิติ กราฟ เทอม kpi ปีการศึกษา cloud supabase telemetry live 30 วินาที 30s 5 ปี quota โควตา เทอมที่เปิดรับสมัคร ตั้งค่าเทอม ocaGlobalActiveTermBanner" style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:20px; margin-bottom:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">\n            <div style="display:flex; align-items:center; gap:10px;">\n              <span style="width:34px; height:34px; border-radius:8px; background:rgba(16,185,129,0.15); color:#10b981; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800;">1</span>\n              <div>\n                <h4 style="font-size:16px; font-weight:700; margin:0; color:var(--text-main);"><i class="fa-solid fa-chart-pie" style="color:#10b981; margin-right:6px;"></i>ภาพรวมสถาบัน (Dashboard & Telemetry)</h4>\n                <span style="font-size:11.5px; color:var(--text-muted);">แท็บหลัก: #tabDashboard | สิทธิ์เข้าถึง: ทุกตำแหน่ง (แสดงผลตามสิทธิ์)</span>\n              </div>\n            </div>\n\n            <span style="background:rgba(16,185,129,0.15); color:var(--accent-emerald); font-size:11px; padding:3px 10px; border-radius:12px; font-weight:700;">Realtime Telemetry</span>\n          </div>\n\n          <div style="font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:14px;">\n\n            ศูนย์กลางแสดงภาพรวมตัวชี้วัดสำคัญ (KPI) ของสถาบันแบบ Realtime ทั้งจำนวนนักศึกษาที่ลงทะเบียน, ยอดรับชำระเงินประจำวัน/เดือน/ปี, สถิติการเบิกตำราเรียน, สถานะพัสดุจัดส่ง และแถบแจ้งเตือนภาคเรียนที่เปิดรับสมัครปัจจุบัน\n\n          </div>\n\n          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:12px;">\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">1. แถบแจ้งเตือนเทอมที่เปิดรับสมัคร & ปุ่มตั้งค่าเทอม</div>\n              <div style="font-size:12px; color:var(--text-muted);">แถบ <code>#ocaGlobalActiveTermBanner</code> ด้านบนแสดงปีการศึกษา/ภาคเรียนที่เปิดรับสมัครปัจจุบันแบบ Realtime พร้อมปุ่ม <strong>"ตั้งค่าเทอม"</strong> เพื่อสลับไปกำหนดค่าเทอมกลางได้ทันที</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">2. เลือกปีการศึกษาและตัวเลขสถิติ 4 มิติ</div>\n              <div style="font-size:12px; color:var(--text-muted);">ใช้ดรอปดาวน์ด้านบนขวาเพื่อกรองข้อมูลตามปีการศึกษาและเทอม พร้อมสรุปจำนวนนักศึกษา, รายได้รวม, การผูกบัตร Smart Card และตำราเรียน</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">3. ทางลัดด่วน (Quick Actions)</div>\n              <div style="font-size:12px; color:var(--text-muted);">ปุ่มกดเปิดหน้ารับสมัคร, ออกใบเสร็จ, หรือเปิดกล้องสแกนตำราได้ทันทีโดยไม่ต้องเปิดเมนูย่อย</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">4. ตรวจสถานะ Realtime Channel</div>\n              <div style="font-size:12px; color:var(--text-muted);">ไฟสถานะเขียวมุมบนแสดงการเชื่อมต่อ WebSocket สด หากมีเครื่องอื่นบันทึกข้อมูล หน้าจอจะซิงค์ให้อัตโนมัติ</div>\n            </div>\n          </div>\n\n          <!-- Quotas & Limits Box -->\n          <div style="background:rgba(215,166,0,0.08); border-left:3px solid var(--color-gold); padding:9px 14px; border-radius:0 8px 8px 0; margin-top:12px; font-size:12px; line-height:1.6;">\n            <div style="font-weight:700; color:var(--color-gold); margin-bottom:4px; display:flex; align-items:center; gap:6px;">\n              <i class="fa-solid fa-gauge-high"></i>\n              <span>เงื่อนไข & โควตาระบบ (System Quotas & Limits):</span>\n            </div>\n\n            <div style="color:var(--text-main);">\n\n              • <strong>ช่วงปีการศึกษา:</strong> ดึงและประมวลผลสถิติย้อนหลังสูงสุด 5 ปีการศึกษา เพื่อความเร็วในการเรนเดอร์ 60 FPS บนทุกอุปกรณ์<br>\n\n              • <strong>Realtime Telemetry Ping:</strong> ระบบตรวจสอบสถานะและรีเฟรชข้อมูลตัวเลขสดทุก <strong>30 วินาที</strong> ป้องกันการใช้งาน Bandwidth เกินขนาด<br>\n\n              • <strong>การเชื่อมต่อพร้อมกัน:</strong> รองรับการมอนิเตอร์ผ่าน Supabase Realtime Channel แบบไม่จำกัดจำนวนหน้าจอพร้อมกัน\n\n            </div>\n          </div>\n        </div>\n\n        <!-- MENU 2: ENROLLMENT -->\n        <div class="card-manual-topic" data-keywords="enroll register รับสมัคร ลงทะเบียน นักศึกษาใหม่ นักศึกษาเก่า step 0 บัตร ปชช ซ้ำ ถ่ายรูป กล้อง ที่อยู่ รหัส 6950001 บัตรประชาชน modulo 11 checksum 5mb 5 เมก 9999 คน webcam zoom เชื้อชาติ สัญชาติ วันเกิด อายุ พาสปอร์ต ฉุกเฉิน ล็อครอบเวลา ai studio แดงเลือดหมู" style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:20px; margin-bottom:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">\n            <div style="display:flex; align-items:center; gap:10px;">\n              <span style="width:34px; height:34px; border-radius:8px; background:rgba(2,132,199,0.15); color:#0284c7; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800;">2</span>\n              <div>\n                <h4 style="font-size:16px; font-weight:700; margin:0; color:var(--text-main);"><i class="fa-solid fa-user-plus" style="color:#0284c7; margin-right:6px;"></i>รับสมัครและลงทะเบียนนักศึกษา (Enrollment & Public Register)</h4>\n                <span style="font-size:11.5px; color:var(--text-muted);">แท็บหลัก: #tabEnroll และ ?page=register | สิทธิ์เข้าถึง: Admin, Registrar, Cashier</span>\n              </div>\n            </div>\n\n            <span style="background:rgba(2,132,199,0.15); color:#38bdf8; font-size:11px; padding:3px 10px; border-radius:12px; font-weight:700;">Step 0 & AI Studio</span>\n          </div>\n\n          <div style="font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:14px;">\n\n            ระบบรับสมัครเรียนทั้งหน้าหลักเจ้าหน้าที่ (<code>#tabEnroll</code>) และหน้าสมัครออนไลน์ (<code>?page=register</code>) รองรับ Step 0 แยก น.ศ. ใหม่ / น.ศ. เก่า, บล็อกเลขบัตรประชาชนซ้ำ, ล็อครอบเวลาเฉพาะที่เปิดสอนของคอร์สนั้น, คำนวณอายุอัตโนมัติ และ AI Studio พื้นหลังสีแดงเลือดหมู\n\n          </div>\n\n          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:12px;">\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">1. Step 0 แยก น.ศ. ใหม่ / เก่า & บล็อกบัตรซ้ำ</div>\n              <div style="font-size:12px; color:var(--text-muted);">เลือกสถานะนักศึกษาใหม่หรือนักศึกษาเก่าตั้งแต่ Step 0 ระบบตรวจสอบเลขบัตร ปชช. 13 หลัก (Modulo 11) และบล็อกการสมัครซ้ำอัตโนมัติ</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">2. ฟิลด์ประวัตินักศึกษาใหม่ครบถ้วน</div>\n              <div style="font-size:12px; color:var(--text-muted);">รองรับ เชื้อชาติ, สัญชาติ, วันเกิด (คำนวณอายุอัตโนมัติ), เลขพาสปอร์ต (กรณีชาวต่างชาติ), ที่อยู่ และข้อมูลติดต่อฉุกเฉิน</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">3. ถ่ายรูป & AI Studio พื้นหลังแดงเลือดหมู</div>\n              <div style="font-size:12px; color:var(--text-muted);">ถ่ายภาพสดผ่าน Webcam หรืออัปโหลดไฟล์ พร้อมระบบ AI Studio ตัด/เปลี่ยนพื้นหลังรูปติดบัตรเป็นสีแดงเลือดหมูมาตรฐานสถาบันทันที</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">4. ล็อครอบเวลาที่เปิดสอน & ออกรหัส 7 หลัก</div>\n              <div style="font-size:12px; color:var(--text-muted);">เมื่อเลือกคอร์สเรียน ระบบจะล็อครอบเวลาเฉพาะรอบที่เปิดสอนจริงของคอร์สนั้น ป้องกันการเลือกรอบผิด และสร้างรหัส <code>YY+T+NNNN</code> ทันที</div>\n            </div>\n          </div>\n\n          <!-- Quotas & Limits Box -->\n          <div style="background:rgba(215,166,0,0.08); border-left:3px solid var(--color-gold); padding:9px 14px; border-radius:0 8px 8px 0; margin-top:12px; font-size:12px; line-height:1.6;">\n            <div style="font-weight:700; color:var(--color-gold); margin-bottom:4px; display:flex; align-items:center; gap:6px;">\n              <i class="fa-solid fa-gauge-high"></i>\n              <span>เงื่อนไข & โควตาระบบ (System Quotas & Limits):</span>\n            </div>\n\n            <div style="color:var(--text-main);">\n\n              • <strong>โควตารหัสนักศึกษา:</strong> รันรหัสอัตโนมัติได้สูงสุด <strong>9,999 คน ต่อเทอม/ปีการศึกษา</strong> ตามสูตร <code>YY+T+NNNN</code> (เช่น 6950001) ป้องกันการชนกันของรหัส<br>\n\n              • <strong>ขนาดไฟล์รูปถ่าย:</strong> รองรับ JPG, PNG, WebP <strong>ขนาดไม่เกิน 5 MB</strong> (ระบบมี Auto Compression ปรับความละเอียดให้เหมาะสมก่อนบันทึก)<br>\n\n              • <strong>ระยะซูมกล้อง Webcam:</strong> Digital Zoom ปรับระยะถ่ายภาพได้อิสระระหว่าง <strong>1.0x – 3.0x</strong> พร้อมตารางจัดระเบียบใบหน้า (Face Alignment Overlay)<br>\n\n              • <strong>เลขบัตรประชาชน:</strong> บังคับตรวจสอบความถูกต้อง 13 หลักตามสูตร <strong>Modulo 11 Checksum</strong> ของกรมการปกครอง ป้องกันการคีย์เลขประจำตัวผิดพลาด\n\n            </div>\n          </div>\n        </div>\n\n        <!-- MENU 3: SEARCH -->\n        <div class="card-manual-topic" data-keywords="search ค้นหา สถานะ rfid นักศึกษา ชื่อ เบอร์โทร บัตร ประวัติ instant 0ms 1-2 cm 20 รายการ" style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:20px; margin-bottom:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">\n            <div style="display:flex; align-items:center; gap:10px;">\n              <span style="width:34px; height:34px; border-radius:8px; background:rgba(245,158,11,0.15); color:#f59e0b; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800;">3</span>\n              <div>\n                <h4 style="font-size:16px; font-weight:700; margin:0; color:var(--text-main);"><i class="fa-solid fa-magnifying-glass" style="color:#f59e0b; margin-right:6px;"></i>ค้นหาและประวัตินักศึกษา (Student Directory & Search)</h4>\n                <span style="font-size:11.5px; color:var(--text-muted);">แท็บหลัก: #tabSearch | สิทธิ์เข้าถึง: ทุกตำแหน่ง (แสดงผลตามสิทธิ์)</span>\n              </div>\n            </div>\n\n            <span style="background:rgba(245,158,11,0.15); color:#fbbf24; font-size:11px; padding:3px 10px; border-radius:12px; font-weight:700;">0ms Fast Search</span>\n          </div>\n\n          <div style="font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:14px;">\n\n            ระบบสืบค้นข้อมูลนักศึกษาความเร็วสูงแบบ Instant Search พิมพ์เพียงตัวอักษรแรกข้อมูลจะปรากฏทันที พร้อมรองรับการค้นหาด้วยการแตะบัตรนักศึกษา RFID/Smart Card\n\n          </div>\n\n          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:12px;">\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">1. ค้นหาด้วยคีย์บอร์ด</div>\n              <div style="font-size:12px; color:var(--text-muted);">พิมพ์ชื่อ, นามสกุล, เบอร์โทรศัพท์, รหัสนักศึกษา 7 หลัก หรือเลขบัตรประชาชน ผลลัพธ์จะกรองสดทันที</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">2. ค้นหาด้วยบัตร Smart Card</div>\n              <div style="font-size:12px; color:var(--text-muted);">วางบัตรนักศึกษาลงบนเครื่องอ่าน RFID USB ระบบจะตรวจจับ UID และดึงประวัตินักศึกษาขึ้นมาแสดงใน 0ms</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">3. ดูประวัติ 360 องศา</div>\n              <div style="font-size:12px; color:var(--text-muted);">คลิกที่แถวนักศึกษาเพื่อดูประวัติการลงทะเบียน, ใบเสร็จรับเงิน, คอร์สที่กำลังเรียน, และสถานะการรับตำรา</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">4. การแก้ไขประวัติ & ออกบัตรใหม่</div>\n              <div style="font-size:12px; color:var(--text-muted);">มีปุ่ม "แก้ไขข้อมูล", "ออกบัตรนักศึกษา", และ "พิมพ์ประวัติ" อำนวยความสะดวกในหน้าเดียว</div>\n            </div>\n          </div>\n\n          <!-- Quotas & Limits Box -->\n          <div style="background:rgba(215,166,0,0.08); border-left:3px solid var(--color-gold); padding:9px 14px; border-radius:0 8px 8px 0; margin-top:12px; font-size:12px; line-height:1.6;">\n            <div style="font-weight:700; color:var(--color-gold); margin-bottom:4px; display:flex; align-items:center; gap:6px;">\n              <i class="fa-solid fa-gauge-high"></i>\n              <span>เงื่อนไข & โควตาระบบ (System Quotas & Limits):</span>\n            </div>\n\n            <div style="color:var(--text-main);">\n\n              • <strong>0ms Instant Search:</strong> กรองและแสดงผลลัพธ์รายชื่อแบบค้นหาทันทีไม่เกิน <strong>15–20 รายการแรก</strong> เพื่อป้องกันหน่วยความจำเบราว์เซอร์หน่วงเมื่อมีข้อมูลหลักหมื่นคน<br>\n\n              • <strong>หัวอ่านบัตร Smart Card / RFID:</strong> หัวอ่าน USB รองรับระยะแตะบัตร <strong>1–2 เซนติเมตร</strong> ตอบสนองดึงประวัติในเสี้ยววินาที<br>\n\n              • <strong>การค้นหาตามคีย์เวิร์ด:</strong> รองรับค้นหาพร้อมกันจาก ชื่อ-นามสกุล, เบอร์โทร, รหัสนักศึกษา 7 หลัก, เลขบัตรประชาชน หรือ UID ของการ์ด\n\n            </div>\n          </div>\n        </div>\n\n                <!-- MENU 4: COURSES -->\n        <div class="card-manual-topic" data-keywords="courses schedules คอร์ส ตารางสอน วิชา อาจารย์ หน่วยกิต ค่าเทอม ห้องเรียน ศิลป์ ดนตรี ไม่ระบุผู้สอน อื่นๆ ห้อง 1-10 คัดลอกผังคอร์ส ข้ามเทอม พิมพ์รายงานคอร์ส ไม่จำกัดจำนวนคน unlimited รับได้เรื่อยๆ บริหารนอกระบบ โอนย้ายกลุ่ม" style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:20px; margin-bottom:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">\n            <div style="display:flex; align-items:center; gap:10px;">\n              <span style="width:34px; height:34px; border-radius:8px; background:rgba(139,92,246,0.15); color:#8b5cf6; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800;">4</span>\n              <div>\n                <h4 style="font-size:16px; font-weight:700; margin:0; color:var(--text-main);"><i class="fa-solid fa-graduation-cap" style="color:#8b5cf6; margin-right:6px;"></i>คอร์สเรียนและตารางสอน (Courses & Schedules)</h4>\n                <span style="font-size:11.5px; color:var(--text-muted);">แท็บหลัก: #tabCourses | สิทธิ์เข้าถึง: Admin, Academic (ฝ่ายวิชาการ), Registrar</span>\n              </div>\n            </div>\n\n            <span style="background:rgba(139,92,246,0.15); color:var(--accent-purple); font-size:11px; padding:3px 10px; border-radius:12px; font-weight:700;">Unlimited Enrollment</span>\n          </div>\n\n          <div style="font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:14px;">\n\n            จัดการหลักสูตรภาษาจีน, <strong>หมวดหมู่คอร์ส ศิลป์ / ดนตรี</strong>, กำหนดอัตราค่าเล่าเรียน, จัดสรรห้อง/กลุ่ม 1–10, มอบหมายอาจารย์ผู้สอน, คัดลอกผังคอร์สข้ามเทอม และพิมพ์รายงานคอร์สที่เปิดสอนประจำเทอม\n\n          </div>\n\n          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:12px;">\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">1. สร้างคอร์สเรียน & หมวดหมู่ ศิลป์ / ดนตรี</div>\n              <div style="font-size:12px; color:var(--text-muted);">กำหนดรหัสวิชา, ชื่อคอร์ส, หมวดหมู่ (ภาษาจีน / เด็ก / ศิลป์ / ดนตรี) และอัตราค่าเล่าเรียนสำหรับใช้คำนวณส่วนลดรายหมวด</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">2. จัดตารางเรียน ห้อง/กลุ่ม 1–10 & ผู้สอน</div>\n              <div style="font-size:12px; color:var(--text-muted);">ระบุรอบวัน-เวลา, <strong>ห้อง/กลุ่ม 1–10</strong>, และเลือกอาจารย์ผู้สอน หรือเลือก <strong>"ไม่ระบุผู้สอน / อื่นๆ"</strong> กรณีรอจัดสรร</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">3. คัดลอกผังคอร์ส & ผู้สอนข้ามเทอม 1 คลิก</div>\n              <div style="font-size:12px; color:var(--text-muted);">ใช้ปุ่มคัดลอกผังคอร์สและผู้สอนจากภาคเรียนก่อนหน้ามาเปิดรับสมัครในเทอมใหม่ได้ในคลิกเดียว พร้อมปุ่ม <strong>"พิมพ์รายงานคอร์สที่เปิดสอนประจำเทอม"</strong></div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">4. ยอดลงทะเบียน Realtime & ย้ายกลุ่มเรียน</div>\n              <div style="font-size:12px; color:var(--text-muted);">แสดงยอดผู้ลงทะเบียน Realtime แบบไม่จำกัดจำนวนคนในระบบ และรองรับการโอนย้ายกลุ่มเรียนโดยประวัติใบเสร็จเดิมคงอยู่</div>\n            </div>\n          </div>\n\n          <!-- Quotas & Limits Box -->\n          <div style="background:rgba(215,166,0,0.08); border-left:3px solid var(--color-gold); padding:9px 14px; border-radius:0 8px 8px 0; margin-top:12px; font-size:12px; line-height:1.6;">\n            <div style="font-weight:700; color:var(--color-gold); margin-bottom:4px; display:flex; align-items:center; gap:6px;">\n              <i class="fa-solid fa-gauge-high"></i>\n              <span>เงื่อนไข & โควตาระบบ (System Quotas & Limits):</span>\n            </div>\n\n            <div style="color:var(--text-main);">\n\n              • <strong>ไม่มีข้อจำกัดจำนวนคนต่อคอร์ส (Unlimited Enrollment):</strong> ในระบบสามารถรับสมัครและลงทะเบียนนักศึกษาเข้าสู่แต่ละคอร์สเรียนได้เรื่อยๆ อย่างต่อเนื่อง โดยไม่มีการจำกัดเพดานจำนวนคนต่อคอร์สในระบบซอฟต์แวร์<br>\n\n              • <strong>การบริหารความจุห้องเรียน:</strong> เจ้าหน้าที่ฝ่ายวิชาการ/ทะเบียนจะเป็นผู้พิจารณาจัดสรรห้องเรียนและควบคุมความจุที่นั่งจริงนอกระบบตามความเหมาะสมของแต่ละรอบเรียน<br>\n\n              • <strong>การย้ายกลุ่ม/โอนคอร์ส:</strong> รองรับการโอนย้ายนักศึกษาข้ามกลุ่มเรียนได้อย่างยืดหยุ่นตามที่เจ้าหน้าที่กำหนด โดยประวัติการเงินเดิมไม่สูญหาย\n\n            </div>\n          </div>\n        </div>\n\n        <!-- MENU 5: CARD ISSUER -->\n        <div class="card-manual-topic" data-keywords="card issuer พิมพ์บัตร ออกบัตร mifare rfid cr-80 zebra pointman calibration ชดเชย offset 15mm 13.56 mhz ห้ามพิมพ์เลขบัตร pdpa" style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:20px; margin-bottom:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">\n            <div style="display:flex; align-items:center; gap:10px;">\n              <span style="width:34px; height:34px; border-radius:8px; background:rgba(217,119,6,0.15); color:#d97706; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800;">5</span>\n              <div>\n                <h4 style="font-size:16px; font-weight:700; margin:0; color:var(--text-main);"><i class="fa-solid fa-id-card" style="color:#d97706; margin-right:6px;"></i>ออกบัตรนักศึกษา Smart Card (Card Issuer)</h4>\n                <span style="font-size:11.5px; color:var(--text-muted);">แท็บหลัก: #tabCard | สิทธิ์เข้าถึง: Admin, Registrar (ทะเบียน)</span>\n              </div>\n            </div>\n\n            <span style="background:rgba(217,119,6,0.15); color:#f59e0b; font-size:11px; padding:3px 10px; border-radius:12px; font-weight:700;">CR-80 Direct Print</span>\n          </div>\n\n          <div style="font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:14px;">\n\n            ระบบสั่งพิมพ์บัตรนักศึกษาลงบนบัตรพลาสติกแข็ง CR-80 โดยตรง รองรับเครื่องพิมพ์ Zebra, Evolis, Pointman และการผูกรหัสชิป RFID MIFARE เข้ากับรหัสนักศึกษา\n\n          </div>\n\n          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:12px;">\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">1. ค้นหาและเลือกนักศึกษา</div>\n              <div style="font-size:12px; color:var(--text-muted);">พิมพ์ค้นหาชื่อหรือรหัสนักศึกษา ระบบจะดึงรูปถ่าย, ชื่อไทย-จีน, และรหัสมาเรนเดอร์บนบัตรจำลองทันที</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">2. ผูกชิป RFID แตะบัตร</div>\n              <div style="font-size:12px; color:var(--text-muted);">นำบัตรเปล่าแตะที่เครื่องอ่าน RFID เพื่อบันทึก UID ของบัตรเข้าสู่ฐานข้อมูล ป้องกันการสวมสิทธิ์</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">3. ปรับแต่งพิกัดพิมพ์ (Calibration)</div>\n              <div style="font-size:12px; color:var(--text-muted);">มีแถบเลื่อนปรับตำแหน่งแกน X และแกน Y เพื่อชดเชยมาร์จิ้นของเครื่องพิมพ์บัตรให้ตรงกลางเป๊ะ</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">4. สั่งพิมพ์บัตรจริง (CR-80)</div>\n              <div style="font-size:12px; color:var(--text-muted);">กดปุ่ม "พิมพ์บัตร" กล่องพิมพ์ของเบราว์เซอร์จะสั่งการพิมพ์ลงเครื่องพิมพ์บัตรโดยตรงแบบไร้ขอบ</div>\n            </div>\n          </div>\n\n          <!-- Quotas & Limits Box -->\n          <div style="background:rgba(215,166,0,0.08); border-left:3px solid var(--color-gold); padding:9px 14px; border-radius:0 8px 8px 0; margin-top:12px; font-size:12px; line-height:1.6;">\n            <div style="font-weight:700; color:var(--color-gold); margin-bottom:4px; display:flex; align-items:center; gap:6px;">\n              <i class="fa-solid fa-gauge-high"></i>\n              <span>เงื่อนไข & โควตาระบบ (System Quotas & Limits):</span>\n            </div>\n\n            <div style="color:var(--text-main);">\n\n              • <strong>มาตรฐานแผ่นบัตร:</strong> บัตรพลาสติกแข็ง <strong>CR-80 เท่านั้น</strong> (กว้าง 85.6 x สูง 54 มม. หนา 0.76 มม. หรือ 30 mil)<br>\n\n              • <strong>ชิป RFID / Contactless:</strong> คลื่นความถี่ <strong>MIFARE Classic 1K / 13.56 MHz</strong> รองรับการแตะเข้าเรียนและเช็คชื่อ<br>\n\n              • <strong>Offset หัวพิมพ์บัตร:</strong> ปรับแต่งชดเชยแกน X และแกน Y ได้ไม่เกิน <strong>±15 มม.</strong> เพื่อป้องกันหัวพิมพ์กระแทกขอบแผ่นบัตร<br>\n\n              • <strong>กฎเหล็ก PDPA:</strong> <strong>ห้ามพิมพ์เลขบัตรประชาชน 13 หลักลงบนหน้าบัตรเด็ดขาด</strong> เพื่อคุ้มครองข้อมูลส่วนบุคคลตามกฎหมาย\n\n            </div>\n          </div>\n        </div>\n\n        <!-- MENU 6: RECEIPTS -->\n        <div class="card-manual-topic" data-keywords="receipts cashier การเงิน ใบเสร็จ หัวเข็ม dot-matrix คาร์บอน 3 ชั้น ส่วนลด ทอนเงิน 5.5x8 ห้าม e-receipt copy สำเนา 300 mail 300 อีเมล quota โควตา ตะกร้าตำรา ค่าส่งตำรา 100 ที่อยู่นักศึกษา ชื่อบริษัท snapshot ส่งอีเมล 1 ฉบับต่อรายการ financial hub คิวตรวจสลิป ไม่อนุมัติ ปฏิเสธสลิป line" style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:20px; margin-bottom:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">\n            <div style="display:flex; align-items:center; gap:10px;">\n              <span style="width:34px; height:34px; border-radius:8px; background:rgba(16,185,129,0.15); color:#10b981; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800;">6</span>\n              <div>\n                <h4 style="font-size:16px; font-weight:700; margin:0; color:var(--text-main);"><i class="fa-solid fa-receipt" style="color:#10b981; margin-right:6px;"></i>การเงิน ออกใบเสร็จ & คิวตรวจสลิป (Cashier & Financial Hub)</h4>\n                <span style="font-size:11.5px; color:var(--text-muted);">แท็บหลัก: #tabReceipts และ #tabFinancial | สิทธิ์เข้าถึง: Admin, Cashier (การเงิน)</span>\n              </div>\n            </div>\n\n            <span style="background:rgba(16,185,129,0.15); color:var(--accent-emerald); font-size:11px; padding:3px 10px; border-radius:12px; font-weight:700;">Dot-Matrix 5.5"x8" Carbon</span>\n          </div>\n\n          <div style="font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:14px;">\n\n            ระบบรับชำระค่าเล่าเรียน, ตะกร้าตำราเรียนหลายเล่มพร้อมค่าจัดส่งตามอัตราที่ตั้งค่าไว้, พิมพ์ใบเสร็จหัวเข็ม Dot-Matrix พร้อม Snapshot ไม่หายหลังบันทึก และคิวตรวจสลิปโอนเงินใน Financial Hub\n\n          </div>\n\n          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:12px;">\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">1. ตะกร้าตำราหลายเล่ม & ค่าจัดส่งตามตั้งค่า</div>\n              <div style="font-size:12px; color:var(--text-muted);">เพิ่มตำราได้หลายเล่มในบิลเดียว หากเลือกจัดส่งพัสดุระบบคำนวณค่าจัดส่งตามอัตราที่ตั้งค่าไว้อัตโนมัติ พร้อมแสดงที่อยู่นักศึกษา หรือชื่อบริษัทในรูปแบบ <code>ชื่อบริษัท (ชื่อ น.ศ.)</code></div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">2. Snapshot พิมพ์ใบเสร็จไม่หาย & ส่งเมล 1 ฉบับ/รายการ</div>\n              <div style="font-size:12px; color:var(--text-muted);">หลังบันทึกบิล ระบบเก็บ Snapshot ข้อมูลใบเสร็จให้สั่งพิมพ์ Dot-Matrix 5.5"x8" ได้ต่อเนื่องไม่หาย และส่งอีเมลยืนยันแยก <strong>1 ฉบับต่อรายการ</strong></div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">3. คิวตรวจสลิป & ปุ่มปฏิเสธสลิป (Financial Hub)</div>\n              <div style="font-size:12px; color:var(--text-muted);">ในคิวตรวจสลิปมีปุ่ม <strong>"ไม่อนุมัติ / ปฏิเสธสลิป"</strong> พร้อม Popup แสดงข้อมูลติดต่อผู้สมัคร (โทร / LINE / Email) และช่องระบุเหตุผลการปฏิเสธ</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">4. การยกเลิกและพิมพ์ซ้ำ (Reprint)</div>\n              <div style="font-size:12px; color:var(--text-muted);">การพิมพ์ซ้ำจะประทับตรา "สำเนา (COPY)" ตัวหนาอัตโนมัติ และการยกเลิกบิลต้องใช้รหัสผ่านสิทธิ์ Admin เท่านั้น</div>\n            </div>\n          </div>\n\n          <!-- Quotas & Limits Box -->\n          <div style="background:rgba(215,166,0,0.08); border-left:3px solid var(--color-gold); padding:9px 14px; border-radius:0 8px 8px 0; margin-top:12px; font-size:12px; line-height:1.6;">\n            <div style="font-weight:700; color:var(--color-gold); margin-bottom:4px; display:flex; align-items:center; gap:6px;">\n              <i class="fa-solid fa-gauge-high"></i>\n              <span>เงื่อนไข & โควตาระบบ (System Quotas & Limits):</span>\n            </div>\n\n            <div style="color:var(--text-main);">\n\n              • <strong>โควตาส่งอีเมลใบเสร็จ (Resend API):</strong> จำกัดสูงสุด <strong>300 ฉบับต่อวัน</strong> (หากเกินโควตาระบบจะระงับการส่งอีเมลและตัดรอบรอส่งในวันถัดไป)<br>\n\n              • <strong>เครื่องพิมพ์ใบเสร็จ:</strong> <strong>บังคับใช้เครื่องพิมพ์หัวเข็ม Dot-Matrix กระดาษต่อเนื่องคาร์บอน 3 ชั้น ขนาด 5.5" x 8" เท่านั้น</strong><br>\n\n              • <strong>กฎเหล็กทางการเงิน:</strong> <strong>ห้ามออกเป็น E-Receipt หรือไฟล์ PDF ให้ผู้ปกครองแทนใบเสร็จกระดาษเด็ดขาด</strong> เพื่อป้องกันการปลอมแปลงยอดเงิน<br>\n\n              • <strong>การพิมพ์ใบเสร็จซ้ำ:</strong> ระบบจะประทับลายน้ำและข้อความ <strong>"สำเนา (COPY)"</strong> ตัวหนากลางใบเสร็จอัตโนมัติทุกครั้ง\n\n            </div>\n          </div>\n        </div>\n\n        <!-- MENU 7: TEXTBOOK CLAIM -->\n        <div class="card-manual-topic" data-keywords="textbooks claim ตำรา หนังสือ แจกตำรา บาร์โค้ด isbn ป้องกันรับซ้ำ สิทธิ์ one-time claim 1 คอร์ส 1 เล่ม qr scanner" style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:20px; margin-bottom:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">\n            <div style="display:flex; align-items:center; gap:10px;">\n              <span style="width:34px; height:34px; border-radius:8px; background:rgba(14,165,233,0.15); color:#0ea5e9; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800;">7</span>\n              <div>\n                <h4 style="font-size:16px; font-weight:700; margin:0; color:var(--text-main);"><i class="fa-solid fa-book" style="color:#0ea5e9; margin-right:6px;"></i>ระบบแจกตำราเรียน (Textbook Claim & Distribution)</h4>\n                <span style="font-size:11.5px; color:var(--text-muted);">แท็บหลัก: #tabTextbooks | สิทธิ์เข้าถึง: Admin, Registrar, Academic</span>\n              </div>\n            </div>\n\n            <span style="background:rgba(14,165,233,0.15); color:#38bdf8; font-size:11px; padding:3px 10px; border-radius:12px; font-weight:700;">Anti-Duplicate Claim</span>\n          </div>\n\n          <div style="font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:14px;">\n\n            ระบบสแกนตรวจสอบสิทธิ์และบันทึกการแจกตำราเรียนแก่นักศึกษา มีกลไกป้องกันการรับตำราซ้ำซ้อน (One-Time Claim) และบันทึกประวัติผู้รับ-ผู้จ่ายแบบดิจิทัล\n\n          </div>\n\n          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:12px;">\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">1. สแกน QR บนใบเสร็จหรือบัตร</div>\n              <div style="font-size:12px; color:var(--text-muted);">เปิดกล้องสแกนเนอร์ในหน้าจอ นำ QR Code บนใบเสร็จรับเงินหรือบัตรนักศึกษามาส่องเพื่อตรวจสอบสิทธิ์</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">2. ระบบตรวจสอบสิทธิ์อัตโนมัติ</div>\n              <div style="font-size:12px; color:var(--text-muted);">ระบบจะเช็คว่านักศึกษาชำระเงินแล้วหรือไม่ หากยังไม่ชำระหรือเคยรับไปแล้วจะขึ้นกรอบสีแดงเตือนทันที</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">3. ยืนยันการจ่ายตำราเรียน</div>\n              <div style="font-size:12px; color:var(--text-muted);">เมื่อข้อมูลถูกต้อง กรอบสีเขียวจะแสดงขึ้น เจ้าหน้าที่กด "ยืนยันการจ่ายตำรา" เพื่อบันทึกเวลาและชื่อผู้จ่าย</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">4. ประวัติการแจกตำรา Realtime</div>\n              <div style="font-size:12px; color:var(--text-muted);">ตารางด้านล่างแสดงประวัติการแจกตำราเรียนล่าสุดทันที สามารถค้นหาและพิมพ์รายงานสรุปการแจกได้</div>\n            </div>\n          </div>\n\n          <!-- Quotas & Limits Box -->\n          <div style="background:rgba(215,166,0,0.08); border-left:3px solid var(--color-gold); padding:9px 14px; border-radius:0 8px 8px 0; margin-top:12px; font-size:12px; line-height:1.6;">\n            <div style="font-weight:700; color:var(--color-gold); margin-bottom:4px; display:flex; align-items:center; gap:6px;">\n              <i class="fa-solid fa-gauge-high"></i>\n              <span>เงื่อนไข & โควตาระบบ (System Quotas & Limits):</span>\n            </div>\n\n            <div style="color:var(--text-main);">\n\n              • <strong>โควตาการรับตำรา:</strong> มีสิทธิ์รับได้ <strong>1 เล่ม/ชุด ต่อ 1 คอร์สเรียนที่ชำระเงินเรียบร้อยแล้วเท่านั้น</strong><br>\n\n              • <strong>ระบบ One-Time QR Claim:</strong> สแกนเบิกจ่ายได้เพียง <strong>ครั้งเดียวต่อหนึ่งรหัส</strong> หากมีการสแกนซ้ำ ระบบจะขึ้นแถบสีแดงบล็อกทันที พร้อมแสดงวันเวลาและชื่อเจ้าหน้าที่ผู้จ่ายครั้งก่อน<br>\n\n              • <strong>การยืนยันตัวตนเจ้าหน้าที่:</strong> ระบบจะประทับตราและบันทึกชื่อผู้ใช้งานที่ล็อกอินอยู่เป็นผู้จ่ายตำราโดยอัตโนมัติ\n\n            </div>\n          </div>\n        </div>\n\n        <!-- MENU 8: SHIPPING -->\n        <div class="card-manual-topic" data-keywords="shipping จัดส่ง พัสดุ tracking ไปรษณีย์ flash j&t kerry จ่าหน้ากล่อง ขนส่ง 12-35 ตัวอักษร 300 mail 300 อีเมล thermal 100x150" style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:20px; margin-bottom:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">\n            <div style="display:flex; align-items:center; gap:10px;">\n              <span style="width:34px; height:34px; border-radius:8px; background:rgba(236,72,153,0.15); color:#ec4899; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800;">8</span>\n              <div>\n                <h4 style="font-size:16px; font-weight:700; margin:0; color:var(--text-main);"><i class="fa-solid fa-truck-fast" style="color:#ec4899; margin-right:6px;"></i>ระบบจัดส่งพัสดุและโลจิสติกส์ (Shipping & Logistics)</h4>\n                <span style="font-size:11.5px; color:var(--text-muted);">แท็บหลัก: #tabShipping | สิทธิ์เข้าถึง: Admin, Registrar, Logistics</span>\n              </div>\n            </div>\n\n            <span style="background:rgba(236,72,153,0.15); color:#f472b6; font-size:11px; padding:3px 10px; border-radius:12px; font-weight:700;">Multi-Courier Tracking</span>\n          </div>\n\n          <div style="font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:14px;">\n\n            บริหารจัดการการจัดส่งตำราเรียนและเอกสารแก่นักศึกษาทางไกล/ออนไลน์ พิมพ์ใบจ่าหน้ากล่องพัสดุ บันทึกเลขพัสดุ (Tracking Number) และแจ้งเตือนผู้รับ\n\n          </div>\n\n          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:12px;">\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">1. สร้างรายการจัดส่งพัสดุ</div>\n              <div style="font-size:12px; color:var(--text-muted);">เลือกรายชื่อนักศึกษาที่ต้องจัดส่งตำรา ระบบจะดึงที่อยู่จัดส่งและเบอร์โทรศัพท์มาแสดงในฟอร์มอัตโนมัติ</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">2. พิมพ์ใบปะหน้าพัสดุ</div>\n              <div style="font-size:12px; color:var(--text-muted);">กดปุ่ม "พิมพ์ใบปะหน้า" เพื่อพิมพ์สติกเกอร์ที่อยู่ผู้ส่งและผู้รับ พร้อมบาร์โค้ดสำหรับติดกล่องพัสดุ</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">3. สแกนหรือกรอกเลข Tracking</div>\n              <div style="font-size:12px; color:var(--text-muted);">เมื่อขนส่งรับพัสดุไป ให้ยิงบาร์โค้ดเลขพัสดุ (EMS, Flash, Kerry, J&T) เข้าสู่ระบบเพื่อเริ่มติดตาม</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">4. อัปเดตสถานะจัดส่งสำเร็จ</div>\n              <div style="font-size:12px; color:var(--text-muted);">ติดตามสถานะจนถึงผู้รับ หากจัดส่งสำเร็จให้เปลี่ยนสถานะเป็น "จัดส่งเรียบร้อย" เพื่อปิดงาน</div>\n            </div>\n          </div>\n\n          <!-- Quotas & Limits Box -->\n          <div style="background:rgba(215,166,0,0.08); border-left:3px solid var(--color-gold); padding:9px 14px; border-radius:0 8px 8px 0; margin-top:12px; font-size:12px; line-height:1.6;">\n            <div style="font-weight:700; color:var(--color-gold); margin-bottom:4px; display:flex; align-items:center; gap:6px;">\n              <i class="fa-solid fa-gauge-high"></i>\n              <span>เงื่อนไข & โควตาระบบ (System Quotas & Limits):</span>\n            </div>\n\n            <div style="color:var(--text-main);">\n\n              • <strong>โควตาส่งอีเมล Tracking:</strong> นับรวมในโควตาส่งอีเมลรวมของสถาบัน <strong>300 ฉบับต่อวัน</strong> (ส่งแจ้งเลขพัสดุและลิงก์ติดตามแก่ผู้ปกครอง)<br>\n\n              • <strong>รูปแบบเลข Tracking:</strong> ตรวจสอบความถูกต้องของเลขพัสดุความยาวระหว่าง <strong>12–35 ตัวอักษร</strong> (EMS 13 หลัก, Flash Express, Kerry, J&T)<br>\n\n              • <strong>ขนาดใบปะหน้าพัสดุ:</strong> รองรับการพิมพ์ใบปะหน้าพัสดุขนาดมาตรฐานบนกระดาษสติกเกอร์ความร้อน Direct Thermal 100 x 150 มม.\n\n            </div>\n          </div>\n        </div>\n\n        <!-- MENU 9: REPORTS -->\n        <div class="card-manual-topic" data-keywords="reports รายงาน สถิติ การเงิน ยอดขาย ปิดงวด excel export audit log 5000 แถว csv กระทบยอดเงินสด daily reconciliation เลื่อนภาคเรียน deferral" style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:20px; margin-bottom:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">\n            <div style="display:flex; align-items:center; gap:10px;">\n              <span style="width:34px; height:34px; border-radius:8px; background:rgba(99,102,241,0.15); color:#6366f1; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800;">9</span>\n              <div>\n                <h4 style="font-size:16px; font-weight:700; margin:0; color:var(--text-main);"><i class="fa-solid fa-file-invoice" style="color:#6366f1; margin-right:6px;"></i>รายงานและสถิติภาพรวม (Reports & Analytics)</h4>\n                <span style="font-size:11.5px; color:var(--text-muted);">แท็บหลัก: #tabReport | สิทธิ์เข้าถึง: Admin, Executive, Finance Lead</span>\n              </div>\n            </div>\n\n            <span style="background:rgba(99,102,241,0.15); color:#818cf8; font-size:11px; padding:3px 10px; border-radius:12px; font-weight:700;">Financial Audit Ready</span>\n          </div>\n\n          <div style="font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:14px;">\n\n            ศูนย์วิเคราะห์และส่งออกรายงานทางการเงิน, สรุปยอดลงทะเบียนแยกตามคอร์ส, รายงานการเบิกจ่ายตำราเรียน, <strong>รายงานสรุปจำนวน น.ศ. ที่เลื่อนภาคเรียน (หมวด 9)</strong>, และ Audit Logs การกระทำของผู้ใช้งานในระบบ\n\n          </div>\n\n          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:12px;">\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">1. สรุปรายงานรายรับประจำวัน/เดือน</div>\n              <div style="font-size:12px; color:var(--text-muted);">ดูกราฟแนวโน้มรายรับ, สัดส่วนเงินสดเทียบเงินโอน QR Code, และยอดรวมสุทธิเพื่อใช้ปิดงวดบัญชี</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">2. สถิติจำนวนนักศึกษาแยกตามคอร์ส & น.ศ. เลื่อนภาคเรียน</div>\n              <div style="font-size:12px; color:var(--text-muted);">วิเคราะห์คอร์สยอดนิยม และตรวจสอบ <strong>9. รายงานสรุปจำนวน น.ศ. ที่เลื่อนภาคเรียน</strong> แยกตามเทอมและปีการศึกษา</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">3. ส่งออกข้อมูล (Export to Excel)</div>\n              <div style="font-size:12px; color:var(--text-muted);">คลิกปุ่ม "Export Excel / CSV" เพื่อดาวน์โหลดรายงานตารางข้อมูลดิบสำหรับนำไปประมวลผลต่อใน Excel</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">4. ตรวจสอบบันทึกความปลอดภัย (Audit)</div>\n              <div style="font-size:12px; color:var(--text-muted);">ดูประวัติการเข้าสู่ระบบ, การแก้ไขข้อมูลสำคัญ, การยกเลิกใบเสร็จ เพื่อความโปร่งใสและตรวจสอบได้ 100%</div>\n            </div>\n          </div>\n\n          <!-- Quotas & Limits Box -->\n          <div style="background:rgba(215,166,0,0.08); border-left:3px solid var(--color-gold); padding:9px 14px; border-radius:0 8px 8px 0; margin-top:12px; font-size:12px; line-height:1.6;">\n            <div style="font-weight:700; color:var(--color-gold); margin-bottom:4px; display:flex; align-items:center; gap:6px;">\n              <i class="fa-solid fa-gauge-high"></i>\n              <span>เงื่อนไข & โควตาระบบ (System Quotas & Limits):</span>\n            </div>\n\n            <div style="color:var(--text-main);">\n\n              • <strong>การส่งออกไฟล์ Excel / CSV (แยกชีตรายปี):</strong> กำหนดชีต (Worksheet) แยกเป็นรายปีการศึกษาในไฟล์เดียวอัตโนมัติ (เช่น ชีต <code>ปีการศึกษา_2569</code>, <code>ปีการศึกษา_2568</code>)<br>\n\n              • <strong>การดาวน์โหลด PDF แยกรายปี:</strong> กรณีเลือก "ทุกปีการศึกษา" ระบบจะแยกไฟล์ PDF เป็นรายปีให้อัตโนมัติ โดยกดดาวน์โหลดครั้งเดียวจะบันทึกครบทุกไฟล์ตามปีการศึกษา<br>\n\n              • <strong>การกระทบยอดเงินสดประจำวัน (Daily Cash Reconciliation):</strong> บังคับนับเงินสดในลิ้นชักและกระทบยอดให้ตรงกับยอดในระบบก่อนกดยืนยันปิดรอบวัน<br>\n\n              • <strong>การประมวลผลสถิติ:</strong> ประมวลผลและแคชผลสรุปทุก 1 ชั่วโมงเพื่อลดภาระการ Query ของฐานข้อมูล\n\n            </div>\n          </div>\n        </div>\n\n        <!-- MENU 10: SETTINGS -->\n        <div class="card-manual-topic" data-keywords="settings rbac สิทธิ์ ผู้ใช้งาน admin รีเซ็ตรหัสผ่าน จัดการระบบ เครื่องพิมพ์ session ซ้อน 50ms brute force 5 ครั้ง 3 นาที idle 30 นาที 90 วัน audit logs active_academic_term วันเปิดเรียน sch-01 sch-08 ส่วนลด dynamic disc_rule_adult5 disc_rule_adult3 disc_rule_kids disc_rule_art disc_rule_music ค่าปรับเลยกำหนด ค่าลงทะเบียน 300 ค่าส่งตำรา 100 config_change" style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:20px; margin-bottom:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">\n            <div style="display:flex; align-items:center; gap:10px;">\n              <span style="width:34px; height:34px; border-radius:8px; background:rgba(239,68,68,0.15); color:#ef4444; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800;">10</span>\n              <div>\n                <h4 style="font-size:16px; font-weight:700; margin:0; color:var(--text-main);"><i class="fa-solid fa-gears" style="color:#ef4444; margin-right:6px;"></i>จัดการสิทธิ์ ตั้งค่าเทอม ค่าธรรมเนียม & ส่วนลด (Settings & RBAC)</h4>\n                <span style="font-size:11.5px; color:var(--text-muted);">แท็บหลัก: #tabSettings | สิทธิ์เข้าถึง: เฉพาะผู้ดูแลระบบสูงสุด (Admin Only)</span>\n              </div>\n            </div>\n\n            <span style="background:rgba(239,68,68,0.15); color:#f87171; font-size:11px; padding:3px 10px; border-radius:12px; font-weight:700;">Strict RBAC & Security</span>\n          </div>\n\n          <div style="font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:14px;">\n\n            ศูนย์ควบคุมการเข้าถึงระบบ (RBAC), ตั้งค่าปีการศึกษา/ภาคเรียนที่เปิดรับสมัครปัจจุบัน, วันเปิดเรียนรายรอบ, ตารางอัตราส่วนลดรายหมวดแบบ Dynamic, ค่าปรับเลยกำหนด, และบันทึก Audit Log การเปลี่ยนตั้งค่ากลาง\n\n          </div>\n\n          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:12px;">\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">1. ตั้งค่าเทอมปัจจุบัน & วันเปิดเรียน (SCH-01–08)</div>\n              <div style="font-size:12px; color:var(--text-muted);">กำหนดปีการศึกษา/ภาคเรียนที่เปิดรับสมัคร (<code>active_academic_term</code>) และวันเปิดเรียนรายรอบ <code>SCH-01</code> ถึง <code>SCH-08</code> เพื่ออัปเดตทั้งระบบอัตโนมัติ</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">2. ตารางส่วนลด Dynamic & ค่าธรรมเนียมกลาง</div>\n              <div style="font-size:12px; color:var(--text-muted);">ตั้งค่าส่วนลดรายหมวด (<code>disc_rule_adult5</code>, <code>disc_rule_adult3</code>, <code>disc_rule_kids</code>, <code>disc_rule_art</code>, <code>disc_rule_music</code>), ค่าปรับเลยกำหนด (ตัดส่วนลด = 0), ค่าลงทะเบียน น.ศ. ใหม่ (300) และค่าส่งตำรา (100)</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">3. ประวัติ Audit Log ตั้งค่ากลาง (CONFIG_CHANGE)</div>\n              <div style="font-size:12px; color:var(--text-muted);">บันทึกทุกการแก้ไขเทอม, วันเปิดเรียน, และค่าธรรมเนียมลงตาราง <code>security_audit_logs</code> (<code>CONFIG_CHANGE</code>) พร้อมชื่อผู้แก้ไขและเวลาตรวจสอบย้อนหลังได้</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">4. บัญชีพนักงาน, รีเซ็ตรหัสผ่าน & ฮาร์ดแวร์</div>\n              <div style="font-size:12px; color:var(--text-muted);">จัดการสิทธิ์เมนู RBAC, รีเซ็ตรหัสผ่านเฉพาะ Admin (Admin Only), และตั้งค่าเครื่องพิมพ์ Dot-Matrix / CR-80 / RFID</div>\n            </div>\n          </div>\n\n          <!-- Quotas & Limits Box -->\n          <div style="background:rgba(215,166,0,0.08); border-left:3px solid var(--color-gold); padding:9px 14px; border-radius:0 8px 8px 0; margin-top:12px; font-size:12px; line-height:1.6;">\n            <div style="font-weight:700; color:var(--color-gold); margin-bottom:4px; display:flex; align-items:center; gap:6px;">\n              <i class="fa-solid fa-gauge-high"></i>\n              <span>เงื่อนไข & โควตาระบบ (System Quotas & Limits):</span>\n            </div>\n\n            <div style="color:var(--text-main);">\n\n              • <strong>Single Active Session:</strong> บัญชีพนักงาน 1 บัญชี ใช้งานได้เพียง <strong>1 อุปกรณ์เท่านั้น</strong> (หากเข้าสู่ระบบซ้อน เครื่องเดิมจะถูกตัดเซสชันทันทีใน ~50ms)<br>\n\n              • <strong>Anti-Brute Force Lockout:</strong> ป้อนรหัสผ่านผิดเกิน <strong>5 ครั้ง ระบบจะระงับการเข้าสู่ระบบ 3 นาทีทันที</strong><br>\n\n              • <strong>Inactivity Idle Timeout:</strong> ไม่มีการเคลื่อนไหวหน้าจอนานเกิน <strong>30 นาที ระบบจะตัดเซสชันและล็อกเอาท์อัตโนมัติ</strong><br>\n\n              • <strong>Audit Log Retention:</strong> เก็บบันทึกประวัติความปลอดภัยและการกระทำสำคัญย้อนหลัง <strong>90 วัน</strong><br>\n\n              • <strong>Admin-Only Password Reset:</strong> <strong>ยกเลิกลิงก์ลืมรหัสผ่านด้วยตนเอง</strong> พนักงานที่ลืมรหัสผ่านต้องแจ้งผู้ดูแลระบบ (Admin) เพื่อรีเซ็ตให้เท่านั้น\n\n            </div>\n          </div>\n        </div>\n\n        <!-- MENU 11: TEACHER PORTAL & CLASSROOM CRM -->\n        <div class="card-manual-topic" data-keywords="ครู อาจารย์ teacher portal สอน เช็คชื่อ เข้าสอน ข้อมูลติดต่อ crm นักเรียน ตารางสอน สแกนนิ้ว biometric gps พิกัด เวลาทำงาน" style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:20px; margin-bottom:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">\n            <div style="display:flex; align-items:center; gap:10px;">\n              <span style="width:34px; height:34px; border-radius:8px; background:rgba(52,211,153,0.15); color:var(--accent-emerald); display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800;">11</span>\n              <div>\n                <h4 style="font-size:16px; font-weight:700; margin:0; color:var(--text-main);"><i class="fa-solid fa-chalkboard-user" style="color:var(--accent-emerald); margin-right:6px;"></i>ระบบสำหรับครูผู้สอน (Teacher Portal & Classroom CRM)</h4>\n                <span style="font-size:11.5px; color:var(--text-muted);">แท็บหลัก: #tabTeacher | สิทธิ์เข้าถึง: Teacher, Academic, Admin</span>\n              </div>\n            </div>\n\n            <span style="background:rgba(52,211,153,0.15); color:var(--accent-emerald); font-size:11px; padding:3px 10px; border-radius:12px; font-weight:700;">Teacher Portal v357</span>\n          </div>\n\n          <div style="font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:14px;">\n\n            ศูนย์บริการสำหรับครูผู้สอน รองรับการบันทึกเวลาเข้า-ออกสอนด้วย WebAuthn Biometric สแกนนิ้ว/ใบหน้า พร้อมระบุพิกัด Geofence GPS 300 เมตร, เช็คชื่อนักเรียนในห้องเรียนแบบ Real-time พร้อม CRM ข้อมูลติดต่อและบันทึกการติดตามรายบุคคล\n\n          </div>\n\n          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:12px;">\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">1. ลงเวลาสอนด้วย Biometric & GPS</div>\n              <div style="font-size:12px; color:var(--text-muted);">ผูกลายนิ้วมือ/Face ID ผ่าน WebAuthn FIDO2 ปลอดภัยระดับฮาร์ดแวร์ บันทึกเวลาเข้า-ออกสอนพร้อมพิกัด GPS อัตโนมัติ</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">2. เช็คชื่อนักเรียนในคาบเรียน</div>\n              <div style="font-size:12px; color:var(--text-muted);">เลือกตารางเรียนเพื่อแสดงรายชื่อนักเรียน บันทึกสถานะ มาเรียน / สาย / ลา / ขาดเรียน พร้อมปุ่มเช็คมาเรียนทุกคนในคลิกเดียว</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">3. ไดเรกทอรีนักเรียน & CRM บันทึกติดตาม</div>\n              <div style="font-size:12px; color:var(--text-muted);">ค้นหาเบอร์โทร, อีเมล, LINE ID ของนักเรียนในคอร์ส พร้อมบันทึกผลการติดตามพัฒนาการเรียนย้อนหลัง</div>\n            </div>\n\n            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px;">\n              <div style="font-weight:700; color:var(--color-gold); font-size:12.5px; margin-bottom:4px;">4. รองรับ 3 ภาษา (TH / ZH / EN)</div>\n              <div style="font-size:12px; color:var(--text-muted);">สลับภาษาเมนูได้ทันที ภาษาไทย, ภาษาจีน (中文), และภาษาอังกฤษ สำหรับอาจารย์ชาวต่างชาติ</div>\n            </div>\n          </div>\n        </div>\n\n      <div id="sectionManualV560Updates" class="manual-section-card" style="margin-top:18px; margin-bottom:10px;">\n        <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px; border-bottom:1.5px solid rgba(212,175,55,0.35); padding-bottom:10px;">\n          <span style="display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:9px; background:#0F3D2E; color:#FDE68A; font-size:15px;"><i class="fa-solid fa-book-open"></i></span>\n          <div>\n            <h3 style="margin:0; font-size:16px; font-weight:800;">ฟีเจอร์ช่วยงานเพิ่มเติมสำหรับเจ้าหน้าที่</h3>\n            <p style="margin:2px 0 0; font-size:12.5px; opacity:0.82;">การใช้งานปุ่มส่งออกไฟล์ การตั้งค่าค่าจัดส่ง และคิวตรวจสลิป</p>\n          </div>\n        </div>\n        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">\n          <div style="padding:12px 14px; border-radius:10px; border:1px solid rgba(148,163,184,0.35);">\n            <div style="font-weight:800; font-size:13.5px; margin-bottom:6px;"><i class="fa-solid fa-file-csv" style="color:#047857; margin-right:6px;"></i>ส่งออกข้อมูลเป็นไฟล์ Excel / CSV</div>\n            <p style="margin:0; font-size:12.5px; line-height:1.55;">กดปุ่มส่งออกข้อมูลได้จากหน้า <strong>ค้นหาสถานะนักเรียน</strong>, <strong>จัดส่งตำรา</strong> และ <strong>การเงิน</strong> เพื่อนำไปเปิดใช้งานในโปรแกรม Excel ได้ทันที</p>\n          </div>\n          <div style="padding:12px 14px; border-radius:10px; border:1px solid rgba(148,163,184,0.35);">\n            <div style="font-weight:800; font-size:13.5px; margin-bottom:6px;"><i class="fa-solid fa-truck-fast" style="color:#B45309; margin-right:6px;"></i>การตั้งค่าค่าจัดส่งตำราเรียน</div>\n            <p style="margin:0; font-size:12.5px; line-height:1.55;">เลือกวิธีคิดค่าจัดส่งได้ทั้งแบบ <strong>คิดตามจำนวนเล่ม</strong> หรือ <strong>เหมาต่อใบเสร็จ</strong> ที่เมนูตั้งค่าระบบ โดยยอดจะคำนวณตรงกันทุกช่องทาง</p>\n          </div>\n          <div style="padding:12px 14px; border-radius:10px; border:1px solid rgba(148,163,184,0.35);">\n            <div style="font-weight:800; font-size:13.5px; margin-bottom:6px;"><i class="fa-solid fa-list-check" style="color:#0369A1; margin-right:6px;"></i>คิวตรวจสลิป &amp; ตัวกรองช่วงเวลาด่วน</div>\n            <p style="margin:0; font-size:12.5px; line-height:1.55;">หน้าตรวจสลิปเรียงตามลำดับผู้โอนก่อน–หลัง (มาก่อนตรวจก่อน) และในหน้ารายงานมีปุ่มเลือกช่วงเวลาด่วน <strong>วันนี้ / 7 วัน / เดือนนี้ / เทอมนี้</strong></p>\n          </div>\n        </div>\n      </div>\n      </div>\n\n      <!-- ========================================== -->\n<div id="sectionManualSecurity" style="display:none;">\n  <div style="background:rgba(2,132,199,0.08); border-left:4px solid #0284c7; padding:12px 18px; border-radius:0 10px 10px 0; margin-bottom:20px; font-size:13px; color:var(--text-main); line-height:1.6;">\n    <div style="font-weight:700; color:#38bdf8; font-size:14px; margin-bottom:4px;"><i class="fa-solid fa-shield-halved" style="margin-right:6px;"></i>สถาปัตยกรรมความปลอดภัยระดับ Enterprise (Enterprise Zero-Trust Security)</div>\n\n    ระบบสารสนเทศ OCA ยึดถือนโยบายความปลอดภัยข้อมูลและการเงินสูงสุด ข้อมูลนักศึกษาและรายได้ของสถาบันได้รับการปกป้องด้วย 8 เสาหลักความปลอดภัย ครอบคลุมระดับเบราว์เซอร์, ระดับเครือข่าย, ระดับฐานข้อมูล, และระดับอุปกรณ์ฮาร์ดแวร์\n\n  </div>\n\n  <div class="manual-grid-2col" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px;">\n    <!-- Pillar 8: 4-Pillar Security Health Score & Cryptographic RBAC Signature -->\n    <div style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:18px;">\n      <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">\n        <span style="width:32px; height:32px; border-radius:8px; background:rgba(245,158,11,0.15); color:#fbbf24; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:800;">8</span>\n        <div>\n          <h4 style="font-size:14.5px; font-weight:700; color:var(--text-main); margin:0;">ดัชนีความปลอดภัยระบบ 4 มิติ & ลายเซ็นเข้ารหัส RBAC</h4>\n          <span style="font-size:11px; color:#fbbf24;">4-Pillar Threat Telemetry (100 Points Scale)</span>\n        </div>\n      </div>\n\n      <div style="font-size:12.5px; color:var(--text-muted); line-height:1.6;">\n\n        ประเมินความปลอดภัยของระบบสด 4 เสาหลัก (คะแนนเต็ม 100): ตรวจสอบลายมือชื่อผู้ปฏิบัติงาน (25 คะแนน), ป้องกันการเดารหัสผ่าน 24 ชม. (25 คะแนน), เฝ้าระวังการลบข้อมูลสำคัญ (25 คะแนน), และตรวจจับอุปกรณ์/เบราว์เซอร์ใหม่ (25 คะแนน) พร้อมมาตรวัด SVG Radial Gauge\n\n      </div>\n    </div>\n\n    <!-- Pillar 1 -->\n    <div class="card-manual-topic" data-keywords="1-device session kick ตรวจจับซ้อน เครื่องเดียว websocket broadcast logout" style="background:var(--bg-main); border:1px solid rgba(239,68,68,0.25); border-radius:12px; padding:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n      <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">\n        <div style="width:38px; height:38px; border-radius:8px; background:rgba(239,68,68,0.15); color:#ef4444; display:flex; align-items:center; justify-content:center; font-size:17px;">\n          <i class="fa-solid fa-mobile-screen-button"></i>\n        </div>\n\n        <div>\n          <h4 style="font-size:15px; font-weight:700; margin:0; color:var(--text-main);">1. บังคับหนึ่งบัญชีต่อหนึ่งเครื่อง (Single Active Session)</h4>\n          <span style="font-size:11px; color:#f87171; font-weight:700;">Realtime WebSocket Session Kicking</span>\n        </div>\n      </div>\n\n      <div style="font-size:12.5px; line-height:1.6; color:var(--text-muted); margin-bottom:10px;">\n        <strong>หลักการ:</strong> กำหนดให้ 1 บัญชีผู้ใช้ (Username) เข้าใช้งานได้เพียง 1 เครื่องในเวลาเดียวกัน ป้องกันการแชร์รหัสผ่าน การแอบอ้างสิทธิ์ และการทุจริตทางการเงิน\n      </div>\n\n      <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px; font-size:12px; color:var(--text-muted); line-height:1.5;">\n        <strong>กลไกการตัดการเชื่อมต่อ:</strong> ผ่านระบบ Realtime WebSocket หากตรวจพบว่ามีการล็อกอินจากอุปกรณ์ใหม่ ระบบจะส่งสัญญาณตัดเซสชันไปยังเครื่องเดิมในเสี้ยววินาที (~50ms) เครื่องเดิมจะแสดงหน้าต่างเตือนสีแดง "Session Kicked" และทำการ Logout ล้างหน่วยความจำทันที พร้อมบันทึก IP และเวลาในระบบ\n      </div>\n    </div>\n\n    <!-- Pillar 2 -->\n    <div class="card-manual-topic" data-keywords="zero persistence ไม่จำรหัสผ่าน autofill keychain wipe memory ram credentials" style="background:var(--bg-main); border:1px solid rgba(245,158,11,0.25); border-radius:12px; padding:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n      <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">\n        <div style="width:38px; height:38px; border-radius:8px; background:rgba(245,158,11,0.15); color:#f59e0b; display:flex; align-items:center; justify-content:center; font-size:17px;">\n          <i class="fa-solid fa-key"></i>\n        </div>\n\n        <div>\n          <h4 style="font-size:15px; font-weight:700; margin:0; color:var(--text-main);">2. สถาปัตยกรรมไร้การจำรหัสผ่าน (Zero-Persistence)</h4>\n          <span style="font-size:11px; color:#fbbf24; font-weight:700;">Blocked Keychain & DOM Zero-Wipe in RAM</span>\n        </div>\n      </div>\n\n      <div style="font-size:12.5px; line-height:1.6; color:var(--text-muted); margin-bottom:10px;">\n        <strong>หลักการ:</strong> ป้องกันการขโมยรหัสผ่านจากคอมพิวเตอร์ที่ใช้งานร่วมกัน (Shared Workstations) และป้องกันมัลแวร์ดักรหัส (Infostealers)\n      </div>\n\n      <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px; font-size:12px; color:var(--text-muted); line-height:1.5;">\n        <strong>กลไกป้องกัน:</strong> นำช่อง "จดจำอุปกรณ์นี้" ออก 100%, ปิดกั้นเบราว์เซอร์ไม่ให้บันทึกรหัสลง Keychain ด้วย <code>autocomplete="new-password"</code> และใช้เทคนิค <strong>DOM Zero-Wipe in RAM</strong> ล้างค่ารหัสผ่านออกจากตัวแปรในหน่วยความจำทันทีที่ล็อกอินเสร็จสิ้น ทำให้ไม่สามารถดักอ่านผ่าน DevTools ได้\n      </div>\n    </div>\n\n    <!-- Pillar 3 -->\n    <div class="card-manual-topic" data-keywords="admin password reset รีเซ็ตรหัสผ่าน แจ้งแอดมิน iam phishing ป้องกันขโมยบัญชี" style="background:var(--bg-main); border:1px solid rgba(2,132,199,0.25); border-radius:12px; padding:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n      <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">\n        <div style="width:38px; height:38px; border-radius:8px; background:rgba(2,132,199,0.15); color:#0284c7; display:flex; align-items:center; justify-content:center; font-size:17px;">\n          <i class="fa-solid fa-user-shield"></i>\n        </div>\n\n        <div>\n          <h4 style="font-size:15px; font-weight:700; margin:0; color:var(--text-main);">3. รีเซ็ตรหัสผ่านผ่าน Admin เท่านั้น (Admin-Only Reset)</h4>\n          <span style="font-size:11px; color:#38bdf8; font-weight:700;">Physical Identity Verification</span>\n        </div>\n      </div>\n\n      <div style="font-size:12.5px; line-height:1.6; color:var(--text-muted); margin-bottom:10px;">\n        <strong>หลักการ:</strong> การรีเซ็ตรหัสผ่านด้วยตนเองผ่านอีเมล/SMS เป็นเป้าหมายหลักของการโจมตีทางไซเบอร์ เช่น Phishing, SIM Swapping, หรือขโมยอีเมล\n      </div>\n\n      <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px; font-size:12px; color:var(--text-muted); line-height:1.5;">\n        <strong>ขั้นตอนปฏิบัติ:</strong> ตัดลิงก์ "ลืมรหัสผ่าน?" ออกจากหน้า Login อย่างถาวร หากเจ้าหน้าที่ลืมรหัสผ่าน จะต้องติดต่อ System Administrator เพื่อตรวจสอบอัตลักษณ์บุคคลทางกายภาพ (In-Person Verification) แอดมินจึงจะสร้างรหัสชั่วคราวให้เข้าไประบุรหัสใหม่ด้วยตนเอง\n      </div>\n    </div>\n\n    <!-- Pillar 4 -->\n    <div class="card-manual-topic" data-keywords="rbac สิทธิ์ บทบาท cashier registrar academic admin least privilege" style="background:var(--bg-main); border:1px solid rgba(139,92,246,0.25); border-radius:12px; padding:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n      <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">\n        <div style="width:38px; height:38px; border-radius:8px; background:rgba(139,92,246,0.15); color:#8b5cf6; display:flex; align-items:center; justify-content:center; font-size:17px;">\n          <i class="fa-solid fa-users-gear"></i>\n        </div>\n\n        <div>\n          <h4 style="font-size:15px; font-weight:700; margin:0; color:var(--text-main);">4. ควบคุมสิทธิ์ตามหน้าที่ (Strict RBAC Governance)</h4>\n          <span style="font-size:11px; color:#a78bfa; font-weight:700;">Least Privilege & Triple-Layer Guard</span>\n        </div>\n      </div>\n\n      <div style="font-size:12.5px; line-height:1.6; color:var(--text-muted); margin-bottom:10px;">\n        <strong>หลักการ:</strong> พนักงานแต่ละตำแหน่งได้รับสิทธิ์เฉพาะเมนูที่จำเป็นต่อภาระงานของตนเองเท่านั้น (Principle of Least Privilege)\n      </div>\n\n      <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px; font-size:12px; color:var(--text-muted); line-height:1.5;">\n        <strong>การบังคับใช้ 3 ชั้น:</strong> ชั้น UI (ซ่อนเมนูและปุ่มที่ไม่เกี่ยวข้อง), ชั้น Controller (ดักจับสิทธิ์ก่อนส่งคำสั่ง), และชั้น Database (PostgreSQL Row Level Security) เช่น แคชเชียร์เข้าได้เฉพาะการเงิน ไม่สามารถแก้ไขข้อมูลส่วนตัวนักศึกษาหรือตารางสอนได้\n      </div>\n    </div>\n\n    <!-- Pillar 5 -->\n    <div class="card-manual-topic" data-keywords="dot-matrix ใบเสร็จ หัวเข็ม cr-80 ปลอมแปลง คาร์บอน 3 ชั้น e-receipt pdpa mifare" style="background:var(--bg-main); border:1px solid rgba(16,185,129,0.25); border-radius:12px; padding:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n      <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">\n        <div style="width:38px; height:38px; border-radius:8px; background:rgba(16,185,129,0.15); color:#10b981; display:flex; align-items:center; justify-content:center; font-size:17px;">\n          <i class="fa-solid fa-print"></i>\n        </div>\n\n        <div>\n          <h4 style="font-size:15px; font-weight:700; margin:0; color:var(--text-main);">5. ความปลอดภัยฮาร์ดแวร์ การเงิน และ PDPA</h4>\n          <span style="font-size:11px; color:var(--accent-emerald); font-weight:700;">3-Ply Carbon Dot-Matrix & PDPA Strict Protection</span>\n        </div>\n      </div>\n\n      <div style="font-size:12.5px; line-height:1.6; color:var(--text-muted); margin-bottom:10px;">\n        <strong>หลักการ:</strong> ป้องกันการปลอมแปลงยอดเงินการศึกษา และคุ้มครองข้อมูลส่วนบุคคลของนักศึกษาตามกฎหมาย PDPA\n      </div>\n\n      <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px; font-size:12px; color:var(--text-muted); line-height:1.5;">\n        <strong>มาตรการความปลอดภัย:</strong> ห้ามออกใบเสร็จเป็น E-Receipt หรือ PDF เด็ดขาด โดยพิมพ์ผ่านหัวเข็ม Dot-Matrix กระดาษต่อเนื่องคาร์บอน 3 ชั้น มีแรงกดเข็มที่ลบหรือแก้ไขไม่ได้ และบนบัตรนักศึกษา CR-80 <strong>ไม่ระบุเลขบัตรประชาชน 13 หลัก</strong> ป้องกันการรั่วไหลหากทำบัตรสูญหาย\n      </div>\n    </div>\n\n    <!-- Pillar 6 -->\n    <div class="card-manual-topic" data-keywords="database cloud postgresql singapore supabase phantom data audit trail 90 วัน" style="background:var(--bg-main); border:1px solid rgba(215,166,0,0.25); border-radius:12px; padding:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n      <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">\n        <div style="width:38px; height:38px; border-radius:8px; background:rgba(215,166,0,0.15); color:var(--color-gold); display:flex; align-items:center; justify-content:center; font-size:17px;">\n          <i class="fa-solid fa-database"></i>\n        </div>\n\n        <div>\n          <h4 style="font-size:15px; font-weight:700; margin:0; color:var(--text-main);">6. ความปลอดภัยฐานข้อมูลและการป้องกันข้อมูลสูญหาย</h4>\n          <span style="font-size:11px; color:var(--color-gold); font-weight:700;">PostgreSQL Cloud Singapore (~25ms) & Zero Phantom</span>\n        </div>\n      </div>\n\n      <div style="font-size:12.5px; line-height:1.6; color:var(--text-muted); margin-bottom:10px;">\n        <strong>หลักการ:</strong> ฐานข้อมูลคลาวด์ศูนย์ข้อมูลสิงคโปร์ เข้ารหัส TLS 1.3 และ AES-256 พร้อมระบบคุ้มครองข้อมูลหลัก\n      </div>\n\n      <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px; font-size:12px; color:var(--text-muted); line-height:1.5;">\n        <strong>การปกป้องข้อมูล:</strong> มีระบบคุ้มครองความปลอดภัยโครงสร้างฐานข้อมูล และ 4 บัญชีเจ้าหน้าที่หลัก ป้องกันการลบหรือถูกแทรกแซงด้วย Mock Data พร้อมบันทึกประวัติ Audit Trail ย้อนหลัง 90 วัน และมีระบบสำรองข้อมูลอัตโนมัติทุกวัน กู้คืนได้ภายใน 5 นาที (RTO < 5 นาที)\n      </div>\n    </div>\n\n    <!-- Pillar 7 -->\n    <div class="card-manual-topic" data-keywords="network lan wifi wpa3 physical security clean desk ออกจากระบบ logout ปลอดภัย" style="background:var(--bg-main); border:1px solid rgba(168,85,247,0.25); border-radius:12px; padding:18px; box-shadow:0 4px 14px rgba(0,0,0,0.15);">\n      <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">\n        <div style="width:38px; height:38px; border-radius:8px; background:rgba(168,85,247,0.15); color:#a855f7; display:flex; align-items:center; justify-content:center; font-size:17px;">\n          <i class="fa-solid fa-network-wired"></i>\n        </div>\n\n        <div>\n          <h4 style="font-size:15px; font-weight:700; margin:0; color:var(--text-main);">7. แนวปฏิบัติความปลอดภัยด้านกายภาพและเครือข่าย</h4>\n          <span style="font-size:11px; color:var(--accent-purple); font-weight:700;">Clean Desk & Enterprise Dedicated Network</span>\n        </div>\n      </div>\n\n      <div style="font-size:12.5px; line-height:1.6; color:var(--text-muted); margin-bottom:10px;">\n        <strong>หลักการ:</strong> การรักษาความปลอดภัยของพื้นที่ปฏิบัติงาน และการเชื่อมต่อผ่านโครงข่ายที่ปลอดภัย\n      </div>\n\n      <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:10px; font-size:12px; color:var(--text-muted); line-height:1.5;">\n        <strong>ข้อพึงปฏิบัติ:</strong> เจ้าหน้าที่ต้องกด "ออกจากระบบ (Sign Out)" ทุกครั้งเมื่อลุกจากโต๊ะทำงาน เชื่อมต่อระบบผ่านเครือข่าย LAN หรือ Wi-Fi องค์กรที่มีการเข้ารหัส WPA3 เท่านั้น ห้ามเชื่อมต่อผ่าน Wi-Fi สาธารณะ และห้ามติดตั้งส่วนขยายเบราว์เซอร์หรือโปรแกรมรีโมตแปลกปลอมบนเครื่องทำงาน\n      </div>\n    </div>\n  </div>\n</div>\n\n      <!-- ========================================== -->\n      <!-- TAB 3: REALTIME LIVE SPECS & CHANGELOG     -->\n      <!-- ========================================== -->\n      <div id="sectionManualRealtime" style="display:none;">\n        <div style="background:rgba(16,185,129,0.08); border-left:4px solid #10b981; padding:10px 16px; border-radius:0 8px 8px 0; margin-bottom:20px; font-size:13px; color:var(--text-main); line-height:1.5;">\n          <strong>สถานะระบบสด (Realtime System Telemetry):</strong> ข้อมูลในหน้านี้จะถูกดึงและคำนวณสดจากสถานะการเชื่อมต่อ ServiceWorker, Database Subscriptions, และสเปกปัจจุบันของสถาบันแบบ Realtime\n        </div>\n\n        <!-- Metrics Grid -->\n        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-bottom:22px;">\n          <div style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:14px;">\n            <div style="font-size:11.5px; color:var(--text-muted);"><i class="fa-solid fa-code-branch" style="color:var(--color-gold); margin-right:4px;"></i>เวอร์ชัน PWA ปัจจุบัน</div>\n            <div id="specActiveVersion" style="font-size:18px; font-weight:800; color:var(--text-main); margin-top:4px;">oca-pwa-v204</div>\n            <div style="font-size:11px; color:var(--accent-emerald); margin-top:2px;">Production Release</div>\n          </div>\n\n          <div style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:14px;">\n            <div style="font-size:11.5px; color:var(--text-muted);"><i class="fa-solid fa-bolt" style="color:#38bdf8; margin-right:4px;"></i>Cloud Latency (Singapore)</div>\n            <div id="specActiveLatency" style="font-size:18px; font-weight:800; color:#38bdf8; margin-top:4px;">~25 ms</div>\n            <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">PostgreSQL REST & WebSocket</div>\n          </div>\n\n          <div style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:14px;">\n            <div style="font-size:11.5px; color:var(--text-muted);"><i class="fa-solid fa-book-open" style="color:#a78bfa; margin-right:4px;"></i>หลักสูตรในระบบ</div>\n            <div id="specCoursesCount" style="font-size:18px; font-weight:800; color:var(--text-main); margin-top:4px;">130 รายวิชา</div>\n            <div style="font-size:11px; color:#a78bfa; margin-top:2px;">พร้อมผูกรหัสตำราเรียน</div>\n          </div>\n\n          <div style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:14px;">\n            <div style="font-size:11.5px; color:var(--text-muted);"><i class="fa-solid fa-calendar-check" style="color:#f59e0b; margin-right:4px;"></i>ตารางสอนทางการ</div>\n            <div id="specSchedulesCount" style="font-size:18px; font-weight:800; color:var(--text-main); margin-top:4px;">8 ตาราง (SCH-01 to 08)</div>\n            <div style="font-size:11px; color:#f59e0b; margin-top:2px;">คุ้มครองความปลอดภัย 100%</div>\n          </div>\n        </div>\n\n        <!-- Realtime Development Changelog -->\n        <div style="background:var(--bg-main); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:18px;">\n          <h4 style="font-size:15px; font-weight:700; color:var(--text-main); margin:0 0 14px 0;"><i class="fa-solid fa-clock-rotate-left" style="color:var(--color-gold); margin-right:6px;"></i>บันทึกการพัฒนาและอัปเดตระบบแบบ Realtime</h4>\n          <div style="border-left:2px solid rgba(215,166,0,0.4); padding-left:14px; margin-left:6px; display:flex; flex-direction:column; gap:14px;">\n            <div>\n              <div style="display:flex; align-items:center; gap:8px;">\n                <span style="background:rgba(16,185,129,0.15); color:var(--accent-emerald); font-size:11px; padding:2px 8px; border-radius:10px; font-weight:700;">PWA v204</span>\n                <span style="font-size:12px; color:var(--text-muted);">ล่าสุด (14 พ.ย. 2569)</span>\n              </div>\n\n              <div style="font-size:13px; color:var(--text-main); font-weight:600; margin-top:3px;">\n\n                อัปเกรดระบบตั้งค่าเทอม/ส่วนลด Dynamic, รับสมัคร Step 0 & AI Studio แดงเลือดหมู, ตะกร้าตำรา, ปฏิเสธสลิป และรายงาน น.ศ. เลื่อนภาคเรียน\n\n              </div>\n\n              <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">\n\n                เพิ่มแถบแจ้งเตือนเทอมปัจจุบัน (#ocaGlobalActiveTermBanner) และปุ่มตั้งค่าเทอม, วันเปิดเรียน SCH-01–08, ตารางส่วนลดรายหมวด (disc_rule_adult5/adult3/kids/art/music) + ค่าปรับเลยกำหนด + ค่าลงทะเบียน 300 + ค่าส่งตำรา 100 + CONFIG_CHANGE Audit Log, หมวดศิลป์/ดนตรี ห้อง 1–10 คัดลอกผังคอร์สข้ามเทอม & พิมพ์รายงานคอร์ส, รับสมัคร Step 0 แยก น.ศ. ใหม่/เก่า บล็อกบัตร ปชช. ซ้ำ ล็อครอบเวลา ฟิลด์เชื้อชาติ/สัญชาติ/อายุ/พาสปอร์ต/ฉุกเฉิน & AI Studio แดงเลือดหมู, Cashier ตะกร้าตำราหลายเล่ม Snapshot ไม่หาย ส่งเมล 1 ฉบับ/รายการ, ปุ่มไม่อนุมัติ/ปฏิเสธสลิปพร้อมข้อมูลติดต่อ, และรายงาน 9. น.ศ. เลื่อนภาคเรียน\n\n              </div>\n            </div>\n\n            <div>\n              <div style="display:flex; align-items:center; gap:8px;">\n                <span style="background:rgba(215,166,0,0.15); color:var(--color-gold); font-size:11px; padding:2px 8px; border-radius:10px; font-weight:700;">v357 Enterprise</span>\n                <span style="font-size:12px; color:var(--text-muted);">5 พ.ย. 2569</span>\n              </div>\n\n              <div style="font-size:13px; color:var(--text-main); font-weight:600; margin-top:3px;">\n\n                เชื่อมต่อประวัติการศึกษา MDB 456,786 รายการ, ฮับรายงาน 6 ไอคอนการ์ด, และกราฟสถิติเทอมเต็มความกว้าง\n\n              </div>\n\n              <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">\n\n                แสดงชื่ออาจารย์ผู้สอน, ห้องเรียน, รอบเวลา, และคะแนนสอบ StudyMark จาก MDB Archive ในการ์ดนักศึกษาและใบเสร็จ, ยกระดับฮับรายงานเป็น 6-Card Icon Grid, กราฟเส้นเทอม Full-Width Responsive Spline, ระบบป้องกันสลิปซ้ำ 5 ชั้น (EMVCo QR & SHA-256), และกำจัด Console Errors ถาวร\n\n              </div>\n            </div>\n\n            <div>\n              <div style="display:flex; align-items:center; gap:8px;">\n                <span style="background:rgba(215,166,0,0.15); color:var(--color-gold); font-size:11px; padding:2px 8px; border-radius:10px; font-weight:700;">v179 Update</span>\n                <span style="font-size:12px; color:var(--text-muted);">ล่าสุด</span>\n              </div>\n\n              <div style="font-size:13px; color:var(--text-main); font-weight:600; margin-top:3px;">\n\n                เปิดใช้งานระบบคู่มือการใช้งาน & สถาปัตยกรรมความปลอดภัยแบบ Realtime\n\n              </div>\n\n              <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">\n\n                เพิ่มคู่มือวิธีใช้ครบทุก 12 เมนู พร้อมภาพประกอบจำลอง, รวบรวม 6 เสาหลักความปลอดภัย, และระบบค้นหาหัวข้อ Realtime\n\n              </div>\n            </div>\n\n            <div>\n              <div style="display:flex; align-items:center; gap:8px;">\n                <span style="background:rgba(239,68,68,0.15); color:var(--accent-crimson); font-size:11px; padding:2px 8px; border-radius:10px; font-weight:700;">v179 IAM Security</span>\n                <span style="font-size:12px; color:var(--text-muted);">29 ต.ค. 2569</span>\n              </div>\n\n              <div style="font-size:13px; color:var(--text-main); font-weight:600; margin-top:3px;">\n\n                ยกระดับความปลอดภัย Login Zero-Persistence และ Admin-Only Password Reset\n\n              </div>\n\n              <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">\n\n                นำช่อง "จดจำอุปกรณ์นี้" ออกอย่างสมบูรณ์, บล็อก Browser Keychain / Autofill, และบังคับการรีเซ็ตรหัสผ่านผ่านแอดมินเท่านั้น\n\n              </div>\n            </div>\n\n            <div>\n              <div style="display:flex; align-items:center; gap:8px;">\n                <span style="background:rgba(16,185,129,0.15); color:var(--accent-emerald); font-size:11px; padding:2px 8px; border-radius:10px; font-weight:700;">v178 Realtime Sync</span>\n                <span style="font-size:12px; color:var(--text-muted);">28 ต.ค. 2569</span>\n              </div>\n\n              <div style="font-size:13px; color:var(--text-main); font-weight:600; margin-top:3px;">\n\n                ระบบตรวจจับการเข้าใช้งานซ้อน (1 User ต่อ 1 เครื่อง) แบบ Realtime WebSocket\n\n              </div>\n\n              <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">\n\n                ซิงค์เซสชันผู้ใช้แบบ Live ผ่าน Supabase Realtime Channels หากมีการล็อกอินเครื่องใหม่ เครื่องเก่าจะถูกเตะออกทันที\n\n              </div>\n            </div>\n          </div>\n        </div>\n      </div>\n\n      <!-- Empty State for Search -->\n      <div id="manualSearchEmptyState" style="display:none; text-align:center; padding:40px 20px;">\n        <i class="fa-solid fa-file-circle-question" style="font-size:42px; color:#64748b; margin-bottom:12px;"></i>\n        <h4 style="font-size:16px; font-weight:700; color:var(--text-main); margin:0 0 6px 0;">ไม่พบหัวข้อคู่มือที่ตรงกับคำค้นหา</h4>\n        <div style="font-size:13px; color:var(--text-muted);">ลองค้นหาด้วยคำอื่น เช่น "ใบเสร็จ", "กล้อง", "บัตร", "ตารางสอน", หรือ "ความปลอดภัย"</div>\n      </div>\n';
+
+  const esc = (s) => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+  const MANUAL_UI = {
+    th: {
+      modalTitle: 'คู่มือการใช้งานระบบ & ความปลอดภัย (Staff + Teacher + Student)',
+      modalSub: 'คู่มือปฏิบัติงานทีละขั้น (Step-by-Step SOP) ครอบคลุมทั้ง 2 ระบบ พร้อมวิธีแก้ปัญหาหน้างาน',
+      printBtn: 'พิมพ์คู่มือ',
+      tabMenus: '1. คู่มือเจ้าหน้าที่',
+      tabTeacher: '2. คู่มืออาจารย์',
+      tabStudent: '3. คู่มือนักศึกษา',
+      tabSecurity: '4. ความปลอดภัย & แก้ปัญหา',
+      tabRealtime: '5. สถานะระบบ Realtime',
+      searchPlaceholder: 'ค้นหาคู่มือ (เช่น ใบเสร็จ A5, สลิปซ้ำ, ดรอปเรียน, บัตร CR-80, เช็คชื่อ)...',
+      emptyTitle: 'ไม่พบหัวข้อที่ค้นหา',
+      emptySub: 'ลองใช้คำค้นอื่น เช่น ใบเสร็จ, สลิป, ห้องเรียน, บัตร, ตำรา, HSK',
+      footerStatus: 'คู่มือเชื่อมโยงกับเวอร์ชันระบบจริง (Single Source of Truth)',
+      footerUpdatePrefix: 'อัปเดตล่าสุด: '
+    },
+    en: {
+      modalTitle: 'System Manual & Security Guide (Staff + Teacher + Student)',
+      modalSub: 'Step-by-step SOP covering both portals and frontline troubleshooting',
+      printBtn: 'Print Manual',
+      tabMenus: '1. Staff Guide',
+      tabTeacher: '2. Teacher Guide',
+      tabStudent: '3. Student Guide',
+      tabSecurity: '4. Security & FAQ',
+      tabRealtime: '5. Realtime Status',
+      searchPlaceholder: 'Search guide (e.g. A5 receipt, duplicate slip, drop, CR-80 card)...',
+      emptyTitle: 'No matching guide topic found',
+      emptySub: 'Try keywords like receipt, slip, classroom, card, textbook, HSK',
+      footerStatus: 'Synced with live system version (Single Source of Truth)',
+      footerUpdatePrefix: 'Last updated: '
+    },
+    zh: {
+      modalTitle: '系统操作手册与安全指南（教务 / 教师 / 学生）',
+      modalSub: '覆盖双端系统的分步 SOP 指南与现场故障排查',
+      printBtn: '打印手册',
+      tabMenus: '1. 教务手册',
+      tabTeacher: '2. 教师手册',
+      tabStudent: '3. 学生手册',
+      tabSecurity: '4. 安全与排查',
+      tabRealtime: '5. 实时状态',
+      searchPlaceholder: '搜索手册（如 A5 收据、重复水单、休学、CR-80 学生证）...',
+      emptyTitle: '未找到相关指南内容',
+      emptySub: '请尝试关键词：收据、水单、教室、制卡、教材、HSK',
+      footerStatus: '与当前线上版本同步（单一数据源）',
+      footerUpdatePrefix: '最近更新：'
+    }
+  };
+
+  function buildStaffGuides(lang) {
+    if (lang === 'en') {
+      return [
+        {
+          num: 1, icon: 'fa-solid fa-chart-pie', color: '#10b981', badge: 'Start Here',
+          title: 'Dashboard & Global Active Term',
+          where: '#tabDashboard | All staff roles',
+          desc: 'Check active academic term, daily KPIs, and pending slip badges before starting daily operations.',
+          steps: [
+            'Verify the active year/term banner at the top of the screen.',
+            'Use quick action cards to jump directly to Enrollment, Cashier, Textbook Scanner, or Financial Hub.',
+            'Monitor the Realtime status indicator (green = live sync connected).'
+          ],
+          tip: 'Change the active term only from global Settings so Staff and Student Portals stay synchronized.',
+          kw: 'dashboard kpi active term realtime'
+        },
+        {
+          num: 2, icon: 'fa-solid fa-user-plus', color: '#0284c7', badge: 'Duplicate Guard',
+          title: 'New Student Enrollment & Maroon AI Photo',
+          where: '#tabEnroll | Admin, Registrar, Cashier',
+          desc: 'Register new students with citizen ID Modulo-11 validation, duplicate blocking, and automatic maroon portrait background.',
+          steps: [
+            'Choose New or Returning Student at Step 0; enter Citizen ID (13 digits) or Passport No.',
+            'Capture photo via Webcam or upload an image — AI Studio converts the background to institutional maroon.',
+            'Fill contact & emergency info, then select course and schedule locked to that course.',
+            'Save to generate the official 7-digit ID (YY+T+NNNN, e.g. 7010001).'
+          ],
+          tip: 'The database trigger blocks duplicate Citizen IDs automatically from year 2569 onward.',
+          kw: 'enroll register photo ai maroon duplicate citizen id'
+        },
+        {
+          num: 3, icon: 'fa-solid fa-magnifying-glass', color: '#f59e0b', badge: 'Drop & Restore',
+          title: 'Student Search, Edit, Drop & Cross-Term Restore',
+          where: '#tabSearch | All authorized roles',
+          desc: 'Instant search by ID, name, phone, or RFID tap. Manage drops and returning students cleanly.',
+          steps: [
+            'Search student by name, ID, phone, or tap their MIFARE RFID card on the USB reader.',
+            'Open profile to edit contact details, check receipts, or view student avatar hover preview.',
+            'To drop a student, use Drop Student (optionally set a keep-until deadline).',
+            'When a dropped student returns in a new term, use Restore so year/term and class group sync properly.'
+          ],
+          tip: 'Dropped students are tagged and excluded from teacher attendance rosters until restored.',
+          kw: 'search rfid drop restore profile hover'
+        },
+        {
+          num: 4, icon: 'fa-solid fa-graduation-cap', color: '#8b5cf6', badge: 'Occupancy & Split',
+          title: 'Courses, Learning Mode & Classroom Management',
+          where: '#tabCourses & Classroom Submenu | Admin, Academic, Registrar',
+          desc: 'Configure courses, per-course learning mode, real-time room occupancy, and split oversized groups.',
+          steps: [
+            'Create or edit a course and set its Learning Mode (Onsite / Online / Hybrid / Flexible) directly on the course.',
+            'Open Classroom Management to see live per-slot occupancy (X / Y seats). Over-capacity shows a red warning (non-blocking).',
+            'To split a large group (e.g. Group A with 50 students into B 25 + C 25), use the Group Transfer / Split tool.',
+            'Before deleting any room, review the active-course usage warning prompt.'
+          ],
+          tip: 'Setting learning mode per course prevents students from selecting the wrong mode on Student Portal.',
+          kw: 'courses classroom occupancy capacity split group transfer learning mode'
+        },
+        {
+          num: 5, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'CR-80 Queue & Batch',
+          title: 'Pending Card Queue & CR-80 Printing (Single / Batch)',
+          where: '#tabCard | Admin, Registrar',
+          desc: 'Print official CR-80 PVC cards (85.6 x 54 mm) one-by-one or safely in preloaded batches up to 30 cards.',
+          steps: [
+            'Review the Pending Student ID Card Queue (hover photo to verify student identity).',
+            'Select a single student or tick up to 30 students for batch printing.',
+            'Verify X/Y calibration offset and tap a blank RFID card to link the chip UID.',
+            'Print directly to the CR-80 card printer (1 card = 1 page; zero photo mix-up).'
+          ],
+          tip: 'PDPA rule: never print Citizen ID / Passport numbers on the student ID card. Staff actions notify Student Portal automatically.',
+          kw: 'card issuer cr-80 rfid batch queue pending print'
+        },
+        {
+          num: 6, icon: 'fa-solid fa-receipt', color: '#10b981', badge: '5.5"x8" + A5',
+          title: 'Cashier Receipts (Dot-Matrix & A5) + Slip Verification',
+          where: '#tabReceipts & #tabFinancial | Admin, Cashier',
+          desc: 'Issue continuous Dot-Matrix receipts or A5 printouts, review Student Portal slips with hover popover, and reject invalid slips.',
+          steps: [
+            'Select student, receipt type (tuition/book/exam), course, schedule, and group (defaults to group A if omitted).',
+            'Verify fees, discounts, and payment method; click Save to issue the receipt.',
+            'Print using Dot-Matrix (5.5"x8") or click Print A5 (available on both issue banner and receipt history viewer).',
+            'In Financial Hub, hover over slip thumbnails to inspect clearly; approve to auto-issue receipt or reject with a reason.'
+          ],
+          tip: 'Rejecting a slip sends an instant banner/bell alert to the Student Portal and allows resubmission.',
+          kw: 'receipt cashier dot-matrix a5 slip hover popover reject financial'
+        },
+        {
+          num: 7, icon: 'fa-solid fa-book-bookmark', color: '#06b6d4', badge: 'One-Time QR',
+          title: 'Textbook Claim QR Scanner',
+          where: '#tabTextbooks | Staff, Registrar, Admin',
+          desc: 'Scan receipt QR codes to release textbooks once. All paid statuses may claim their textbooks.',
+          steps: [
+            'Click Open QR Scanner and scan the QR code printed on the student receipt (paper or Student Portal screen).',
+            'Review the entitled textbook items shown on screen.',
+            'Hand over the books and click Confirm Claim to lock the receipt (One-Time Claim).'
+          ],
+          tip: 'If a receipt was already claimed, the system displays a red warning to prevent duplicate pickup.',
+          kw: 'textbook claim qr scanner one-time'
+        },
+        {
+          num: 8, icon: 'fa-solid fa-boxes-packing', color: '#6366f1', badge: 'Carry-Over Safe',
+          title: 'Shipping Orders & HSK/YCT Exam Windows',
+          where: '#tabShipping & Exam Settings | Staff, Admin',
+          desc: 'Print shipping labels, filter by academic year (keeping unshipped carry-over orders), and manage bulk HSK/YCT registration windows.',
+          steps: [
+            'In Shipping, use the year filter (unshipped parcels from prior terms stay visible so nothing is missed).',
+            'Tick orders, verify address/phone, print labels (max 50/batch), and mark as Shipped to notify students.',
+            'In Exam Settings, configure open/close dates, ticket pickup date, and exam date — use Apply All for bulk levels.'
+          ],
+          tip: 'HSK/YCT dates configured in Exam Settings appear directly on exam receipts.',
+          kw: 'shipping parcel label hsk yct exam window apply all'
+        },
+        {
+          num: 9, icon: 'fa-solid fa-chart-line', color: '#0ea5e9', badge: '7 Reports + RBAC',
+          title: 'Analytics Reports (7 Views), Settings & Staff Leave',
+          where: '#tabReport & #tabSettings | Academic, Admin',
+          desc: 'View term-isolated reports, attendance tracking (multi-course safe), staff leave approvals, and RBAC permissions.',
+          steps: [
+            'Select the desired year/term in Report Center (all reports are scoped cleanly to the selected term).',
+            'Use Report 4 (Attendance Tracking) to monitor every paid course per student (supports multiple courses per student).',
+            'In Settings, manage staff accounts, RBAC roles, audit logs, and leave requests (hover attachment to preview).',
+            'Admin resets forgotten passwords directly; self-service reset is disabled for security.'
+          ],
+          tip: 'Student IDs sort ascending in every Staff and Teacher menu.',
+          kw: 'report attendance rbac settings leave audit'
+        }
+      ];
+    }
+    if (lang === 'zh') {
+      return [
+        {
+          num: 1, icon: 'fa-solid fa-chart-pie', color: '#10b981', badge: '每日起点',
+          title: '总览仪表盘与当前学期',
+          where: '#tabDashboard | 所有教务角色',
+          desc: '每日开始工作前先核对当前学年/学期、实时 KPI 与待审水单徽章。',
+          steps: [
+            '检查顶部横幅显示的当前招生学年与学期。',
+            '通过快捷入口进入报名、收银、教材核销或财务中心。',
+            '确认右上角实时同步状态灯为绿色。'
+          ],
+          tip: '如需切换全局学期，请在系统设置中统一修改，确保双端同步。',
+          kw: 'dashboard 仪表盘 学期 kpi'
+        },
+        {
+          num: 2, icon: 'fa-solid fa-user-plus', color: '#0284c7', badge: '防重拦截',
+          title: '新生报名与酒红色背景 AI 证件照',
+          where: '#tabEnroll | 管理员、注册处、收银',
+          desc: '支持身份证校验（Modulo-11）、数据库级防重及 AI 自动替换酒红色标准证件照背景。',
+          steps: [
+            '在 Step 0 选择新生或老生，输入 13 位身份证号或护照号。',
+            '使用摄像头拍照或上传照片，AI Studio 自动生成酒红色背景标准照。',
+            '填写联系方式与紧急联系人，选择课程及对应开放时段。',
+            '保存后自动生成 7 位学号（YY+T+NNNN）。'
+          ],
+          tip: '数据库触发器会拦截 2569 年起的重复身份证号。',
+          kw: '报名 新生 证件照 酒红 防重'
+        },
+        {
+          num: 3, icon: 'fa-solid fa-magnifying-glass', color: '#f59e0b', badge: '休学/复学',
+          title: '学员搜索、休学与跨学期复学',
+          where: '#tabSearch | 所有授权角色',
+          desc: '支持学号、姓名、电话或刷 RFID 卡秒搜，并安全管理休学与复学。',
+          steps: [
+            '输入关键词或将 MIFARE 卡轻触读卡器即可调出档案。',
+            '悬停头像可快速放大预览，查看收据与历史记录。',
+            '办理休学时可设置保留期限；学生返回时使用“复学”自动同步新学期与班组。'
+          ],
+          tip: '休学学员会自动从教师点名表中隐藏，直至办理复学。',
+          kw: '搜索 rfid 休学 复学'
+        },
+        {
+          num: 4, icon: 'fa-solid fa-graduation-cap', color: '#8b5cf6', badge: '容量与分班',
+          title: '课程、授课模式与教室容量管理',
+          where: '#tabCourses 与教室管理子菜单',
+          desc: '按课程配置授课模式、实时查看教室占用率（X/Y 人）并拆分大班。',
+          steps: [
+            '在课程编辑中直接设定授课模式（Onsite / Online / Hybrid / Flexible）。',
+            '在教室管理中查看实时占用人数；超额会显示红色提醒（仍可继续录入）。',
+            '使用分班/转组工具将大班（如 A 组 50 人）拆分为 B 25 人 + C 25 人。',
+            '删除教室前系统会提示当前是否仍有课程占用。'
+          ],
+          tip: '按课程预设授课模式可防止学生端误选。',
+          kw: '课程 教室 容量 分班 授课模式'
+        },
+        {
+          num: 5, icon: 'fa-solid fa-id-card', color: '#d97706', badge: '批量制卡',
+          title: '待制卡队列与 CR-80 制卡（单张/批量）',
+          where: '#tabCard | 管理员、注册处',
+          desc: '支持单张打印或最多 30 张安全批量打印 CR-80 实体学生证（1 卡 1 页，杜绝错图）。',
+          steps: [
+            '在待制卡队列勾选学员，悬停照片核对本人。',
+            '调整 X/Y 偏移量，并刷空白 RFID 卡绑定 UID。',
+            '直接输出至 CR-80 制卡机打印（严禁印制身份证号）。'
+          ],
+          tip: '制卡完成或绑定 RFID 后会自动通知学生端。',
+          kw: '制卡 cr-80 rfid 队列 批量'
+        },
+        {
+          num: 6, icon: 'fa-solid fa-receipt', color: '#10b981', badge: '针式 + A5',
+          title: '收银收据（5.5"x8" 针式 & A5）与水单审核',
+          where: '#tabReceipts 与 #tabFinancial',
+          desc: '支持针式连续纸与 A5 双尺寸打印，悬停放大查看水单并支持一键退回重传。',
+          steps: [
+            '选择学员、费用类型、课程、时段与班组（未填班组默认归入 A 组）。',
+            '保存后可选择“针式打印 5.5"x8"”或“A5 打印”（开票提示栏与历史弹窗均有按钮）。',
+            '在财务中心悬停缩略图放大水单，通过后自动开票，驳回需填写原因。'
+          ],
+          tip: '驳回水单会实时通知学生端并允许重新提交。',
+          kw: '收据 a5 针式 水单 财务'
+        },
+        {
+          num: 7, icon: 'fa-solid fa-book-bookmark', color: '#06b6d4', badge: '一次性核销',
+          title: '教材二维码扫码核销',
+          where: '#tabTextbooks | 教务、管理员',
+          desc: '扫描收据二维码一次性发放教材，所有已缴费状态均可领取。',
+          steps: [
+            '打开扫码器扫描纸质或学生端屏幕上的收据二维码。',
+            '核对系统显示的应发教材明细。',
+            '发书后点击“确认发放”，收据立即锁定防重领。'
+          ],
+          tip: '已领取的收据再次扫码时会弹出红色拦截警告。',
+          kw: '教材 二维码 核销'
+        },
+        {
+          num: 8, icon: 'fa-solid fa-boxes-packing', color: '#6366f1', badge: '跨期保留',
+          title: '物流寄送与 HSK/YCT 报名窗口设置',
+          where: '#tabShipping 与考试设置',
+          desc: '按年筛选包裹（自动保留未寄出的往期包裹），批量设置 HSK/YCT 考试日程。',
+          steps: [
+            '在物流页选择年份，批量打印面单（最多 50 单/批）并标记已寄出。',
+            '在考试设置中设定报名起止、准考证领取日与考试日，可一键应用到全部等级。'
+          ],
+          tip: '考试日期会自动印制在考试收据上。',
+          kw: '物流 包裹 hsk yct 考试'
+        },
+        {
+          num: 9, icon: 'fa-solid fa-chart-line', color: '#0ea5e9', badge: '7 类报表',
+          title: '统计报表中心、权限 RBAC 与请假审批',
+          where: '#tabReport 与 #tabSettings',
+          desc: '报表按所选学期严格隔离；点名报表支持同一学生多课程完整显示。',
+          steps: [
+            '在报表中心选择学年与学期，查看 7 类专项报表。',
+            '报表 4（点名追踪）已支持显示同一学生报读的全部已缴费课程。',
+            '在设置中管理账号、RBAC、审计日志与教师请假附件（悬停可预览）。'
+          ],
+          tip: '所有教务与教师列表均按学号升序排列。',
+          kw: '报表 点名 权限 请假'
+        }
+      ];
+    }
+    return [
+      {
+        num: 1, icon: 'fa-solid fa-chart-pie', color: '#10b981', badge: 'จุดเริ่มต้น',
+        title: 'ภาพรวมสถาบัน & ตรวจสอบเทอมที่เปิดรับสมัคร',
+        where: '#tabDashboard | ทุกตำแหน่งตามสิทธิ์',
+        desc: 'ก่อนเริ่มงานประจำวัน ให้ตรวจปีการศึกษา/ภาคเรียนที่เปิดรับสมัคร และเช็คตัวเลขสลิปรอตรวจสอบ',
+        steps: [
+          'ดูแถบปีการศึกษา/เทอมปัจจุบันด้านบนสุดของหน้าจอ (ใช้ร่วมกันทั้งระบบเจ้าหน้าที่และนักศึกษา)',
+          'ใช้ปุ่มทางลัดเพื่อกระโดดไปยังหน้ารับสมัคร, ออกใบเสร็จ, สแกนตำรา หรือศูนย์การเงินได้ทันที',
+          'ตรวจไฟสถานะ Realtime มุมบน (สีเขียว = เชื่อมต่อซิงค์สดปกติ)'
+        ],
+        tip: 'หากต้องเปลี่ยนเทอมกลาง ให้เปลี่ยนที่หน้าตั้งค่าเท่านั้น เพื่อให้ข้อมูลทั้ง 2 ระบบตรงกัน',
+        kw: 'dashboard ภาพรวม เทอม realtime kpi'
+      },
+      {
+        num: 2, icon: 'fa-solid fa-user-plus', color: '#0284c7', badge: 'บล็อกบัตรซ้ำ',
+        title: 'รับสมัครนักเรียนใหม่ & ถ่ายรูปพื้นหลังแดงเลือดหมู (AI)',
+        where: '#tabEnroll | Admin, Registrar, Cashier',
+        desc: 'ลงทะเบียน น.ศ. ใหม่พร้อมตรวจสอบเลขบัตร ปชช. Modulo-11, บล็อกเลขซ้ำระดับฐานข้อมูล และตัดพื้นหลังสีแดงเลือดหมูอัตโนมัติ',
+        steps: [
+          'เลือกสถานะ น.ศ. ใหม่ / เก่า ใน Step 0 แล้วกรอกเลขบัตรประชาชน 13 หลัก หรือพาสปอร์ต',
+          'ถ่ายรูปด้วย Webcam หรืออัปโหลดไฟล์ ระบบ AI Studio จะเปลี่ยนพื้นหลังเป็นสีแดงเลือดหมูมาตรฐานสถาบัน',
+          'กรอกข้อมูลติดต่อ/ฉุกเฉิน เลือกคอร์สเรียนและรอบเวลาที่เปิดสอนจริงของคอร์สนั้น',
+          'กดบันทึกเพื่อสร้างรหัสนักศึกษา 7 หลัก (YY+T+NNNN เช่น 7010001)'
+        ],
+        tip: 'ฐานข้อมูลมี Trigger ป้องกันเลขบัตรประชาชนซ้ำอัตโนมัติตั้งแต่ปี 2569 เป็นต้นไป',
+        kw: 'enroll รับสมัคร ถ่ายรูป พื้นหลังแดงเลือดหมู บัตรซ้ำ ai'
+      },
+      {
+        num: 3, icon: 'fa-solid fa-magnifying-glass', color: '#f59e0b', badge: 'ดรอป & กลับเรียน',
+        title: 'ค้นหาประวัติ ดรอปเรียน & กลับเข้าเรียนข้ามเทอม',
+        where: '#tabSearch | ทุกตำแหน่งตามสิทธิ์',
+        desc: 'ค้นหาทันทีด้วยรหัส ชื่อ เบอร์โทร หรือแตะบัตร RFID พร้อมจัดการสถานะดรอปเรียนและกลับเข้าเรียน',
+        steps: [
+          'พิมพ์คำค้นหรือแตะบัตร MIFARE RFID ที่เครื่องอ่านเพื่อเปิดประวัติ น.ศ. (วางเมาส์บนรูปเพื่อขยายดู)',
+          'กดแก้ไขข้อมูลติดต่อ/ที่อยู่ หรือตรวจประวัติใบเสร็จและสถานะบัตรจริงได้ในหน้าเดียว',
+          'กรณีดรอปเรียน กดปุ่มดรอปเรียน (เลือกกำหนดวันเก็บสิทธิ์ได้หรือไม่กำหนดก็ได้)',
+          'เมื่อกลับมาเรียนในเทอมใหม่ กดกู้คืน/กลับเข้าเรียน ระบบจะซิงค์ปี/เทอม และกลุ่มเรียนให้ตรงอัตโนมัติ'
+        ],
+        tip: 'น.ศ. ที่ดรอปเรียนจะถูกซ่อนจากใบเช็คชื่ออาจารย์อัตโนมัติจนกว่าจะกลับเข้าเรียน',
+        kw: 'search ค้นหา rfid ดรอป กลับเข้าเรียน ข้ามเทอม hover'
+      },
+      {
+        num: 4, icon: 'fa-solid fa-graduation-cap', color: '#8b5cf6', badge: 'ความจุ & แยกกลุ่ม',
+        title: 'คอร์สเรียน รูปแบบการเรียน & จัดการห้องเรียน',
+        where: '#tabCourses & เมนูย่อยจัดการห้องเรียน | Admin, Academic, Registrar',
+        desc: 'กำหนดรูปแบบการเรียนรายคอร์ส ดูความจุห้องแบบเรียลไทม์ (X/Y คน) และแยกกลุ่มเรียนจากกลุ่มใหญ่',
+        steps: [
+          'สร้าง/แก้ไขคอร์สเรียน แล้วกำหนด "รูปแบบการเรียน" (Onsite / Online / Hybrid / Flexible) ที่ตัวคอร์สได้เลย',
+          'เปิดเมนูย่อย "จัดการห้องเรียน" เพื่อดูจำนวน น.ศ. ปัจจุบันเทียบความจุ (เกินความจุจะเตือนสีแดงแต่ยังเพิ่มต่อได้)',
+          'หากกลุ่ม A มีคนเกิน (เช่น 50 คน) ใช้เครื่องมือแยก/โอนย้ายกลุ่มเรียนเพื่อแบ่งเป็น B 25 และ C 25 ได้ทันที',
+          'ก่อนลบห้องเรียน ระบบจะแจ้งเตือนหากยังมีคอร์สใช้งานห้องนั้นอยู่'
+        ],
+        tip: 'การกำหนดรูปแบบเรียนรายคอร์สจะไปล็อกฝั่งระบบนักศึกษาอัตโนมัติ ลดปัญหา น.ศ. เลือกผิด',
+        kw: 'courses คอร์ส ห้องเรียน ความจุ แยกกลุ่ม โอนย้าย รูปแบบการเรียน'
+      },
+      {
+        num: 5, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'คิวบัตร & พิมพ์กลุ่ม',
+        title: 'คิวรอออกบัตร & พิมพ์บัตรนักศึกษา CR-80 (เดี่ยว/กลุ่ม)',
+        where: '#tabCard | Admin, Registrar',
+        desc: 'แสดงรายชื่อ น.ศ. ที่ยังไม่ออกบัตร และสั่งพิมพ์บัตรพลาสติกแข็ง CR-80 แบบปลอดภัยไม่ดึงรูปมั่ว (สูงสุด 30 ใบ/รอบ)',
+        steps: [
+          'เปิดเมนูออกบัตร ดูตาราง "คิวรอออกบัตร" (วางเมาส์ที่รูปเพื่อขยายตรวจสอบตัวตนก่อนพิมพ์)',
+          'เลือกรายคน หรือติ๊กเลือกสูงสุด 30 คนเพื่อพิมพ์กลุ่ม (1 ใบ = 1 หน้า CR-80 ขนาด 85.6×54 มม.)',
+          'ปรับ Offset แกน X/Y ให้ตรงเครื่องพิมพ์ และแตะบัตรเปล่าที่หัวอ่านเพื่อผูก RFID UID',
+          'สั่งพิมพ์ตรงออกเครื่องพิมพ์บัตร CR-80 ระบบจะแจ้งเตือนไปยังระบบนักศึกษาอัตโนมัติ'
+        ],
+        tip: 'กฎเหล็ก PDPA: ห้ามพิมพ์เลขบัตรประชาชนหรือพาสปอร์ตลงบนหน้าบัตรนักศึกษาเด็ดขาด',
+        kw: 'card ออกบัตร พิมพ์บัตร cr-80 rfid คิวรอออกบัตร พิมพ์กลุ่ม'
+      },
+      {
+        num: 6, icon: 'fa-solid fa-receipt', color: '#10b981', badge: 'หัวเข็ม + A5',
+        title: 'แคชเชียร์ใบเสร็จ (หัวเข็ม 5.5"×8" & A5) + ตรวจสลิป',
+        where: '#tabReceipts & #tabFinancial | Admin, Cashier',
+        desc: 'ออกใบเสร็จได้ทั้งกระดาษต่อเนื่องหัวเข็ม 5.5"×8" และขนาด A5 พร้อม Slip Hover Popover ในคิวตรวจสลิป',
+        steps: [
+          'เลือกนักศึกษา ประเภทรายการ (ค่าเล่าเรียน/ตำรา/สอบ) คอร์ส รอบเวลา และกลุ่มเรียน (ถ้าว่างระบบใส่กลุ่ม A ให้อัตโนมัติ)',
+          'ตรวจยอดค่าเล่าเรียน ค่าธรรมเนียมอื่นๆ ส่วนลด และวิธีชำระเงิน แล้วกดบันทึกออกใบเสร็จ',
+          'เลือกกด "พิมพ์ใบเสร็จ (หัวเข็ม 5.5"×8")" หรือ "พิมพ์ขนาด A5" ได้ทั้งแถบหลังบันทึกและหน้าต่างประวัติใบเสร็จ',
+          'ใน Financial Hub วางเมาส์บนรูปสลิปเพื่อขยายดู (Popover) กดอนุมัติเพื่อออกใบเสร็จอัตโนมัติ หรือปฏิเสธพร้อมระบุเหตุผล'
+        ],
+        tip: 'เมื่อปฏิเสธสลิป ระบบจะส่งแจ้งเตือนไปยังหน้าแรกและกระดิ่งของนักศึกษาให้ส่งสลิปใหม่ได้ทันที (ค่าจัดส่งตำราคิดตามจำนวนเล่มหรืออัตราเหมาตามที่ตั้งค่าไว้)',
+        kw: 'receipt ใบเสร็จ หัวเข็ม a5 ตรวจสลิป ปฏิเสธสลิป hover popover financial'
+      },
+      {
+        num: 7, icon: 'fa-solid fa-book-bookmark', color: '#06b6d4', badge: 'One-Time QR',
+        title: 'สแกน QR ตรวจรับตำราเรียน',
+        where: '#tabTextbooks | เจ้าหน้าที่, ธุรการ, แอดมิน',
+        desc: 'สแกน QR Code จากใบเสร็จเพื่อจ่ายตำราได้ 1 ครั้ง ป้องกันรับซ้ำ 100% (ทุกสถานะที่ชำระเงินแล้วรับได้)',
+        steps: [
+          'กดเปิดกล้องสแกนเนอร์ แล้วส่อง QR Code บนใบเสร็จกระดาษหรือหน้าจอระบบนักศึกษา',
+          'ตรวจสอบรายการตำราที่ระบบแสดงว่าได้รับสิทธิ์',
+          'มอบตำราให้นักศึกษาแล้วกด "ยืนยันการจ่ายตำรา" เพื่อล็อกสิทธิ์แบบ One-Time Claim'
+        ],
+        tip: 'หากใบเสร็จเคยรับไปแล้ว ระบบจะขึ้นเตือนสีแดงทันทีเพื่อป้องกันการรับซ้ำ',
+        kw: 'textbook ตำรา สแกน qr one-time claim รับหนังสือ'
+      },
+      {
+        num: 8, icon: 'fa-solid fa-boxes-packing', color: '#6366f1', badge: 'กรองปี & สอบ HSK',
+        title: 'จัดส่งพัสดุ & ตั้งค่าวันเปิด-ปิดสอบ HSK/YCT แบบกลุ่ม',
+        where: '#tabShipping & ตั้งค่าสอบ | เจ้าหน้าที่, แอดมิน',
+        desc: 'พิมพ์ใบปะหน้าพัสดุพร้อมกรองตามปี (คงพัสดุค้างส่งข้ามปีไม่หาย) และตั้งวันรับสมัครสอบ HSK/YCT ทุกเลเวลได้ในคลิกเดียว',
+        steps: [
+          'ในเมนูจัดส่ง เลือกปีการศึกษาที่ต้องการ (พัสดุที่ยังไม่จัดส่งจากปีก่อนจะแสดงค้างไว้เสมอเพื่อไม่ให้ตกหล่น)',
+          'ติ๊กเลือกรายการ ตรวจที่อยู่/เบอร์โทร พิมพ์ใบปะหน้า (สูงสุด 50 รายการ/ครั้ง) หรือส่งออกข้อมูลเป็นไฟล์ Excel / CSV แล้วกดยืนยันจัดส่งเพื่อแจ้งเตือน น.ศ.',
+          'ในตั้งค่าสอบ HSK/YCT กำหนดวันเปิด-ปิดรับสมัคร วันรับบัตรสอบ และวันสอบ แล้วกด Apply All เพื่อใช้ทุกเลเวล'
+        ],
+        tip: 'วันที่ตั้งค่าในระบบสอบจะไปแสดงอัตโนมัติในใบเสร็จค่าสอบ HSK/YCT',
+        kw: 'shipping พัสดุ ใบปะหน้า hsk yct สอบ วันเปิดปิด apply all'
+      },
+      {
+        num: 9, icon: 'fa-solid fa-chart-line', color: '#0ea5e9', badge: '7 รายงาน + RBAC',
+        title: 'ศูนย์รายงานสถิติ 7 ด้าน, ตั้งค่าสิทธิ์ & วันลาเจ้าหน้าที่',
+        where: '#tabReport & #tabSettings | ฝ่ายวิชาการ, แอดมิน',
+        desc: 'รายงานทุกเมนูแยกตามปี/เทอมชัดเจน (ไม่มีข้อมูลปีเก่าปนปีใหม่) พร้อมรายงานเช็คชื่อที่รองรับ น.ศ. ลงหลายคอร์ส',
+        steps: [
+          'เลือกปีการศึกษาและเทอมในศูนย์รายงานทั้ง 7 เมนูย่อยก่อนพิมพ์หรือส่งออก Excel/CSV',
+          'รายงานที่ 4 (ติดตามเช็คชื่อ) แสดงครบทุกคอร์สที่ น.ศ. ชำระเงินแล้ว และกรอง น.ศ. ดรอป/รอตรวจสลิปออกอัตโนมัติ',
+          'ในหน้าตั้งค่า จัดการบัญชีพนักงาน RBAC ตรวจสอบ Audit Log และอนุมัติวันลา (วางเมาส์บนไฟล์แนบเพื่อขยายดู)',
+          'การรีเซ็ตรหัสผ่านทำโดย Admin เท่านั้น (ปิดการรีเซ็ตด้วยตนเองเพื่อความปลอดภัย)'
+        ],
+        tip: 'รายชื่อรหัสนักศึกษาในทุกเมนูทั้งระบบเจ้าหน้าที่และอาจารย์จะเรียงจากน้อยไปมากเสมอ',
+        kw: 'report รายงาน เช็คชื่อ หลายคอร์ส rbac วันลา settings audit'
+      }
+    ];
+  }
+
+  function buildTeacherGuides(lang) {
+    if (lang === 'en') {
+      return [
+        { num: 1, icon: 'fa-solid fa-mobile-screen-button', color: '#10b981', badge: 'Mobile Ready', title: 'Login & Check Daily Teaching Schedule', where: '#tabTeacher | Teachers, Admin', desc: 'Open the Staff Portal on mobile or tablet and sign in with your teacher account.', steps: ['Sign in with your assigned username and password.', 'Select the current schedule and course/group dropdown (shows only classes assigned to you).', 'Verify the room number and class time before starting attendance.'], tip: 'If your class group is missing, ask Admin to check course-group instructor mapping.', kw: 'teacher login schedule mobile' },
+        { num: 2, icon: 'fa-solid fa-user-check', color: '#0284c7', badge: 'Auto-Save', title: 'Take Student Attendance (Sorted by ID)', where: '#tabTeacher | Teachers', desc: 'Mark Present, Late, Leave, or Absent with real-time auto-save to the cloud.', steps: ['Choose the class date, schedule, and course/group.', 'Students appear sorted by Student ID ascending; unpaid/pending-slip students are excluded automatically.', 'Tap Present / Late / Leave / Absent (or Mark All Present) and add notes if needed.', 'Wait for auto-save confirmation — changes sync immediately to Report 4.'], tip: 'If you see an amber [No Group] badge next to a student, ask Academic staff to assign their class group.', kw: 'teacher attendance check-in auto-save' },
+        { num: 3, icon: 'fa-solid fa-clock', color: '#f59e0b', badge: 'GPS / Work Log', title: 'Work Time Check-In / Check-Out & Leave', where: '#tabTeacher | Teachers', desc: 'Record teaching arrival/departure times accurately for payroll verification.', steps: ['Allow browser GPS permission when prompted (required for on-campus check-in).', 'Tap Check-In on arrival and Check-Out after finishing class.', 'Submit leave requests with supporting attachment if unavailable.'], tip: 'Timestamps are recorded by the cloud server to prevent manual tampering.', kw: 'teacher check-in time log gps leave' }
+      ];
+    }
+    if (lang === 'zh') {
+      return [
+        { num: 1, icon: 'fa-solid fa-mobile-screen-button', color: '#10b981', badge: '移动端适配', title: '登录并查看当日课表', where: '#tabTeacher | 教师、管理员', desc: '在手机或平板打开教务系统并使用教师账号登录。', steps: ['输入分配的教师账号和密码登录。', '选择课程时段与班组（仅显示本人负责的班级）。', '上课前核对教室与上课时间。'], tip: '如未看到本人班组，请联系教务管理员核对排课绑定。', kw: '教师 登录 课表 手机' },
+        { num: 2, icon: 'fa-solid fa-user-check', color: '#0284c7', badge: '自动保存', title: '课堂点名（按学号升序排列）', where: '#tabTeacher | 教师', desc: '支持出勤、迟到、请假、缺勤一键点名并实时同步至云端。', steps: ['选择日期、时段和班组。', '系统按学号从小到大显示已缴费学员（自动过滤未缴费/待审核学员）。', '点击对应状态或“全部出勤”，并可填写备注。', '系统自动保存并实时同步至报表 4。'], tip: '若姓名旁显示黄色 [未指定班组] 标签，请提醒教务人员补全班组。', kw: '教师 点名 自动保存' },
+        { num: 3, icon: 'fa-solid fa-clock', color: '#f59e0b', badge: 'GPS 考勤', title: '上下班打卡与请假申请', where: '#tabTeacher | 教师', desc: '准确记录授课考勤时间供教学与薪资统计使用。', steps: ['按提示允许浏览器定位权限（GPS）。', '到校点击签到，下课点击签退。', '如需请假，填写日期并上传证明附件提交审批。'], tip: '打卡时间由云端服务器记录，防止手动篡改。', kw: '教师 打卡 定位 请假' }
+      ];
+    }
+    return [
+      { num: 1, icon: 'fa-solid fa-mobile-screen-button', color: '#10b981', badge: 'ใช้งานบนมือถือ', title: 'เข้าสู่ระบบ & ดูตารางสอนของตนเอง', where: '#tabTeacher | อาจารย์ผู้สอน, แอดมิน', desc: 'เปิดระบบผ่านสมาร์ทโฟนหรือแท็บเล็ต เพื่อตรวจสอบรอบเวลา ห้องเรียน และกลุ่มที่รับผิดชอบ', steps: ['ล็อกอินด้วยบัญชีอาจารย์ที่ได้รับจากแอดมิน', 'เลือกรอบเวลาเรียนและคอร์ส/กลุ่มเรียน (ระบบแสดงเฉพาะห้องที่ตนเองสอน)', 'ตรวจสอบห้องเรียนและจำนวนนักศึกษาก่อนเริ่มเช็คชื่อ'], tip: 'หากไม่พบห้องสอนของตน ให้แจ้งฝ่ายวิชาการตรวจสอบการผูกชื่อผู้สอนกับกลุ่มเรียน', kw: 'teacher อาจารย์ ตารางสอน มือถือ' },
+      { num: 2, icon: 'fa-solid fa-user-check', color: '#0284c7', badge: 'บันทึกอัตโนมัติ', title: 'เช็คชื่อนักศึกษา (เรียงรหัสน้อยไปมาก)', where: '#tabTeacher | อาจารย์ผู้สอน', desc: 'แตะเลือกสถานะ มา / สาย / ลา / ขาด ระบบบันทึกขึ้นคลาวด์ทันทีและซิงค์ตรงเข้าสู่รายงานที่ 4 ของเจ้าหน้าที่', steps: ['เลือกวันที่สอน รอบเวลา และคอร์ส/กลุ่มเรียน', 'รายชื่อจะเรียงตามรหัส น.ศ. จากน้อยไปมาก (คัด น.ศ. ที่ยังไม่ชำระเงิน/รอตรวจสลิปออกอัตโนมัติ)', 'แตะเลือกสถานะรายคน หรือกด "มาทั้งหมด" พร้อมพิมพ์หมายเหตุได้ตามต้องการ', 'รอสักครู่ระบบจะบันทึกอัตโนมัติและซิงค์ขึ้นรายงานเจ้าหน้าที่ทันที'], tip: 'หากพบป้ายสีเหลือง [ยังไม่ระบุกลุ่ม] แปลว่าใบเสร็จเดิมยังไม่ได้ระบุกลุ่มเรียน ให้แจ้งเจ้าหน้าที่เข้าไปแก้ไข', kw: 'teacher เช็คชื่อ เรียงรหัส อัตโนมัติ' },
+      { num: 3, icon: 'fa-solid fa-clock', color: '#f59e0b', badge: 'GPS & วันลา', title: 'ลงเวลาเข้า-ออกงาน & ส่งใบลา', where: '#tabTeacher | อาจารย์ผู้สอน', desc: 'บันทึกเวลาปฏิบัติงานจริงอ้างอิงจากเซิร์ฟเวอร์เพื่อสรุปชั่วโมงสอนและค่าตอบแทน', steps: ['อนุญาตสิทธิ์ตำแหน่ง GPS เมื่อเบราว์เซอร์สอบถาม', 'กดปุ่มเข้างานเมื่อถึงสถาบัน และออกงานเมื่อเสร็จสิ้นการสอน', 'กรณีลาสอน ให้ส่งใบลาพร้อมแนบหลักฐานผ่านเมนูแจ้งลา'], tip: 'เวลาเข้า-ออกงานอ้างอิงจากเซิร์ฟเวอร์คลาวด์เพื่อความโปร่งใสและป้องกันการแก้ไขย้อนหลัง', kw: 'teacher ลงเวลา gps ใบลา' }
+    ];
+  }
+
+  function buildStudentGuides(lang) {
+    if (lang === 'en') {
+      return [
+        { num: 1, icon: 'fa-solid fa-right-to-bracket', color: '#047857', badge: 'First Login', title: 'Login, Default 123456 & ID Lookup', where: '/student/ | Student Portal', desc: 'Help students sign in easily on their first visit.', steps: ['Enter 7-digit Student ID and 8-digit birth date (DDMMYYYY in B.E.).', 'Legacy students without a birth date may enter 123456 once and then set their real birth date in Profile.', 'Use Check Student ID on the login screen if a student forgets their ID.'], tip: 'The portal also has its own User Guide button on both Login and Menu.', kw: 'student login 123456 lookup' },
+        { num: 2, icon: 'fa-solid fa-book-open', color: '#0284c7', badge: 'Slip Guard', title: 'Course Selection, Renewals & Slip Resubmission', where: '/student/ -> Courses & Slip', desc: 'Students enroll, pay via QR, and attach their bank slip.', steps: ['Select course, schedule, and delivery method (learning mode follows the course automatically).', 'Scan the QR code, upload a clear transfer slip, and submit.', 'If staff rejects a slip, a red banner appears on Home — the student can resubmit a new slip directly (status returns to Pending Verification).'], tip: 'Duplicate slips are blocked automatically by OcaSlipGuard.', kw: 'student course slip resubmit reject' },
+        { num: 3, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'A5 & PNG', title: 'ID Card Status, Receipts (PNG / A5) & Notifications', where: '/student/ -> Card / Finance / Bell', desc: 'Self-service tracking reduces counter inquiries.', steps: ['Student Card tab shows digital card (front/back) and physical card status (Preparing / Ready / RFID Linked).', 'Finance & Shipping tab opens any receipt to download PNG or click Print Receipt (A5).', 'Notification bell receives live alerts for card ready, RFID linked, shipping updates, slip rejection, and announcements.'], tip: 'Students can also open this guide inside the Student Portal menu.', kw: 'student card receipt a5 png notification' }
+      ];
+    }
+    if (lang === 'zh') {
+      return [
+        { num: 1, icon: 'fa-solid fa-right-to-bracket', color: '#047857', badge: '首次登录', title: '登录、初始密码 123456 与查学号', where: '/student/ | 学生端', desc: '协助学生顺利完成首次登录。', steps: ['输入 7 位学号和 8 位佛历出生日期。', '未登记生日的老学员可输入 123456 登录并在个人资料中补充真实生日。', '忘记学号时使用登录页“查询学号”功能。'], tip: '学生端登录页与侧边栏均内置《使用指南》按钮。', kw: '学生 登录 123456 查询学号' },
+        { num: 2, icon: 'fa-solid fa-book-open', color: '#0284c7', badge: '防重凭证', title: '选课续报与驳回水单重传', where: '/student/ -> 选课与上传凭证', desc: '学生自助选课、扫码付款并上传凭证。', steps: ['选择课程、时段及教材领取方式（授课模式由课程自动锁定）。', '扫码转账并上传清晰水单提交审核。', '若水单被驳回，首页会出现红色提示横幅，学生可直接重传（状态自动恢复为待审核）。'], tip: '重复水单会被系统自动拦截。', kw: '学生 选课 水单 驳回 重传' },
+        { num: 3, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'A5 & PNG', title: '学生证进度、收据（PNG / A5）与通知', where: '/student/ -> 学生证 / 财务 / 通知', desc: '学生可自助查询各项进度。', steps: ['“学生证”页显示电子卡及实体卡状态（制作中 / 待领取 / 已绑定 RFID）。', '“财务与物流”页支持保存 PNG 或点击“打印收据 (A5)”。', '通知铃铛实时接收制卡、物流、水单结果与公告推送。'], tip: '支持手机与电脑端多语言（TH/EN/ZH）显示。', kw: '学生 卡 收据 a5 png 通知' }
+      ];
+    }
+    return [
+      { num: 1, icon: 'fa-solid fa-right-to-bracket', color: '#047857', badge: 'เข้าใช้งานครั้งแรก', title: 'วิธีล็อกอิน รหัสเริ่มต้น 123456 & เช็ครหัส น.ศ.', where: '/student/ | ระบบนักศึกษา', desc: 'ใช้สำหรับแนะนำนักศึกษาเมื่อโทรหรือทัก LINE สอบถามวิธีเข้าใช้งาน', steps: ['กรอกรหัส น.ศ. 7 หลัก และวันเดือนปีเกิด 8 หลัก (เช่น 15052540)', 'น.ศ. เก่าที่ยังไม่มีวันเกิดในระบบ กรอก 123456 เพื่อเข้าแล้วตั้งวันเกิดจริงในหน้าประวัติส่วนตัว', 'หากจำรหัสไม่ได้ กดปุ่ม "ตรวจสอบรหัสนักศึกษา" บนหน้าเข้าสู่ระบบ'], tip: 'ระบบนักศึกษามีปุ่ม "คู่มือการใช้งาน" ให้นักศึกษาเปิดอ่านเองได้ทั้งหน้าล็อกอินและในเมนูหลังล็อกอิน', kw: 'student นักศึกษา ล็อกอิน 123456 ลืมรหัส' },
+      { num: 2, icon: 'fa-solid fa-book-open', color: '#0284c7', badge: 'ส่งสลิปใหม่ได้', title: 'เลือกคอร์ส ต่อคอร์ส แนบสลิป & กรณีสลิปถูกปฏิเสธ', where: '/student/ -> เลือกคอร์ส & แนบสลิป', desc: 'ขั้นตอนสมัครเรียนออนไลน์และแก้ปัญหาเมื่อสลิปไม่ผ่าน', steps: ['เลือกรอบเวลาเรียนและวิธีรับตำรา (รูปแบบการเรียนจะตรงตามที่เจ้าหน้าที่ตั้งไว้ในคอร์สอัตโนมัติ)', 'สแกน QR ชำระเงินตามยอดสุทธิ แนบสลิปที่ชัดเจน และกดส่งใบสมัคร', 'หากสลิปถูกปฏิเสธ จะมีแถบเตือนสีแดงบนหน้าแรก น.ศ. กดส่งสลิปใหม่ได้ทันที (สถานะจะเปลี่ยนกลับเป็นรอตรวจสลิปอัตโนมัติ)'], tip: 'ระบบป้องกันการใช้สลิปซ้ำอัตโนมัติด้วย OcaSlipGuard', kw: 'student สมัครคอร์ส แนบสลิป ปฏิเสธ ส่งใหม่' },
+      { num: 3, icon: 'fa-solid fa-id-card', color: '#d97706', badge: 'PNG & A5', title: 'บัตร น.ศ. จริง, พิมพ์ใบเสร็จ A5 & กระดิ่งแจ้งเตือน', where: '/student/ -> บัตรนักศึกษา / การเงิน & พัสดุ', desc: 'ช่วยลดภาระการตอบแชทซ้ำๆ เพราะนักศึกษาเช็คสถานะเองได้ครบ', steps: ['แท็บบัตรนักศึกษา: ดูบัตรดิจิทัลหน้า-หลัง และป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)', 'แท็บการเงิน & พัสดุ: เปิดดูใบเสร็จเพื่อบันทึกรูป PNG หรือกดปุ่ม "พิมพ์ใบเสร็จ (A5)" ได้ทันที', 'กระดิ่งแจ้งเตือน: รับแจ้งเตือนสดเมื่อบัตรเสร็จ ผูก RFID แล้ว อัปเดตพัสดุ ปฏิเสธสลิป และประกาศใหม่'], tip: 'รองรับทั้ง 3 ภาษา (TH / EN / ZH) และปรับหน้าจอเหมาะกับมือถือ 100%', kw: 'student บัตรจริง ใบเสร็จ a5 png แจ้งเตือน พัสดุ' }
+    ];
+  }
+
+  function buildSecurityAndFaq(lang) {
+    const pillars = lang === 'en' ? [
+      { title: '1. Single Active Session', desc: 'One staff account can be active on one device at a time. New login kicks the old session via Realtime broadcast.' },
+      { title: '2. Zero-Persistence Credentials', desc: 'Passwords are never remembered on disk; logout wipes all session storage, caches, and user filters.' },
+      { title: '3. Admin-Only Password Reset', desc: 'No self-service password reset. Contact Admin directly to reset staff credentials.' },
+      { title: '4. Strict RBAC & Audit Logs', desc: 'Every tab, action, and DB policy checks user role and records actions permanently in security_audit_logs.' },
+      { title: '5. Duplicate Slip & Citizen ID Guards', desc: 'SHA-256/dHash slip guard prevents reuse; DB trigger blocks duplicate Citizen IDs and guards student self-updates.' },
+      { title: '6. Hardware & PDPA Compliance', desc: 'Receipts print on 5.5"x8" Dot-Matrix or A5. CR-80 ID cards never show Citizen ID or Passport numbers.' }
+    ] : lang === 'zh' ? [
+      { title: '1. 单设备在线互斥', desc: '同一教务账号仅允许一台设备在线，新登录会实时踢下旧设备。' },
+      { title: '2. 零凭据落盘', desc: '严禁保存密码，退出登录时立即清空缓存与会话。' },
+      { title: '3. 仅管理员重置密码', desc: '关闭自助找回密码，需联系管理员验证身份后重置。' },
+      { title: '4. 严格 RBAC 与审计日志', desc: '所有菜单与数据操作均按角色控制并永久写入审计日志。' },
+      { title: '5. 水单与身份证防重护栏', desc: 'SHA-256/dHash 防重复水单；数据库触发器拦截重复身份证号。' },
+      { title: '6. 硬件与 PDPA 合规', desc: '收据支持 5.5"x8" 针式与 A5 打印；CR-80 学生证绝不印制身份证号。' }
+    ] : [
+      { title: '1. บังคับ 1 บัญชีต่อ 1 เครื่อง', desc: 'ล็อกอินซ้อนเครื่องใหม่จะตัดเซสชันเครื่องเก่าอัตโนมัติผ่าน Realtime Broadcast เพื่อป้องกันการแชร์รหัส' },
+      { title: '2. ไม่บันทึกรหัสผ่านลงเครื่อง', desc: 'ปิดการจดจำรหัสผ่าน และเมื่อกดออกจากระบบจะล้างแคช/ตัวกรอง/เซสชันทั้งหมดทันที' },
+      { title: '3. รีเซ็ตรหัสผ่านเฉพาะ Admin', desc: 'ปิดระบบลืมรหัสผ่านหน้าเว็บถาวร หากพนักงานลืมรหัสต้องติดต่อ Admin ยืนยันตัวจริงเท่านั้น' },
+      { title: '4. Strict RBAC & Audit Log', desc: 'จำกัดสิทธิ์ตามตำแหน่งจริงทั้งหน้าบ้านและฐานข้อมูล พร้อมบันทึกประวัติทุกการกระทำลง security_audit_logs' },
+      { title: '5. กันสลิปซ้ำ & กันเลขบัตร ปชช. ซ้ำ', desc: 'OcaSlipGuard ตรวจสลิปซ้ำด้วย Hash/dHash/Ref และ DB Trigger บล็อกเลขบัตร ปชช. ซ้ำ รวมถึงคุมสถานะ น.ศ.' },
+      { title: '6. มาตรฐานฮาร์ดแวร์ & PDPA', desc: 'ใบเสร็จรองรับหัวเข็ม 5.5"x8" และ A5 ส่วนบัตร CR-80 ห้ามแสดงเลขบัตรประชาชน/พาสปอร์ตเด็ดขาด' }
+    ];
+
+    const faqs = lang === 'en' ? [
+      { q: 'Dot-Matrix prints cut off?', a: 'Choose paper size 5.5"x8" in the printer driver and set browser margins to None (scale 100%). Or use Print A5 on laser/inkjet printers.' },
+      { q: 'CR-80 card alignment shifted?', a: 'Adjust X/Y Offset slider in #tabCard (within +/- 15mm) and disable browser headers/footers.' },
+      { q: 'RFID reader does not detect card?', a: 'Place cursor in the search/UID input box, confirm USB HID connection, and tap 1-3 cm from the MIFARE 13.56 MHz reader.' },
+      { q: 'Student cannot resubmit rejected slip?', a: 'Verify the latest student portal refresh (v643+). The DB trigger now allows SLIP_REJECTED -> PENDING_PAYMENT_VERIFICATION.' }
+    ] : lang === 'zh' ? [
+      { q: '针式收据打印被裁切？', a: '驱动中选择 5.5"x8" 纸张，浏览器边距设为无、缩放 100%。也可使用 A5 打印按钮。' },
+      { q: 'CR-80 卡面偏移？', a: '在 #tabCard 调整 X/Y 偏移量（±15mm 内），并关闭浏览器页眉页脚。' },
+      { q: 'RFID 读卡器无反应？', a: '确保光标位于输入框、USB 已连接，卡片距读卡器 1-3 厘米。' },
+      { q: '学生驳回后无法重传？', a: '确认已更新至 v643+，数据库触发器已放行 SLIP_REJECTED -> PENDING_PAYMENT_VERIFICATION。' }
+    ] : [
+      { q: 'พิมพ์ใบเสร็จหัวเข็มตกขอบ?', a: 'เลือกขนาดกระดาษ 5.5"x8" ในไดรเวอร์เครื่องพิมพ์ ตั้ง Margins = None และ Scale = 100% หรือใช้ปุ่ม "พิมพ์ขนาด A5" กับเครื่องพิมพ์เลเซอร์/อิงค์เจ็ต' },
+      { q: 'พิมพ์บัตร CR-80 เบี้ยว?', a: 'ปรับแถบ X/Y Offset ในหน้าออกบัตร (ไม่เกิน +/- 15 มม.) และปิด Headers and footers ในหน้าต่างพิมพ์' },
+      { q: 'หัวอ่าน RFID ไม่เด้งข้อมูล?', a: 'ตรวจสอบว่าเสียบ USB แน่น คลิกเคอร์เซอร์ในช่องค้นหา/ผูกบัตร และแตะบัตร MIFARE 13.56 MHz ระยะ 1-3 ซม.' },
+      { q: 'น.ศ. โดนปฏิเสธสลิปแล้วส่งใหม่ไม่ได้?', a: 'ตรวจสอบว่าเปิดหน้าเว็บเวอร์ชันล่าสุด (v643+) ฐานข้อมูลเปิดทางให้เปลี่ยนจาก SLIP_REJECTED เป็น PENDING_PAYMENT_VERIFICATION แล้ว' }
+    ];
+    return { pillars, faqs };
+  }
+
+  function renderGuideCardsHtml(guides) {
+    return guides.map((g) => {
+      const stepsHtml = g.steps.map((st, idx) => (
+        '<div style="background:rgba(255,255,255,0.03); border:1px solid rgba(148,163,184,0.22); border-radius:8px; padding:10px 12px; display:flex; gap:9px; align-items:flex-start;">' +
+          '<span style="width:22px; height:22px; border-radius:6px; background:rgba(215,166,0,0.2); color:#b45309; font-size:11.5px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">' + (idx + 1) + '</span>' +
+          '<div style="font-size:12.5px; color:var(--text-main); line-height:1.5;">' + esc(st) + '</div>' +
+        '</div>'
+      )).join('');
+      return '<div class="card-manual-topic" data-keywords="' + esc(g.kw + ' ' + g.title + ' ' + g.where) + '" style="background:var(--bg-main); border:1px solid rgba(148,163,184,0.25); border-radius:12px; padding:18px; margin-bottom:16px; box-shadow:0 3px 12px rgba(0,0,0,0.08);">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">' +
+          '<div style="display:flex; align-items:center; gap:10px;">' +
+            '<span style="width:34px; height:34px; border-radius:9px; background:' + g.color + '22; color:' + g.color + '; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:800;">' + g.num + '</span>' +
+            '<div>' +
+              '<h4 style="font-size:15.5px; font-weight:800; margin:0; color:var(--text-main);"><i class="' + esc(g.icon) + '" style="color:' + g.color + '; margin-right:6px;"></i>' + esc(g.title) + '</h4>' +
+              '<span style="font-size:11.5px; color:var(--text-muted);">' + esc(g.where) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<span style="background:' + g.color + '1A; color:' + g.color + '; border:1px solid ' + g.color + '44; font-size:11px; padding:3px 10px; border-radius:12px; font-weight:700;">' + esc(g.badge) + '</span>' +
+        '</div>' +
+        '<div style="font-size:12.5px; color:var(--text-muted); line-height:1.55; margin-bottom:11px;">' + esc(g.desc) + '</div>' +
+        '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:9px; margin-bottom:10px;">' + stepsHtml + '</div>' +
+        '<div style="background:rgba(215,166,0,0.1); border-left:3px solid var(--color-gold); padding:8px 12px; border-radius:0 8px 8px 0; font-size:12px; color:var(--text-main); line-height:1.5;">' +
+          '<i class="fa-solid fa-lightbulb" style="color:var(--color-gold); margin-right:6px;"></i>' + esc(g.tip) +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
 
   function hydrate() {
-    if (_hydrated) return true;
-    const host = document.getElementById('manualContentBody');
-    if (!host) return false;
-    if (!host.querySelector('#sectionManualMenus')) {
-      host.innerHTML = MANUAL_HTML;
-    }
+    if (_hydrated) return;
+    const body = document.getElementById('manualContentBody');
+    if (!body) return;
+    body.innerHTML =
+      '<div id="sectionManualMenus" style="display:block;"><div id="sectionManualV560Updates"></div></div>' +
+      '<div id="sectionManualTeacher" style="display:none;"></div>' +
+      '<div id="sectionManualStudent" style="display:none;"></div>' +
+      '<div id="sectionManualSecurity" style="display:none;"></div>' +
+      '<div id="sectionManualRealtime" style="display:none;"></div>' +
+      '<div id="manualSearchEmptyState" style="display:none; text-align:center; padding:40px 20px; color:var(--text-muted);">' +
+        '<i class="fa-solid fa-magnifying-glass" style="font-size:28px; opacity:0.5; margin-bottom:10px;"></i>' +
+        '<h4 style="margin:0 0 6px 0; font-size:15px;"></h4>' +
+        '<div style="font-size:12.5px;"></div>' +
+      '</div>';
     _hydrated = true;
-    return true;
   }
 
-  function getStaffExtrasHtml(lang) {
-    const l = String(lang || 'th').toLowerCase();
-    const isEn = l === 'en';
-    const isZh = l === 'zh';
-    const title = isEn ? 'Additional Staff Operations Features' : (isZh ? '教职工实用辅助功能' : 'ฟีเจอร์ช่วยงานเพิ่มเติมสำหรับเจ้าหน้าที่');
-    const sub = isEn ? 'File export, textbook shipping fee mode, and slip verification queue' : (isZh ? '文件导出、教材运费计算模式与汇款凭证审核队列' : 'การใช้งานปุ่มส่งออกไฟล์ การตั้งค่าค่าจัดส่ง และคิวตรวจสลิป');
-    const c1t = isEn ? 'Export Data to Excel / CSV' : (isZh ? '导出数据为 Excel / CSV' : 'ส่งออกข้อมูลเป็นไฟล์ Excel / CSV');
-    const c1d = isEn ? 'Export filtered lists directly from Student Search, Textbook Shipping, and Finance tabs for immediate use in Excel.' : (isZh ? '可在学员查询、教材寄送及财务页面一键导出筛选名单，直接在 Excel 中使用。' : 'กดปุ่มส่งออกข้อมูลได้จากหน้า <strong>ค้นหาสถานะนักเรียน</strong>, <strong>จัดส่งตำรา</strong> และ <strong>การเงิน</strong> เพื่อนำไปเปิดใช้งานในโปรแกรม Excel ได้ทันที');
-    const c2t = isEn ? 'Textbook Shipping Fee Setup' : (isZh ? '教材运费计算设置' : 'การตั้งค่าค่าจัดส่งตำราเรียน');
-    const c2d = isEn ? 'Choose per-book or flat per-receipt shipping calculation in System Settings; totals stay consistent across all channels.' : (isZh ? '可在系统设置中选择按本计费或按单统一计费，各渠道金额计算自动保持一致。' : 'เลือกวิธีคิดค่าจัดส่งได้ทั้งแบบ <strong>คิดตามจำนวนเล่ม</strong> หรือ <strong>เหมาต่อใบเสร็จ</strong> ที่เมนูตั้งค่าระบบ โดยยอดจะคำนวณตรงกันทุกช่องทาง');
-    const c3t = isEn ? 'Slip Queue & Quick Date Presets' : (isZh ? '凭证审核队列与快捷日期筛选' : 'คิวตรวจสลิป &amp; ตัวกรองช่วงเวลาด่วน');
-    const c3d = isEn ? 'Pending slips are ordered first-in, first-out (FIFO), and Reports include quick presets for Today, 7 Days, This Month, and This Term.' : (isZh ? '待审核凭证按先到先审顺序排列，报表页支持今天 / 7天 / 本月 / 本学期快捷筛选。' : 'หน้าตรวจสลิปเรียงตามลำดับผู้โอนก่อน–หลัง (มาก่อนตรวจก่อน) และในหน้ารายงานมีปุ่มเลือกช่วงเวลาด่วน <strong>วันนี้ / 7 วัน / เดือนนี้ / เทอมนี้</strong>');
-    return (
-      '<div id="sectionManualV560Updates" class="manual-section-card" style="margin-top:18px; margin-bottom:10px;">' +
-        '<div style="display:flex; align-items:center; gap:10px; margin-bottom:14px; border-bottom:1.5px solid rgba(212,175,55,0.35); padding-bottom:10px;">' +
-          '<span style="display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:9px; background:#0F3D2E; color:#FDE68A; font-size:15px;"><i class="fa-solid fa-book-open"></i></span>' +
-          '<div>' +
-            '<h3 style="margin:0; font-size:16px; font-weight:800;">' + title + '</h3>' +
-            '<p style="margin:2px 0 0; font-size:12.5px; opacity:0.82;">' + sub + '</p>' +
-          '</div>' +
+  function render(lang) {
+    hydrate();
+    const L = (lang === 'en' || lang === 'zh') ? lang : 'th';
+    const ui = MANUAL_UI[L];
+    const setText = (id, txt) => {
+      const el = document.getElementById(id);
+      if (el && txt !== undefined) el.textContent = txt;
+    };
+    setText('txtManualModalHeaderTitle', ui.modalTitle);
+    setText('txtManualModalHeaderSub', ui.modalSub);
+    setText('txtManualPrintBtn', ui.printBtn);
+    setText('txtManualTabMenusText', ui.tabMenus);
+    setText('txtManualTabTeacherText', ui.tabTeacher);
+    setText('txtManualTabStudentText', ui.tabStudent);
+    setText('txtManualTabSecurityText', ui.tabSecurity);
+    setText('txtManualTabRealtimeText', ui.tabRealtime);
+    const inpSearch = document.getElementById('inpManualSearch');
+    if (inpSearch) inpSearch.placeholder = ui.searchPlaceholder;
+    const emptyH4 = document.querySelector('#manualSearchEmptyState h4');
+    if (emptyH4) emptyH4.textContent = ui.emptyTitle;
+    const emptySub = document.querySelector('#manualSearchEmptyState div');
+    if (emptySub) emptySub.textContent = ui.emptySub;
+
+    const footStatus = document.querySelector('#modalSystemManual .oca-custom-modal-box > div:last-child > div:first-child');
+    if (footStatus) footStatus.innerHTML = '<i class="fa-solid fa-circle-check" style="color:#10b981; margin-right:4px;"></i> ' + esc(ui.footerStatus);
+    const footUpdate = document.querySelector('#modalSystemManual .oca-custom-modal-box > div:last-child > div:last-child');
+    if (footUpdate) {
+      const verStr = String(global.LATEST_VERSION || 'v643');
+      footUpdate.innerHTML = esc(ui.footerUpdatePrefix) + '<span id="manualLastUpdatedTime" style="color:var(--text-main); font-weight:700;">' + esc(verStr) + '</span>';
+    }
+
+    const secMenus = document.getElementById('sectionManualMenus');
+    if (secMenus) {
+      secMenus.innerHTML =
+        '<div style="background:rgba(215,166,0,0.1); border-left:4px solid var(--color-gold); padding:10px 16px; border-radius:0 10px 10px 0; margin-bottom:16px; font-size:12.5px; color:var(--text-main); line-height:1.55;">' +
+          '<i class="fa-solid fa-list-check" style="color:var(--color-gold); margin-right:6px;"></i><strong>' + esc(ui.tabMenus) + '</strong> — ' + esc(ui.modalSub) +
         '</div>' +
-        '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">' +
-          '<div style="padding:12px 14px; border-radius:10px; border:1px solid rgba(148,163,184,0.35);">' +
-            '<div style="font-weight:800; font-size:13.5px; margin-bottom:6px;"><i class="fa-solid fa-file-csv" style="color:#047857; margin-right:6px;"></i>' + c1t + '</div>' +
-            '<p style="margin:0; font-size:12.5px; line-height:1.55;">' + c1d + '</p>' +
+        renderGuideCardsHtml(buildStaffGuides(L));
+    }
+
+    const secTeacher = document.getElementById('sectionManualTeacher');
+    if (secTeacher) {
+      secTeacher.innerHTML = renderGuideCardsHtml(buildTeacherGuides(L));
+    }
+
+    const secStudent = document.getElementById('sectionManualStudent');
+    if (secStudent) {
+      secStudent.innerHTML = renderGuideCardsHtml(buildStudentGuides(L));
+    }
+
+    const secSecur = document.getElementById('sectionManualSecurity');
+    if (secSecur) {
+      const sf = buildSecurityAndFaq(L);
+      const pillarHtml = sf.pillars.map((p) => (
+        '<div class="card-manual-topic" data-keywords="security rbac pdpa rfid ' + esc(p.title) + '" style="background:var(--bg-main); border:1px solid rgba(148,163,184,0.25); border-radius:12px; padding:14px;">' +
+          '<div style="font-weight:800; font-size:14px; color:var(--text-main); margin-bottom:5px;"><i class="fa-solid fa-shield-halved" style="color:#0284c7; margin-right:6px;"></i>' + esc(p.title) + '</div>' +
+          '<div style="font-size:12.5px; color:var(--text-muted); line-height:1.55;">' + esc(p.desc) + '</div>' +
+        '</div>'
+      )).join('');
+      const faqTitle = L === 'en' ? 'Quick Troubleshooting (Hardware & Workflows)' : (L === 'zh' ? '常见现场问题排查' : 'ตารางแก้ปัญหาหน้างานด่วน (Hardware & Workflow)');
+      const faqHtml = sf.faqs.map((f) => (
+        '<div class="card-manual-topic" data-keywords="faq troubleshoot ' + esc(f.q) + '" style="background:var(--bg-main); border-left:3px solid #f59e0b; border-radius:0 10px 10px 0; padding:11px 14px; margin-bottom:10px;">' +
+          '<div style="font-weight:700; font-size:13px; color:var(--text-main); margin-bottom:3px;"><i class="fa-solid fa-circle-question" style="color:#d97706; margin-right:6px;"></i>' + esc(f.q) + '</div>' +
+          '<div style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">' + esc(f.a) + '</div>' +
+        '</div>'
+      )).join('');
+      secSecur.innerHTML =
+        '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(270px, 1fr)); gap:12px; margin-bottom:18px;">' + pillarHtml + '</div>' +
+        '<h4 style="font-size:14.5px; font-weight:800; color:var(--text-main); margin:6px 0 12px 0;"><i class="fa-solid fa-screwdriver-wrench" style="color:#d97706; margin-right:6px;"></i>' + esc(faqTitle) + '</h4>' +
+        faqHtml;
+    }
+
+    const secRtime = document.getElementById('sectionManualRealtime');
+    if (secRtime) {
+      const ver = String(global.LATEST_VERSION || 'v643');
+      const liveTitle = L === 'en' ? 'Live System Status' : (L === 'zh' ? '实时系统状态' : 'สถานะระบบปัจจุบัน (Realtime)');
+      const stuCnt = (Array.isArray(global.cachedSearchStudentsData) ? global.cachedSearchStudentsData.length : 0) || '-';
+      const courseCnt = (Array.isArray(global.cachedCoursesList) ? global.cachedCoursesList.length : 0) || '-';
+      const schedCnt = (Array.isArray(global.cachedSchedulesList) ? global.cachedSchedulesList.length : 0) || '-';
+      secRtime.innerHTML =
+        '<div class="card-manual-topic" data-keywords="realtime status version" style="background:var(--bg-main); border:1px solid rgba(16,185,129,0.3); border-radius:12px; padding:18px;">' +
+          '<h4 style="margin:0 0 12px 0; font-size:15px; font-weight:800; color:var(--text-main);"><i class="fa-solid fa-bolt" style="color:#10b981; margin-right:6px;"></i>' + esc(liveTitle) + '</h4>' +
+          '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px;">' +
+            '<div style="padding:12px; border-radius:10px; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25);"><div style="font-size:11.5px; color:var(--text-muted);">App Version</div><div style="font-size:18px; font-weight:800; color:var(--text-main); margin-top:3px;">' + esc(ver) + '</div></div>' +
+            '<div style="padding:12px; border-radius:10px; background:rgba(2,132,199,0.1); border:1px solid rgba(2,132,199,0.25);"><div style="font-size:11.5px; color:var(--text-muted);">Loaded Courses</div><div style="font-size:18px; font-weight:800; color:var(--text-main); margin-top:3px;">' + esc(courseCnt) + '</div></div>' +
+            '<div style="padding:12px; border-radius:10px; background:rgba(215,166,0,0.1); border:1px solid rgba(215,166,0,0.25);"><div style="font-size:11.5px; color:var(--text-muted);">Core Schedules</div><div style="font-size:18px; font-weight:800; color:var(--text-main); margin-top:3px;">' + esc(schedCnt) + '</div></div>' +
+            '<div style="padding:12px; border-radius:10px; background:rgba(139,92,246,0.1); border:1px solid rgba(139,92,246,0.25);"><div style="font-size:11.5px; color:var(--text-muted);">Cached Students</div><div style="font-size:18px; font-weight:800; color:var(--text-main); margin-top:3px;">' + esc(stuCnt) + '</div></div>' +
           '</div>' +
-          '<div style="padding:12px 14px; border-radius:10px; border:1px solid rgba(148,163,184,0.35);">' +
-            '<div style="font-weight:800; font-size:13.5px; margin-bottom:6px;"><i class="fa-solid fa-truck-fast" style="color:#B45309; margin-right:6px;"></i>' + c2t + '</div>' +
-            '<p style="margin:0; font-size:12.5px; line-height:1.55;">' + c2d + '</p>' +
-          '</div>' +
-          '<div style="padding:12px 14px; border-radius:10px; border:1px solid rgba(148,163,184,0.35);">' +
-            '<div style="font-weight:800; font-size:13.5px; margin-bottom:6px;"><i class="fa-solid fa-list-check" style="color:#0369A1; margin-right:6px;"></i>' + c3t + '</div>' +
-            '<p style="margin:0; font-size:12.5px; line-height:1.55;">' + c3d + '</p>' +
-          '</div>' +
-        '</div>' +
-      '</div>'
-    );
+        '</div>';
+    }
+
+    if (inpSearch && inpSearch.value.trim() && typeof global.filterManualTopics === 'function') {
+      global.filterManualTopics(inpSearch.value);
+    }
   }
 
-  global.OcaSystemManual = { hydrate, getStaffExtrasHtml };
+  function getStaffExtrasHtml() {
+    return '<div id="sectionManualV560Updates" style="display:none;"></div>';
+  }
+
+  global.OcaSystemManual = { hydrate, render, getStaffExtrasHtml };
 })(window);
