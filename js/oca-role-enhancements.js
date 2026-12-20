@@ -582,7 +582,7 @@
     const sel = document.getElementById('selCourseLearningMode');
     if (!sel || !courseId) return;
     const modeVal = String(sel.value || 'Onsite').trim();
-    const key = ('course_mode_' + String(courseId).trim().toUpperCase()).slice(0, 90);
+    const key = ('course_mode_' + String(courseId).trim().toUpperCase()).slice(0, 50);
     global._ocaCourseModesMap = global._ocaCourseModesMap || {};
     global._ocaCourseModesMap[key] = modeVal;
     global._ocaCourseModesMap[String(courseId).trim().toUpperCase()] = modeVal;
