@@ -2979,7 +2979,20 @@
 
   function computeCheckoutBreakdown(itemsOrCourse, deliveryMethod, scheduleVal = '') {
     const items = Array.isArray(itemsOrCourse) ? itemsOrCourse : (itemsOrCourse ? [itemsOrCourse] : []);
-    const base = items.reduce((acc, c) => acc + Number((c && c.price) || 0), 0);
+    let tuitionBase = 0;
+    let extraBooksExamsBase = 0;
+    items.forEach((c) => {
+      if (!c) return;
+      const qty = Math.max(1, Number(c.qty) || 1);
+      const lineAmt = Math.max(0, Number(c.price) || 0) * qty;
+      const cat = detectCategory(c);
+      if (cat === 'BOOKS' || cat === 'EXAM') {
+        extraBooksExamsBase += lineAmt;
+      } else {
+        tuitionBase += lineAmt;
+      }
+    });
+    const base = tuitionBase + extraBooksExamsBase;
     const isExamOnly = items.length > 0 && items.every((c) => detectCategory(c) === 'EXAM');
     const isBookOnly = items.length > 0 && items.every((c) => detectCategory(c) === 'BOOKS');
     const isNonTuitionOnly = isExamOnly || isBookOnly;
@@ -3052,7 +3065,7 @@
     const shipUnitRate = (!isExamOnly && isStudentShippingDelivery(deliveryMethod))
       ? (_feeRules.shippingFee ? (isFeeRuleActive(_feeRules.shippingFee) ? Number(_feeRules.shippingFee.amount) : 0) : _shippingFee)
       : 0;
-    const shipUnits = Math.max(1, items.filter(c => detectCategory(c) !== 'EXAM').length || 1);
+    const shipUnits = Math.max(1, items.filter(c => detectCategory(c) !== 'EXAM').reduce((s, c) => s + Math.max(1, Number(c && c.qty) || 1), 0) || 1);
     const shipping = (global.OcaPricingEngine && typeof global.OcaPricingEngine.calculateShippingFee === 'function')
       ? global.OcaPricingEngine.calculateShippingFee({
           isShipping: isStudentShippingDelivery(deliveryMethod),
@@ -3070,50 +3083,59 @@
     const hasArt = items.some((c) => detectCategory(c) === 'ART');
     const hasMusic = items.some((c) => detectCategory(c) === 'MUSIC');
     const schedStr = String(scheduleVal || (document.getElementById('selCheckoutSched')?.value || '')).trim();
-    const is3HrAdult = !hasKids && !hasArt && !hasMusic && /SCH-08|3\s*(?:ชม|ชั่วโมง|hrs?)/i.test(schedStr + ' ' + items.map(c => (c.code || '') + ' ' + (c.name || '')).join(' '));
-    const customCourseDisc = items.reduce((acc, c) => {
-      const cd = _courseDiscounts['course_disc_' + c.id] || _courseDiscounts['course_disc_' + c.code];
-      return acc + (cd && isFeeRuleActive(cd) ? Number(cd.amount) : 0);
-    }, 0);
     let baseDisc = 0;
-    if (global.OcaPricingEngine && typeof global.OcaPricingEngine.resolveCategoryDiscount === 'function') {
-      baseDisc = global.OcaPricingEngine.resolveCategoryDiscount({
-        isNonTuitionOnly,
-        latePenalty,
-        customCourseDisc,
-        hasKids,
-        hasArt,
-        hasMusic,
-        is3HrAdult,
-        feeRules: _feeRules
+    if (latePenalty > 0) {
+      baseDisc = 0;
+    } else if (!isNonTuitionOnly && tuitionItems.length > 0) {
+      tuitionItems.forEach((c) => {
+        if (!c) return;
+        const cQty = Math.max(1, Number(c.qty) || 1);
+        const cCat = detectCategory(c);
+        const cHasKids = isCourseKids(c);
+        const cHasArt = cCat === 'ART';
+        const cHasMusic = cCat === 'MUSIC';
+        const cIs3HrAdult = !cHasKids && !cHasArt && !cHasMusic && /SCH-08|3\s*(?:ชม|ชั่วโมง|hrs?)/i.test(schedStr + ' ' + (c.code || '') + ' ' + (c.name || ''));
+        const cd = _courseDiscounts['course_disc_' + c.id] || _courseDiscounts['course_disc_' + c.code];
+        const cCustomDisc = (cd && isFeeRuleActive(cd)) ? Number(cd.amount) : 0;
+        let unitDisc = 0;
+        if (global.OcaPricingEngine && typeof global.OcaPricingEngine.resolveCategoryDiscount === 'function') {
+          unitDisc = global.OcaPricingEngine.resolveCategoryDiscount({
+            isNonTuitionOnly: false,
+            latePenalty: 0,
+            customCourseDisc: cCustomDisc,
+            hasKids: cHasKids,
+            hasArt: cHasArt,
+            hasMusic: cHasMusic,
+            is3HrAdult: cIs3HrAdult,
+            feeRules: _feeRules
+          });
+        } else if (cCustomDisc > 0) {
+          unitDisc = cCustomDisc;
+        } else {
+          if (cHasKids && isFeeRuleActive(kidsRow)) unitDisc = Number(kidsRow.amount);
+          else if (cHasArt && isFeeRuleActive(artRow)) unitDisc = Number(artRow.amount);
+          else if (cHasMusic && isFeeRuleActive(musicRow)) unitDisc = Number(musicRow.amount);
+          else if (cIs3HrAdult && isFeeRuleActive(adult3Row)) unitDisc = Number(adult3Row.amount);
+          else if (isFeeRuleActive(adultRuleRow)) unitDisc = Number(adultRuleRow.amount);
+        }
+        baseDisc += Math.max(0, Number(unitDisc) || 0) * cQty;
       });
-    } else if (latePenalty > 0) {
-      baseDisc = 0;
-    } else if (isNonTuitionOnly) {
-      baseDisc = 0;
-    } else if (customCourseDisc > 0) {
-      baseDisc = customCourseDisc;
-    } else {
-      if (hasKids && isFeeRuleActive(kidsRow)) baseDisc = Number(kidsRow.amount);
-      else if (hasArt && isFeeRuleActive(artRow)) baseDisc = Number(artRow.amount);
-      else if (hasMusic && isFeeRuleActive(musicRow)) baseDisc = Number(musicRow.amount);
-      else if (is3HrAdult && isFeeRuleActive(adult3Row)) baseDisc = Number(adult3Row.amount);
-      else if (isFeeRuleActive(adultRuleRow)) baseDisc = Number(adultRuleRow.amount);
     }
     const otherDisc = (!isNonTuitionOnly && isFeeRuleActive(_feeRules.discountOther)) ? Number(_feeRules.discountOther.amount) : 0;
     const discount = baseDisc + otherDisc;
     const total = (global.OcaPricingEngine && typeof global.OcaPricingEngine.calculateOrderGrandTotal === 'function')
       ? global.OcaPricingEngine.calculateOrderGrandTotal({
-          baseAmount: base,
+          baseAmount: tuitionBase,
           normalDiscount: baseDisc,
           otherDiscount: otherDisc,
           regFee,
           otherRegFee: otherFee,
           latePenalty,
+          extraBooksTotal: extraBooksExamsBase,
           shippingFee: shipping
         })
-      : Math.max(0, Math.max(0, base - discount) + regFee + otherFee + latePenalty + shipping);
-    return { base, regFee, otherFee, latePenalty, shipping, discount, total };
+      : Math.max(0, Math.max(0, tuitionBase - discount) + extraBooksExamsBase + regFee + otherFee + latePenalty + shipping);
+    return { base, tuitionBase, extraBooksExamsBase, regFee, otherFee, latePenalty, shipping, normalDiscount: baseDisc, otherDiscount: otherDisc, discount, total };
   }
 
   // [v420] Multi-Tab Auth Sync Channel
@@ -4383,6 +4405,8 @@
         rf: b.regFee,
         ob: b.otherFee,
         da: b.discount,
+        dn: b.normalDiscount,
+        do: b.otherDiscount,
         lp: b.latePenalty,
         sf: b.shipping
       };
