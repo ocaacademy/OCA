@@ -2041,9 +2041,16 @@
   }
 
   function showOnlyView(viewId) {
+    if (document.documentElement) {
+      document.documentElement.classList.remove('oca-boot-auth', 'oca-boot-register', 'oca-boot-app');
+      document.documentElement.classList.add('oca-view-switched');
+    }
     ['viewStudentWelcome', 'viewStudentAuth', 'viewStudentRegister', 'viewStudentApp'].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.classList.toggle('st-hidden', id !== viewId);
+      if (el) {
+        el.classList.toggle('st-hidden', id !== viewId);
+        el.style.display = (id === viewId) ? '' : 'none';
+      }
     });
     const hdr = document.getElementById('stMainHeader');
     if (hdr) hdr.classList.toggle('st-hidden', viewId === 'viewStudentWelcome' || viewId === 'viewStudentAuth');
@@ -2056,6 +2063,7 @@
     const mobNav = document.getElementById('stMobileBottomNav');
     if (mobNav) mobNav.classList.toggle('st-hidden', viewId !== 'viewStudentApp');
     if (document.body) document.body.classList.toggle('oca-app-logged-in', viewId === 'viewStudentApp');
+    try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (_) { try { window.scrollTo(0, 0); } catch (__) {} }
   }
 
   function enterLoginFromWelcome() {
