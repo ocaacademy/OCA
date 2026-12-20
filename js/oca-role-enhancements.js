@@ -809,12 +809,13 @@
         const officer = (typeof global.getAuditActor === 'function') ? global.getAuditActor() : { username: 'Staff', fullName: 'Staff' };
         const restoreNote = `[กลับมาจากดรอป ${dateStr}: เทอม ${y}/${t} | ${cCode} | กลุ่ม ${gSec}${gRoom ? ' (' + gRoom + ')' : ''}] โดย ${officer.username || officer.fullName}`;
         const nextNotes = [stRow.notes || '', restoreNote].filter(Boolean).join(' | ');
-        const { error: uErr } = await _supabase.from('students').update({ status: 'พร้อมเรียน', current_course: cCode, current_schedule: sName, notes: nextNotes }).eq('student_id', realSid);
+        const { error: uErr } = await _supabase.from('students').update({ status: 'พร้อมเรียน', current_course: cCode, current_schedule: sName, year_be: y, term: t, notes: nextNotes }).eq('student_id', realSid);
         if (uErr) throw uErr;
         if (lastRc && lastRc.id) {
-          const { error: rErr } = await _supabase.from('receipts').update({ year_be: y, term: t, schedule: sName, class_group: gSec, room: gRoom, teacher_name: gTeacher || null }).eq('id', lastRc.id);
-          if (rErr) console.warn('[RestoreDrop] receipt update warn:', rErr.message);
+          const { error: rErr } = await _supabase.from('receipts').update({ year_be: y, term: t, item_code: cCode, schedule: sName, class_group: gSec, room: gRoom, teacher_name: gTeacher || null }).eq('id', lastRc.id);
+          if (rErr) console.warn('[ocaOpenRestoreDroppedStudentModal] receipt update warn:', rErr.message);
         }
+        global._ocaClassroomOccupancyState = null;
         try {
           const { error: aErr } = await _supabase.from('security_audit_logs').insert([{
             action: 'RESTORE_AND_ASSIGN_GROUP', username: officer.username, full_name: officer.fullName, role: officer.role || 'Staff',
@@ -958,6 +959,11 @@
               .then(({ data, error }) => { if (error) throw error; return data || []; });
           };
           const rows = await runQuery();
+          const restored = await ocaFetchRestoredDropRowsForTerm(yearBE, term);
+          if (restored && Array.isArray(restored.receipts) && restored.receipts.length > 0) {
+            const seenIds = new Set((rows || []).map(x => `${x.student_id || ''}::${x.item_code || ''}`));
+            restored.receipts.forEach(rr => { if (!seenIds.has(`${rr.student_id || ''}::${rr.item_code || ''}`)) rows.push(rr); });
+          }
           (rows || []).forEach(r => {
             if (!r) return;
             if (typeof global.isReceiptVoided === 'function' && global.isReceiptVoided(r)) return;
@@ -1706,6 +1712,65 @@
     }
   }
 
+  // [v637] 8. Cross-Term Restored-Drop Sync & Optional Keep-Until Deadline Field
+  async function ocaFetchRestoredDropRowsForTerm(yearBE, termNo) {
+    if (typeof _supabase === 'undefined' || !_supabase) return { students: [], receipts: [] };
+    try {
+      const yNum = Number(yearBE) || 0;
+      const tNum = Number(termNo) || 0;
+      if (!yNum || !tNum) return { students: [], receipts: [] };
+      const { data: stRows, error: stErr } = await _supabase.from('students')
+        .select('student_id, prefix, full_name, current_course, current_schedule, year_be, term, status, notes')
+        .gte('student_id', '6800000')
+        .eq('year_be', yNum)
+        .eq('term', tNum)
+        .ilike('notes', '%กลับมาจากดรอป%')
+        .limit(200);
+      if (stErr) { console.warn('[ocaFetchRestoredDropRowsForTerm] students warn:', stErr.message); return { students: [], receipts: [] }; }
+      const activeSt = (stRows || []).filter(s => s && s.student_id && !/DELETED|DROPPED|CANCELLED/i.test(String(s.status || '')));
+      if (!activeSt.length) return { students: [], receipts: [] };
+      const sids = activeSt.map(s => String(s.student_id).trim()).filter(Boolean);
+      const { data: rcRows, error: rcErr } = await _supabase.from('receipts')
+        .select('student_id, buyer_name, item_code, item_name, room, class_group, teacher_name, schedule, year_be, term, claim_status, edit_notes, learning_mode, receipt_type, created_at')
+        .in('student_id', sids)
+        .eq('year_be', yNum)
+        .eq('term', tNum)
+        .or('claim_status.is.null,claim_status.neq.VOIDED')
+        .order('created_at', { ascending: false })
+        .limit(400);
+      if (rcErr) { console.warn('[ocaFetchRestoredDropRowsForTerm] receipts warn:', rcErr.message); return { students: activeSt, receipts: [] }; }
+      const latestBySid = new Map();
+      (rcRows || []).forEach(r => {
+        if (!r || !r.student_id) return;
+        const rt = String(r.receipt_type || '').trim().toLowerCase();
+        if (rt && rt !== 'tuition') return;
+        if (typeof global.isReceiptVoided === 'function' && global.isReceiptVoided(r)) return;
+        const sid = String(r.student_id).trim();
+        if (!latestBySid.has(sid)) latestBySid.set(sid, r);
+      });
+      return { students: activeSt, receipts: Array.from(latestBySid.values()) };
+    } catch (err) {
+      console.warn('[ocaFetchRestoredDropRowsForTerm] err:', err?.message || err);
+      return { students: [], receipts: [] };
+    }
+  }
+  function ocaEnsureDropDeadlineField() {
+    const remEl = document.getElementById('inpDropReasonRemarks');
+    if (!remEl || !remEl.parentElement) return;
+    let wrap = document.getElementById('wrapDropKeepUntil');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'wrapDropKeepUntil';
+      wrap.style.cssText = 'margin-top:8px;';
+      wrap.innerHTML = '<label for="inpDropKeepUntil" style="display:block; font-size:12px; font-weight:700; color:#0F172A; margin-bottom:4px;"><i class="fa-solid fa-calendar-day" style="color:#B45309; margin-right:4px;"></i>เก็บสิทธิ์ถึงเทอม/วันที่ (ไม่บังคับ)</label><input type="text" id="inpDropKeepUntil" class="oca-input" maxlength="60" placeholder="เช่น เทอม 1/2570 หรือ 31/03/2570" style="width:100%; height:36px; font-size:12.5px; background:#FFFFFF; color:#0F172A;">';
+      remEl.parentElement.appendChild(wrap);
+    }
+    const inp = document.getElementById('inpDropKeepUntil');
+    if (inp) inp.value = '';
+  }
+
+  global.ocaFetchRestoredDropRowsForTerm = ocaFetchRestoredDropRowsForTerm;
+  global.ocaEnsureDropDeadlineField = ocaEnsureDropDeadlineField;
   global.ocaMountPendingCardQueuePanel = ocaMountPendingCardQueuePanel;
   global.ocaLoadPendingCardQueue = ocaLoadPendingCardQueue;
   global.ocaRenderPendingCardQueue = _renderPendingCardQueueRows;
