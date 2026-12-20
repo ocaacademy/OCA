@@ -2635,6 +2635,24 @@
       const loc = _currentLang === 'en' ? 'en-GB' : (_currentLang === 'zh' ? 'zh-CN' : 'th-TH');
       issueEl.textContent = dt.toLocaleDateString(loc, { day: '2-digit', month: '2-digit', year: 'numeric' });
     }
+    const physCardEl = document.getElementById('boxStudentPhysicalCardStatus');
+    if (physCardEl) {
+      const hasUid = Boolean(String(_student.smart_card_uid || '').trim());
+      const mPrint = String(_student.notes || '').match(/\[CARD_PRINTED:([0-9\-/]+)\]/);
+      const isPrinted = Boolean(mPrint || String(_student.notes || '').includes('[CARD_PRINTED'));
+      const langC = String(_currentLang || 'th').toLowerCase();
+      if (hasUid) {
+        physCardEl.style.cssText = 'width:100%; max-width:460px; text-align:center; padding:10px 14px; border-radius:12px; font-size:12.5px; font-weight:700; display:block; background:#D1FAE5; color:#065F46; border:1.5px solid #10B981;';
+        physCardEl.innerHTML = `<i class="fa-solid fa-circle-check" style="margin-right:6px;"></i>` + (langC === 'en' ? 'Physical card issued & MIFARE linked' : (langC === 'zh' ? '实体学生证已发放并绑定芯片' : 'รับบัตรแข็งและผูกบัตร MIFARE เรียบร้อยแล้ว'));
+      } else if (isPrinted) {
+        const dtTxt = mPrint ? ` (${esc(mPrint[1])})` : '';
+        physCardEl.style.cssText = 'width:100%; max-width:460px; text-align:center; padding:10px 14px; border-radius:12px; font-size:12.5px; font-weight:700; display:block; background:#E0F2FE; color:#0369A1; border:1.5px solid #38BDF8;';
+        physCardEl.innerHTML = `<i class="fa-solid fa-id-card" style="margin-right:6px;"></i>` + (langC === 'en' ? `Physical card printed${dtTxt} — ready for pickup at academy` : (langC === 'zh' ? `实体学生证已打印${dtTxt}，请至学院领取` : `พิมพ์บัตรแข็งแล้ว${dtTxt} — สามารถติดต่อรับบัตรได้ที่สถาบัน`));
+      } else {
+        physCardEl.style.cssText = 'width:100%; max-width:460px; text-align:center; padding:10px 14px; border-radius:12px; font-size:12.5px; font-weight:700; display:block; background:#FEF3C7; color:#92400E; border:1.5px solid #F59E0B;';
+        physCardEl.innerHTML = `<i class="fa-solid fa-clock" style="margin-right:6px;"></i>` + (langC === 'en' ? 'Physical card: pending issuance (digital card can be used)' : (langC === 'zh' ? '实体学生证：等待发卡（可先使用电子学生证）' : 'สถานะบัตรแข็ง: รอเจ้าหน้าที่ออกบัตร (สามารถใช้บัตรดิจิทัลนี้แทนได้)'));
+      }
+    }
 
     initThaiAddressDropdowns('prof');
     const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
@@ -3324,9 +3342,9 @@
       resTextbooks.data.forEach((r) => {
         if (!r || !r.key || !r.key.startsWith('tb:')) return;
         const tbMode = String(r.mode || '').trim();
-        if (tbMode.toLowerCase() === 'disabled') return;
-        const stockNum = /^\d+$/.test(tbMode) ? Number(tbMode) : 1;
-        if (stockNum <= 0) return;
+        if (tbMode.toLowerCase() === 'disabled' || tbMode.toLowerCase() === 'inactive') return;
+        const stockPart = tbMode.split('|')[0].trim();
+        const stockNum = /^\d+$/.test(stockPart) ? Number(stockPart) : 99;
         const tbCode = r.key.replace(/^tb:/, '').trim().toUpperCase();
         const tbPrice = Number(r.amount || 0);
         if (!tbCode || tbPrice <= 0 || existingBookCodes.has(tbCode)) return;
