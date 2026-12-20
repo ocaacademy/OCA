@@ -3168,21 +3168,29 @@
     if (!_student || String(_student.student_id || '').trim() !== sid) return;
     const cachedCourses = !forceRefresh ? readLsSwr('courses_v1', LS_SWR_TTL_MS) : null;
     const cachedScheds = !forceRefresh ? readLsSwr('schedules_v1', LS_SWR_TTL_MS) : null;
-    const [resSt, resC, resSc, resRc, resPend, resNotif, resBatchCfg, resAppCfg] = await Promise.all([
-      _sb.from('students').select('*').eq('student_id', sid).maybeSingle(),
-      Array.isArray(cachedCourses)
+    const _safeQ = (p) => Promise.resolve(p).catch(err => ({ data: null, error: err || new Error('network_error') }));
+    const [resSt, resC, resSc, _resRc0, resPend, resNotif, resBatchCfg, resAppCfg] = await Promise.all([
+      _safeQ(_sb.from('students').select('*').eq('student_id', sid).maybeSingle()),
+      _safeQ(Array.isArray(cachedCourses)
         ? Promise.resolve({ data: cachedCourses, error: null })
-        : _sb.from('courses').select('id,code,name,price,linked_book,is_active').eq('is_active', true).order('code', { ascending: true }).then((r) => { if (!r.error && Array.isArray(r.data)) writeLsSwr('courses_v1', r.data); return r; }),
-      Array.isArray(cachedScheds)
+        : _sb.from('courses').select('id,code,name,price,linked_book,is_active').eq('is_active', true).order('code', { ascending: true }).then((r) => { if (!r.error && Array.isArray(r.data)) writeLsSwr('courses_v1', r.data); return r; })),
+      _safeQ(Array.isArray(cachedScheds)
         ? Promise.resolve({ data: cachedScheds, error: null })
-        : _sb.from('schedules').select('id,name,day_time,is_active').eq('is_active', true).order('id', { ascending: true }).then((r) => { if (!r.error && Array.isArray(r.data)) writeLsSwr('schedules_v1', r.data); return r; }),
-      _sb.from('receipts').select('id,receipt_no,student_id,buyer_name,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,card_fee,other_reg_fee,discount_normal,discount_other,grand_total,payment_method,payment_ref,delivery_method,tracking_number,schedule,learning_mode,teacher_name,room,class_group,claim_status,edit_notes,created_at', { count: 'exact' }).eq('student_id', sid).order('created_at', { ascending: false }).limit(100),
-      _sb.from('fee_settings').select('key,name,amount,mode,updated_at').like('key', 'pending_slip%:' + sid),
-      _sb.from('fee_settings').select('key,name,amount,mode,updated_at').eq('key', 'student_notif:' + sid).maybeSingle(),
-      fetchBatchedConfigFeeSettings(forceRefresh),
+        : _sb.from('schedules').select('id,name,day_time,is_active').eq('is_active', true).order('id', { ascending: true }).then((r) => { if (!r.error && Array.isArray(r.data)) writeLsSwr('schedules_v1', r.data); return r; })),
+      _safeQ(_sb.from('receipts').select('id,receipt_no,student_id,buyer_name,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,card_fee,other_reg_fee,discount_normal,discount_other,grand_total,payment_method,payment_ref,delivery_method,tracking_number,schedule,learning_mode,teacher_name,room,class_group,claim_status,edit_notes,created_at', { count: 'exact' }).eq('student_id', sid).order('created_at', { ascending: false }).limit(100)),
+      _safeQ(_sb.from('fee_settings').select('key,name,amount,mode,updated_at').like('key', 'pending_slip%:' + sid)),
+      _safeQ(_sb.from('fee_settings').select('key,name,amount,mode,updated_at').eq('key', 'student_notif:' + sid).maybeSingle()),
+      _safeQ(fetchBatchedConfigFeeSettings(forceRefresh)),
       fetchStudentAppSettings(forceRefresh)
     ]);
     if (!_student || String(_student.student_id || '').trim() !== sid) return;
+    let resRc = _resRc0;
+    if (resRc && resRc.error) {
+      await hydrateStudentJwtSession(true).catch(() => {});
+      if (!_student || String(_student.student_id || '').trim() !== sid) return;
+      resRc = await _safeQ(_sb.from('receipts').select('id,receipt_no,student_id,buyer_name,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,card_fee,other_reg_fee,discount_normal,discount_other,grand_total,payment_method,payment_ref,delivery_method,tracking_number,schedule,learning_mode,teacher_name,room,class_group,claim_status,edit_notes,created_at', { count: 'exact' }).eq('student_id', sid).order('created_at', { ascending: false }).limit(100));
+      if (!_student || String(_student.student_id || '').trim() !== sid) return;
+    }
     const allCfgRows = (resBatchCfg && Array.isArray(resBatchCfg.data)) ? resBatchCfg.data : [];
     const resLocks = { data: allCfgRows.filter(r => String(r.key || '').startsWith('kiosk_cat_lock:')), error: resBatchCfg.error };
     const resCourseDisc = { data: allCfgRows.filter(r => String(r.key || '').startsWith('course_disc_')), error: resBatchCfg.error };
@@ -6898,10 +6906,15 @@
         const savedTab = sessionStorage.getItem(ACTIVE_TAB_KEY) || '';
         const tabParam = urlTab || savedTab || 'home';
         const bootSid = String(_student.student_id || '').trim();
+        showOnlyView('viewStudentApp');
+        renderHeaderAndProfile();
+        switchTab(tabParam);
         hydrateStudentJwtSession().catch(() => {}).finally(() => {
           if (!_student || String(_student.student_id || '').trim() !== bootSid) return;
           enterApp(tabParam).catch((err) => {
             console.error('[boot enterApp]', err);
+            const _isAuthErr = Boolean(err && /401|403|invalid|unauth/i.test(String(err.message || err)));
+            if (!_isAuthErr) { try { showToast('ไม่สามารถซิงก์ข้อมูลล่าสุดได้ชั่วคราว กำลังแสดงข้อมูลที่บันทึกไว้'); } catch (_) {} return; }
             if (!_student || String(_student.student_id || '').trim() !== bootSid) return;
             try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
             showOnlyView('viewStudentAuth');
