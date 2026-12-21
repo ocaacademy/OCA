@@ -224,21 +224,6 @@
     if (retakeBtn) retakeBtn.style.display = 'inline-flex';
     const snapBtn = document.getElementById('btnSnapPhoto');
     if (snapBtn) snapBtn.style.display = 'none';
-    // Update Live CR80 Smart Card Preview Avatars (Landscape & Portrait)
-    const frontPhoto = document.getElementById('cardFrontPhoto');
-    const frontPhotoFb = document.getElementById('cardFrontPhotoFallback');
-    if (frontPhoto) {
-      frontPhoto.src = _get('photoDataUri');
-      frontPhoto.style.display = 'block';
-      if (frontPhotoFb) frontPhotoFb.style.display = 'none';
-    }
-    const frontPhotoPort = document.getElementById('cardFrontPhotoPort');
-    const frontPhotoPortFb = document.getElementById('cardFrontPhotoPortFallback');
-    if (frontPhotoPort) {
-      frontPhotoPort.src = _get('photoDataUri');
-      frontPhotoPort.style.display = 'block';
-      if (frontPhotoPortFb) frontPhotoPortFb.style.display = 'none';
-    }
     shutWebcam();
     showRightToast('ถ่ายภาพสำเร็จ', msg, '✓');
   }
