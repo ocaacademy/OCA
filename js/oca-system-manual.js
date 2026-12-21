@@ -100,7 +100,7 @@
             'Search student by name, ID, phone, or tap their MIFARE RFID card on the USB reader. Use the Student Type filter and badges (New / Returning) to distinguish first-time students from returning students keeping their lifelong ID. A line under the count shows how many listed students have a tuition receipt for the selected year (matches the Dashboard) and how many do not yet.',
             'Open profile to edit contact details, check receipts, or view student avatar hover preview.',
             'To drop a student, use Drop Student (optionally set a keep-until deadline).',
-            'When a dropped student returns in a new term, use Restore so year/term and class group sync properly.'
+            'When a dropped student returns in a new term, use Restore: the original enrolled course is locked automatically while staff can pick the new schedule, class group, and classroom.'
           ],
           tip: 'Dropped students are tagged and excluded from teacher attendance rosters until restored.',
           kw: 'search rfid drop restore profile hover'
@@ -181,7 +181,7 @@
           steps: [
             'Select the desired year/term in Report Center (all reports are scoped cleanly to the selected term).',
             'Use Report 4 (Attendance Tracking) to monitor every paid course per student (supports multiple courses per student).',
-            'In Settings, manage staff accounts, RBAC roles, audit logs, and leave requests (hover attachment to preview).',
+            'In Settings, manage staff accounts, RBAC roles, audit logs, and leave requests (5 leave types with required contact during leave; use the bell Test button to verify phone notifications).',
             'Admin resets forgotten passwords directly; self-service reset is disabled for security.'
           ],
           tip: 'Student IDs sort ascending in every Staff and Teacher menu.',
@@ -245,7 +245,7 @@
           steps: [
             '输入关键词或将 MIFARE 卡轻触读卡器即可调出档案，并可使用学员类型筛选与新生/续报标签区分首次入学与老生续报。人数下方会说明有本年学费收据的人数（与首页一致）和尚无收据的人数。',
             '悬停头像可快速放大预览，查看收据与历史记录。',
-            '办理休学时可设置保留期限；学生返回时使用“复学”自动同步新学期与班组。'
+            '办理休学时可设置保留期限；学生复学时系统自动锁定原报读课程，教务可自由选择新的时段、班组与教室。'
           ],
           tip: '休学学员会自动从教师点名表中隐藏，直至办理复学。',
           kw: '搜索 rfid 休学 复学'
@@ -323,7 +323,7 @@
           steps: [
             '在报表中心选择学年与学期，查看 7 类专项报表。',
             '报表 4（点名追踪）已支持显示同一学生报读的全部已缴费课程。',
-            '在设置中管理账号、RBAC、审计日志与教师请假附件（悬停可预览）。'
+            '在设置中管理账号、权限、审计日志与请假审批（共 5 类请假且必须填写请假期间联系方式，可在铃铛菜单点击测试手机通知）。'
           ],
           tip: '所有教务与教师列表均按学号升序排列。',
           kw: '报表 点名 权限 请假'
@@ -386,7 +386,7 @@
           'พิมพ์คำค้นหรือแตะบัตร MIFARE RFID ที่เครื่องอ่านเพื่อเปิดประวัติ น.ศ. (วางเมาส์บนรูปเพื่อขยายดู) และใช้ตัวกรองประเภท น.ศ. หรือป้าย "น.ศ.ใหม่" / "ต่อคอร์ส" เพื่อแยกนักศึกษาใหม่กับนักศึกษาเก่าที่คงรหัสประจำตัวเดิม ใต้จำนวนคนจะแสดงว่ามีใบเสร็จค่าเล่าเรียนของปีนั้นกี่คน (ตรงกับแดชบอร์ด) และยังไม่มีกี่คน',
           'กดแก้ไขข้อมูลติดต่อ/ที่อยู่ หรือตรวจประวัติใบเสร็จและสถานะบัตรจริงได้ในหน้าเดียว',
           'กรณีดรอปเรียน กดปุ่มดรอปเรียน (เลือกกำหนดวันเก็บสิทธิ์ได้หรือไม่กำหนดก็ได้)',
-          'เมื่อกลับมาเรียนในเทอมใหม่ กดกู้คืน/กลับเข้าเรียน ระบบจะซิงค์ปี/เทอม และกลุ่มเรียนให้ตรงอัตโนมัติ'
+          'เมื่อกลับมาเรียนในเทอมใหม่ กดคืนสภาพ ระบบจะล็อกคอร์สเดิมที่เคยสมัครไว้ให้โดยอัตโนมัติ และให้เจ้าหน้าที่เลือกรอบเวลา กลุ่มเรียน และห้องเรียนได้ทันที'
         ],
         tip: 'น.ศ. ที่ดรอปเรียนจะถูกซ่อนจากใบเช็คชื่ออาจารย์อัตโนมัติจนกว่าจะกลับเข้าเรียน',
         kw: 'search ค้นหา rfid ดรอป กลับเข้าเรียน ข้ามเทอม hover'
@@ -467,7 +467,7 @@
         steps: [
           'เลือกปีการศึกษาและเทอมในศูนย์รายงานทั้ง 7 เมนูย่อยก่อนพิมพ์หรือส่งออก Excel/CSV',
           'รายงานที่ 4 (ติดตามเช็คชื่อ) แสดงครบทุกคอร์สที่ น.ศ. ชำระเงินแล้ว และกรอง น.ศ. ดรอป/รอตรวจสลิปออกอัตโนมัติ',
-          'ในหน้าตั้งค่า จัดการบัญชีพนักงาน RBAC ตรวจสอบ Audit Log และอนุมัติวันลา (วางเมาส์บนไฟล์แนบเพื่อขยายดู)',
+          'ในหน้าตั้งค่า จัดการบัญชีพนักงาน RBAC ตรวจสอบประวัติการใช้งาน และอนุมัติวันลา (มี 5 ประเภทการลา โดยบังคับกรอกช่องทางติดต่อระหว่างลา และกดปุ่ม "ทดสอบ" ที่กระดิ่งเพื่อเช็กแจ้งเตือนมือถือ)',
           'การรีเซ็ตรหัสผ่านทำโดย Admin เท่านั้น (ปิดการรีเซ็ตด้วยตนเองเพื่อความปลอดภัย)'
         ],
         tip: 'รายชื่อรหัสนักศึกษาในทุกเมนูทั้งระบบเจ้าหน้าที่และอาจารย์จะเรียงจากน้อยไปมากเสมอ',
