@@ -553,6 +553,10 @@
       profCompanyLockHint: 'ชื่อบริษัทและเลขผู้เสียภาษี 13 หลักจะถูกล็อกหลังบันทึก ส่วนสาขาและที่อยู่สำนักงานสามารถแก้ไขเองได้',
       errSinglePhoneOnly: 'กรุณากรอกเบอร์โทรศัพท์หลักเพียง 1 เบอร์เท่านั้น (แยกเบอร์ฉุกเฉินไปช่องผู้ติดต่อฉุกเฉิน)',
       errBadCitizenId: 'กรุณากรอกเลขบัตรประชาชน 13 หลัก หรือเลขพาสปอร์ตให้ถูกต้อง',
+      cidValidLive: 'เลขบัตรประชาชนถูกต้องตามมาตรฐานกรมการปกครอง',
+      cidInvalidLive: 'เลขบัตรประชาชนไม่ถูกต้อง (กรุณาตรวจสอบเลข 13 หลักจริง รวมถึงบัตรขึ้นต้นเลข 0)',
+      passValidLive: 'รูปแบบเลขพาสปอร์ตถูกต้อง',
+      passInvalidLive: 'กรุณากรอกเลขพาสปอร์ต 6–20 หลัก (ตัวอักษรภาษาอังกฤษหรือตัวเลข)',
       profReviewTitle: 'ตรวจทานข้อมูลสำคัญก่อนบันทึกและล็อก',
       profReviewWarn: 'ข้อมูลข้างต้นจะถูกล็อกทันทีหลังบันทึก หากต้องการแก้ไขภายหลังต้องติดต่อเจ้าหน้าที่เท่านั้น',
       profReviewConfirmBtn: 'ยืนยันข้อมูลถูกต้อง & บันทึก',
@@ -912,6 +916,10 @@
       profCompanyLockHint: 'Company name and 13-digit Tax ID lock after saving; branch and office address remain editable.',
       errSinglePhoneOnly: 'Please enter only 1 primary phone number (put emergency phone in the Emergency Phone field).',
       errBadCitizenId: 'Please enter a valid 13-digit Citizen ID or Passport number.',
+      cidValidLive: 'Valid Thai Citizen ID format',
+      cidInvalidLive: 'Invalid Citizen ID (please enter a real 13-digit Thai ID or 0-prefix special ID)',
+      passValidLive: 'Valid Passport number format',
+      passInvalidLive: 'Passport number must be 6–20 letters/digits',
       profReviewTitle: 'Review Critical Fields Before Locking',
       profReviewWarn: 'These fields will lock immediately after saving. Future changes require staff assistance.',
       profReviewConfirmBtn: 'Confirm & Save',
@@ -1271,6 +1279,10 @@
       profCompanyLockHint: '公司名称和13位税号保存后将锁定，分公司及办公地址可自行修改。',
       errSinglePhoneOnly: '主联系电话栏仅限填写1个号码（紧急联系电话请填在紧急联系人栏）。',
       errBadCitizenId: '请填写有效的13位身份证号或护照号码。',
+      cidValidLive: '身份证号格式校验通过',
+      cidInvalidLive: '身份证号无效（请核对真实的13位号码，含0开头特殊证件）',
+      passValidLive: '护照号码格式正确',
+      passInvalidLive: '请输入6至20位字母或数字组成的护照号码',
       profReviewTitle: '保存并锁定前请核对重要信息',
       profReviewWarn: '以上信息保存后将立即锁定，后续修改需联系工作人员处理。',
       profReviewConfirmBtn: '确认无误并保存',
@@ -2033,6 +2045,60 @@
     if (fullEl && parts.length) fullEl.value = parts.join(' ');
   }
 
+  function validateStudentIdInput(idType, rawVal) {
+    if (String(idType || 'citizen') === 'passport') {
+      if (global.OcaSharedUtils && typeof global.OcaSharedUtils.validatePassportNo === 'function') {
+        return global.OcaSharedUtils.validatePassportNo(rawVal);
+      }
+      const c = String(rawVal || '').replace(/\s+/g, '').toUpperCase();
+      return /^[A-Z0-9]{6,20}$/.test(c) && !/^([A-Z0-9])\1{5,}$/.test(c);
+    }
+    if (global.OcaSharedUtils && typeof global.OcaSharedUtils.validateThaiCitizenId === 'function') {
+      return global.OcaSharedUtils.validateThaiCitizenId(rawVal);
+    }
+    const d = String(rawVal || '').replace(/\D/g, '');
+    if (!/^\d{13}$/.test(d) || d.charAt(0) === '9' || /^(\d)\1{11}$/.test(d.slice(0, 12))) return false;
+    let sum = 0;
+    for (let i = 0; i < 12; i++) sum += parseInt(d.charAt(i), 10) * (13 - i);
+    return ((11 - (sum % 11)) % 10) === parseInt(d.charAt(12), 10);
+  }
+
+  function onCitizenIdInput(mode) {
+    const isReg = mode === 'reg';
+    const sel = document.getElementById(isReg ? 'regIdType' : 'profIdType');
+    const inp = document.getElementById(isReg ? 'regCitizenId' : 'profCitizenId');
+    const fb = document.getElementById(isReg ? 'lblRegCidFeedback' : 'lblProfCidFeedback');
+    if (!inp || !fb) return;
+    const idType = (sel && sel.value) || 'citizen';
+    const raw = String(inp.value || '').trim();
+    if (!raw || inp.disabled || inp.readOnly) {
+      inp.style.borderColor = '';
+      fb.textContent = '';
+      fb.classList.add('st-hidden');
+      return;
+    }
+    if (idType === 'passport') {
+      const ok = validateStudentIdInput('passport', raw);
+      fb.innerHTML = ok ? `<i class="fa-solid fa-circle-check"></i> ${esc(t('passValidLive'))}` : `<i class="fa-solid fa-circle-xmark"></i> ${esc(t('passInvalidLive'))}`;
+      fb.style.color = ok ? '#15803D' : '#B91C1C';
+      inp.style.borderColor = ok ? '#16A34A' : '#DC2626';
+      fb.classList.remove('st-hidden');
+      return;
+    }
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length < 13) {
+      inp.style.borderColor = '';
+      fb.textContent = '';
+      fb.classList.add('st-hidden');
+      return;
+    }
+    const ok = validateStudentIdInput('citizen', digits);
+    fb.innerHTML = ok ? `<i class="fa-solid fa-circle-check"></i> ${esc(t('cidValidLive'))}` : `<i class="fa-solid fa-circle-xmark"></i> ${esc(t('cidInvalidLive'))}`;
+    fb.style.color = ok ? '#15803D' : '#B91C1C';
+    inp.style.borderColor = ok ? '#16A34A' : '#DC2626';
+    fb.classList.remove('st-hidden');
+  }
+
   function onIdTypeChange(mode) {
     const isReg = mode === 'reg';
     const sel = document.getElementById(isReg ? 'regIdType' : 'profIdType');
@@ -2045,6 +2111,7 @@
       cidInp.maxLength = 17;
       cidInp.placeholder = t('phCitizen');
     }
+    onCitizenIdInput(mode);
   }
 
   function encodeStudentExtNotes(rawNotes, extObj) {
@@ -2503,6 +2570,22 @@
       if (errEl) { errEl.textContent = t('errBadTaxId'); errEl.classList.remove('st-hidden'); }
       return;
     }
+    const regIdTypePre = (document.getElementById('regIdType')?.value || 'citizen').trim();
+    const regCidPre = (document.getElementById('regCitizenId')?.value || '').trim();
+    const regPassPre = (document.getElementById('regPassportNo')?.value || '').trim();
+    if (regIdTypePre === 'passport') {
+      if (!validateStudentIdInput('passport', regPassPre || regCidPre)) {
+        if (errEl) { errEl.textContent = t('passInvalidLive'); errEl.classList.remove('st-hidden'); }
+        onCitizenIdInput('reg');
+        document.getElementById('regCitizenId')?.focus();
+        return;
+      }
+    } else if (!validateStudentIdInput('citizen', regCidPre.replace(/\D/g, ''))) {
+      if (errEl) { errEl.textContent = t('cidInvalidLive'); errEl.classList.remove('st-hidden'); }
+      onCitizenIdInput('reg');
+      document.getElementById('regCitizenId')?.focus();
+      return;
+    }
     const regPhoneRaw = (document.getElementById('regPhone')?.value || '').trim();
     if (regPhoneRaw && global.OcaSharedUtils && typeof global.OcaSharedUtils.validatePhone === 'function' && !global.OcaSharedUtils.validatePhone(regPhoneRaw)) {
       if (errEl) {
@@ -2554,14 +2637,14 @@
         pdpaConsentAt: new Date().toISOString()
       });
 
-      const cleanCid = citizenId.replace(/[\s-]/g, '');
+      const cleanCid = idType === 'passport' ? citizenId.replace(/[\s-]/g, '').toUpperCase() : citizenId.replace(/\D/g, '');
       const passCandidate = passportNo || (idType === 'passport' ? cleanCid : '');
       const regPayload = {
         prefix,
         full_name: fullName,
         birth_date: dobIso,
-        citizen_id: idType === 'passport' ? cleanCid.slice(0, 13) : citizenId,
-        passport_no: idType === 'passport' ? (passportNo || citizenId).slice(0, 20) : passportNo,
+        citizen_id: idType === 'passport' ? cleanCid.slice(0, 13) : cleanCid,
+        passport_no: idType === 'passport' ? (passCandidate).slice(0, 20) : passportNo,
         ethnicity,
         phone_number: phone,
         line_id: lineId,
@@ -5286,12 +5369,12 @@
     if (!hadId && (rawCidInp || rawPassInp)) {
       if (idType === 'passport') {
         const cleanPass = (rawPassInp || rawCidInp).replace(/\s+/g, '').toUpperCase();
-        if (cleanPass.length < 6) { showToast(t('errBadCitizenId')); return; }
+        if (!validateStudentIdInput('passport', cleanPass)) { showToast(t('passInvalidLive')); onCitizenIdInput('prof'); return; }
         passportNo = cleanPass;
         citizenId = cleanPass;
       } else {
         const cleanCid = rawCidInp.replace(/\D/g, '');
-        if (cleanCid.length !== 13) { showToast(t('errBadCitizenId')); return; }
+        if (!validateStudentIdInput('citizen', cleanCid)) { showToast(t('cidInvalidLive')); onCitizenIdInput('prof'); return; }
         citizenId = cleanCid;
         if (rawPassInp) passportNo = rawPassInp.replace(/\s+/g, '').toUpperCase();
       }
@@ -7514,7 +7597,7 @@
   const STUDENT_MANUAL_STEPS = {
     th: [
       { n: 1, title: 'เข้าสู่ระบบครั้งแรก / ลืมรหัส น.ศ.', items: ['กรอกรหัสนักศึกษา 7 หลัก และวันเดือนปีเกิด 8 หลัก (เช่น 15052540)', 'นักศึกษาเก่าที่ยังไม่มีวันเกิดในระบบ ให้กรอก 123456 เพื่อเข้าแล้วไปตั้งวันเกิดจริงในหน้าประวัติส่วนตัว', 'หากจำรหัสนักศึกษาไม่ได้ ให้กดปุ่ม "ตรวจสอบรหัสนักศึกษา" บนหน้าเข้าสู่ระบบ'], tip: 'เพื่อความปลอดภัย ระบบจะออกจากระบบอัตโนมัติเมื่อไม่ได้ใช้งาน' },
-      { n: 2, title: 'กรอกประวัติส่วนตัวและอัปโหลดรูปโปรไฟล์', items: ['ไปที่เมนู "ประวัติส่วนตัว & รูปโปรไฟล์"', 'ตรวจสอบชื่อ-สกุล เบอร์โทรศัพท์ อีเมล ที่อยู่จัดส่ง และข้อมูลติดต่อฉุกเฉินให้ครบ', 'อัปโหลดรูปหน้าตรงพื้นหลังเรียบเพื่อใช้สำหรับออกบัตรนักศึกษาจริง (CR-80)'], tip: 'เลขบัตรประชาชน พาสปอร์ต และวันเกิดจะถูกล็อกหลังบันทึก หากต้องแก้ไขให้ติดต่อเจ้าหน้าที่' },
+      { n: 2, title: 'กรอกประวัติส่วนตัวและอัปโหลดรูปโปรไฟล์', items: ['ไปที่เมนู "ประวัติส่วนตัว & รูปโปรไฟล์"', 'ตรวจสอบชื่อ-สกุล เลขบัตรประชาชน 13 หลักจริง (รองรับบัตรพิเศษขึ้นต้นเลข 0) หรือพาสปอร์ต เบอร์โทรศัพท์ อีเมล ที่อยู่จัดส่ง และข้อมูลติดต่อฉุกเฉินให้ครบ', 'อัปโหลดรูปหน้าตรงพื้นหลังเรียบเพื่อใช้สำหรับออกบัตรนักศึกษาจริง (CR-80)'], tip: 'เลขบัตรประชาชน พาสปอร์ต และวันเกิดจะถูกล็อกหลังบันทึก และระบบตรวจสอบป้องกันเลขปลอม/เลขซ้ำอัตโนมัติ' },
       { n: 3, title: 'เลือกคอร์สเรียน ต่อคอร์ส และแนบสลิปโอนเงิน', items: ['ไปที่เมนู "เลือกคอร์ส & แนบสลิป" หรือกดการ์ด "ก้าวถัดไปแนะนำ" บนหน้าหลัก', 'เลือกรอบเวลาเรียน กลุ่มเรียน/อาจารย์ผู้สอน/ห้องเรียน (บังคับเลือกก่อนส่งสลิป) และวิธีรับตำราเรียน (รูปแบบการเรียนจะกำหนดตามรหัสคอร์สอัตโนมัติ)', 'สแกน QR ชำระเงินตามยอดสุทธิ แนบไฟล์สลิป และกดยืนยันส่งใบสมัคร'], tip: 'ห้ามใช้สลิปเดิมซ้ำ ระบบตรวจสอบป้องกันสลิปซ้ำอัตโนมัติ' },
       { n: 4, title: 'กรณีสลิปถูกปฏิเสธ (ส่งสลิปใหม่)', items: ['สังเกตแถบแจ้งเตือนสีแดงบนหน้าหลักหรือกระดิ่งแจ้งเตือน อ่านเหตุผลจากเจ้าหน้าที่', 'กดปุ่มส่งสลิปใหม่ แนบสลิปที่ถูกต้องแล้วยืนยันส่งอีกครั้ง', 'สถานะจะเปลี่ยนกลับเป็น "รอตรวจสลิป" เพื่อรอเจ้าหน้าที่อนุมัติ'], tip: 'หากพบปัญหาการโอนเงิน ติดต่อ LINE @ocaacademy หรือโทร 02-216-2826' },
       { n: 5, title: 'บัตรนักศึกษาดิจิทัล & สถานะบัตรจริง', items: ['ไปที่เมนู "บัตรนักศึกษา" เพื่อดูหน้า-หลังบัตรและกดบันทึกรูป PNG', 'ตรวจสอบป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)'], tip: 'บัตรนักศึกษาจะไม่แสดงเลขบัตรประชาชน 13 หลักตามมาตรฐาน PDPA' },
@@ -7523,7 +7606,7 @@
     ],
     en: [
       { n: 1, title: 'First Login & Student ID Lookup', items: ['Enter your 7-digit Student ID and 8-digit birth date (DDMMYYYY in B.E., e.g. 15052540).', 'Legacy students without a birth date may enter 123456 once, then set their real birth date in Profile.', 'Use "Check Student ID" on the login screen if you forgot your ID.'], tip: 'For security, the portal signs out automatically after inactivity.' },
-      { n: 2, title: 'Complete Profile & Upload Photo', items: ['Open "Profile & Photo" in the menu.', 'Verify your name, phone, email, shipping address, and emergency contact.', 'Upload a clear portrait photo for your physical CR-80 student ID card.'], tip: 'Citizen ID, Passport No., and birth date are locked once saved. Contact staff for corrections.' },
+      { n: 2, title: 'Complete Profile & Upload Photo', items: ['Open "Profile & Photo" in the menu.', 'Verify your name, real 13-digit Thai Citizen ID (0-prefix special IDs supported) or Passport No., phone, email, shipping address, and emergency contact.', 'Upload a clear portrait photo for your physical CR-80 student ID card.'], tip: 'Citizen ID, Passport No., and birth date are validated automatically against fake/duplicate entries and locked once saved.' },
       { n: 3, title: 'Select Courses, Renew & Upload Payment Slip', items: ['Go to "Courses & Slip" or tap the recommended next course card on Home.', 'Choose your schedule, class group with instructor and classroom (required before submitting your slip), and textbook delivery method (learning mode is set by course code).', 'Scan the QR code, upload your transfer slip, and submit.'], tip: 'Duplicate slips are automatically rejected by the verification guard.' },
       { n: 4, title: 'Resubmitting a Rejected Slip', items: ['Read the rejection notice banner on Home or in the notification bell.', 'Re-upload a valid slip and submit again.', 'Your status automatically returns to "Pending Verification" for staff review.'], tip: 'For payment assistance, contact LINE @ocaacademy or call 02-216-2826.' },
       { n: 5, title: 'Digital ID Card & Physical Card Status', items: ['Open "Student Card" to view front/back or save as PNG.', 'Check your physical card badge (Preparing / Ready for Pickup / RFID Linked).'], tip: 'For PDPA privacy, citizen ID numbers are never printed on student cards.' },
@@ -7532,7 +7615,7 @@
     ],
     zh: [
       { n: 1, title: '首次登录与查询学号', items: ['输入 7 位学号及 8 位佛历出生日期（如 15052540）。', '尚未登记生日的老学员可先输入 123456 登录，随后在个人资料中补全真实生日。', '忘记学号时，请点击登录页的“查询学号”按钮。'], tip: '为保障账号安全，长时间未操作将自动退出登录。' },
-      { n: 2, title: '完善个人资料与上传证件照', items: ['进入“个人资料与头像”菜单。', '核对姓名、电话、邮箱、收件地址及紧急联系人。', '上传清晰的正面证件照用于制作实体 CR-80 学生证。'], tip: '身份证号、护照号与生日保存后将被锁定，如需修改请联系教务人员。' },
+      { n: 2, title: '完善个人资料与上传证件照', items: ['进入“个人资料与头像”菜单。', '核对姓名、真实13位身份证号（支持0开头特殊证件）或护照号、电话、邮箱、收件地址及紧急联系人。', '上传清晰的正面证件照用于制作实体学生证。'], tip: '系统自动拦截虚假或重复证件号，保存后身份证号、护照号与生日将被锁定。' },
       { n: 3, title: '选课、续报并上传转账凭证', items: ['进入“选课与上传凭证”或点击首页的推荐续报卡片。', '选择上课时间、班组（含授课教师与教室，提交凭证前必选）及教材领取方式（授课模式由课程代码自动匹配）。', '扫码转账后上传清晰的水单并提交审核。'], tip: '系统会自动拦截重复使用的转账凭证。' },
       { n: 4, title: '凭证被退回时重新提交', items: ['查看首页红色提示横幅或通知铃铛中的退回原因。', '重新上传正确的转账凭证并再次提交。', '状态会自动恢复为“等待审核”，由财务人员重新核验。'], tip: '如有疑问请联系 LINE @ocaacademy 或致电 02-216-2826。' },
       { n: 5, title: '电子学生证与实体卡进度', items: ['进入“学生证”可正反面翻转查看并保存 PNG 图片。', '实时查看实体卡状态（制作中 / 待领取 / 已绑定 RFID）。'], tip: '依据 PDPA 法规，学生证绝不印制身份证号码。' },
@@ -7742,6 +7825,7 @@
     onAddrSubdistrictChange,
     composeThaiAddress,
     onIdTypeChange,
+    onCitizenIdInput,
     hoverNotice,
     hoverCourse,
     hoverReceipt,
