@@ -54,15 +54,48 @@
     return digits.length >= 8 && digits.length <= 15;
   }
 
+  const THAI_PROVINCE_CODES = new Set([
+    '10','11','12','13','14','15','16','17','18','19',
+    '20','21','22','23','24','25','26','27',
+    '30','31','32','33','34','35','36','37','38','39',
+    '40','41','42','43','44','45','46','47','48','49',
+    '50','51','52','53','54','55','56','57','58',
+    '60','61','62','63','64','65','66','67',
+    '70','71','72','73','74','75','76','77',
+    '80','81','82','83','84','85','86',
+    '90','91','92','93','94','95','96'
+  ]);
+
   function validateThaiCitizenId(raw) {
     const digits = String(raw || '').replace(/\D/g, '');
     if (!/^\d{13}$/.test(digits)) return false;
+    const first = digits.charAt(0);
+    if (first === '9') return false;
+    const body12 = digits.slice(0, 12);
+    if (/^(\d)\1{11}$/.test(body12)) return false;
+    if ('01234567890123456789'.includes(body12) || '98765432109876543210'.includes(body12)) return false;
+    if (/^0{7}$/.test(digits.slice(5, 12))) return false;
+    const prov = digits.slice(1, 3);
+    const dist = digits.slice(3, 5);
+    if (first === '0') {
+      if (!THAI_PROVINCE_CODES.has(prov) && !/^0[0-9]$/.test(prov)) return false;
+    } else {
+      if (!THAI_PROVINCE_CODES.has(prov) && prov !== '00') return false;
+      if (prov !== '00' && dist === '00') return false;
+    }
     let sum = 0;
     for (let i = 0; i < 12; i++) {
       sum += parseInt(digits.charAt(i), 10) * (13 - i);
     }
     const check = (11 - (sum % 11)) % 10;
     return check === parseInt(digits.charAt(12), 10);
+  }
+
+  function validatePassportNo(raw) {
+    const cleaned = String(raw || '').replace(/\s+/g, '').toUpperCase();
+    if (!/^[A-Z0-9]{6,20}$/.test(cleaned)) return false;
+    if (/^([A-Z0-9])\1{5,}$/.test(cleaned)) return false;
+    return true;
   }
 
   function normalizeDobToIso(raw) {
@@ -452,6 +485,7 @@
     buildTrackingUrl,
     validatePhone,
     validateThaiCitizenId,
+    validatePassportNo,
     normalizeDobToIso,
     detectCourseCategory,
     escapeHtml,
