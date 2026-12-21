@@ -5665,11 +5665,11 @@
     refreshPushStatusUi();
   }
 
-  // [v666] Pre-Login Guest Device Push Registration (public broadcast notices only)
+  // [v666/v667] Pre-Login Guest Device Push Registration (public broadcast notices only)
   async function registerGuestPushSubscription(interactive = false) {
-    const btn = document.getElementById('btnGuestEnablePush');
+    const guestBtns = [document.getElementById('btnGuestEnablePush'), document.getElementById('btnWelcomeGuestPush')].filter(Boolean);
     if (typeof Notification === 'undefined' || !('serviceWorker' in navigator)) {
-      if (btn) btn.classList.add('st-hidden');
+      guestBtns.forEach(b => b.classList.add('st-hidden'));
       if (interactive) showToast(_currentLang === 'en' ? 'Push notifications are not supported on this browser.' : (_currentLang === 'zh' ? '当前浏览器不支持推送通知' : 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน (หากใช้ iPhone ให้เพิ่มแอปลงหน้าจอโฮมก่อน)'));
       return false;
     }
@@ -5679,12 +5679,15 @@
     }
     const perm = Notification.permission === 'granted' ? 'granted' : (interactive ? await Notification.requestPermission() : Notification.permission);
     if (perm !== 'granted') {
-      if (btn) btn.classList.remove('st-hidden');
+      guestBtns.forEach(b => b.classList.remove('st-hidden'));
       return false;
     }
     try {
       const reg = await navigator.serviceWorker.ready;
-      if (!reg || !reg.pushManager || !_sb) return false;
+      if (!reg || !reg.pushManager || !_sb) {
+        if (interactive) showToast(_currentLang === 'en' ? 'On iPhone/iPad, please Add to Home Screen first to enable alerts.' : (_currentLang === 'zh' ? 'iPhone/iPad 请先将应用添加到主屏幕后再开启通知' : 'หากใช้ iPhone/iPad กรุณากดเพิ่มแอปลงหน้าจอโฮมก่อน จึงจะเปิดรับแจ้งเตือนได้'));
+        return false;
+      }
       const { data: vapidRow, error: vErr } = await _sb.from('fee_settings').select('name').eq('key', 'student_vapid_public_key').maybeSingle();
       if (vErr || !vapidRow || !vapidRow.name) return false;
       let sub = await reg.pushManager.getSubscription();
@@ -5695,20 +5698,21 @@
       const subJson = typeof sub.toJSON === 'function' ? sub.toJSON() : JSON.parse(JSON.stringify(sub));
       const resp = await fetchWithTimeout(`${SUPABASE_URL}/functions/v1/send-student-push`, {
         method: 'POST',
-        headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+        headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'register_guest_push', subscription: subJson })
       }, 12000);
       const data = await resp.json().catch(() => ({}));
       if (resp.ok && data && data.success) {
         try { localStorage.setItem('oca_guest_push_synced', '1'); } catch (_) {}
-        if (btn) btn.classList.add('st-hidden');
+        guestBtns.forEach(b => b.classList.add('st-hidden'));
         if (interactive) {
           try { await reg.showNotification('OCA Student', { body: t('notifActiveBody'), icon: '../student-icon-192.png', badge: '../student-favicon.png' }); } catch (_) {}
           showToast(t('notifEnabledToast'));
         }
         return true;
       }
-      if (interactive) showToast(_currentLang === 'en' ? 'Could not register device alerts right now.' : (_currentLang === 'zh' ? '暂时无法开启设备公告通知' : 'ยังไม่สามารถลงทะเบียนรับแจ้งเตือนได้ในขณะนี้'));
+      const errDetail = (data && data.message) ? String(data.message) : String(resp.status || 'ERR');
+      if (interactive) showToast((_currentLang === 'en' ? 'Could not register device alerts right now.' : (_currentLang === 'zh' ? '暂时无法开启设备公告通知' : 'ยังไม่สามารถลงทะเบียนรับแจ้งเตือนได้ในขณะนี้')) + ` (${errDetail})`);
       return false;
     } catch (err) {
       console.warn('[registerGuestPushSubscription]', err && err.message ? err.message : err);
@@ -7317,13 +7321,13 @@
         else if (preView === 'auth') showOnlyView('viewStudentAuth');
         else document.documentElement.classList.remove('oca-skip-welcome');
         hydrateRememberedLoginFields();
-        const gBtn = document.getElementById('btnGuestEnablePush');
+        const guestBtns = [document.getElementById('btnGuestEnablePush'), document.getElementById('btnWelcomeGuestPush')].filter(Boolean);
         if (typeof Notification !== 'undefined' && 'serviceWorker' in navigator) {
           if (Notification.permission === 'granted') {
-            if (gBtn) gBtn.classList.add('st-hidden');
+            guestBtns.forEach(b => b.classList.add('st-hidden'));
             registerGuestPushSubscription(false).catch(() => {});
-          } else if (gBtn) {
-            gBtn.classList.remove('st-hidden');
+          } else {
+            guestBtns.forEach(b => b.classList.remove('st-hidden'));
           }
         }
       }
