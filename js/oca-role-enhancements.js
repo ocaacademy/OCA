@@ -2357,6 +2357,53 @@
       + mkBtn('NEW', newLbl, newCnt, '#DCFCE7', '#166534', '#86EFAC', '#15803D')
       + mkBtn('RETURNING', 'ต่อคอร์ส', retCnt, '#E0F2FE', '#0369A1', '#7DD3FC', '#0369A1');
   }
+  // [v676] Receipt-vs-Registry breakdown line for Search Student Status (explains Dashboard vs Search count gap)
+  const _ocaYearRcSidCache = {};
+  async function ocaLoadYearReceiptSidSet(yearBE) {
+    const yr = String(yearBE || '').trim();
+    if (!/^\d{4}$/.test(yr) || Number(yr) < 2570 || typeof _supabase === 'undefined' || !_supabase) return null;
+    if (_ocaYearRcSidCache[yr] && (Date.now() - _ocaYearRcSidCache[yr].ts) < 60000) return _ocaYearRcSidCache[yr].set;
+    const yp = yr.slice(-2), np = String(Number(yp) + 1).padStart(2, '0');
+    try {
+      const rows = (typeof global.fetchAllPaginatedSupabaseRows === 'function')
+        ? await global.fetchAllPaginatedSupabaseRows(() => _supabase.from('receipts')
+          .select('student_id, receipt_type, claim_status, edit_notes, item_name')
+          .gte('receipt_no', yp + '00000').lt('receipt_no', np + '00000')
+          .order('receipt_no', { ascending: true }), 1000, 15000)
+        : [];
+      const set = new Set();
+      (rows || []).forEach(r => {
+        if (!r || (typeof global.isReceiptVoided === 'function' && global.isReceiptVoided(r))) return;
+        const rt = String(r.receipt_type || '').trim().toLowerCase();
+        if (rt && rt !== 'tuition') return;
+        if (String(r.item_name || '').includes('ค่าธรรมเนียมย้ายคอร์ส')) return;
+        const sid = String(r.student_id || '').trim();
+        if (sid) set.add(sid);
+      });
+      _ocaYearRcSidCache[yr] = { ts: Date.now(), set };
+      return set;
+    } catch (err) {
+      console.warn('[ocaLoadYearReceiptSidSet] warn:', err && err.message ? err.message : err);
+      return null;
+    }
+  }
+  async function ocaUpdateSearchReceiptBreakdown(list) {
+    const el = document.getElementById('ocaSearchReceiptBreakdown');
+    if (!el) return;
+    const yr = String(document.getElementById('selSearchYear')?.value || '').trim();
+    const rows = Array.isArray(list) ? list : [];
+    if (!/^\d{4}$/.test(yr) || Number(yr) < 2570 || rows.length === 0) { el.textContent = ''; return; }
+    const seq = (ocaUpdateSearchReceiptBreakdown._seq = (ocaUpdateSearchReceiptBreakdown._seq || 0) + 1);
+    const set = await ocaLoadYearReceiptSidSet(yr);
+    if (seq !== ocaUpdateSearchReceiptBreakdown._seq) return;
+    if (!set) { el.textContent = ''; return; }
+    let withRc = 0;
+    rows.forEach(s => { if (set.has(String((s && (s.studentId || s.student_id)) || '').trim())) withRc++; });
+    const noRc = rows.length - withRc;
+    el.textContent = `ในรายการนี้ ${rows.length.toLocaleString()} คน · มีใบเสร็จปี ${yr} ${withRc.toLocaleString()} คน (ตรงกับแดชบอร์ด) · ยังไม่มีใบเสร็จปี ${yr} ${noRc.toLocaleString()} คน`;
+    el.title = 'แดชบอร์ดนับเฉพาะผู้ที่มีใบเสร็จค่าเล่าเรียนของปีนี้ ส่วนหน้านี้นับจากทะเบียนนักศึกษา';
+  }
+  global.ocaUpdateSearchReceiptBreakdown = ocaUpdateSearchReceiptBreakdown;
   global.ocaSetSearchStudentTypeFilter = ocaSetSearchStudentTypeFilter;
   global.ocaRenderSearchCohortSummaryBar = ocaRenderSearchCohortSummaryBar;
   global.ocaGetStudentCohortType = ocaGetStudentCohortType;
