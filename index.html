@@ -76,22 +76,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=678"></script>
-  <script src="js/oca-shared-utils.js?v=678"></script>
+  <script src="js/oca-pricing-engine.js?v=679"></script>
+  <script src="js/oca-shared-utils.js?v=679"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=678"></script>
-<script src="js/oca-student-notify.js?v=678"></script>
+<script src="js/oca-hover-popover.js?v=679"></script>
+<script src="js/oca-student-notify.js?v=679"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=678" defer></script>
+  <script src="js/oca-staff-leave.js?v=679" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=678"></script>
-  <script src="js/oca-offline-queue.js?v=678"></script>
-  <script src="js/oca-rls-guard.js?v=678"></script>
-  <script src="js/oca-backup-ops.js?v=678"></script>
-  <script src="js/oca-i18n-inner.js?v=678"></script>
-  <script src="js/oca-role-enhancements.js?v=678"></script>
-  <script src="js/oca-system-manual.js?v=678"></script>
-  <script src="js/oca-camera-capture.js?v=678"></script>
+  <script src="js/oca-watchdog.js?v=679"></script>
+  <script src="js/oca-offline-queue.js?v=679"></script>
+  <script src="js/oca-rls-guard.js?v=679"></script>
+  <script src="js/oca-backup-ops.js?v=679"></script>
+  <script src="js/oca-i18n-inner.js?v=679"></script>
+  <script src="js/oca-role-enhancements.js?v=679"></script>
+  <script src="js/oca-system-manual.js?v=679"></script>
+  <script src="js/oca-camera-capture.js?v=679"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1118,8 +1118,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=678">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=678">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=679">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=679">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4300,8 +4300,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=678">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=678">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=679">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=679">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8904,7 +8904,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '678';
+      var LATEST_VERSION = '679';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -36044,17 +36044,17 @@ if (action === 'getDashboardStats') {
         });
         if (list.length === 0) {
           callGasApi('getCoursesAndSchedules').then(res => {
-            if (res && res.courses) {
+            if (res && Array.isArray(res.courses) && res.courses.length > 0) {
               cachedCoursesList = res.courses;
-              res.courses.forEach(c => {
-                const opt = document.createElement('option');
-                opt.value = c.course_code || c.code || c.name || c.course_name;
-                const cCode = c.course_code || c.code || '';
-                const cName = c.course_name || c.name || '';
-                opt.textContent = cCode ? (cCode + ' - ' + cName) : cName;
-                selCourse.appendChild(opt);
-              });
+              selCourse.innerHTML = '<option value="">-- เลือกคอร์สเรียนปลายทาง --</option>';
+              res.courses.forEach(c => { const opt = document.createElement('option'); const cCode = c.course_code || c.code || ''; const cName = c.course_name || c.name || ''; opt.value = cCode || cName; opt.textContent = cCode ? (cCode + ' - ' + cName) : cName; selCourse.appendChild(opt); });
             }
+            if (res && Array.isArray(res.schedules) && res.schedules.length > 0) {
+              cachedSchedulesList = res.schedules;
+              const schEl = document.getElementById('selTransferNewSchedule');
+              if (schEl) { schEl.innerHTML = '<option value="">-- เลือกรอบเวลาเรียน --</option>'; res.schedules.forEach(s => { const opt = document.createElement('option'); const sName = s.schedule_name || s.name || s.day_time || ''; const sCode = s.schedule_code || s.code || s.id || ''; opt.value = sCode ? `${sCode}: ${sName}` : sName; opt.textContent = sCode ? `${sCode} — ${sName}` : sName; schEl.appendChild(opt); }); }
+            }
+            if (typeof onTransferDestinationChange === 'function') onTransferDestinationChange();
           });
         }
       }
@@ -41065,6 +41065,7 @@ if (action === 'getDashboardStats') {
       "4": "20 ต.ค. 2569",
       "5": "20 ธ.ค. 2569"
     };
+    try { Object.defineProperties(window, { cachedCoursesList: { configurable: true, get: () => cachedCoursesList, set: (v) => { if (Array.isArray(v)) cachedCoursesList = v; } }, cachedSchedulesList: { configurable: true, get: () => cachedSchedulesList, set: (v) => { if (Array.isArray(v)) cachedSchedulesList = v; } }, cachedTermOpenDates: { configurable: true, get: () => cachedTermOpenDates, set: (v) => { if (v && typeof v === 'object') cachedTermOpenDates = v; } }, cachedTermCloseDates: { configurable: true, get: () => cachedTermCloseDates, set: (v) => { if (v && typeof v === 'object') cachedTermCloseDates = v; } } }); } catch (_) {}
     let cachedTermDatesByYear = {
       "2569": {
         open: { "1": "1 ม.ค. 2569", "2": "1 มี.ค. 2569", "3": "1 พ.ค. 2569", "4": "1 ก.ค. 2569", "5": "1 พ.ย. 2569" },
@@ -45313,25 +45314,24 @@ if (action === 'getDashboardStats') {
       const selS = document.getElementById('selCGIMSchedule');
       const curCgimInfo = (typeof resolveCurrentAcademicTerm === 'function')
         ? resolveCurrentAcademicTerm(cachedTermOpenDates, cachedTermCloseDates)
-        : { yearBE: 2569, term: 5 };
+        : { yearBE: getDynamicFallbackYearBE(), term: 1 };
       if (selY && initYear) selY.value = String(initYear);
       else if (selY) selY.value = String(curCgimInfo.yearBE || getDynamicFallbackYearBE());
       if (selT && initTerm) selT.value = String(initTerm);
-      else if (selT) selT.value = String(curCgimInfo.term || 5);
+      else if (selT) selT.value = String(curCgimInfo.term || 1);
       // Populate schedule selector
-      if (selS) {
-        const allScheds = Array.isArray(cachedSchedulesList) && cachedSchedulesList.length > 0
-          ? cachedSchedulesList
-          : (typeof OFFICIAL_DEFAULT_SCHEDULES !== 'undefined' ? OFFICIAL_DEFAULT_SCHEDULES : []);
-        let schedOpts = '<option value="ALL" selected>ทุกรอบเวลา</option>';
-        allScheds.forEach(s => {
-          schedOpts += `<option value="${escapeHtml(s.id)}">[${escapeHtml(s.id)}] ${escapeHtml(s.name)}</option>`;
-        });
-        selS.innerHTML = schedOpts;
-      }
+      const fillCgimScheds = () => {
+        if (!selS) return;
+        const allScheds = Array.isArray(cachedSchedulesList) && cachedSchedulesList.length > 0 ? cachedSchedulesList : (typeof OFFICIAL_DEFAULT_SCHEDULES !== 'undefined' ? OFFICIAL_DEFAULT_SCHEDULES : []);
+        selS.innerHTML = '<option value="ALL" selected>ทุกรอบเวลา</option>' + allScheds.map(s => `<option value="${escapeHtml(s.id)}">[${escapeHtml(s.id)}] ${escapeHtml(s.name || s.day_time || s.id)}</option>`).join('');
+      };
+      fillCgimScheds();
       populateGlobalLecturerAndRoomDatalists();
       modal.style.display = 'flex';
       renderCourseGroupInstructorManagerTable();
+      if ((!Array.isArray(cachedCoursesList) || cachedCoursesList.length === 0 || !window._ocaDbSchedulesHydrated) && typeof window.ocaEnsureCoursesAndSchedulesLoaded === 'function') {
+        window.ocaEnsureCoursesAndSchedulesLoaded().then(() => { fillCgimScheds(); renderCourseGroupInstructorManagerTable(); }).catch(() => {});
+      }
     }
     window.openCourseGroupInstructorManagerModal = openCourseGroupInstructorManagerModal;
     function closeCourseGroupInstructorManagerModal() {
@@ -45681,33 +45681,23 @@ if (action === 'getDashboardStats') {
       const sel = document.getElementById('selBatchTransferCourse');
       if (!sel) return;
       const courses = Array.isArray(cachedCoursesList) && cachedCoursesList.length > 0 ? cachedCoursesList : [];
-      let html = '';
       if (courses.length > 0) {
-        courses.forEach(c => {
-          const id = c.id || c.code || '';
-          const name = c.name || c.title || '';
-          html += `<option value="${escapeHtml(id)}">${escapeHtml(id)}: ${escapeHtml(name)}</option>`;
-        });
+        sel.innerHTML = courses.map(c => { const id = c.id || c.code || ''; const name = c.name || c.title || ''; return `<option value="${escapeHtml(id)}">${escapeHtml(id)}: ${escapeHtml(name)}</option>`; }).join('');
       } else {
-        html = '<option value="C1001">C1001: ภาษาจีนระดับต้น 1</option><option value="C1002">C1002: ภาษาจีนระดับต้น 2</option><option value="C1003">C1003: ภาษาจีนระดับต้น 3</option>';
+        sel.innerHTML = '<option value="">กำลังโหลดรายชื่อคอร์ส...</option>';
+        if (typeof window.ocaEnsureCoursesAndSchedulesLoaded === 'function') {
+          window.ocaEnsureCoursesAndSchedulesLoaded().then(() => { populateBatchTransferCourses(); populateBatchTransferSchedules(); if (typeof onBatchTransferFilterChange === 'function') onBatchTransferFilterChange(); }).catch(() => {});
+        }
       }
-      sel.innerHTML = html;
     }
     function populateBatchTransferSchedules() {
       const sel = document.getElementById('selBatchTransferSchedule');
       if (!sel) return;
-      const scheds = [
-        { id: 'SCH-01', name: 'SCH-01: เสาร์-อาทิตย์ 09.00-12.00 น.' },
-        { id: 'SCH-02', name: 'SCH-02: อังคารและพฤหัส 09.30-12.00 น.' },
-        { id: 'SCH-03', name: 'SCH-03: อังคารและพฤหัส 13.30-16.00 น.' },
-        { id: 'SCH-04', name: 'SCH-04: อังคารและพฤหัส 18.30-21.00 น.' },
-        { id: 'SCH-05', name: 'SCH-05: เสาร์และอาทิตย์ 09.30-12.00 น.' },
-        { id: 'SCH-06', name: 'SCH-06: เสาร์วันเดียว 13.00-18.00 น.' },
-        { id: 'SCH-07', name: 'SCH-07: อาทิตย์ วันเดียว 13.00-18.00 น.' },
-        { id: 'SCH-08', name: 'SCH-08: เสาร์ หรือ อาทิตย์ วันเดียว 09.00-12.00 น.' },
-        { id: 'ALL', name: 'ALL: ทุกรอบเวลา' }
-      ];
-      sel.innerHTML = scheds.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('');
+      const liveScheds = (Array.isArray(cachedSchedulesList) && cachedSchedulesList.length > 0) ? cachedSchedulesList : (typeof OFFICIAL_DEFAULT_SCHEDULES !== 'undefined' ? OFFICIAL_DEFAULT_SCHEDULES : []);
+      sel.innerHTML = liveScheds.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.id)}: ${escapeHtml(s.name || s.day_time || s.id)}</option>`).join('') + '<option value="ALL">ALL: ทุกรอบเวลา</option>';
+      if (!window._ocaDbSchedulesHydrated && typeof window.ocaEnsureCoursesAndSchedulesLoaded === 'function') {
+        window.ocaEnsureCoursesAndSchedulesLoaded().then(() => { populateBatchTransferSchedules(); if (typeof onBatchTransferFilterChange === 'function') onBatchTransferFilterChange(); }).catch(() => {});
+      }
     }
     function onBatchTransferFilterChange() {
       const selY = document.getElementById('selBatchTransferYear');
@@ -85957,7 +85947,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=678';
+      const swPath = basePath + 'sw.js?v=679';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86117,7 +86107,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (678):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (679):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
