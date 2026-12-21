@@ -200,7 +200,8 @@
             'Typing a search term from the Live System Status tab automatically jumps to matching guide cards.',
             'Class groups are sorted alphabetically across every dropdown (A–Z first, then numbers), and staff profile photos sync automatically across devices.',
             'When switching to a new term or academic year with zero copied class groups, the system automatically clones the previous term course and group layout for independent editing while keeping student rosters at 0.',
-            'Administrators receive deduplicated Console and Network error alerts in the notification bell with a copyable error report window.'
+            'Administrators receive deduplicated Console and Network error alerts in the notification bell with a copyable error report window.',
+            'Public Notice Board broadcasts now reach both logged-in students and pre-login installed devices that enabled notice alerts, and show the live delivered device count after publishing.'
           ],
           tip: 'Badges automatically refresh after login and clear immediately when signing out.',
           kw: 'badge notification pending slips shipping card printing over capacity classroom search manual avatar sync sort group watchdog error'
@@ -340,7 +341,8 @@
             '在系统实时状态页输入关键词搜索时，手册会自动跳转至匹配教程卡片。',
             '所有下拉列表中的班级分组均按字母顺序排列（先排字母，再排数字），教务人员头像会跨设备自动同步。',
             '切换到尚未配置分组的新学期或新学年时，系统会自动复制上一学期的课程与分组结构供独立修改，新学期学生名单仍从 0 开始。',
-            '管理员会在通知铃铛中收到去重后的控制台与网络错误提醒，并可打开报告窗口一键复制错误信息。'
+            '管理员会在通知铃铛中收到去重后的控制台与网络错误提醒，并可打开报告窗口一键复制错误信息。',
+            '学院公告推送现已同时覆盖已登录学员和未登录但已开启通知的设备，发布后会显示实际送达设备数量。'
           ],
           tip: '角标会在登录后自动加载，退出登录时自动清零。',
           kw: '角标 提醒 待审核 凭证 邮寄 打印 教室 超容 搜索 头像同步 分组排序 监控'
@@ -484,7 +486,8 @@
           'เมื่อพิมพ์คำค้นหาจากแท็บสถานะระบบในคู่มือ ระบบจะสลับไปยังหัวข้อคู่มือที่ตรงกันอัตโนมัติ',
           'กลุ่มเรียนในทุกเมนูเรียงตามตัวอักษรอัตโนมัติ (A–Z ก่อน ตามด้วยตัวเลข) และรูปโปรไฟล์เจ้าหน้าที่ซิงค์ข้ามอุปกรณ์อัตโนมัติเมื่อล็อกอินเครื่องอื่น',
           'เมื่อเข้าสู่ภาคเรียนหรือปีการศึกษาใหม่ที่ยังไม่มีผังกลุ่ม ระบบจะคัดลอกผังคอร์สและกลุ่มเรียนจากเทอมล่าสุดมาให้แก้ไขแยกเป็นรายปีโดยอัตโนมัติ (รายชื่อนักเรียนเริ่มที่ 0 และไม่ทับข้อมูลปีเก่า)',
-          'ผู้ดูแลระบบจะได้รับการแจ้งเตือนปัญหา Console และ Network Error แบบไม่ซ้ำในกระดิ่งแจ้งเตือน พร้อมปุ่มคัดลอกรายงานส่งตรวจสอบ'
+          'ผู้ดูแลระบบจะได้รับการแจ้งเตือนปัญหา Console และ Network Error แบบไม่ซ้ำในกระดิ่งแจ้งเตือน พร้อมปุ่มคัดลอกรายงานส่งตรวจสอบ',
+          'การประชาสัมพันธ์ถึงทุกคนจะส่งแจ้งเตือนไปยังทั้งนักศึกษาที่ล็อกอินแล้วและเครื่องที่ติดตั้งแอปไว้แต่ยังไม่ได้ล็อกอิน (ที่กดเปิดรับข่าวสาร) พร้อมแสดงจำนวนอุปกรณ์ที่ส่งถึงจริง'
         ],
         tip: 'ป้ายแจ้งเตือนจะโหลดอัตโนมัติหลังเข้าสู่ระบบ และล้างเป็นศูนย์ทันทีเมื่อออกจากระบบ',
         kw: 'badge ป้ายแจ้งเตือน รอตรวจสลิป จัดส่งตำรา ออกบัตร ห้องเรียนเกินความจุ ค้นหาคู่มือ รูปโปรไฟล์ข้ามเครื่อง เรียงกลุ่ม เฝ้าระวัง error'
