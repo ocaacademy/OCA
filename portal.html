@@ -76,22 +76,22 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=669"></script>
-  <script src="js/oca-shared-utils.js?v=669"></script>
+  <script src="js/oca-pricing-engine.js?v=670"></script>
+  <script src="js/oca-shared-utils.js?v=670"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=669"></script>
-<script src="js/oca-student-notify.js?v=669"></script>
+<script src="js/oca-hover-popover.js?v=670"></script>
+<script src="js/oca-student-notify.js?v=670"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=669" defer></script>
+  <script src="js/oca-staff-leave.js?v=670" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=669"></script>
-  <script src="js/oca-offline-queue.js?v=669"></script>
-  <script src="js/oca-rls-guard.js?v=669"></script>
-  <script src="js/oca-backup-ops.js?v=669"></script>
-  <script src="js/oca-i18n-inner.js?v=669"></script>
-  <script src="js/oca-role-enhancements.js?v=669"></script>
-  <script src="js/oca-system-manual.js?v=669"></script>
-  <script src="js/oca-camera-capture.js?v=669"></script>
+  <script src="js/oca-watchdog.js?v=670"></script>
+  <script src="js/oca-offline-queue.js?v=670"></script>
+  <script src="js/oca-rls-guard.js?v=670"></script>
+  <script src="js/oca-backup-ops.js?v=670"></script>
+  <script src="js/oca-i18n-inner.js?v=670"></script>
+  <script src="js/oca-role-enhancements.js?v=670"></script>
+  <script src="js/oca-system-manual.js?v=670"></script>
+  <script src="js/oca-camera-capture.js?v=670"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1118,8 +1118,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=669">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=669">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=670">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=670">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4300,8 +4300,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=669">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=669">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=670">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=670">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8904,7 +8904,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '669';
+      var LATEST_VERSION = '670';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -22245,7 +22245,7 @@ body.printing-report #printReportContainer {
       try {
         const u = (typeof getSavedCurrentUser === 'function') ? getSavedCurrentUser() : null;
         if (!u || !u.username) return false;
-        return localStorage.getItem(getStaffPhoneNotifyCacheKey(u.username)) === '1';
+        return localStorage.getItem(getStaffPhoneNotifyCacheKey(u.username)) !== '0';
       } catch (_) { return false; }
     }
     function syncStaffPhoneNotifyUi() {
@@ -22368,8 +22368,20 @@ body.printing-report #printReportContainer {
       syncStaffPhoneNotifyUi();
       try {
         const uNow = (typeof getSavedCurrentUser === 'function') ? getSavedCurrentUser() : null;
-        if (uNow && isStaffPhoneNotifyEnabled() && window.Notification && window.Notification.permission === 'granted') {
-          syncStaffWebPushSubscription(uNow, true);
+        if (uNow && isStaffPhoneNotifyEnabled()) {
+          const apkBr = (typeof window !== 'undefined' && window.OcaAndroidBridge && typeof window.OcaAndroidBridge.showNotification === 'function') ? window.OcaAndroidBridge : null;
+          if (apkBr && typeof apkBr.hasNotificationPermission === 'function' && !apkBr.hasNotificationPermission() && !localStorage.getItem('oca_staff_auto_notif_prompted')) {
+            localStorage.setItem('oca_staff_auto_notif_prompted', '1');
+            if (typeof apkBr.requestNotificationPermission === 'function') apkBr.requestNotificationPermission();
+          } else if (window.Notification && window.Notification.permission === 'granted') {
+            syncStaffWebPushSubscription(uNow, true);
+          } else if (window.Notification && window.Notification.permission === 'default' && !localStorage.getItem('oca_staff_auto_notif_prompted')) {
+            document.addEventListener('pointerdown', () => {
+              if (localStorage.getItem('oca_staff_auto_notif_prompted') || !window.Notification || window.Notification.permission !== 'default') return;
+              localStorage.setItem('oca_staff_auto_notif_prompted', '1');
+              window.Notification.requestPermission().then(p => { if (p === 'granted') { syncStaffPhoneNotifyUi(); syncStaffWebPushSubscription(uNow, true); } }).catch(() => {});
+            }, { once: true });
+          }
         }
       } catch (_) {}
     }
@@ -85944,7 +85956,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=669';
+      const swPath = basePath + 'sw.js?v=670';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86104,7 +86116,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (669):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (670):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
