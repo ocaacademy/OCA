@@ -2180,6 +2180,7 @@
     try { sessionStorage.setItem(PREAUTH_VIEW_KEY, 'auth'); } catch (_) {}
     hydrateRememberedLoginFields();
     showOnlyView('viewStudentAuth');
+    maybeAutoPromptStudentNotif(true);
   }
   function backToWelcome() {
     document.documentElement.classList.remove('oca-skip-welcome', 'oca-boot-auth', 'oca-boot-register', 'oca-boot-app');
@@ -5738,6 +5739,24 @@
     }
   }
 
+  // [v670] Auto-prompt notification permission once on first APK launch or first user tap (Web/PWA)
+  function maybeAutoPromptStudentNotif(fromUserGesture = false) {
+    try { if (localStorage.getItem('oca_student_auto_notif_prompted') === '1') return; } catch (_) {}
+    const apkBridge = getAndroidBridge();
+    if (apkBridge) {
+      if (typeof apkBridge.hasNotificationPermission === 'function' && !apkBridge.hasNotificationPermission() && typeof apkBridge.requestNotificationPermission === 'function') {
+        try { localStorage.setItem('oca_student_auto_notif_prompted', '1'); } catch (_) {}
+        apkBridge.requestNotificationPermission();
+      }
+      return;
+    }
+    if (fromUserGesture && typeof Notification !== 'undefined' && Notification.permission === 'default' && 'serviceWorker' in navigator) {
+      try { localStorage.setItem('oca_student_auto_notif_prompted', '1'); } catch (_) {}
+      if (_student) enableNotifications(false).catch(() => {});
+      else registerGuestPushSubscription(true).catch(() => {});
+    }
+  }
+
   async function refreshPushStatusUi() {
     const box = document.getElementById('boxStudentPushStatus');
     if (!box) return;
@@ -7370,6 +7389,7 @@
           }
         }
       }
+      maybeAutoPromptStudentNotif(false);
       global.__ocaStudentBooted = true;
     } catch (bootErr) {
       console.error('[bootStudentPortal]', bootErr);
