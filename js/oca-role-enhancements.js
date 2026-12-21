@@ -1139,7 +1139,7 @@
           const chipStyle = uOver
             ? 'background:#FEE2E2; color:#B91C1C; border:1px solid #EF4444;'
             : 'background:rgba(56,189,248,0.12); color:#0369A1; border:1px solid rgba(56,189,248,0.35);';
-          return `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:8px; font-size:11px; font-weight:700; ${chipStyle}" title="${esc(u.teacherName || '')}"><span style="font-family:monospace;">${esc(u.courseCode)}</span> กลุ่ม ${esc(u.section)} &bull; ${esc(u.scheduleLabel)} <strong>(${u.studentCount}/${cap})</strong></span>`;
+          return `<span style="display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px; line-height:1.35; padding:2px 8px; border-radius:8px; font-size:11px; font-weight:700; ${chipStyle}" title="${esc(u.teacherName || '')}"><span style="font-family:monospace; flex-shrink:0; white-space:nowrap;">${esc(u.courseCode)}</span> กลุ่ม ${esc(u.section)} &bull; ${esc(u.scheduleLabel)} <strong style="flex-shrink:0; white-space:nowrap;">(${u.studentCount}/${cap})</strong></span>`;
         }).join('') + (usages.length > 6 ? `<span style="font-size:11px; color:var(--text-muted);">+${usages.length - 6} รายการ</span>` : '') + (isOver ? `<button type="button" onclick="if(typeof openGroupTransferModal==='function')openGroupTransferModal();" style="padding:2px 9px; font-size:11px; font-weight:800; border-radius:8px; border:1px solid #DC2626; background:#DC2626; color:#FFFFFF; cursor:pointer; white-space:nowrap;"><i class="fa-solid fa-people-arrows"></i> แยกกลุ่ม</button>` : '') + `</div>`;
       }
       return `
@@ -2562,6 +2562,22 @@
     })();
     return _ocaCsLoadPromise;
   }
+  function ocaMatchesScheduleFilter(receiptSched, schedId, schedulesList) {
+    const sUp = String(schedId || '').trim().toUpperCase();
+    if (!sUp || sUp === 'ALL') return true;
+    const scRaw = String(receiptSched || '').trim();
+    const scUp = scRaw.toUpperCase();
+    if (scUp.includes(sUp)) return true;
+    const list = Array.isArray(schedulesList) && schedulesList.length > 0 ? schedulesList : (Array.isArray(global.cachedSchedulesList) ? global.cachedSchedulesList : []);
+    const schObj = list.find(x => String(x && x.id || '').trim().toUpperCase() === sUp);
+    if (!schObj) return false;
+    const norm = (v) => String(v || '').toLowerCase().replace(/[\s:.\-–—น]/g, '');
+    const targetLabel = norm(schObj.name || schObj.day_time || '');
+    const normR = norm(scRaw);
+    if (!targetLabel || !normR) return false;
+    return normR === targetLabel || normR.includes(targetLabel) || targetLabel.includes(normR);
+  }
+  global.ocaMatchesScheduleFilter = ocaMatchesScheduleFilter;
   global.ocaEnsureCoursesAndSchedulesLoaded = ocaEnsureCoursesAndSchedulesLoaded;
   global.ocaTestStaffPhoneNotification = ocaTestStaffPhoneNotification;
   global.ocaUpdateSearchReceiptBreakdown = ocaUpdateSearchReceiptBreakdown;
