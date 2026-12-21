@@ -5665,9 +5665,26 @@
     refreshPushStatusUi();
   }
 
-  // [v666/v667] Pre-Login Guest Device Push Registration (public broadcast notices only)
+  // [v666/v667/v668] Pre-Login Guest Device Push Registration (public broadcast notices only)
   async function registerGuestPushSubscription(interactive = false) {
     const guestBtns = [document.getElementById('btnGuestEnablePush'), document.getElementById('btnWelcomeGuestPush')].filter(Boolean);
+    const apkBridge = getAndroidBridge();
+    if (apkBridge) {
+      if (typeof apkBridge.hasNotificationPermission === 'function' && apkBridge.hasNotificationPermission()) {
+        guestBtns.forEach(b => b.classList.add('st-hidden'));
+        if (interactive) {
+          sendAndroidBridgeNotification('OCA Student', t('notifActiveBody'));
+          showToast(t('notifEnabledToast'));
+        }
+        return true;
+      }
+      if (interactive && typeof apkBridge.requestNotificationPermission === 'function') {
+        apkBridge.requestNotificationPermission();
+        return true;
+      }
+      guestBtns.forEach(b => b.classList.remove('st-hidden'));
+      return false;
+    }
     if (typeof Notification === 'undefined' || !('serviceWorker' in navigator)) {
       guestBtns.forEach(b => b.classList.add('st-hidden'));
       if (interactive) showToast(_currentLang === 'en' ? 'Push notifications are not supported on this browser.' : (_currentLang === 'zh' ? '当前浏览器不支持推送通知' : 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน (หากใช้ iPhone ให้เพิ่มแอปลงหน้าจอโฮมก่อน)'));
@@ -6160,24 +6177,43 @@
     renderNoticeCards();
     updateNotifBadge();
     renderNotifModalList();
-    if (_student && getAndroidBridge()) {
-      try {
-        const active = getActiveNotices();
-        if (active.length > 0) {
-          const newest = active[0];
-          const newestMs = Number(newest.createdMs || 0);
-          const prevRaw = localStorage.getItem('oca_apk_last_notice_ms');
-          if (newestMs > 0) {
-            if (prevRaw === null) {
-              localStorage.setItem('oca_apk_last_notice_ms', String(newestMs));
-            } else if (newestMs > Number(prevRaw || 0)) {
-              localStorage.setItem('oca_apk_last_notice_ms', String(newestMs));
-              sendAndroidBridgeNotification('ประกาศใหม่จากสถาบัน OCA', newest.title || '');
+    try {
+      const active = getActiveNotices();
+      if (active.length > 0) {
+        const newest = active.reduce((best, cur) => (Number(cur.createdMs || 0) > Number(best.createdMs || 0) ? cur : best), active[0]);
+        const newestMs = Number(newest.createdMs || 0);
+        const prevRaw = localStorage.getItem('oca_apk_last_notice_ms');
+        if (newestMs > 0) {
+          if (prevRaw === null) {
+            localStorage.setItem('oca_apk_last_notice_ms', String(newestMs));
+          } else if (newestMs > Number(prevRaw || 0)) {
+            localStorage.setItem('oca_apk_last_notice_ms', String(newestMs));
+            const titleTxt = 'ประกาศใหม่จากสถาบัน OCA';
+            const bodyTxt = String(newest.title || '').trim();
+            showToast((t('noticeBoardTitle') || 'ประกาศใหม่') + (bodyTxt ? ': ' + bodyTxt.slice(0, 60) : ''));
+            if (_student && getAndroidBridge()) {
+              sendAndroidBridgeNotification(titleTxt, bodyTxt);
+            } else if (getAndroidBridge() && (!Array.isArray(newest.targetSids) || newest.targetSids.length === 0)) {
+              sendAndroidBridgeNotification(titleTxt, bodyTxt);
+            } else if ('Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+              navigator.serviceWorker.ready.then((reg) => {
+                if (reg && typeof reg.showNotification === 'function') {
+                  return reg.showNotification(titleTxt, {
+                    body: bodyTxt,
+                    icon: '../student-icon-192.png',
+                    badge: '../student-favicon.png',
+                    tag: 'oca-notice-' + newest.id,
+                    renotify: true,
+                    data: { url: './?tab=home' },
+                    vibrate: [150, 80, 150]
+                  });
+                }
+              }).catch(() => {});
             }
           }
         }
-      } catch (_) {}
-    }
+      }
+    } catch (_) {}
   }
 
   function openNoticeDetail(id) {
@@ -7290,7 +7326,6 @@
       if (_sb && global.OcaNoticeBoard && typeof global.OcaNoticeBoard.subscribeStudentNotices === 'function') {
         global.OcaNoticeBoard.subscribeStudentNotices(_sb, async () => {
           await loadNoticeBoard();
-          if (_student) showToast(t('noticeBoardTitle'));
         });
       }
       const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
@@ -7322,7 +7357,11 @@
         else document.documentElement.classList.remove('oca-skip-welcome');
         hydrateRememberedLoginFields();
         const guestBtns = [document.getElementById('btnGuestEnablePush'), document.getElementById('btnWelcomeGuestPush')].filter(Boolean);
-        if (typeof Notification !== 'undefined' && 'serviceWorker' in navigator) {
+        const apkBridge = getAndroidBridge();
+        if (apkBridge) {
+          const apkHasPerm = typeof apkBridge.hasNotificationPermission === 'function' && apkBridge.hasNotificationPermission();
+          guestBtns.forEach(b => b.classList.toggle('st-hidden', Boolean(apkHasPerm)));
+        } else if (typeof Notification !== 'undefined' && 'serviceWorker' in navigator) {
           if (Notification.permission === 'granted') {
             guestBtns.forEach(b => b.classList.add('st-hidden'));
             registerGuestPushSubscription(false).catch(() => {});
