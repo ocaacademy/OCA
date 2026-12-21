@@ -2312,6 +2312,25 @@
     return out;
   }
 
+  // [v674] Student Cohort Type (NEW vs RETURNING) for Search Status badge & filter
+  function ocaGetStudentCohortType(studentId, yearBE) {
+    const sid = String(studentId || '').trim();
+    const yr = String(yearBE || '').trim();
+    if (!/^\d{4}$/.test(yr) || sid.length < 2) return '';
+    return sid.slice(0, 2) === yr.slice(-2) ? 'NEW' : 'RETURNING';
+  }
+  function ocaRenderStudentCohortBadgeHtml(studentId, yearBE) {
+    const t = ocaGetStudentCohortType(studentId, yearBE);
+    if (t === 'NEW') {
+      return ' <span style="display:inline-block;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:#DCFCE7;color:#166534;border:1px solid #86EFAC;vertical-align:middle;white-space:nowrap;">น.ศ.ใหม่</span>';
+    }
+    if (t === 'RETURNING') {
+      return ' <span style="display:inline-block;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:#E0F2FE;color:#0369A1;border:1px solid #7DD3FC;vertical-align:middle;white-space:nowrap;">ต่อคอร์ส</span>';
+    }
+    return '';
+  }
+  global.ocaGetStudentCohortType = ocaGetStudentCohortType;
+  global.ocaRenderStudentCohortBadgeHtml = ocaRenderStudentCohortBadgeHtml;
   global.ocaMergeCourseScheduleRooms = ocaMergeCourseScheduleRooms;
   global.ocaMergeReturningMinistryStudents = ocaMergeReturningMinistryStudents;
   global.ocaFetchReturningStudentsForRange = ocaFetchReturningStudentsForRange;
