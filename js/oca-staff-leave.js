@@ -27,11 +27,13 @@
   const LEAVE_TYPES = Object.freeze([
     { code: 'SICK', th: 'ลาป่วย', en: 'Sick Leave', zh: '病假', bg: '#FEE2E2', fg: '#991B1B', border: '#FCA5A5', icon: 'fa-notes-medical' },
     { code: 'PERSONAL', th: 'ลากิจ', en: 'Personal Leave', zh: '事假', bg: '#FEF3C7', fg: '#92400E', border: '#FCD34D', icon: 'fa-briefcase' },
-    { code: 'ANNUAL', th: 'ลาพักร้อน', en: 'Annual Leave', zh: '年假', bg: '#DCFCE7', fg: '#166534', border: '#86EFAC', icon: 'fa-umbrella-beach' },
     { code: 'MATERNITY', th: 'ลาคลอดบุตร', en: 'Maternity Leave', zh: '产假', bg: '#FCE7F3', fg: '#9D174D', border: '#F9A8D4', icon: 'fa-baby-carriage' },
     { code: 'RELIGIOUS', th: 'ลาอุปสมบท / ศาสนา', en: 'Religious Leave', zh: '宗教假', bg: '#EDE9FE', fg: '#5B21B6', border: '#C4B5FD', icon: 'fa-dharmachakra' },
     { code: 'TRAINING', th: 'ลาราชการ / ฝึกอบรม', en: 'Official / Training', zh: '公假与培训', bg: '#E0F2FE', fg: '#075985', border: '#7DD3FC', icon: 'fa-graduation-cap' }
   ]);
+  const LEGACY_LEAVE_TYPES = Object.freeze({
+    ANNUAL: { code: 'ANNUAL', th: 'ลาพักร้อน (เดิม)', en: 'Annual Leave (Legacy)', zh: '年假（历史）', bg: '#DCFCE7', fg: '#166534', border: '#86EFAC', icon: 'fa-umbrella-beach' }
+  });
 
   const PERIOD_OPTIONS = Object.freeze([
     { code: 'FULL', th: 'เต็มวัน', en: 'Full Day', zh: '全天' },
@@ -156,7 +158,7 @@
   }
 
   function getTypeMeta(code) {
-    return LEAVE_TYPES.find(t => t.code === code) || LEAVE_TYPES[0];
+    return LEAVE_TYPES.find(t => t.code === code) || LEGACY_LEAVE_TYPES[code] || LEAVE_TYPES[0];
   }
 
   function getPeriodMeta(code) {
@@ -612,9 +614,12 @@
       const endDate = (period === 'FULL' && endEl && endEl.value) ? endEl.value : startDate;
       const reason = reasonEl ? String(reasonEl.value || '').trim().slice(0, 300) : '';
       const contact = contactEl ? String(contactEl.value || '').trim().slice(0, 120) : '';
-      if (contact) {
-        try { localStorage.setItem('oca_leave_last_contact_' + normU(u.username), contact); } catch (_) {}
+      if (!contact) {
+        toast(_lt('กรุณากรอกช่องทางติดต่อระหว่างลา', 'Contact Required', '请填写请假期间联系方式'), _lt('โปรดระบุเบอร์โทรศัพท์หรือ LINE ID ที่สามารถติดต่อได้ระหว่างลา', 'Please enter a phone number or LINE ID for contact during leave.', '请填写请假期间可联系的电话或 LINE ID'), 'warning');
+        if (contactEl && typeof contactEl.focus === 'function') contactEl.focus();
+        return;
       }
+      try { localStorage.setItem('oca_leave_last_contact_' + normU(u.username), contact); } catch (_) {}
       if (!startDate || !endDate || endDate < startDate) {
         toast('วันที่ไม่ถูกต้อง', 'วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มลา', 'warning');
         return;
@@ -1133,12 +1138,12 @@
 
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-bottom:18px;">
           <div>
-            <label for="inpLeaveReason" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">${esc(_lt('3. เหตุผล / หมายเหตุสั้นๆ (ไม่บังคับสำหรับลาพักร้อน)', '3. Reason / Short Note (Optional for Annual Leave)', '3. 请假事由 / 备注（年假可选）'))}</label>
+            <label for="inpLeaveReason" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">${esc(_lt('3. เหตุผล / หมายเหตุสั้นๆ', '3. Reason / Short Note', '3. 请假事由 / 备注'))}</label>
             <input type="text" id="inpLeaveReason" class="oca-input" maxlength="250" placeholder="${esc(_lt('เช่น มีไข้ ไปพบแพทย์ / ติดธุระครอบครัว...', 'e.g. Fever, doctor visit / family matter...', '例如：发烧就医 / 家庭事务...'))}" style="width:100%; height:44px; border-radius:10px;">
           </div>
           <div>
-            <label for="inpLeaveContact" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">${esc(_lt('ช่องทางติดต่อระหว่างลา (เบอร์โทร / LINE ID)', 'Contact During Leave (Phone / LINE ID)', '请假期间联系方式（电话 / LINE ID）'))}</label>
-            <input type="text" id="inpLeaveContact" class="oca-input" maxlength="120" value="${esc((() => { try { return localStorage.getItem('oca_leave_last_contact_' + actor) || ''; } catch (_) { return ''; } })())}" placeholder="${esc(_lt('เช่น 089-xxx-xxxx / LINE: @...', 'e.g. 089-xxx-xxxx / LINE: @...', '例如：089-xxx-xxxx / LINE: @...'))}" style="width:100%; height:44px; border-radius:10px;">
+            <label for="inpLeaveContact" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">${esc(_lt('ช่องทางติดต่อระหว่างลา (เบอร์โทร / LINE ID)', 'Contact During Leave (Phone / LINE ID)', '请假期间联系方式（电话 / LINE ID）'))} <span style="color:#DC2626;">*</span></label>
+            <input type="text" id="inpLeaveContact" class="oca-input" required maxlength="120" value="${esc((() => { try { return localStorage.getItem('oca_leave_last_contact_' + actor) || ''; } catch (_) { return ''; } })())}" placeholder="${esc(_lt('เช่น 089-xxx-xxxx / LINE: @...', 'e.g. 089-xxx-xxxx / LINE: @...', '例如：089-xxx-xxxx / LINE: @...'))}" style="width:100%; height:44px; border-radius:10px;">
           </div>
         </div>
 
@@ -1999,6 +2004,21 @@
           await fetchApproversConfig(true);
           await fetchAllLeaveRows();
           updatePendingBadge();
+          if (k.startsWith(LEAVE_MASTER_PREFIX) && typeof window.triggerStaffPhoneNotification === 'function') {
+            const me = normU(curUser()?.username);
+            const lvId = k.slice(LEAVE_MASTER_PREFIX.length);
+            const lv = state.leaves.find(x => x && x.id === lvId);
+            if (lv && me) {
+              const tMeta = getTypeMeta(lv.type);
+              if (lv.status === 'PENDING_1' && normU(state.approvers.approver1) === me && normU(lv.username) !== me) {
+                window.triggerStaffPhoneNotification('leave', `มีใบลาใหม่รออนุมัติ (${lv.fullName || lv.username})`, `${tMeta.th} ${lv.days} วัน (${fmtDateTh(lv.startDate)})`, `${lv.id}:PENDING_1`);
+              } else if (lv.status === 'PENDING_2' && normU(state.approvers.approver2) === me && normU(lv.username) !== me) {
+                window.triggerStaffPhoneNotification('leave', `ใบลารออนุมัติขั้นสุดท้าย (${lv.fullName || lv.username})`, `${tMeta.th} ${lv.days} วัน (${fmtDateTh(lv.startDate)})`, `${lv.id}:PENDING_2`);
+              } else if ((lv.status === 'APPROVED' || lv.status === 'REJECTED') && normU(lv.username) === me) {
+                window.triggerStaffPhoneNotification('leave', lv.status === 'APPROVED' ? 'ใบลาอนุมัติสมบูรณ์ (2/2)' : 'ใบลาไม่ได้รับการอนุมัติ', `${tMeta.th} (${fmtDateTh(lv.startDate)})`, `${lv.id}:${lv.status}`);
+              }
+            }
+          }
           if (document.getElementById('tabStaffLeave')?.classList.contains('active')) renderModalBody();
           if (document.getElementById('subviewReportStaffLeave')?.style.display !== 'none') renderReportView();
           if (k === APPROVER_CFG_KEY) mountApproverSettingsCard();
