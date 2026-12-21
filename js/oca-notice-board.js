@@ -429,9 +429,31 @@
     return ch;
   }
 
+  let _noticeUpdateDebounceTimer = null;
+  function _triggerNoticeUpdate() {
+    if (_noticeUpdateDebounceTimer) clearTimeout(_noticeUpdateDebounceTimer);
+    _noticeUpdateDebounceTimer = setTimeout(() => {
+      _noticeUpdateDebounceTimer = null;
+      if (typeof _onNoticeUpdateCb === 'function') _onNoticeUpdateCb();
+    }, 250);
+  }
+
   function subscribeStudentNotices(sb, onUpdate) {
     if (!sb || typeof sb.channel !== 'function' || typeof onUpdate !== 'function') return null;
     _onNoticeUpdateCb = onUpdate;
+    if (!global._ocaNoticeVisHooked && typeof document !== 'undefined') {
+      global._ocaNoticeVisHooked = true;
+      const _onResume = () => {
+        if (document.visibilityState === 'hidden') return;
+        const cur = global._activeOcaNoticeChannel;
+        if ((!cur || cur.state !== 'joined') && typeof _onNoticeUpdateCb === 'function') {
+          subscribeStudentNotices(sb, _onNoticeUpdateCb);
+        }
+        _triggerNoticeUpdate();
+      };
+      document.addEventListener('visibilitychange', _onResume);
+      global.addEventListener('online', _onResume);
+    }
     const existing = global._activeOcaNoticeChannel;
     if (existing && (existing.state === 'joined' || existing.state === 'joining')) {
       return existing;
@@ -441,8 +463,12 @@
     }
     const ch = sb
       .channel(REALTIME_CHANNEL)
-      .on('broadcast', { event: 'notices_updated' }, () => {
-        if (typeof _onNoticeUpdateCb === 'function') _onNoticeUpdateCb();
+      .on('broadcast', { event: 'notices_updated' }, _triggerNoticeUpdate)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'fee_settings' }, (payload) => {
+        const k = String((payload && ((payload.new && payload.new.key) || (payload.old && payload.old.key))) || '');
+        if (k.startsWith(NOTICE_PREFIX) || k.startsWith(NOTICE_BODY_PREFIX) || k.startsWith(NOTICE_META_PREFIX)) {
+          _triggerNoticeUpdate();
+        }
       })
       .subscribe();
     global._activeOcaNoticeChannel = ch;
