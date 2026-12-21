@@ -2369,7 +2369,12 @@
     if (!/^\d{4}$/.test(yr) || sid.length < 2) return '';
     return sid.slice(0, 2) === yr.slice(-2) ? 'NEW' : 'RETURNING';
   }
-  function ocaRenderStudentCohortBadgeHtml(studentId, yearBE) {
+  function ocaRenderStudentCohortBadgeHtml(studentId, yearBE, status) {
+    const st = String(status || '').trim();
+    const stUp = st.toUpperCase();
+    if (stUp === 'DROPPED' || st === 'ดรอป' || st === 'ดรอปเรียน' || st === 'พักการเรียน' || st === 'ลาออก' || st === 'ยกเลิก') {
+      return ' <span style="display:inline-block;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;vertical-align:middle;white-space:nowrap;">ดรอปเรียน</span>';
+    }
     const t = ocaGetStudentCohortType(studentId, yearBE);
     if (t === 'NEW') {
       return ' <span style="display:inline-block;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:#DCFCE7;color:#166534;border:1px solid #86EFAC;vertical-align:middle;white-space:nowrap;">น.ศ.ใหม่</span>';
@@ -2379,6 +2384,31 @@
     }
     return '';
   }
+  // [v678] Auto-fill Tuition Price Difference ONLY (no extra transfer fee) when transferring to a higher-priced course
+  function ocaApplyTransferTuitionDiff(diff) {
+    global._ocaTransferZeroDiffAck = false;
+    const d = Number(diff || 0);
+    const selFee = document.getElementById('selTransferFeeType');
+    const boxCustom = document.getElementById('boxTransferCustomFee');
+    const inpCustom = document.getElementById('inpTransferCustomFee');
+    const chkRcpt = document.getElementById('chkTransferIssueReceipt');
+    if (d > 0) {
+      global._ocaTransferAutoPriceDiff = d;
+      if (selFee) selFee.value = 'custom';
+      if (boxCustom) boxCustom.style.display = 'block';
+      if (inpCustom) inpCustom.value = String(d);
+      if (chkRcpt) chkRcpt.checked = true;
+    } else {
+      if (global._ocaTransferAutoPriceDiff > 0) {
+        if (selFee) selFee.value = '0';
+        if (boxCustom) boxCustom.style.display = 'none';
+        if (inpCustom) inpCustom.value = '';
+        if (chkRcpt) chkRcpt.checked = false;
+      }
+      global._ocaTransferAutoPriceDiff = 0;
+    }
+  }
+  global.ocaApplyTransferTuitionDiff = ocaApplyTransferTuitionDiff;
   function ocaSetSearchStudentTypeFilter(val) {
     const sel = document.getElementById('selSearchStudentType');
     if (sel) sel.value = val || '';
