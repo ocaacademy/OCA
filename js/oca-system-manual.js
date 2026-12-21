@@ -548,21 +548,21 @@
       { title: '2. Zero-Persistence Credentials', desc: 'Passwords are never remembered on disk; logout wipes all session storage, caches, and user filters.' },
       { title: '3. Admin-Only Password Reset', desc: 'No self-service password reset. Contact Admin directly to reset staff credentials.' },
       { title: '4. Strict RBAC & Audit Logs', desc: 'Every tab, action, and DB policy checks user role and records actions permanently in the system activity log.' },
-      { title: '5. Duplicate Slip & Citizen ID Guards', desc: 'Automatic slip verification prevents reuse; duplicate Citizen IDs are blocked and student records are protected.' },
+      { title: '5. Duplicate Slip & Anti-Fake Citizen ID Guards', desc: 'Automatic slip verification prevents reuse; Thai 13-digit Citizen IDs (including 0-prefix special IDs) are validated on both client and server against Modulo-11 and official province codes, and duplicates are blocked.' },
       { title: '6. Hardware & PDPA Compliance', desc: 'Receipts print on 5.5"x8" Dot-Matrix or A5. CR-80 ID cards never show Citizen ID or Passport numbers.' }
     ] : lang === 'zh' ? [
       { title: '1. 单设备在线互斥', desc: '同一教务账号仅允许一台设备在线，新登录会实时踢下旧设备。' },
       { title: '2. 零凭据落盘', desc: '严禁保存密码，退出登录时立即清空缓存与会话。' },
       { title: '3. 仅管理员重置密码', desc: '关闭自助找回密码，需联系管理员验证身份后重置。' },
       { title: '4. 严格 RBAC 与审计日志', desc: '所有菜单与数据操作均按角色控制并永久写入审计日志。' },
-      { title: '5. 水单与身份证防重护栏', desc: '系统自动识别并拦截重复水单与重复身份证号。' },
+      { title: '5. 水单与虚假身份证防重护栏', desc: '系统自动识别并拦截重复水单，并在前端与服务端双重校验13位身份证号（支持0开头特殊证件），拦截虚假及重复号码。' },
       { title: '6. 硬件与 PDPA 合规', desc: '收据支持 5.5"x8" 针式与 A5 打印；CR-80 学生证绝不印制身份证号。' }
     ] : [
       { title: '1. บังคับ 1 บัญชีต่อ 1 เครื่อง', desc: 'ล็อกอินซ้อนเครื่องใหม่จะตัดเซสชันเครื่องเก่าอัตโนมัติผ่าน Realtime Broadcast เพื่อป้องกันการแชร์รหัส' },
       { title: '2. ไม่บันทึกรหัสผ่านลงเครื่อง', desc: 'ปิดการจดจำรหัสผ่าน และเมื่อกดออกจากระบบจะล้างแคช/ตัวกรอง/เซสชันทั้งหมดทันที' },
       { title: '3. รีเซ็ตรหัสผ่านเฉพาะ Admin', desc: 'ปิดระบบลืมรหัสผ่านหน้าเว็บถาวร หากพนักงานลืมรหัสต้องติดต่อ Admin ยืนยันตัวจริงเท่านั้น' },
       { title: '4. Strict RBAC & Audit Log', desc: 'จำกัดสิทธิ์ตามตำแหน่งจริงทั้งหน้าบ้านและฐานข้อมูล พร้อมบันทึกประวัติทุกการกระทำลงบันทึกประวัติการใช้งานระบบ' },
-      { title: '5. กันสลิปซ้ำ & กันเลขบัตร ปชช. ซ้ำ', desc: 'ระบบตรวจสลิปซ้ำอัตโนมัติ และบล็อกเลขบัตรประชาชนซ้ำทันที รวมถึงคุมสถานะ น.ศ.' },
+      { title: '5. กันสลิปซ้ำ & กันเลขบัตร ปชช. ปลอม/ซ้ำ', desc: 'ระบบตรวจสลิปซ้ำอัตโนมัติ ตรวจเลขบัตรประชาชน 13 หลักตามมาตรฐานกรมการปกครอง (รองรับบัตรขึ้นต้นเลข 0) ทั้งหน้าบ้านและเซิร์ฟเวอร์ และบล็อกเลขซ้ำทันที' },
       { title: '6. มาตรฐานฮาร์ดแวร์ & PDPA', desc: 'ใบเสร็จรองรับหัวเข็ม 5.5"x8" และ A5 ส่วนบัตร CR-80 ห้ามแสดงเลขบัตรประชาชน/พาสปอร์ตเด็ดขาด' }
     ];
 
