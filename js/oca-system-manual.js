@@ -99,7 +99,7 @@
           steps: [
             'Search student by name, ID, phone, or tap their MIFARE RFID card on the USB reader. Use the Student Type filter and badges (New / Returning) to distinguish first-time students from returning students keeping their lifelong ID. A line under the count shows how many listed students have a tuition receipt for the selected year (matches the Dashboard) and how many do not yet.',
             'Open profile to edit contact details, check receipts, or view student avatar hover preview.',
-            'To drop a student, use Drop Student (optionally set a keep-until deadline).',
+            'To drop a student, use Drop Student (optionally set a keep-until deadline); the student ID badge changes to Dropped automatically. When transferring to a higher-priced course, the tuition price difference is auto-filled for receipt issuance.',
             'When a dropped student returns in a new term, use Restore: the original enrolled course is locked automatically while staff can pick the new schedule, class group, and classroom.'
           ],
           tip: 'Dropped students are tagged and excluded from teacher attendance rosters until restored.',
@@ -245,7 +245,7 @@
           steps: [
             '输入关键词或将 MIFARE 卡轻触读卡器即可调出档案，并可使用学员类型筛选与新生/续报标签区分首次入学与老生续报。人数下方会说明有本年学费收据的人数（与首页一致）和尚无收据的人数。',
             '悬停头像可快速放大预览，查看收据与历史记录。',
-            '办理休学时可设置保留期限；学生复学时系统自动锁定原报读课程，教务可自由选择新的时段、班组与教室。'
+            '办理休学时可设置保留期限，学号旁标签会自动切换为休学；转班至更高学费课程时系统会自动填入差价并勾选开具收据；学生复学时系统自动锁定原报读课程，教务可自由选择新的时段、班组与教室。'
           ],
           tip: '休学学员会自动从教师点名表中隐藏，直至办理复学。',
           kw: '搜索 rfid 休学 复学'
@@ -385,7 +385,7 @@
         steps: [
           'พิมพ์คำค้นหรือแตะบัตร MIFARE RFID ที่เครื่องอ่านเพื่อเปิดประวัติ น.ศ. (วางเมาส์บนรูปเพื่อขยายดู) และใช้ตัวกรองประเภท น.ศ. หรือป้าย "น.ศ.ใหม่" / "ต่อคอร์ส" เพื่อแยกนักศึกษาใหม่กับนักศึกษาเก่าที่คงรหัสประจำตัวเดิม ใต้จำนวนคนจะแสดงว่ามีใบเสร็จค่าเล่าเรียนของปีนั้นกี่คน (ตรงกับแดชบอร์ด) และยังไม่มีกี่คน',
           'กดแก้ไขข้อมูลติดต่อ/ที่อยู่ หรือตรวจประวัติใบเสร็จและสถานะบัตรจริงได้ในหน้าเดียว',
-          'กรณีดรอปเรียน กดปุ่มดรอปเรียน (เลือกกำหนดวันเก็บสิทธิ์ได้หรือไม่กำหนดก็ได้)',
+          'กรณีดรอปเรียน กดปุ่มดรอปเรียน (เลือกกำหนดวันเก็บสิทธิ์ได้หรือไม่กำหนดก็ได้) ป้ายข้างรหัส น.ศ. จะเปลี่ยนเป็น "ดรอปเรียน" อัตโนมัติ และหากย้ายไปคอร์สที่ราคาสูงกว่า ระบบจะเติมยอดเก็บเฉพาะส่วนต่างค่าเล่าเรียนให้อัตโนมัติ',
           'เมื่อกลับมาเรียนในเทอมใหม่ กดคืนสภาพ ระบบจะล็อกคอร์สเดิมที่เคยสมัครไว้ให้โดยอัตโนมัติ และให้เจ้าหน้าที่เลือกรอบเวลา กลุ่มเรียน และห้องเรียนได้ทันที'
         ],
         tip: 'น.ศ. ที่ดรอปเรียนจะถูกซ่อนจากใบเช็คชื่ออาจารย์อัตโนมัติจนกว่าจะกลับเข้าเรียน',
