@@ -181,6 +181,7 @@
           steps: [
             'Select the desired year/term in Report Center (all reports are scoped cleanly to the selected term).',
             'Use Report 4 (Attendance Tracking) to monitor every paid course per student (supports multiple courses per student).',
+            'Use Report 14 (New Students Report) to view first-time students enrolled in the selected academic year by term (1–5), course, channel (Online / Counter), and payment status, with A4 print and CSV export.',
             'In Settings, manage staff accounts, RBAC roles, audit logs, and leave requests (5 leave types with required contact during leave; use the bell Test button to verify phone notifications).',
             'Admin resets forgotten passwords directly; self-service reset is disabled for security.'
           ],
@@ -323,6 +324,7 @@
           steps: [
             '在报表中心选择学年与学期，查看 7 类专项报表。',
             '报表 4（点名追踪）已支持显示同一学生报读的全部已缴费课程。',
+            '报表 14（新生统计报表）可按学年查看新生总人数、第 1 至 5 学期分布、课程汇总、报名渠道（线上与现场）及缴费状态，支持打印与导出表格。',
             '在设置中管理账号、权限、审计日志与请假审批（共 5 类请假且必须填写请假期间联系方式，可在铃铛菜单点击测试手机通知）。'
           ],
           tip: '所有教务与教师列表均按学号升序排列。',
@@ -467,6 +469,7 @@
         steps: [
           'เลือกปีการศึกษาและเทอมในศูนย์รายงานทั้ง 7 เมนูย่อยก่อนพิมพ์หรือส่งออก Excel/CSV',
           'รายงานที่ 4 (ติดตามเช็คชื่อ) แสดงครบทุกคอร์สที่ น.ศ. ชำระเงินแล้ว และกรอง น.ศ. ดรอป/รอตรวจสลิปออกอัตโนมัติ',
+          'รายงานที่ 14 (รายงานนักศึกษาใหม่) สรุปจำนวนและรายชื่อนักศึกษาใหม่ตามรหัสปีการศึกษา แยกตามเทอม 1–5 คอร์สเรียน ช่องทางสมัคร (ออนไลน์/เคาน์เตอร์) และสถานะชำระเงิน พร้อมพิมพ์ A4 และส่งออก CSV',
           'ในหน้าตั้งค่า จัดการบัญชีพนักงาน RBAC ตรวจสอบประวัติการใช้งาน และอนุมัติวันลา (มี 5 ประเภทการลา โดยบังคับกรอกช่องทางติดต่อระหว่างลา และกดปุ่ม "ทดสอบ" ที่กระดิ่งเพื่อเช็กแจ้งเตือนมือถือ)',
           'การรีเซ็ตรหัสผ่านทำโดย Admin เท่านั้น (ปิดการรีเซ็ตด้วยตนเองเพื่อความปลอดภัย)'
         ],
