@@ -140,6 +140,8 @@
         .select('amount')
         .eq('key', 'student_push_enabled')
         .maybeSingle();
+      let totalSent = 0;
+      let totalFailed = 0;
       if (!flagErr && pushFlag && Number(pushFlag.amount) === 1 && sb.functions && typeof sb.functions.invoke === 'function') {
         const isAll = channels.length === 1 && channels[0] === 'ALL';
         const batchSize = 500;
@@ -151,8 +153,9 @@
             url: './student/?tab=home'
           };
           if (safeImg) pushPayload.image = safeImg;
-          const { error: fnErr } = await sb.functions.invoke('send-student-push', { body: pushPayload });
+          const { data: fnData, error: fnErr } = await sb.functions.invoke('send-student-push', { body: pushPayload });
           if (fnErr) console.warn('[OcaStudentNotify] Notice push warning:', channels[0], fnErr.message || fnErr);
+          else if (fnData) { totalSent += Number(fnData.sent || 0); totalFailed += Number(fnData.failed || 0); }
         } else {
           for (let i = 0; i < channels.length; i += batchSize) {
             const chunk = channels.slice(i, i + batchSize);
@@ -163,15 +166,16 @@
               url: './student/?tab=home'
             };
             if (safeImg) pushPayload.image = safeImg;
-            const { error: fnErr } = await sb.functions.invoke('send-student-push', { body: pushPayload });
+            const { data: fnData, error: fnErr } = await sb.functions.invoke('send-student-push', { body: pushPayload });
             if (fnErr) console.warn('[OcaStudentNotify] Notice batch push warning:', chunk.length, fnErr.message || fnErr);
+            else if (fnData) { totalSent += Number(fnData.sent || 0); totalFailed += Number(fnData.failed || 0); }
           }
         }
       }
-      return true;
+      return { success: totalSent > 0, sent: totalSent, failed: totalFailed };
     } catch (err) {
       console.warn('[OcaStudentNotify.notifyNoticePublished] warning:', err);
-      return false;
+      return { success: false, sent: 0, failed: 0 };
     }
   }
 
