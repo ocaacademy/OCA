@@ -2344,6 +2344,9 @@
       });
     };
     const maps = [];
+    if (global._courseGroupInstructorByTermMap && typeof global._courseGroupInstructorByTermMap === 'object') {
+      maps.push(global._courseGroupInstructorByTermMap);
+    }
     if (global.cachedCourseGroupInstructorMap && typeof global.cachedCourseGroupInstructorMap === 'object') {
       maps.push(global.cachedCourseGroupInstructorMap);
     }
@@ -2523,6 +2526,43 @@
       );
     }
   }
+  // [v679] Shared lazy-loader for courses & schedules when any modal opens before #tabCourses
+  let _ocaCsLoadPromise = null;
+  async function ocaEnsureCoursesAndSchedulesLoaded(force = false) {
+    const hasC = Array.isArray(global.cachedCoursesList) && global.cachedCoursesList.length > 0;
+    const hasS = Array.isArray(global.cachedSchedulesList) && global.cachedSchedulesList.length > 0;
+    if (!force && hasC && hasS && global._ocaDbSchedulesHydrated) {
+      return { courses: global.cachedCoursesList, schedules: global.cachedSchedulesList };
+    }
+    if (_ocaCsLoadPromise) return _ocaCsLoadPromise;
+    _ocaCsLoadPromise = (async () => {
+      try {
+        if (typeof _supabase !== 'undefined' && _supabase) {
+          const [cRes, sRes] = await Promise.all([
+            (!force && hasC) ? Promise.resolve({ data: global.cachedCoursesList, error: null }) : _supabase.from('courses').select('id, code, name, price, linked_book, is_active').eq('is_active', true).order('code', { ascending: true }),
+            (!force && hasS && global._ocaDbSchedulesHydrated) ? Promise.resolve({ data: global.cachedSchedulesList, error: null }) : _supabase.from('schedules').select('id, name, day_time, is_active').eq('is_active', true).order('id', { ascending: true })
+          ]);
+          if (!cRes.error && Array.isArray(cRes.data) && cRes.data.length > 0) {
+            global.cachedCoursesList = cRes.data;
+          }
+          if (!sRes.error && Array.isArray(sRes.data) && sRes.data.length > 0) {
+            global.cachedSchedulesList = sRes.data;
+            global._ocaDbSchedulesHydrated = true;
+          }
+        }
+      } catch (err) {
+        console.warn('[ocaEnsureCoursesAndSchedulesLoaded] warn:', err && err.message ? err.message : err);
+      } finally {
+        _ocaCsLoadPromise = null;
+      }
+      return {
+        courses: Array.isArray(global.cachedCoursesList) ? global.cachedCoursesList : [],
+        schedules: Array.isArray(global.cachedSchedulesList) ? global.cachedSchedulesList : []
+      };
+    })();
+    return _ocaCsLoadPromise;
+  }
+  global.ocaEnsureCoursesAndSchedulesLoaded = ocaEnsureCoursesAndSchedulesLoaded;
   global.ocaTestStaffPhoneNotification = ocaTestStaffPhoneNotification;
   global.ocaUpdateSearchReceiptBreakdown = ocaUpdateSearchReceiptBreakdown;
   global.ocaSetSearchStudentTypeFilter = ocaSetSearchStudentTypeFilter;
