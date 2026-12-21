@@ -290,6 +290,15 @@
       profEditTitle: 'แก้ไขประวัติส่วนตัว & ตั้งวันเดือนปีเกิด',
       btnSaveProf: 'บันทึกข้อมูลส่วนตัว',
       chkSched: 'เลือกรอบเวลาเรียน',
+      chkGroup: 'เลือกกลุ่มเรียน / อาจารย์ผู้สอน',
+      chkGroupPlaceholder: '-- กรุณาเลือกกลุ่มเรียน / อาจารย์ผู้สอน --',
+      chkGroupWaitAssign: 'ให้สถาบันจัดกลุ่มให้ (รอเจ้าหน้าที่จัดกลุ่ม)',
+      chkGroupRequiredErr: 'กรุณาเลือกกลุ่มเรียนและอาจารย์ผู้สอนก่อนส่งสลิป',
+      chkGroupPrevHint: 'กลุ่มเดิมที่เคยเรียน',
+      chkGroupPrefix: 'กลุ่ม',
+      chkGroupTeacherPrefix: 'อ.',
+      chkGroupRoomPrefix: 'ห้อง',
+      chkGroupNoMapHint: 'รอบเวลานี้ยังไม่ได้กำหนดผังกลุ่ม ระบบจะส่งให้เจ้าหน้าที่จัดกลุ่มและแจ้งห้องเรียนให้หลังอนุมัติ',
       chkMode: 'รูปแบบเรียน',
       chkDelivery: 'วิธีรับตำราเรียน',
       delivPickup: 'รับเองที่สถาบัน (ฟรี)',
@@ -640,6 +649,15 @@
       profEditTitle: 'Edit Profile & Date of Birth',
       btnSaveProf: 'Save Profile',
       chkSched: 'Select Class Schedule',
+      chkGroup: 'Select Class Group / Instructor',
+      chkGroupPlaceholder: '-- Please select a class group / instructor --',
+      chkGroupWaitAssign: 'Let Academy assign group (Staff assignment)',
+      chkGroupRequiredErr: 'Please select a class group and instructor before submitting your slip.',
+      chkGroupPrevHint: 'Previous group',
+      chkGroupPrefix: 'Group',
+      chkGroupTeacherPrefix: 'Instructor ',
+      chkGroupRoomPrefix: 'Room',
+      chkGroupNoMapHint: 'No preset class groups for this schedule yet; staff will assign your group and classroom upon approval.',
       chkMode: 'Learning Mode',
       chkDelivery: 'Textbook Delivery',
       delivPickup: 'Pick up at Academy (Free)',
@@ -990,6 +1008,15 @@
       profEditTitle: '修改个人资料与出生日期',
       btnSaveProf: '保存个人资料',
       chkSched: '选择上课时间',
+      chkGroup: '选择班组 / 授课教师',
+      chkGroupPlaceholder: '-- 请选择班组与授课教师 --',
+      chkGroupWaitAssign: '由学院安排班组（等待教务分班）',
+      chkGroupRequiredErr: '提交转账凭证前请先选择班组与授课教师',
+      chkGroupPrevHint: '曾就读班组',
+      chkGroupPrefix: '班组',
+      chkGroupTeacherPrefix: '教师：',
+      chkGroupRoomPrefix: '教室',
+      chkGroupNoMapHint: '该时段尚未配置班组，审核通过后将由教务老师为您安排班组与教室。',
       chkMode: '上课方式',
       chkDelivery: '教材领取方式',
       delivPickup: '书院自取（免费）',
@@ -4300,7 +4327,7 @@
         const dt = String(s.day_time || '').trim();
         const label = (!dt || dt === nm || nm.includes(dt)) ? nm : `${nm} (${dt})`;
         const val = (!dt || dt === nm || nm.includes(dt)) ? nm : `${nm} ${dt}`;
-        return `<option value="${esc(val)}">${esc(label)}</option>`;
+        return `<option value="${esc(val)}" data-sched-id="${esc(s.id || '')}">${esc(label)}</option>`;
       }).join('');
     }
     const selMode = document.getElementById('selCheckoutMode');
@@ -4328,8 +4355,196 @@
         selDeliv.options[1].textContent = `${t('delivShip')} (+฿${_shippingFee})`;
       }
     }
+    _lastCheckoutSchedId = getCheckoutSelectedScheduleId();
+    populateCheckoutGroupOptions(false);
     recalcCheckout();
     document.getElementById('modalStudentCheckout')?.classList.remove('st-hidden');
+  }
+
+  let _checkoutGroupMetaFetching = false;
+  let _lastCheckoutSchedId = '';
+  function sortCheckoutGroupList(list) {
+    if (!Array.isArray(list) || list.length <= 1) return list;
+    return list.slice().sort((a, b) => {
+      const sa = String((a && a.section) || '').trim();
+      const sb = String((b && b.section) || '').trim();
+      if (!sa && !sb) return 0;
+      if (!sa) return 1;
+      if (!sb) return -1;
+      const aAlpha = /^[A-Za-z]/.test(sa);
+      const bAlpha = /^[A-Za-z]/.test(sb);
+      if (aAlpha !== bAlpha) return aAlpha ? -1 : 1;
+      return sa.localeCompare(sb, 'en', { numeric: true, sensitivity: 'base' });
+    });
+  }
+
+  function getCheckoutSelectedScheduleId() {
+    const selSched = document.getElementById('selCheckoutSched');
+    if (!selSched) return '';
+    const opt = selSched.selectedOptions && selSched.selectedOptions[0];
+    const dataId = opt && opt.dataset ? String(opt.dataset.schedId || '').trim() : '';
+    if (dataId) return dataId.toUpperCase();
+    const rawVal = String(selSched.value || '').trim();
+    if (!rawVal) return '';
+    const hit = _schedules.find((s) => {
+      const sid = String(s.id || '').trim();
+      const nm = String(s.name || '').trim();
+      const dt = String(s.day_time || '').trim();
+      return sid.toUpperCase() === rawVal.toUpperCase() || nm === rawVal || `${nm} ${dt}`.trim() === rawVal;
+    });
+    return hit && hit.id ? String(hit.id).trim().toUpperCase() : '';
+  }
+
+  function getCheckoutGroupsForSelection(items, schedId) {
+    const tuitionItems = (Array.isArray(items) ? items : []).filter((c) => {
+      const cat = detectCategory(c);
+      return cat !== 'BOOKS' && cat !== 'EXAM';
+    });
+    if (!tuitionItems.length) return [];
+    const courseCode = String(tuitionItems[0].code || tuitionItems[0].id || '').trim().toUpperCase();
+    const cgMap = _dbTermMeta && _dbTermMeta.courseGroupMap;
+    if (!courseCode || !cgMap || typeof cgMap !== 'object') return [];
+    const mapKeys = Object.keys(cgMap);
+    const exactKey = schedId ? `${courseCode}::${String(schedId).toUpperCase()}` : '';
+    let rawArr = [];
+    if (exactKey) {
+      const kHit = mapKeys.find((k) => k.toUpperCase() === exactKey);
+      if (kHit && Array.isArray(cgMap[kHit])) rawArr = cgMap[kHit];
+    }
+    if (!rawArr.length) {
+      const allHit = mapKeys.find((k) => k.toUpperCase() === `${courseCode}::ALL`);
+      if (allHit && Array.isArray(cgMap[allHit])) rawArr = cgMap[allHit];
+    }
+    const seen = new Set();
+    const dedup = [];
+    rawArr.forEach((g) => {
+      if (!g) return;
+      const section = String(g.section || 'A').replace(/^กลุ่ม\s*/i, '').trim();
+      const lecturerName = String(g.lecturerName || '').trim();
+      const room = String(g.room || '').trim();
+      const sig = `${section.toUpperCase()}|${lecturerName}|${room}`;
+      if (seen.has(sig)) return;
+      seen.add(sig);
+      dedup.push({ section, lecturerName, room });
+    });
+    return sortCheckoutGroupList(dedup);
+  }
+
+  function getStudentPreviousGroupSection() {
+    if (!Array.isArray(_receipts) || !_receipts.length) return '';
+    for (const r of _receipts) {
+      const rType = String((r && r.receipt_type) || 'tuition').trim().toLowerCase();
+      const cs = String((r && r.claim_status) || '').trim().toUpperCase();
+      if (rType !== 'tuition' || cs === 'VOIDED' || cs === 'CANCELLED') continue;
+      const grp = String((r && r.class_group) || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
+      if (grp && grp !== 'WAIT_ASSIGN') return grp;
+    }
+    return '';
+  }
+
+  function formatCheckoutGroupOptionLabel(g) {
+    const sec = String((g && g.section) || 'A').trim();
+    const lec = String((g && g.lecturerName) || '').trim();
+    const rm = String((g && g.room) || '').trim();
+    const gPart = `${t('chkGroupPrefix')} ${sec}`;
+    const lecPart = lec ? ` — ${t('chkGroupTeacherPrefix')}${lec}` : '';
+    const rmPart = rm ? (_currentLang === 'zh' ? `（${t('chkGroupRoomPrefix')} ${rm}）` : ` (${t('chkGroupRoomPrefix')} ${rm})`) : '';
+    return `${gPart}${lecPart}${rmPart}`;
+  }
+
+  function parseCheckoutSelectedGroup() {
+    const sel = document.getElementById('selCheckoutGroup');
+    const raw = sel ? String(sel.value || '').trim() : '';
+    if (!raw || !raw.startsWith('{')) return null;
+    try {
+      const obj = JSON.parse(raw);
+      return obj && obj.section ? { section: String(obj.section).trim(), lecturerName: String(obj.lecturerName || '').trim(), room: String(obj.room || '').trim() } : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function onCheckoutGroupChange() {
+    const sel = document.getElementById('selCheckoutGroup');
+    const hint = document.getElementById('lblCheckoutGroupHint');
+    if (sel) sel.style.borderColor = '';
+    if (!hint) return;
+    const parsed = parseCheckoutSelectedGroup();
+    if (!parsed) {
+      const schedId = getCheckoutSelectedScheduleId();
+      const groups = getCheckoutGroupsForSelection(_checkoutItems.length ? _checkoutItems : (_checkoutCourse ? [_checkoutCourse] : []), schedId);
+      if (groups.length === 0 && _dbTermMeta && _dbTermMeta.courseGroupMap) {
+        hint.innerHTML = `<i class="fa-solid fa-circle-info"></i> <span>${esc(t('chkGroupNoMapHint'))}</span>`;
+        hint.classList.remove('st-hidden');
+      } else {
+        hint.innerHTML = '';
+        hint.classList.add('st-hidden');
+      }
+      return;
+    }
+    if (String(parsed.section).toUpperCase() === 'WAIT_ASSIGN') {
+      hint.innerHTML = `<i class="fa-solid fa-hourglass-half"></i> <span>${esc(t('chkGroupNoMapHint'))}</span>`;
+      hint.classList.remove('st-hidden');
+      return;
+    }
+    const prevSec = getStudentPreviousGroupSection();
+    const prevTag = (prevSec && prevSec === String(parsed.section).toUpperCase()) ? ` <span style="opacity:0.85;">(${esc(t('chkGroupPrevHint'))})</span>` : '';
+    hint.innerHTML = `<i class="fa-solid fa-users-rectangle"></i> <span>${esc(formatCheckoutGroupOptionLabel(parsed))}${prevTag}</span>`;
+    hint.classList.remove('st-hidden');
+  }
+
+  function populateCheckoutGroupOptions(preserveCurrent = false) {
+    const wrap = document.getElementById('wrapCheckoutGroup');
+    const sel = document.getElementById('selCheckoutGroup');
+    if (!wrap || !sel) return;
+    const items = _checkoutItems.length ? _checkoutItems : (_checkoutCourse ? [_checkoutCourse] : []);
+    const isEffNonTuition = items.length > 0 && items.every((c) => {
+      const cat = detectCategory(c);
+      return cat === 'BOOKS' || cat === 'EXAM';
+    });
+    if (isEffNonTuition || !items.length) {
+      wrap.style.display = 'none';
+      sel.innerHTML = '';
+      onCheckoutGroupChange();
+      return;
+    }
+    wrap.style.display = '';
+    if ((!_dbTermMeta || !_dbTermMeta.courseGroupMap) && !_checkoutGroupMetaFetching && _sb) {
+      _checkoutGroupMetaFetching = true;
+      resolveActiveYearTerm()
+        .then((at) => loadLecturerAndTermMeta(at.yearBE, at.term))
+        .then(() => { _checkoutGroupMetaFetching = false; populateCheckoutGroupOptions(true); })
+        .catch(() => { _checkoutGroupMetaFetching = false; });
+    }
+    const prevSelected = preserveCurrent ? String(sel.value || '') : '';
+    const schedId = getCheckoutSelectedScheduleId();
+    const groups = getCheckoutGroupsForSelection(items, schedId);
+    const waitObj = { section: 'WAIT_ASSIGN', lecturerName: 'รอเจ้าหน้าที่จัดกลุ่ม', room: '' };
+    const waitOptHtml = `<option value="${esc(JSON.stringify(waitObj))}">${esc(t('chkGroupWaitAssign'))}</option>`;
+    const realOptsHtml = groups.map((g) => `<option value="${esc(JSON.stringify(g))}">${esc(formatCheckoutGroupOptionLabel(g))}</option>`).join('');
+    if (groups.length === 1) {
+      sel.innerHTML = realOptsHtml + waitOptHtml;
+      sel.selectedIndex = 0;
+    } else if (groups.length > 1) {
+      sel.innerHTML = `<option value="">${esc(t('chkGroupPlaceholder'))}</option>` + realOptsHtml + waitOptHtml;
+      const prevSec = getStudentPreviousGroupSection();
+      const matchedPrev = prevSec ? groups.find((g) => String(g.section || '').toUpperCase() === prevSec) : null;
+      if (matchedPrev) sel.value = JSON.stringify(matchedPrev);
+      else sel.value = '';
+    } else {
+      sel.innerHTML = `<option value="">${esc(t('chkGroupPlaceholder'))}</option>` + waitOptHtml;
+      sel.value = JSON.stringify(waitObj);
+    }
+    if (prevSelected && Array.from(sel.options).some((o) => o.value === prevSelected)) {
+      sel.value = prevSelected;
+    }
+    onCheckoutGroupChange();
+  }
+
+  function onCheckoutSchedChange() {
+    _lastCheckoutSchedId = getCheckoutSelectedScheduleId();
+    populateCheckoutGroupOptions(false);
+    recalcCheckout();
   }
 
   function openCheckout(courseId) {
@@ -4349,6 +4564,11 @@
     const items = _checkoutItems.length ? _checkoutItems : [_checkoutCourse];
     const deliv = document.getElementById('selCheckoutDelivery')?.value || 'รับเอง';
     const schedVal = (document.getElementById('selCheckoutSched')?.value || '').trim();
+    const _curSchedId = getCheckoutSelectedScheduleId();
+    if (_curSchedId !== _lastCheckoutSchedId) {
+      _lastCheckoutSchedId = _curSchedId;
+      populateCheckoutGroupOptions(false);
+    }
     const b = computeCheckoutBreakdown(items, deliv, schedVal);
     const box = document.getElementById('boxCheckoutFeeBreakdown');
     const roundBox = document.getElementById('boxCheckoutRoundOpenDate');
@@ -4396,6 +4616,17 @@
     if (!sid) return;
     if (!isEnrollmentWindowOpen()) { showToast(t('errEnrollClosed')); return; }
     if (_pendingSlips.length > 0) { showToast(t('errPendingSlipExists')); return; }
+    const tuitionItemsPreCheck = items.filter((c) => {
+      const cat = detectCategory(c);
+      return cat !== 'EXAM' && cat !== 'BOOKS';
+    });
+    const selectedCheckoutGroup = tuitionItemsPreCheck.length > 0 ? parseCheckoutSelectedGroup() : null;
+    if (tuitionItemsPreCheck.length > 0 && !selectedCheckoutGroup) {
+      const grpEl = document.getElementById('selCheckoutGroup');
+      if (grpEl) { grpEl.style.borderColor = '#DC2626'; grpEl.focus(); }
+      showToast(t('chkGroupRequiredErr'));
+      return;
+    }
     const fileInput = document.getElementById('inpCheckoutSlipFile');
     const file = fileInput && fileInput.files && fileInput.files[0];
     const fileErr = validateImageFile(file);
@@ -4509,6 +4740,11 @@
         lp: b.latePenalty,
         sf: b.shipping
       };
+      if (!isNonTuitionOrder && selectedCheckoutGroup) {
+        extraMeta.gr = String(selectedCheckoutGroup.section || '').trim().slice(0, 20);
+        if (selectedCheckoutGroup.lecturerName) extraMeta.ir = String(selectedCheckoutGroup.lecturerName).trim().slice(0, 60);
+        if (selectedCheckoutGroup.room) extraMeta.rm = String(selectedCheckoutGroup.room).trim().slice(0, 30);
+      }
       if (slipGuardMeta) {
         if (slipGuardMeta.sha256) extraMeta.sh = String(slipGuardMeta.sha256).trim();
         if (slipGuardMeta.dhash) extraMeta.dh = String(slipGuardMeta.dhash).trim();
@@ -7279,7 +7515,7 @@
     th: [
       { n: 1, title: 'เข้าสู่ระบบครั้งแรก / ลืมรหัส น.ศ.', items: ['กรอกรหัสนักศึกษา 7 หลัก และวันเดือนปีเกิด 8 หลัก (เช่น 15052540)', 'นักศึกษาเก่าที่ยังไม่มีวันเกิดในระบบ ให้กรอก 123456 เพื่อเข้าแล้วไปตั้งวันเกิดจริงในหน้าประวัติส่วนตัว', 'หากจำรหัสนักศึกษาไม่ได้ ให้กดปุ่ม "ตรวจสอบรหัสนักศึกษา" บนหน้าเข้าสู่ระบบ'], tip: 'เพื่อความปลอดภัย ระบบจะออกจากระบบอัตโนมัติเมื่อไม่ได้ใช้งาน' },
       { n: 2, title: 'กรอกประวัติส่วนตัวและอัปโหลดรูปโปรไฟล์', items: ['ไปที่เมนู "ประวัติส่วนตัว & รูปโปรไฟล์"', 'ตรวจสอบชื่อ-สกุล เบอร์โทรศัพท์ อีเมล ที่อยู่จัดส่ง และข้อมูลติดต่อฉุกเฉินให้ครบ', 'อัปโหลดรูปหน้าตรงพื้นหลังเรียบเพื่อใช้สำหรับออกบัตรนักศึกษาจริง (CR-80)'], tip: 'เลขบัตรประชาชน พาสปอร์ต และวันเกิดจะถูกล็อกหลังบันทึก หากต้องแก้ไขให้ติดต่อเจ้าหน้าที่' },
-      { n: 3, title: 'เลือกคอร์สเรียน ต่อคอร์ส และแนบสลิปโอนเงิน', items: ['ไปที่เมนู "เลือกคอร์ส & แนบสลิป" หรือกดการ์ด "ก้าวถัดไปแนะนำ" บนหน้าหลัก', 'เลือกรอบเวลาเรียนและวิธีรับตำราเรียน (รูปแบบการเรียนจะกำหนดตามรหัสคอร์สอัตโนมัติ)', 'สแกน QR ชำระเงินตามยอดสุทธิ แนบไฟล์สลิป และกดยืนยันส่งใบสมัคร'], tip: 'ห้ามใช้สลิปเดิมซ้ำ ระบบตรวจสอบป้องกันสลิปซ้ำอัตโนมัติ' },
+      { n: 3, title: 'เลือกคอร์สเรียน ต่อคอร์ส และแนบสลิปโอนเงิน', items: ['ไปที่เมนู "เลือกคอร์ส & แนบสลิป" หรือกดการ์ด "ก้าวถัดไปแนะนำ" บนหน้าหลัก', 'เลือกรอบเวลาเรียน กลุ่มเรียน/อาจารย์ผู้สอน/ห้องเรียน (บังคับเลือกก่อนส่งสลิป) และวิธีรับตำราเรียน (รูปแบบการเรียนจะกำหนดตามรหัสคอร์สอัตโนมัติ)', 'สแกน QR ชำระเงินตามยอดสุทธิ แนบไฟล์สลิป และกดยืนยันส่งใบสมัคร'], tip: 'ห้ามใช้สลิปเดิมซ้ำ ระบบตรวจสอบป้องกันสลิปซ้ำอัตโนมัติ' },
       { n: 4, title: 'กรณีสลิปถูกปฏิเสธ (ส่งสลิปใหม่)', items: ['สังเกตแถบแจ้งเตือนสีแดงบนหน้าหลักหรือกระดิ่งแจ้งเตือน อ่านเหตุผลจากเจ้าหน้าที่', 'กดปุ่มส่งสลิปใหม่ แนบสลิปที่ถูกต้องแล้วยืนยันส่งอีกครั้ง', 'สถานะจะเปลี่ยนกลับเป็น "รอตรวจสลิป" เพื่อรอเจ้าหน้าที่อนุมัติ'], tip: 'หากพบปัญหาการโอนเงิน ติดต่อ LINE @ocaacademy หรือโทร 02-216-2826' },
       { n: 5, title: 'บัตรนักศึกษาดิจิทัล & สถานะบัตรจริง', items: ['ไปที่เมนู "บัตรนักศึกษา" เพื่อดูหน้า-หลังบัตรและกดบันทึกรูป PNG', 'ตรวจสอบป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)'], tip: 'บัตรนักศึกษาจะไม่แสดงเลขบัตรประชาชน 13 หลักตามมาตรฐาน PDPA' },
       { n: 6, title: 'ดูตารางเรียน ใบเสร็จ (PNG / พิมพ์ A5) และพัสดุ', items: ['เมนู "ตารางเรียน" แสดงรอบเวลา ห้องเรียน และกลุ่มเรียนของคอร์สที่อนุมัติแล้ว', 'เมนู "การเงิน & พัสดุ" เปิดดูใบเสร็จเพื่อบันทึกรูป PNG หรือกด "พิมพ์ใบเสร็จ (A5)" ได้ทันที', 'สแกน QR บนใบเสร็จที่สถาบันเพื่อรับตำราเรียนได้ 1 ครั้ง (One-Time Claim)'], tip: 'เมื่อเจ้าหน้าที่อัปเดตสถานะจัดส่งพัสดุ ระบบจะส่งแจ้งเตือนไปยังกระดิ่งทันที' },
@@ -7288,7 +7524,7 @@
     en: [
       { n: 1, title: 'First Login & Student ID Lookup', items: ['Enter your 7-digit Student ID and 8-digit birth date (DDMMYYYY in B.E., e.g. 15052540).', 'Legacy students without a birth date may enter 123456 once, then set their real birth date in Profile.', 'Use "Check Student ID" on the login screen if you forgot your ID.'], tip: 'For security, the portal signs out automatically after inactivity.' },
       { n: 2, title: 'Complete Profile & Upload Photo', items: ['Open "Profile & Photo" in the menu.', 'Verify your name, phone, email, shipping address, and emergency contact.', 'Upload a clear portrait photo for your physical CR-80 student ID card.'], tip: 'Citizen ID, Passport No., and birth date are locked once saved. Contact staff for corrections.' },
-      { n: 3, title: 'Select Courses, Renew & Upload Payment Slip', items: ['Go to "Courses & Slip" or tap the recommended next course card on Home.', 'Choose your schedule and textbook delivery method (learning mode is set by course code).', 'Scan the QR code, upload your transfer slip, and submit.'], tip: 'Duplicate slips are automatically rejected by the verification guard.' },
+      { n: 3, title: 'Select Courses, Renew & Upload Payment Slip', items: ['Go to "Courses & Slip" or tap the recommended next course card on Home.', 'Choose your schedule, class group with instructor and classroom (required before submitting your slip), and textbook delivery method (learning mode is set by course code).', 'Scan the QR code, upload your transfer slip, and submit.'], tip: 'Duplicate slips are automatically rejected by the verification guard.' },
       { n: 4, title: 'Resubmitting a Rejected Slip', items: ['Read the rejection notice banner on Home or in the notification bell.', 'Re-upload a valid slip and submit again.', 'Your status automatically returns to "Pending Verification" for staff review.'], tip: 'For payment assistance, contact LINE @ocaacademy or call 02-216-2826.' },
       { n: 5, title: 'Digital ID Card & Physical Card Status', items: ['Open "Student Card" to view front/back or save as PNG.', 'Check your physical card badge (Preparing / Ready for Pickup / RFID Linked).'], tip: 'For PDPA privacy, citizen ID numbers are never printed on student cards.' },
       { n: 6, title: 'Schedule, Receipts (PNG / Print A5) & Shipping', items: ['View confirmed classes, schedules, rooms, and groups in "Schedule".', 'In "Finance & Shipping", open any receipt to save as PNG or click "Print Receipt (A5)".', 'Show the receipt QR code at OCA to claim textbooks (One-Time Claim).'], tip: 'You receive a bell notification whenever staff updates your shipping status.' },
@@ -7297,7 +7533,7 @@
     zh: [
       { n: 1, title: '首次登录与查询学号', items: ['输入 7 位学号及 8 位佛历出生日期（如 15052540）。', '尚未登记生日的老学员可先输入 123456 登录，随后在个人资料中补全真实生日。', '忘记学号时，请点击登录页的“查询学号”按钮。'], tip: '为保障账号安全，长时间未操作将自动退出登录。' },
       { n: 2, title: '完善个人资料与上传证件照', items: ['进入“个人资料与头像”菜单。', '核对姓名、电话、邮箱、收件地址及紧急联系人。', '上传清晰的正面证件照用于制作实体 CR-80 学生证。'], tip: '身份证号、护照号与生日保存后将被锁定，如需修改请联系教务人员。' },
-      { n: 3, title: '选课、续报并上传转账凭证', items: ['进入“选课与上传凭证”或点击首页的推荐续报卡片。', '选择上课时间与教材领取方式（授课模式由课程代码自动匹配）。', '扫码转账后上传清晰的水单并提交审核。'], tip: '系统会自动拦截重复使用的转账凭证。' },
+      { n: 3, title: '选课、续报并上传转账凭证', items: ['进入“选课与上传凭证”或点击首页的推荐续报卡片。', '选择上课时间、班组（含授课教师与教室，提交凭证前必选）及教材领取方式（授课模式由课程代码自动匹配）。', '扫码转账后上传清晰的水单并提交审核。'], tip: '系统会自动拦截重复使用的转账凭证。' },
       { n: 4, title: '凭证被退回时重新提交', items: ['查看首页红色提示横幅或通知铃铛中的退回原因。', '重新上传正确的转账凭证并再次提交。', '状态会自动恢复为“等待审核”，由财务人员重新核验。'], tip: '如有疑问请联系 LINE @ocaacademy 或致电 02-216-2826。' },
       { n: 5, title: '电子学生证与实体卡进度', items: ['进入“学生证”可正反面翻转查看并保存 PNG 图片。', '实时查看实体卡状态（制作中 / 待领取 / 已绑定 RFID）。'], tip: '依据 PDPA 法规，学生证绝不印制身份证号码。' },
       { n: 6, title: '课表、收据（PNG / A5 打印）与物流', items: ['在“课表”查看已确认的课程、时间、教室与班组。', '在“财务与物流”打开收据，可保存 PNG 或点击“打印收据 (A5)”。', '凭收据上的二维码可在学院一次性领取教材。'], tip: '教务人员更新寄送状态后，系统会立即推送通知。' },
@@ -7524,6 +7760,8 @@
     copyBankAccount,
     openCheckout,
     closeCheckout,
+    onCheckoutSchedChange,
+    onCheckoutGroupChange,
     recalcCheckout,
     submitEnrollment,
     onProfilePhotoSelected,
