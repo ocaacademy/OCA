@@ -172,6 +172,7 @@
   let _receiptsTotalCount = 0;
   let _receiptsLoaded = false;
   let _pendingSlips = [];
+  let _pendingSlipMeta = null;
   let _pendingShortfall = null;
   let _pendingTopupSlip = null;
   let _shippingFee = (global.OcaPricingEngine && global.OcaPricingEngine.DEFAULTS) ? global.OcaPricingEngine.DEFAULTS.shippingFee : 100;
@@ -186,6 +187,7 @@
   let _enrollWindow = null;
   let _lockedCategories = new Set();
   let _bankAccountInfo = 'โรงเรียนวิทยสถานแห่งวัฒนธรรมตะวันออก (OCA)';
+  let _bankAccountNo = '';
   let _activeCat = 'ALL';
   let _activeTermCache = null;
   let _cart = [];
@@ -299,6 +301,20 @@
       chkGroupTeacherPrefix: 'อ.',
       chkGroupRoomPrefix: 'ห้อง',
       chkGroupNoMapHint: 'รอบเวลานี้ยังไม่ได้กำหนดผังกลุ่ม ระบบจะส่งให้เจ้าหน้าที่จัดกลุ่มและแจ้งห้องเรียนให้หลังอนุมัติ',
+      chkShipAddrTitle: 'ที่อยู่จัดส่งพัสดุ',
+      chkShipAddrMissing: 'ยังไม่ได้ระบุที่อยู่จัดส่ง กรุณากรอกให้ครบถ้วนอย่างน้อย 10 ตัวอักษร',
+      chkShipAddrEdit: 'แก้ไข',
+      chkShipAddrGoProfile: 'ไปหน้าประวัติ',
+      errNeedShippingAddress: 'กรุณากรอกที่อยู่จัดส่งพัสดุให้ครบถ้วน (อย่างน้อย 10 ตัวอักษร) ก่อนส่งสลิป',
+      errCartOneTuitionOnly: 'สามารถลงทะเบียนคอร์สเรียนได้ครั้งละ 1 คอร์ส เพื่อให้เลือกรอบเวลาและกลุ่มเรียนได้ถูกต้อง (เพิ่มตำราเรียนหรือสมัครสอบร่วมตะกร้าได้)',
+      statusDroppedBadge: 'ดรอปเรียน (พักการเรียน)',
+      droppedBannerTitle: 'สถานะปัจจุบัน: ดรอปเรียน (พักการเรียน)',
+      droppedBannerDesc: 'คอร์สเรียนเดิมถูกพักไว้ชั่วคราว หากต้องการกลับมาเรียนในเทอมใหม่ กรุณาติดต่อเจ้าหน้าที่เพื่อคืนสภาพ',
+      schedGroupWait: 'รอเจ้าหน้าที่จัดกลุ่ม',
+      seatLeftPrefix: 'ว่าง',
+      seatLowPrefix: 'ใกล้เต็ม เหลือ',
+      seatFullTxt: 'เต็มแล้ว',
+      seatUnit: 'ที่',
       chkMode: 'รูปแบบเรียน',
       chkDelivery: 'วิธีรับตำราเรียน',
       delivPickup: 'รับเองที่สถาบัน (ฟรี)',
@@ -662,6 +678,20 @@
       chkGroupTeacherPrefix: 'Instructor ',
       chkGroupRoomPrefix: 'Room',
       chkGroupNoMapHint: 'No preset class groups for this schedule yet; staff will assign your group and classroom upon approval.',
+      chkShipAddrTitle: 'Shipping Address',
+      chkShipAddrMissing: 'No shipping address on file yet. Please enter a full address (at least 10 characters).',
+      chkShipAddrEdit: 'Edit',
+      chkShipAddrGoProfile: 'Open Profile',
+      errNeedShippingAddress: 'Please enter a complete shipping address (at least 10 characters) before submitting your slip.',
+      errCartOneTuitionOnly: 'Only 1 tuition course can be checked out at a time so schedule and class group stay accurate (books and exams can still be added together).',
+      statusDroppedBadge: 'Dropped (On Leave)',
+      droppedBannerTitle: 'Current Status: Dropped (On Leave)',
+      droppedBannerDesc: 'Your previous enrollment is paused. To return in a new term, please contact academy staff to restore your status.',
+      schedGroupWait: 'Pending group assignment',
+      seatLeftPrefix: 'Available',
+      seatLowPrefix: 'Low seats',
+      seatFullTxt: 'Full',
+      seatUnit: 'seats',
       chkMode: 'Learning Mode',
       chkDelivery: 'Textbook Delivery',
       delivPickup: 'Pick up at Academy (Free)',
@@ -1025,6 +1055,20 @@
       chkGroupTeacherPrefix: '教师：',
       chkGroupRoomPrefix: '教室',
       chkGroupNoMapHint: '该时段尚未配置班组，审核通过后将由教务老师为您安排班组与教室。',
+      chkShipAddrTitle: '教材寄送地址',
+      chkShipAddrMissing: '尚未填写寄送地址，请填写完整地址（至少 10 个字符）。',
+      chkShipAddrEdit: '修改',
+      chkShipAddrGoProfile: '前往资料页',
+      errNeedShippingAddress: '提交凭证前，请先填写完整的教材寄送地址（至少 10 个字符）。',
+      errCartOneTuitionOnly: '每次结算仅限报名 1 门课程，以确保上课时间与班组准确无误（可同时加入教材或考试项目）。',
+      statusDroppedBadge: '已休学',
+      droppedBannerTitle: '当前状态：已休学（暂停就读）',
+      droppedBannerDesc: '您此前的课程已暂停。如需在新学期复学，请联系教务老师办理恢复学籍。',
+      schedGroupWait: '待教务分配班组',
+      seatLeftPrefix: '剩余',
+      seatLowPrefix: '名额紧张，剩',
+      seatFullTxt: '已满额',
+      seatUnit: '席',
       chkMode: '上课方式',
       chkDelivery: '教材领取方式',
       delivPickup: '书院自取（免费）',
@@ -2845,6 +2889,16 @@
     document.getElementById('lblAppStatus').textContent = _student.status || 'ACTIVE';
     const mobStatus = document.getElementById('lblAppStatusMob');
     if (mobStatus) mobStatus.textContent = _student.status || 'ACTIVE';
+    if (isStudentDroppedStatus(_student)) {
+      const dropLbl = t('statusDroppedBadge');
+      const s1 = document.getElementById('lblAppStatus');
+      if (s1) { s1.textContent = dropLbl; s1.style.color = '#FCA5A5'; }
+      if (mobStatus) { mobStatus.textContent = dropLbl; mobStatus.style.color = '#FCA5A5'; }
+    } else {
+      const s1 = document.getElementById('lblAppStatus');
+      if (s1) s1.style.color = '#6EE7B7';
+      if (mobStatus) mobStatus.style.color = '#6EE7B7';
+    }
     document.getElementById('bannerLegacyDob')?.classList.toggle('st-hidden', !_needsDobSetup);
 
     document.getElementById('lblHomeCourse').textContent = translateStudentCourseName(_student.current_course || '-', _currentLang) || '-';
@@ -3068,6 +3122,28 @@
         };
         const cgMap = reassembleChunks(chunkPrefix, cgMetaKey);
         const schedMap = reassembleChunks(schedChunkPrefix, schedMetaKey);
+        const roomCaps = {};
+        let groupSeatCounts = [];
+        try {
+          const [resRooms, resSeats] = await Promise.all([
+            _sb.from('fee_settings').select('key,amount').like('key', 'cl_room_%'),
+            _sb.rpc('get_public_group_seat_counts', { p_year_be: Number(yearBE) || 0, p_term: Number(term) || 0 })
+          ]);
+          if (resRooms && !resRooms.error && Array.isArray(resRooms.data)) {
+            resRooms.data.forEach((rmRow) => {
+              const rmNo = String((rmRow && rmRow.key) || '').replace(/^cl_room_/i, '').trim().toUpperCase();
+              const cap = Number((rmRow && rmRow.amount) || 0);
+              if (rmNo && cap > 0) roomCaps[rmNo] = cap;
+            });
+          }
+          if (resSeats && !resSeats.error && Array.isArray(resSeats.data)) {
+            groupSeatCounts = resSeats.data;
+          } else if (resSeats && resSeats.error) {
+            console.warn('[loadLecturerAndTermMeta] seat counts rpc warning:', resSeats.error.message || resSeats.error);
+          }
+        } catch (seatErr) {
+          console.warn('[loadLecturerAndTermMeta] seat meta warning:', (seatErr && seatErr.message) || seatErr);
+        }
         _dbTermMeta = {
           yearBE: Number(yearBE) || 0,
           term: Number(term) || 0,
@@ -3076,6 +3152,8 @@
           roundOpenDates,
           courseGroupMap: cgMap,
           scheduleCoursesMap: schedMap,
+          roomCaps,
+          groupSeatCounts,
           termKey: `${yStr}_${tStr}`
         };
       } catch (_) {}
@@ -3507,6 +3585,23 @@
     }
     const pendAll = Array.isArray(resPend.data) ? resPend.data : [];
     _pendingSlips = pendAll.filter(r => r.key && r.key.startsWith('pending_slip:'));
+    _pendingSlipMeta = null;
+    try {
+      const chunkRows = pendAll
+        .filter(r => r && r.key && /^pending_slip_c\d+:/i.test(String(r.key)))
+        .sort((a, b) => {
+          const ia = parseInt((String(a.key).match(/^pending_slip_c(\d+):/i) || [0, '0'])[1], 10) || 0;
+          const ib = parseInt((String(b.key).match(/^pending_slip_c(\d+):/i) || [0, '0'])[1], 10) || 0;
+          return ia - ib;
+        });
+      if (chunkRows.length > 0) {
+        const joined = chunkRows.map(r => String(r.name || '')).join('');
+        const parsedMeta = JSON.parse(joined);
+        if (parsedMeta && typeof parsedMeta === 'object') _pendingSlipMeta = parsedMeta;
+      }
+    } catch (_) {
+      _pendingSlipMeta = null;
+    }
     _pendingShortfall = pendAll.find(r => r.key === 'pending_slip_var:' + sid && Number(r.amount) > 0) || null;
     _pendingTopupSlip = pendAll.find(r => r.key === 'pending_slip_topup:' + sid) || null;
     _feeRules = {};
@@ -3633,9 +3728,11 @@
     if (slipGuardVal && typeof slipGuardVal === 'object') {
       const bName = String(slipGuardVal.bankName || '').trim();
       const bAcc = String(slipGuardVal.bankAccountName || '').trim();
+      const bNo = String(slipGuardVal.bankAccountNo || '').trim();
       if (bName || bAcc) {
         _bankAccountInfo = [bName, bAcc].filter(Boolean).join(' • ');
       }
+      _bankAccountNo = bNo;
     }
     if (appCfgMap.pwa_force_reload_ts !== undefined) {
       handlePwaForceReloadTs(appCfgMap.pwa_force_reload_ts);
@@ -3649,6 +3746,7 @@
     }
     const bankEl = document.getElementById('lblCheckoutBankAccount');
     if (bankEl) bankEl.textContent = _bankAccountInfo;
+    syncBankAccountNoDisplays();
     const shipRow = _feeRules.shippingFee || _feeRules.shipping_fee || _feeRules.textbook_shipping;
     _shippingFee = (shipRow && isFeeRuleActive(shipRow)) ? Number(shipRow.amount) : 0;
     const shipCalcRow = _feeRules.shippingFeeCalcMode;
@@ -3888,8 +3986,16 @@
     }
     const key = String(c.id || c.code);
     const idx = _cart.findIndex(x => String(x.id || x.code) === key);
-    if (idx >= 0) _cart.splice(idx, 1);
-    else _cart.push(c);
+    if (idx >= 0) {
+      _cart.splice(idx, 1);
+    } else {
+      const isTuition = cat !== 'BOOKS' && cat !== 'EXAM';
+      if (isTuition && _cart.some((x) => { const xc = detectCategory(x); return xc !== 'BOOKS' && xc !== 'EXAM'; })) {
+        showToast(t('errCartOneTuitionOnly'));
+        return;
+      }
+      _cart.push(c);
+    }
     persistCartToSession();
     renderCartBar();
     renderCoursesGrid();
@@ -3911,10 +4017,66 @@
     openCheckoutList(_cart.slice());
   }
 
+  function syncBankAccountNoDisplays() {
+    ['lblCheckoutBankNo', 'lblTopupBankNo'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (_bankAccountNo) {
+        el.textContent = _bankAccountNo;
+        el.classList.remove('st-hidden');
+      } else {
+        el.textContent = '';
+        el.classList.add('st-hidden');
+      }
+    });
+  }
+
+  function isStudentDroppedStatus(stObj) {
+    const raw = String((stObj && stObj.status) || '').trim().toUpperCase();
+    return raw === 'DROPPED' || raw.includes('ดรอป') || raw.includes('พักการเรียน');
+  }
+
   function copyBankAccount() {
+    const copyVal = _bankAccountNo || _bankAccountInfo;
+    const msg = _bankAccountNo ? `${t('bankCopiedToast')} (${_bankAccountNo})` : t('bankCopiedToast');
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      navigator.clipboard.writeText(_bankAccountInfo).then(() => showToast(t('bankCopiedToast'))).catch(() => {});
+      navigator.clipboard.writeText(copyVal).then(() => showToast(msg)).catch(() => {
+        fallbackCopyText(copyVal, msg);
+      });
+    } else {
+      fallbackCopyText(copyVal, msg);
     }
+  }
+
+  function fallbackCopyText(text, successMsg) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = String(text || '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(successMsg);
+    } catch (_) {}
+  }
+
+  function toggleEditCheckoutAddress() {
+    const inp = document.getElementById('inpCheckoutShippingAddr');
+    if (!inp) return;
+    inp.classList.remove('st-hidden');
+    if (!inp.value && _student && _student.address) inp.value = String(_student.address).trim();
+    inp.focus();
+  }
+
+  function goProfileForShippingAddress() {
+    closeCheckout();
+    switchTab('profile');
+    setTimeout(() => {
+      const el = document.getElementById('profAddress');
+      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); }
+    }, 180);
   }
 
   const OCA_BOOK_CURRICULUM_MAP = (() => {
@@ -4362,6 +4524,14 @@
       return;
     }
     const paidThisTerm = getCurrentTermPaidCourseCodes();
+    const tuitionItemsCount = items.filter((c) => {
+      const cat = detectCategory(c);
+      return cat !== 'BOOKS' && cat !== 'EXAM';
+    }).length;
+    if (tuitionItemsCount > 1) {
+      showToast(t('errCartOneTuitionOnly'));
+      return;
+    }
     const dupCourse = items.find((c) => {
       const cat = detectCategory(c);
       if (cat === 'BOOKS' || cat === 'EXAM') return false;
@@ -4525,14 +4695,52 @@
     return '';
   }
 
-  function formatCheckoutGroupOptionLabel(g) {
+  function getCheckoutGroupSeatInfo(courseCode, schedVal, groupObj) {
+    const roomNo = String((groupObj && groupObj.room) || '').trim().toUpperCase();
+    const secUp = String((groupObj && groupObj.section) || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
+    if (!groupObj || secUp === 'WAIT_ASSIGN') return null;
+    const caps = (_dbTermMeta && _dbTermMeta.roomCaps) || {};
+    const capacity = roomNo && caps[roomNo] ? Number(caps[roomNo]) : 0;
+    const seatRows = (_dbTermMeta && Array.isArray(_dbTermMeta.groupSeatCounts)) ? _dbTermMeta.groupSeatCounts : [];
+    const codeUp = String(courseCode || '').trim().toUpperCase();
+    const schedNorm = String(schedVal || '').replace(/\s+/g, ' ').trim();
+    let enrolled = 0;
+    let matchedAny = false;
+    seatRows.forEach((sr) => {
+      if (!sr) return;
+      const srCode = String(sr.item_code || '').trim().toUpperCase();
+      const srGrp = String(sr.class_group || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase();
+      const srRoom = String(sr.room || '').trim().toUpperCase();
+      const srSched = String(sr.schedule || '').replace(/\s+/g, ' ').trim();
+      if (srCode !== codeUp || srGrp !== secUp) return;
+      if (roomNo && srRoom && srRoom !== roomNo) return;
+      if (schedNorm && srSched && srSched !== schedNorm && !schedNorm.includes(srSched) && !srSched.includes(schedNorm)) return;
+      enrolled += Number(sr.enrolled_count || 0);
+      matchedAny = true;
+    });
+    if (capacity <= 0 && !matchedAny) return null;
+    if (capacity <= 0) return { enrolled, capacity: 0, remaining: -1, status: 'ok' };
+    const remaining = Math.max(0, capacity - enrolled);
+    const status = remaining === 0 ? 'full' : (remaining <= 5 ? 'low' : 'ok');
+    return { enrolled, capacity, remaining, status };
+  }
+
+  function formatCheckoutGroupOptionLabel(g, seatInfo) {
     const sec = String((g && g.section) || 'A').trim();
     const lec = String((g && g.lecturerName) || '').trim();
     const rm = String((g && g.room) || '').trim();
     const gPart = `${t('chkGroupPrefix')} ${sec}`;
     const lecPart = lec ? ` — ${t('chkGroupTeacherPrefix')}${lec}` : '';
     const rmPart = rm ? (_currentLang === 'zh' ? `（${t('chkGroupRoomPrefix')} ${rm}）` : ` (${t('chkGroupRoomPrefix')} ${rm})`) : '';
-    return `${gPart}${lecPart}${rmPart}`;
+    let seatPart = '';
+    if (seatInfo && seatInfo.capacity > 0) {
+      if (seatInfo.status === 'full') seatPart = ` • ${t('seatFullTxt')} (${seatInfo.enrolled}/${seatInfo.capacity})`;
+      else if (seatInfo.status === 'low') seatPart = ` • ${t('seatLowPrefix')} ${seatInfo.remaining} ${t('seatUnit')} (${seatInfo.enrolled}/${seatInfo.capacity})`;
+      else seatPart = ` • ${t('seatLeftPrefix')} ${seatInfo.remaining}/${seatInfo.capacity} ${t('seatUnit')}`;
+    } else if (seatInfo && seatInfo.enrolled > 0) {
+      seatPart = ` • ${seatInfo.enrolled} ${t('seatUnit')}`;
+    }
+    return `${gPart}${lecPart}${rmPart}${seatPart}`;
   }
 
   function parseCheckoutSelectedGroup() {
@@ -4566,13 +4774,25 @@
       return;
     }
     if (String(parsed.section).toUpperCase() === 'WAIT_ASSIGN') {
+      hint.style.background = '#F0FDF4'; hint.style.borderColor = '#86EFAC'; hint.style.color = '#166534';
       hint.innerHTML = `<i class="fa-solid fa-hourglass-half"></i> <span>${esc(t('chkGroupNoMapHint'))}</span>`;
       hint.classList.remove('st-hidden');
       return;
     }
+    const items = _checkoutItems.length ? _checkoutItems : (_checkoutCourse ? [_checkoutCourse] : []);
+    const primaryTuition = items.find((c) => { const cat = detectCategory(c); return cat !== 'BOOKS' && cat !== 'EXAM'; });
+    const schedVal = (document.getElementById('selCheckoutSched')?.value || '').trim();
+    const seatInfo = primaryTuition ? getCheckoutGroupSeatInfo(primaryTuition.code || primaryTuition.id, schedVal, parsed) : null;
+    if (seatInfo && seatInfo.status === 'full') {
+      hint.style.background = '#FEE2E2'; hint.style.borderColor = '#FCA5A5'; hint.style.color = '#991B1B';
+    } else if (seatInfo && seatInfo.status === 'low') {
+      hint.style.background = '#FEF3C7'; hint.style.borderColor = '#FCD34D'; hint.style.color = '#92400E';
+    } else {
+      hint.style.background = '#F0FDF4'; hint.style.borderColor = '#86EFAC'; hint.style.color = '#166534';
+    }
     const prevSec = getStudentPreviousGroupSection();
     const prevTag = (prevSec && prevSec === String(parsed.section).toUpperCase()) ? ` <span style="opacity:0.85;">(${esc(t('chkGroupPrevHint'))})</span>` : '';
-    hint.innerHTML = `<i class="fa-solid fa-users-rectangle"></i> <span>${esc(formatCheckoutGroupOptionLabel(parsed))}${prevTag}</span>`;
+    hint.innerHTML = `<i class="fa-solid fa-users-rectangle"></i> <span>${esc(formatCheckoutGroupOptionLabel(parsed, seatInfo))}${prevTag}</span>`;
     hint.classList.remove('st-hidden');
   }
 
@@ -4604,7 +4824,10 @@
     const groups = getCheckoutGroupsForSelection(items, schedId);
     const waitObj = { section: 'WAIT_ASSIGN', lecturerName: 'รอเจ้าหน้าที่จัดกลุ่ม', room: '' };
     const waitOptHtml = `<option value="${esc(JSON.stringify(waitObj))}">${esc(t('chkGroupWaitAssign'))}</option>`;
-    const realOptsHtml = groups.map((g) => `<option value="${esc(JSON.stringify(g))}">${esc(formatCheckoutGroupOptionLabel(g))}</option>`).join('');
+    const primaryTuitionForSeats = items.find((c) => { const cat = detectCategory(c); return cat !== 'BOOKS' && cat !== 'EXAM'; });
+    const seatCourseCode = primaryTuitionForSeats ? String(primaryTuitionForSeats.code || primaryTuitionForSeats.id || '').trim() : '';
+    const seatSchedVal = (document.getElementById('selCheckoutSched')?.value || '').trim();
+    const realOptsHtml = groups.map((g) => `<option value="${esc(JSON.stringify(g))}">${esc(formatCheckoutGroupOptionLabel(g, seatCourseCode ? getCheckoutGroupSeatInfo(seatCourseCode, seatSchedVal, g) : null))}</option>`).join('');
     if (groups.length === 1) {
       sel.innerHTML = realOptsHtml + waitOptHtml;
       sel.selectedIndex = 0;
@@ -4653,6 +4876,32 @@
       populateCheckoutGroupOptions(false);
     }
     const b = computeCheckoutBreakdown(items, deliv, schedVal);
+    const shipBox = document.getElementById('boxCheckoutShippingAddr');
+    if (shipBox) {
+      const isExamOnlyShip = items.every((c) => detectCategory(c) === 'EXAM');
+      const needShip = !isExamOnlyShip && isStudentShippingDelivery(deliv);
+      if (needShip) {
+        shipBox.classList.remove('st-hidden');
+        const stAddr = String((_student && _student.address) || '').trim();
+        const prevEl = document.getElementById('lblCheckoutShippingAddrPreview');
+        const inpEl = document.getElementById('inpCheckoutShippingAddr');
+        const editBtn = document.getElementById('btnEditCheckoutShippingAddr');
+        if (stAddr.length >= 10) {
+          shipBox.style.background = '#F8FAFC';
+          shipBox.style.borderColor = '#CBD5E1';
+          if (prevEl) { prevEl.style.color = '#334155'; prevEl.textContent = stAddr; }
+          if (editBtn) editBtn.classList.remove('st-hidden');
+        } else {
+          shipBox.style.background = '#FEF3C7';
+          shipBox.style.borderColor = '#F59E0B';
+          if (prevEl) { prevEl.style.color = '#92400E'; prevEl.textContent = t('chkShipAddrMissing'); }
+          if (inpEl) inpEl.classList.remove('st-hidden');
+          if (editBtn) editBtn.classList.add('st-hidden');
+        }
+      } else {
+        shipBox.classList.add('st-hidden');
+      }
+    }
     const box = document.getElementById('boxCheckoutFeeBreakdown');
     const roundBox = document.getElementById('boxCheckoutRoundOpenDate');
     if (roundBox) {
@@ -4710,6 +4959,24 @@
       showToast(t('chkGroupRequiredErr'));
       return;
     }
+    const isExamOnlyPre = items.every((c) => detectCategory(c) === 'EXAM');
+    const delivPre = document.getElementById('selCheckoutDelivery')?.value || 'รับเอง';
+    let finalShipAddr = String((_student && _student.address) || '').trim();
+    if (!isExamOnlyPre && isStudentShippingDelivery(delivPre)) {
+      const shipInp = document.getElementById('inpCheckoutShippingAddr');
+      if (shipInp && !shipInp.classList.contains('st-hidden') && shipInp.value.trim()) {
+        finalShipAddr = shipInp.value.trim();
+      }
+      if (finalShipAddr.length < 10) {
+        if (shipInp) {
+          shipInp.classList.remove('st-hidden');
+          shipInp.style.borderColor = '#DC2626';
+          shipInp.focus();
+        }
+        showToast(t('errNeedShippingAddress'));
+        return;
+      }
+    }
     const fileInput = document.getElementById('inpCheckoutSlipFile');
     const file = fileInput && fileInput.files && fileInput.files[0];
     const fileErr = validateImageFile(file);
@@ -4747,6 +5014,15 @@
         slipGuardMeta = gRes || null;
       }
       const deliv = document.getElementById('selCheckoutDelivery')?.value || 'รับเอง';
+      if (!isExamOnlyPre && isStudentShippingDelivery(deliv) && finalShipAddr && finalShipAddr !== String((_student && _student.address) || '').trim()) {
+        const { error: addrErr } = await _sb.from('students').update({ address: finalShipAddr }).eq('student_id', sid);
+        if (addrErr) throw addrErr;
+        if (!_student || String(_student.student_id || '').trim() !== sid) return;
+        _student.address = finalShipAddr;
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: _needsDobSetup }));
+        const profAddrEl = document.getElementById('profAddress');
+        if (profAddrEl) profAddrEl.value = finalShipAddr;
+      }
       const selSchedVal = (document.getElementById('selCheckoutSched')?.value || '').trim();
       const b = computeCheckoutBreakdown(items, deliv, selSchedVal);
       const total = b.total;
@@ -4827,6 +5103,9 @@
         extraMeta.gr = String(selectedCheckoutGroup.section || '').trim().slice(0, 20);
         if (selectedCheckoutGroup.lecturerName) extraMeta.ir = String(selectedCheckoutGroup.lecturerName).trim().slice(0, 60);
         if (selectedCheckoutGroup.room) extraMeta.rm = String(selectedCheckoutGroup.room).trim().slice(0, 30);
+      }
+      if (!isExamOnlyPre && isStudentShippingDelivery(deliv) && finalShipAddr) {
+        extraMeta.ad = finalShipAddr.slice(0, 200);
       }
       if (slipGuardMeta) {
         if (slipGuardMeta.sha256) extraMeta.sh = String(slipGuardMeta.sha256).trim();
@@ -4972,6 +5251,7 @@
     if (amtEl) amtEl.textContent = '฿' + Number(_pendingShortfall.amount || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 });
     const bankEl = document.getElementById('lblTopupBankInfo');
     if (bankEl && _bankAccountInfo) bankEl.textContent = _bankAccountInfo;
+    syncBankAccountNoDisplays();
     const inp = document.getElementById('inpStudentTopupSlipFile');
     if (inp) inp.value = '';
     document.getElementById('modalStudentTopupSlip')?.classList.remove('st-hidden');
@@ -5075,10 +5355,23 @@
     }
   }
 
+  function renderDroppedStatusBannerHtml() {
+    if (!isStudentDroppedStatus(_student)) return '';
+    return `
+      <div class="st-card" style="padding:14px 16px;background:#FEE2E2;color:#991B1B;border:1.5px solid #FCA5A5;border-left:5px solid #B91C1C;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+        <span style="font-size:18px;color:#B91C1C;"><i class="fa-solid fa-circle-pause"></i></span>
+        <div style="flex:1;min-width:200px;">
+          <div style="font-size:13.5px;font-weight:800;">${esc(t('droppedBannerTitle'))}</div>
+          <div style="font-size:12.5px;margin-top:2px;">${esc(t('droppedBannerDesc'))}</div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderHomeSlipRejectedBanner() {
     const box = document.getElementById('boxHomeSlipRejectedBanner');
     if (!box) return;
-    const html = renderShortfallBannerHtml() + renderSlipRejectedBannerHtml();
+    const html = renderDroppedStatusBannerHtml() + renderShortfallBannerHtml() + renderSlipRejectedBannerHtml();
     if (!html) {
       box.innerHTML = '';
       box.classList.add('st-hidden');
@@ -5177,10 +5470,20 @@
           }
         }
       }
+      const normGrp = String(latestRc.class_group || '').replace(/^กลุ่ม\s*/i, '').trim();
+      const grpBadgeHtml = normGrp
+        ? (normGrp.toUpperCase() === 'WAIT_ASSIGN'
+          ? `<span style="background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;font-size:11.5px;font-weight:800;padding:3px 10px;border-radius:999px;"><i class="fa-solid fa-hourglass-half"></i> ${esc(t('schedGroupWait'))}</span>`
+          : `<span style="background:#E0F2FE;color:#0369A1;border:1px solid #BAE6FD;font-size:11.5px;font-weight:800;padding:3px 10px;border-radius:999px;"><i class="fa-solid fa-users"></i> ${esc(t('chkGroupPrefix'))} ${esc(normGrp)}</span>`)
+        : '';
+      const isDropSt = isStudentDroppedStatus(_student);
+      const topBadgeHtml = isDropSt
+        ? `<span style="background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;font-size:11.5px;font-weight:800;padding:3px 10px;border-radius:999px;"><i class="fa-solid fa-circle-pause"></i> ${esc(t('statusDroppedBadge'))}</span>`
+        : `<span style="background:#022C22;color:#FDE68A;font-size:11.5px;font-weight:800;padding:3px 10px;border-radius:999px;"><i class="fa-solid fa-star"></i> ${esc(t('currentCourseBadge'))}</span>`;
       cardsHtml.push(`
         <div class="st-schedule-active-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span style="background:#022C22;color:#FDE68A;font-size:11.5px;font-weight:800;padding:3px 10px;border-radius:999px;"><i class="fa-solid fa-star"></i> ${esc(t('currentCourseBadge'))}</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${topBadgeHtml}${grpBadgeHtml}</div>
             ${latestRc.receipt_no ? `<span style="background:#DCFCE7;color:#166534;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;">#${esc(latestRc.receipt_no)}</span>` : ''}
           </div>
           <div data-i18n-locked="true" style="font-size:16.5px;font-weight:800;">${esc(translateStudentCourseName(displayCourse, _currentLang))}</div>
@@ -5198,15 +5501,31 @@
     if (pendBox) {
       const sfHtml = renderShortfallBannerHtml();
       const rejHtml = renderSlipRejectedBannerHtml();
-      const pendHtml = _pendingSlips.map(p => `
-        <div class="st-card st-warn-card" style="padding:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
-          <div>
+      const pendHtml = _pendingSlips.map(p => {
+        const metaParts = [];
+        if (_pendingSlipMeta && typeof _pendingSlipMeta === 'object') {
+          const mS = String(_pendingSlipMeta.s || '').trim();
+          const mGr = String(_pendingSlipMeta.gr || '').replace(/^กลุ่ม\s*/i, '').trim();
+          const mIr = String(_pendingSlipMeta.ir || '').trim();
+          const mRm = String(_pendingSlipMeta.rm || '').trim();
+          const mDm = String(_pendingSlipMeta.dm || '').trim();
+          if (mS && mS !== '-') metaParts.push(translateStudentScheduleLabel(mS, _currentLang));
+          if (mGr) metaParts.push(mGr.toUpperCase() === 'WAIT_ASSIGN' ? t('schedGroupWait') : `${t('chkGroupPrefix')} ${mGr}`);
+          if (mIr) metaParts.push(mIr);
+          if (mRm) metaParts.push(`${t('chkGroupRoomPrefix')} ${mRm}`);
+          if (mDm) metaParts.push(formatDeliveryMethodLabel(mDm));
+        }
+        const metaLine = metaParts.length ? `<div class="st-muted-text" style="font-size:12px;margin-top:3px;word-break:break-word;">${esc(metaParts.join(' • '))}</div>` : '';
+        return `
+        <div class="st-card st-warn-card" style="padding:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div style="min-width:0;flex:1;">
             <div class="st-warn-label" style="font-size:13px;font-weight:800;">${esc(t('slipPendingCount'))}</div>
             <div style="font-size:14px;font-weight:700;">${esc(p.name)} • ฿${Number(p.amount || 0).toLocaleString('en-US')}</div>
+            ${metaLine}
           </div>
           <span style="background:#F59E0B;color:#0F172A;font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;">PENDING</span>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
       pendBox.innerHTML = sfHtml + rejHtml + pendHtml;
     }
     updateStudentNavBadges();
@@ -6949,7 +7268,7 @@
     _courseDiscounts = {};
     _courseLatePenalties = {};
     _customLatePenaltyRules = [];
-    _isSubmittingTopup = false; _pendingShortfall = null; _pendingTopupSlip = null; _receiptsTotalCount = 0; _isCardFlipped = false;
+    _isSubmittingTopup = false; _pendingShortfall = null; _pendingTopupSlip = null; _pendingSlipMeta = null; _receiptsTotalCount = 0; _isCardFlipped = false;
     _customFees = [];
     if (global._activeOcaNoticeChannel) { try { if (_sb && typeof _sb.removeChannel === 'function') _sb.removeChannel(global._activeOcaNoticeChannel); } catch (_) {} global._activeOcaNoticeChannel = null; }
     _courseAudiences = {};
@@ -7598,28 +7917,28 @@
     th: [
       { n: 1, title: 'เข้าสู่ระบบครั้งแรก / ลืมรหัส น.ศ.', items: ['กรอกรหัสนักศึกษา 7 หลัก และวันเดือนปีเกิด 8 หลัก (เช่น 15052540)', 'นักศึกษาเก่าที่ยังไม่มีวันเกิดในระบบ ให้กรอก 123456 เพื่อเข้าแล้วไปตั้งวันเกิดจริงในหน้าประวัติส่วนตัว', 'หากจำรหัสนักศึกษาไม่ได้ ให้กดปุ่ม "ตรวจสอบรหัสนักศึกษา" บนหน้าเข้าสู่ระบบ'], tip: 'เพื่อความปลอดภัย ระบบจะออกจากระบบอัตโนมัติเมื่อไม่ได้ใช้งาน' },
       { n: 2, title: 'กรอกประวัติส่วนตัวและอัปโหลดรูปโปรไฟล์', items: ['ไปที่เมนู "ประวัติส่วนตัว & รูปโปรไฟล์"', 'ตรวจสอบชื่อ-สกุล เลขบัตรประชาชน 13 หลักจริง (รองรับบัตรพิเศษขึ้นต้นเลข 0) หรือพาสปอร์ต เบอร์โทรศัพท์ อีเมล ที่อยู่จัดส่ง และข้อมูลติดต่อฉุกเฉินให้ครบ', 'อัปโหลดรูปหน้าตรงพื้นหลังเรียบเพื่อใช้สำหรับออกบัตรนักศึกษาจริง (CR-80)'], tip: 'เลขบัตรประชาชน พาสปอร์ต และวันเกิดจะถูกล็อกหลังบันทึก และระบบตรวจสอบป้องกันเลขปลอม/เลขซ้ำอัตโนมัติ' },
-      { n: 3, title: 'เลือกคอร์สเรียน ต่อคอร์ส และแนบสลิปโอนเงิน', items: ['ไปที่เมนู "เลือกคอร์ส & แนบสลิป" หรือกดการ์ด "ก้าวถัดไปแนะนำ" บนหน้าหลัก', 'เลือกรอบเวลาเรียน กลุ่มเรียน/อาจารย์ผู้สอน/ห้องเรียน (บังคับเลือกก่อนส่งสลิป) และวิธีรับตำราเรียน (รูปแบบการเรียนจะกำหนดตามรหัสคอร์สอัตโนมัติ)', 'สแกน QR ชำระเงินตามยอดสุทธิ แนบไฟล์สลิป และกดยืนยันส่งใบสมัคร'], tip: 'ห้ามใช้สลิปเดิมซ้ำ ระบบตรวจสอบป้องกันสลิปซ้ำอัตโนมัติ' },
+      { n: 3, title: 'เลือกคอร์สเรียน ต่อคอร์ส และแนบสลิปโอนเงิน', items: ['ไปที่เมนู "เลือกคอร์ส & แนบสลิป" หรือกดการ์ด "ก้าวถัดไปแนะนำ" บนหน้าหลัก (ลงทะเบียนคอร์สเรียนได้ครั้งละ 1 คอร์ส และเพิ่มตำราหรือสอบร่วมตะกร้าได้)', 'เลือกรอบเวลาเรียน กลุ่มเรียน/อาจารย์ผู้สอน/ห้องเรียน พร้อมดูสถานะที่นั่งคงเหลือของแต่ละห้อง (บังคับเลือกก่อนส่งสลิป) และวิธีรับตำราเรียน (รูปแบบการเรียนจะกำหนดตามรหัสคอร์สอัตโนมัติ)', 'หากเลือกจัดส่งพัสดุ ระบบจะแสดงและบังคับตรวจสอบที่อยู่จัดส่งก่อนส่งสลิป', 'สแกน QR ชำระเงินหรือกดคัดลอกเลขที่บัญชีธนาคารตามยอดสุทธิ แนบไฟล์สลิป และกดยืนยันส่งใบสมัคร'], tip: 'ห้ามใช้สลิปเดิมซ้ำ ระบบตรวจสอบป้องกันสลิปซ้ำอัตโนมัติ' },
       { n: 4, title: 'กรณีสลิปถูกปฏิเสธ (ส่งสลิปใหม่)', items: ['สังเกตแถบแจ้งเตือนสีแดงบนหน้าหลักหรือกระดิ่งแจ้งเตือน อ่านเหตุผลจากเจ้าหน้าที่', 'กดปุ่มส่งสลิปใหม่ แนบสลิปที่ถูกต้องแล้วยืนยันส่งอีกครั้ง', 'สถานะจะเปลี่ยนกลับเป็น "รอตรวจสลิป" เพื่อรอเจ้าหน้าที่อนุมัติ'], tip: 'หากพบปัญหาการโอนเงิน ติดต่อ LINE @ocaacademy หรือโทร 02-216-2826' },
       { n: 5, title: 'บัตรนักศึกษาดิจิทัล & สถานะบัตรจริง', items: ['ไปที่เมนู "บัตรนักศึกษา" เพื่อดูหน้า-หลังบัตรและกดบันทึกรูป PNG', 'ตรวจสอบป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)'], tip: 'บัตรนักศึกษาจะไม่แสดงเลขบัตรประชาชน 13 หลักตามมาตรฐาน PDPA' },
-      { n: 6, title: 'ดูตารางเรียน ใบเสร็จ (PNG / พิมพ์ A5) และพัสดุ', items: ['เมนู "ตารางเรียน" แสดงรอบเวลา ห้องเรียน และกลุ่มเรียนของคอร์สที่อนุมัติแล้ว', 'เมนู "การเงิน & พัสดุ" เปิดดูใบเสร็จเพื่อบันทึกรูป PNG หรือกด "พิมพ์ใบเสร็จ (A5)" ได้ทันที', 'สแกน QR บนใบเสร็จที่สถาบันเพื่อรับตำราเรียนได้ 1 ครั้ง (One-Time Claim)'], tip: 'เมื่อเจ้าหน้าที่อัปเดตสถานะจัดส่งพัสดุ ระบบจะส่งแจ้งเตือนไปยังกระดิ่งทันที' },
+      { n: 6, title: 'ดูตารางเรียน ใบเสร็จ (PNG / พิมพ์ A5) และพัสดุ', items: ['เมนู "ตารางเรียน" แสดงรอบเวลา ห้องเรียน และป้ายกลุ่มเรียนของคอร์สที่อนุมัติแล้ว (หากอยู่ในสถานะดรอปเรียน ระบบจะแสดงแถบแจ้งเตือนสีแดงชัดเจนบนหน้าหลักและตารางเรียน)', 'เมนู "การเงิน & พัสดุ" แสดงรายละเอียดรอบเวลา กลุ่ม อาจารย์ ห้องเรียน และวิธีรับตำราบนการ์ดสลิปที่รอตรวจ พร้อมเปิดดูใบเสร็จเพื่อบันทึกรูป PNG หรือกด "พิมพ์ใบเสร็จ (A5)" ได้ทันที', 'สแกน QR บนใบเสร็จที่สถาบันเพื่อรับตำราเรียนได้ 1 ครั้ง (One-Time Claim)'], tip: 'เมื่อเจ้าหน้าที่อัปเดตสถานะจัดส่งพัสดุ ระบบจะส่งแจ้งเตือนไปยังกระดิ่งทันที' },
       { n: 7, title: 'ความหมายป้ายแจ้งเตือนบนเมนูซ้าย (Action Badges)', items: ['การเงิน & พัสดุ: ป้ายแดง (!) หมายถึงสลิปถูกปฏิเสธหรือยอดไม่ครบต้องส่งใหม่; ป้ายสีส้มแสดงจำนวนรายการรอตรวจหรือรอรับตำรา', 'ประวัติส่วนตัว & รูปโปรไฟล์: ป้ายสีส้มแสดงจำนวนข้อมูลสำคัญที่ยังกรอกไม่ครบ (หายอัตโนมัติเมื่อบันทึกครบ)', 'บัตรนักศึกษา: ป้ายสีเขียว (OK) หมายถึงบัตรแข็งพิมพ์เสร็จพร้อมรับที่สถาบัน; ป้ายสีส้ม (!) หมายถึงยังไม่ได้อัปโหลดรูปถ่ายทำบัตร', 'ข่าวประชาสัมพันธ์ก่อนเข้าสู่ระบบ: สามารถกดปุ่มเปิดรับข่าวประชาสัมพันธ์บนหน้าเข้าสู่ระบบเพื่อรับแจ้งเตือนบนมือถือได้แม้ยังไม่ได้ล็อกอิน (สำหรับ iPhone ต้องเพิ่มแอปลงหน้าจอโฮมก่อน)'], tip: 'ป้ายจะอัปเดตอัตโนมัติและล้างค่าทันทีเมื่อออกจากระบบ' }
     ],
     en: [
       { n: 1, title: 'First Login & Student ID Lookup', items: ['Enter your 7-digit Student ID and 8-digit birth date (DDMMYYYY in B.E., e.g. 15052540).', 'Legacy students without a birth date may enter 123456 once, then set their real birth date in Profile.', 'Use "Check Student ID" on the login screen if you forgot your ID.'], tip: 'For security, the portal signs out automatically after inactivity.' },
       { n: 2, title: 'Complete Profile & Upload Photo', items: ['Open "Profile & Photo" in the menu.', 'Verify your name, real 13-digit Thai Citizen ID (0-prefix special IDs supported) or Passport No., phone, email, shipping address, and emergency contact.', 'Upload a clear portrait photo for your physical CR-80 student ID card.'], tip: 'Citizen ID, Passport No., and birth date are validated automatically against fake/duplicate entries and locked once saved.' },
-      { n: 3, title: 'Select Courses, Renew & Upload Payment Slip', items: ['Go to "Courses & Slip" or tap the recommended next course card on Home.', 'Choose your schedule, class group with instructor and classroom (required before submitting your slip), and textbook delivery method (learning mode is set by course code).', 'Scan the QR code, upload your transfer slip, and submit.'], tip: 'Duplicate slips are automatically rejected by the verification guard.' },
+      { n: 3, title: 'Select Courses, Renew & Upload Payment Slip', items: ['Go to "Courses & Slip" or tap the recommended next course card on Home (1 tuition course per checkout; books and exams can be added together).', 'Choose your schedule, class group with instructor, classroom, and live seat availability (required before submitting your slip), and textbook delivery method (learning mode is set by course code).', 'When choosing parcel delivery, verify or enter a complete shipping address before submitting.', 'Scan the QR code or copy the displayed bank account number, upload your transfer slip, and submit.'], tip: 'Duplicate slips are automatically rejected by the verification guard.' },
       { n: 4, title: 'Resubmitting a Rejected Slip', items: ['Read the rejection notice banner on Home or in the notification bell.', 'Re-upload a valid slip and submit again.', 'Your status automatically returns to "Pending Verification" for staff review.'], tip: 'For payment assistance, contact LINE @ocaacademy or call 02-216-2826.' },
       { n: 5, title: 'Digital ID Card & Physical Card Status', items: ['Open "Student Card" to view front/back or save as PNG.', 'Check your physical card badge (Preparing / Ready for Pickup / RFID Linked).'], tip: 'For PDPA privacy, citizen ID numbers are never printed on student cards.' },
-      { n: 6, title: 'Schedule, Receipts (PNG / Print A5) & Shipping', items: ['View confirmed classes, schedules, rooms, and groups in "Schedule".', 'In "Finance & Shipping", open any receipt to save as PNG or click "Print Receipt (A5)".', 'Show the receipt QR code at OCA to claim textbooks (One-Time Claim).'], tip: 'You receive a bell notification whenever staff updates your shipping status.' },
+      { n: 6, title: 'Schedule, Receipts (PNG / Print A5) & Shipping', items: ['View confirmed classes, schedules, rooms, and class group badges in "Schedule" (if paused/dropped, a clear red status banner appears on Home and Schedule).', 'In "Finance & Shipping", pending slip cards show your chosen schedule, group, instructor, room, and delivery method; open any receipt to save as PNG or click "Print Receipt (A5)".', 'Show the receipt QR code at OCA to claim textbooks (One-Time Claim).'], tip: 'You receive a bell notification whenever staff updates your shipping status.' },
       { n: 7, title: 'Sidebar Action Badges (What Each Color Means)', items: ['Finance & Shipping: Red ! means a slip was rejected or shortfall needs top-up; Amber number counts pending slips or unclaimed textbooks.', 'Profile & Photo: Amber number shows how many required fields are still missing (disappears automatically once saved).', 'Student ID Card: Green OK means your physical card is printed and ready for pickup; Amber ! means your portrait photo is still missing.', 'Pre-login Notice Alerts: Tap the notice alert button on the login screen to receive public academy announcements even before signing in (on iPhone, add the app to Home Screen first).'], tip: 'All badges update automatically and clear on sign-out.' }
     ],
     zh: [
       { n: 1, title: '首次登录与查询学号', items: ['输入 7 位学号及 8 位佛历出生日期（如 15052540）。', '尚未登记生日的老学员可先输入 123456 登录，随后在个人资料中补全真实生日。', '忘记学号时，请点击登录页的“查询学号”按钮。'], tip: '为保障账号安全，长时间未操作将自动退出登录。' },
       { n: 2, title: '完善个人资料与上传证件照', items: ['进入“个人资料与头像”菜单。', '核对姓名、真实13位身份证号（支持0开头特殊证件）或护照号、电话、邮箱、收件地址及紧急联系人。', '上传清晰的正面证件照用于制作实体学生证。'], tip: '系统自动拦截虚假或重复证件号，保存后身份证号、护照号与生日将被锁定。' },
-      { n: 3, title: '选课、续报并上传转账凭证', items: ['进入“选课与上传凭证”或点击首页的推荐续报卡片。', '选择上课时间、班组（含授课教师与教室，提交凭证前必选）及教材领取方式（授课模式由课程代码自动匹配）。', '扫码转账后上传清晰的水单并提交审核。'], tip: '系统会自动拦截重复使用的转账凭证。' },
+      { n: 3, title: '选课、续报并上传转账凭证', items: ['进入“选课与上传凭证”或点击首页的推荐续报卡片（每次限选 1 门课程，可同时加入教材或考试项目）。', '选择上课时间、班组（含授课教师、教室与实时剩余席位，提交凭证前必选）及教材领取方式（授课模式由课程代码自动匹配）。', '选择邮寄教材时，系统会展示并要求核对完整收件地址后再提交。', '扫码转账或复制页面显示的收款账号，上传清晰的水单并提交审核。'], tip: '系统会自动拦截重复使用的转账凭证。' },
       { n: 4, title: '凭证被退回时重新提交', items: ['查看首页红色提示横幅或通知铃铛中的退回原因。', '重新上传正确的转账凭证并再次提交。', '状态会自动恢复为“等待审核”，由财务人员重新核验。'], tip: '如有疑问请联系 LINE @ocaacademy 或致电 02-216-2826。' },
       { n: 5, title: '电子学生证与实体卡进度', items: ['进入“学生证”可正反面翻转查看并保存 PNG 图片。', '实时查看实体卡状态（制作中 / 待领取 / 已绑定 RFID）。'], tip: '依据 PDPA 法规，学生证绝不印制身份证号码。' },
-      { n: 6, title: '课表、收据（PNG / A5 打印）与物流', items: ['在“课表”查看已确认的课程、时间、教室与班组。', '在“财务与物流”打开收据，可保存 PNG 或点击“打印收据 (A5)”。', '凭收据上的二维码可在学院一次性领取教材。'], tip: '教务人员更新寄送状态后，系统会立即推送通知。' },
+      { n: 6, title: '课表、收据（PNG / A5 打印）与物流', items: ['在“课表”查看已确认的课程、时间、教室与班组标签（若处于休学状态，首页与课表会显示红色提示横幅）。', '在“财务与物流”中，待审核凭证卡片会显示所选时间、班组、教师、教室与领取方式；打开收据可保存图片或点击打印收据。', '凭收据上的二维码可在学院一次性领取教材。'], tip: '教务人员更新寄送状态后，系统会立即推送通知。' },
       { n: 7, title: '侧边栏提醒角标说明', items: ['财务与物流：红色感叹号表示凭证被驳回或金额不足需补缴；黄色数字表示待审核或待领取教材数量。', '个人资料与照片：黄色数字表示尚未填写的必填项数量（保存齐全后自动消失）。', '学生证：绿色标识表示实体卡已制作完成可到校领取；黄色感叹号表示尚未上传证件照。', '登录前公告提醒：可在登录页点击开启公告通知按钮，未登录时也能接收学院公告（苹果手机请先添加到主屏幕）。'], tip: '角标随状态实时更新，退出登录时自动清空。' }
     ]
   };
@@ -7888,7 +8207,9 @@
     switchToFamilyProfile,
     removeFamilyProfile,
     buildTrackingUrl,
-    copyTrackingNumber
+    copyTrackingNumber,
+    toggleEditCheckoutAddress,
+    goProfileForShippingAddress
   };
   if (global.__ocaPendingEnterLogin) {
     global.__ocaPendingEnterLogin = false;
