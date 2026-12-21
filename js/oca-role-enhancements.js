@@ -2329,6 +2329,36 @@
     }
     return '';
   }
+  function ocaSetSearchStudentTypeFilter(val) {
+    const sel = document.getElementById('selSearchStudentType');
+    if (sel) sel.value = val || '';
+    if (typeof global.filterAndRenderSearchStudents === 'function') global.filterAndRenderSearchStudents();
+  }
+  function ocaRenderSearchCohortSummaryBar(baseList, activeType) {
+    const el = document.getElementById('ocaSearchCohortSummaryBar');
+    if (!el) return;
+    const rows = Array.isArray(baseList) ? baseList : [];
+    const selYrRaw = String(document.getElementById('selSearchYear')?.value || '').trim();
+    const shortYr = /^\d{4}$/.test(selYrRaw) ? selYrRaw.slice(-2) : '';
+    let newCnt = 0;
+    let retCnt = 0;
+    rows.forEach(s => {
+      const t = ocaGetStudentCohortType(s && (s.studentId || s.student_id), s && (s.yearBE || s.year_be) || selYrRaw);
+      if (t === 'NEW') newCnt++;
+      else if (t === 'RETURNING') retCnt++;
+    });
+    const act = String(activeType || '').trim();
+    const mkBtn = (val, label, cnt, bg, fg, bd, actBg) => {
+      const isAct = act === val;
+      return `<button type="button" onclick="window.ocaSetSearchStudentTypeFilter('${val}')" style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;border:1px solid ${isAct ? actBg : bd};background:${isAct ? actBg : bg};color:${isAct ? '#FFFFFF' : fg};">${label}: <span>${cnt.toLocaleString()}</span> คน</button>`;
+    };
+    const newLbl = shortYr ? `น.ศ.ใหม่ (${shortYr})` : 'น.ศ.ใหม่';
+    el.innerHTML = mkBtn('', 'ทั้งหมด', rows.length, '#F1F5F9', '#0F172A', '#CBD5E1', '#0F3D2E')
+      + mkBtn('NEW', newLbl, newCnt, '#DCFCE7', '#166534', '#86EFAC', '#15803D')
+      + mkBtn('RETURNING', 'ต่อคอร์ส', retCnt, '#E0F2FE', '#0369A1', '#7DD3FC', '#0369A1');
+  }
+  global.ocaSetSearchStudentTypeFilter = ocaSetSearchStudentTypeFilter;
+  global.ocaRenderSearchCohortSummaryBar = ocaRenderSearchCohortSummaryBar;
   global.ocaGetStudentCohortType = ocaGetStudentCohortType;
   global.ocaRenderStudentCohortBadgeHtml = ocaRenderStudentCohortBadgeHtml;
   global.ocaMergeCourseScheduleRooms = ocaMergeCourseScheduleRooms;
