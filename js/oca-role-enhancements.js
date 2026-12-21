@@ -2244,6 +2244,42 @@
     return students.length;
   }
 
+  // [v671] Merge DB cl_room_* master list with any rooms active in course-group schedule maps
+  function ocaMergeCourseScheduleRooms(rooms) {
+    const out = Array.isArray(rooms) ? rooms.slice() : [];
+    const seen = new Set(out.map(r => String((r && r.roomNo) || '').trim().toUpperCase()).filter(Boolean));
+    const addRoom = (rawRm) => {
+      const rm = String(rawRm || '').trim();
+      const key = rm.toUpperCase();
+      if (!rm || seen.has(key)) return;
+      seen.add(key);
+      out.push({
+        roomNo: rm,
+        name: rm === '1111' ? 'ห้องรอจัดสรร / ชั่วคราว (1111)' : (key === 'ONLINE' ? 'ห้องเรียนออนไลน์ Zoom' : 'ห้องเรียน ' + rm),
+        capacity: key === 'ONLINE' ? 100 : 30,
+        notes: 'จากผังคอร์สเรียน'
+      });
+    };
+    const maps = [];
+    if (global.cachedCourseGroupInstructorMap && typeof global.cachedCourseGroupInstructorMap === 'object') {
+      maps.push(global.cachedCourseGroupInstructorMap);
+    }
+    maps.forEach(m => {
+      Object.values(m).forEach(val => {
+        if (Array.isArray(val)) {
+          val.forEach(g => { if (g && g.room) addRoom(g.room); });
+        } else if (val && typeof val === 'object') {
+          Object.values(val).forEach(arr => {
+            if (Array.isArray(arr)) arr.forEach(g => { if (g && g.room) addRoom(g.room); });
+          });
+        }
+      });
+    });
+    out.sort((a, b) => String((a && a.roomNo) || '').localeCompare(String((b && b.roomNo) || ''), undefined, { numeric: true }));
+    return out;
+  }
+
+  global.ocaMergeCourseScheduleRooms = ocaMergeCourseScheduleRooms;
   global.ocaMergeReturningMinistryStudents = ocaMergeReturningMinistryStudents;
   global.ocaFetchReturningStudentsForRange = ocaFetchReturningStudentsForRange;
   global.ocaFetchDeferralsByYearBE = ocaFetchDeferralsByYearBE;
