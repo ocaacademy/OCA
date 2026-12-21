@@ -744,17 +744,49 @@
     const { data: rcList } = await _supabase.from('receipts').select('*').eq('student_id', realSid).eq('receipt_type', 'tuition').order('created_at', { ascending: false }).limit(5);
     const lastRc = Array.isArray(rcList) ? (rcList.find(r => String(r.claim_status || '').toUpperCase() !== 'VOIDED') || null) : null;
     const curTerm = (typeof global.resolveCurrentAcademicTerm === 'function') ? global.resolveCurrentAcademicTerm(global.cachedTermOpenDates, global.cachedTermCloseDates) : { yearBE: new Date().getFullYear() + 543, term: 1 };
-    const courses = Array.isArray(global.cachedCoursesList) ? global.cachedCoursesList : [];
-    const scheds = Array.isArray(global.cachedSchedulesList) ? global.cachedSchedulesList : [];
-    const defCourse = (lastRc && lastRc.item_code) || stRow.current_course || '';
-    const defSched = (lastRc && lastRc.schedule) || stRow.current_schedule || '';
+    let courses = Array.isArray(global.cachedCoursesList) && global.cachedCoursesList.length > 0 ? global.cachedCoursesList : [];
+    let scheds = Array.isArray(global.cachedSchedulesList) && global.cachedSchedulesList.length > 0 ? global.cachedSchedulesList : [];
+    let roomsList = Array.isArray(global.cachedClassroomsList) && global.cachedClassroomsList.length > 0 ? global.cachedClassroomsList : [];
+    if (courses.length === 0) {
+      const { data: cData, error: cErr } = await _supabase.from('courses').select('id, code, name, is_active').eq('is_active', true).order('code', { ascending: true });
+      if (!cErr && Array.isArray(cData)) courses = cData;
+    }
+    if (scheds.length === 0) {
+      const { data: sData, error: sErr } = await _supabase.from('schedules').select('id, name, day_time, is_active').eq('is_active', true).order('id', { ascending: true });
+      if (!sErr && Array.isArray(sData)) scheds = sData;
+    }
+    if (roomsList.length === 0) {
+      const { data: rData, error: rErr } = await _supabase.from('fee_settings').select('key, name').like('key', 'cl_room_%').order('key', { ascending: true });
+      if (!rErr && Array.isArray(rData)) roomsList = rData.map(r => ({ roomNo: String(r.key || '').replace('cl_room_', ''), name: r.name || '' }));
+    }
+    const rawEnrolled = String((lastRc && lastRc.item_code) || stRow.current_course || '').trim();
+    const bracketMatch = rawEnrolled.match(/^\[([A-Za-z0-9_-]+)\]/);
+    const matchedCourse = courses.find(c => {
+      const cc = String(c.code || c.id || '').trim();
+      const cn = String(c.name || '').trim();
+      return (cc && (cc === rawEnrolled || (bracketMatch && cc === bracketMatch[1]) || rawEnrolled.startsWith(cc + ' '))) || (cn && cn === rawEnrolled);
+    });
+    const defCourse = matchedCourse ? String(matchedCourse.code || matchedCourse.id) : (bracketMatch ? bracketMatch[1] : rawEnrolled);
+    const defCourseLabel = matchedCourse
+      ? `${matchedCourse.code || matchedCourse.id} — ${matchedCourse.name || ''}`
+      : (rawEnrolled || '-');
+    const defSched = String((lastRc && lastRc.schedule) || stRow.current_schedule || '').trim();
+    const defRoom = String((lastRc && lastRc.room) || '').trim();
     let modal = document.getElementById('modalRestoreDropAssign');
     if (modal) modal.remove();
     modal = document.createElement('div');
     modal.id = 'modalRestoreDropAssign';
     modal.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;';
-    const courseOpts = courses.map(c => `<option value="${esc(c.code || c.id)}" ${String(c.code || c.id) === String(defCourse) ? 'selected' : ''}>${esc(c.code || c.id)} — ${esc(c.name || '')}</option>`).join('');
-    const schedOpts = scheds.map(s => `<option value="${esc(s.id)}" data-name="${esc(s.name || s.id)}" ${(String(s.id) === String(defSched) || String(s.name || '') === String(defSched)) ? 'selected' : ''}>${esc(s.name || s.id)}</option>`).join('');
+    const schedOpts = scheds.map(s => {
+      const sLbl = String(s.name || s.day_time || s.id || '');
+      const isSel = defSched && (String(s.id) === defSched || sLbl === defSched || sLbl.includes(defSched) || defSched.includes(sLbl));
+      return `<option value="${esc(s.id)}" data-name="${esc(sLbl)}" ${isSel ? 'selected' : ''}>${esc(sLbl)}</option>`;
+    }).join('') || (defSched ? `<option value="${esc(defSched)}" data-name="${esc(defSched)}" selected>${esc(defSched)}</option>` : '<option value="" data-name="">- ไม่พบรอบเวลา -</option>');
+    const roomOptsHtml = '<option value="">-- ใช้ห้องตามกลุ่มเรียน --</option>' + roomsList
+      .slice()
+      .sort((a, b) => String(a.roomNo || '').localeCompare(String(b.roomNo || ''), undefined, { numeric: true }))
+      .map(r => `<option value="${esc(r.roomNo)}" ${String(r.roomNo) === defRoom ? 'selected' : ''}>ห้อง ${esc(r.roomNo)}${r.name && !String(r.name).includes(String(r.roomNo)) ? ' — ' + esc(r.name) : ''}</option>`)
+      .join('');
     modal.innerHTML = `<div style="background:#FFFFFF;color:#0F172A;border-radius:14px;width:100%;max-width:520px;box-shadow:0 20px 50px rgba(0,0,0,0.35);overflow:hidden;">
       <div style="background:linear-gradient(135deg,#024731,#012C1E);color:#FDE68A;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
         <strong><i class="fa-solid fa-rotate-left"></i> คืนสภาพนักศึกษากลับมาเรียน & จัดกลุ่ม</strong>
@@ -766,9 +798,10 @@
           <label>ปีการศึกษา<input id="inpRdYear" type="number" class="oca-input" value="${curTerm.yearBE}" style="width:100%;height:34px;color:#0F172A;background:#fff;"></label>
           <label>เทอม<input id="inpRdTerm" type="number" min="1" max="6" class="oca-input" value="${curTerm.term}" style="width:100%;height:34px;color:#0F172A;background:#fff;"></label>
         </div>
-        <label>คอร์สเรียน<select id="selRdCourse" class="oca-input" style="width:100%;height:34px;color:#0F172A;background:#fff;">${courseOpts}</select></label>
-        <label>รอบเวลาเรียน<select id="selRdSched" class="oca-input" style="width:100%;height:34px;color:#0F172A;background:#fff;">${schedOpts}</select></label>
-        <label>กลุ่มเรียน / ห้อง / อาจารย์<select id="selRdGroup" class="oca-input" style="width:100%;height:34px;color:#0F172A;background:#fff;"></select></label>
+        <label>คอร์สเรียนเดิมที่สมัครไว้ (ล็อกตามสิทธิ์เดิม)<input id="selRdCourseDisplay" type="text" class="oca-input" value="${esc(defCourseLabel)}" readonly style="width:100%;height:36px;color:#0F172A;background:#F1F5F9;font-weight:700;cursor:not-allowed;"><input id="selRdCourse" type="hidden" value="${esc(defCourse)}"></label>
+        <label>รอบเวลาเรียน<select id="selRdSched" class="oca-input" style="width:100%;height:36px;color:#0F172A;background:#fff;">${schedOpts}</select></label>
+        <label>กลุ่มเรียน / อาจารย์<select id="selRdGroup" class="oca-input" style="width:100%;height:36px;color:#0F172A;background:#fff;"></select></label>
+        <label>ห้องเรียน (เลือกเปลี่ยนได้)<select id="selRdRoom" class="oca-input" style="width:100%;height:36px;color:#0F172A;background:#fff;">${roomOptsHtml}</select></label>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
           <button type="button" id="btnCancelRestoreDrop" class="oca-btn-cancel-custom" style="padding:7px 14px;">ยกเลิก</button>
           <button type="button" id="btnConfirmRestoreDrop" class="oca-btn-gold-submit" style="padding:7px 16px;">ยืนยันคืนสภาพ & จัดเข้ากลุ่ม</button>
@@ -776,8 +809,23 @@
       </div>
     </div>`;
     document.body.appendChild(modal);
+    const syncRoomFromSelectedGroup = () => {
+      const gOpt = document.getElementById('selRdGroup')?.selectedOptions?.[0];
+      const rmSel = document.getElementById('selRdRoom');
+      if (!rmSel || !gOpt) return;
+      const gRm = String(gOpt.dataset.room || '').trim();
+      if (!gRm) return;
+      const hasOpt = Array.from(rmSel.options).some(o => o.value === gRm);
+      if (!hasOpt) {
+        const opt = document.createElement('option');
+        opt.value = gRm;
+        opt.textContent = `ห้อง ${gRm}`;
+        rmSel.appendChild(opt);
+      }
+      rmSel.value = gRm;
+    };
     const refreshGroups = () => {
-      const c = document.getElementById('selRdCourse')?.value || '';
+      const c = document.getElementById('selRdCourse')?.value || defCourse;
       const s = document.getElementById('selRdSched')?.value || 'ALL';
       const y = document.getElementById('inpRdYear')?.value || curTerm.yearBE;
       const t = document.getElementById('inpRdTerm')?.value || curTerm.term;
@@ -789,8 +837,10 @@
       } else {
         grpSel.innerHTML = '<option value="A" data-room="" data-teacher="">กลุ่ม A (ยังไม่กำหนดครูในตารางสอน)</option>';
       }
+      syncRoomFromSelectedGroup();
     };
-    ['selRdCourse', 'selRdSched', 'inpRdYear', 'inpRdTerm'].forEach(id => document.getElementById(id)?.addEventListener('change', refreshGroups));
+    ['selRdSched', 'inpRdYear', 'inpRdTerm'].forEach(id => document.getElementById(id)?.addEventListener('change', refreshGroups));
+    document.getElementById('selRdGroup')?.addEventListener('change', syncRoomFromSelectedGroup);
     refreshGroups();
     document.getElementById('btnCloseRestoreDrop').onclick = () => modal.remove();
     document.getElementById('btnCancelRestoreDrop').onclick = () => modal.remove();
@@ -805,7 +855,7 @@
         const sName = sSel?.selectedOptions?.[0]?.dataset?.name || sSel?.value || defSched;
         const gOpt = document.getElementById('selRdGroup')?.selectedOptions?.[0];
         const gSec = gOpt?.value || 'A';
-        const gRoom = gOpt?.dataset?.room || '';
+        const gRoom = String(document.getElementById('selRdRoom')?.value || gOpt?.dataset?.room || '').trim();
         const gTeacher = gOpt?.dataset?.teacher || '';
         const now = new Date();
         const pad = n => String(n).padStart(2, '0');
@@ -2403,6 +2453,47 @@
     el.textContent = `ในรายการนี้ ${rows.length.toLocaleString()} คน · มีใบเสร็จปี ${yr} ${withRc.toLocaleString()} คน (ตรงกับแดชบอร์ด) · ยังไม่มีใบเสร็จปี ${yr} ${noRc.toLocaleString()} คน`;
     el.title = 'แดชบอร์ดนับเฉพาะผู้ที่มีใบเสร็จค่าเล่าเรียนของปีนี้ ส่วนหน้านี้นับจากทะเบียนนักศึกษา';
   }
+  // [v677] Staff Phone Notification Self-Test (APK Bridge + Web Push DB Check)
+  async function ocaTestStaffPhoneNotification(ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const u = (typeof global.getSavedCurrentUser === 'function') ? global.getSavedCurrentUser() : null;
+    if (!u || !u.username) return;
+    const uname = String(u.username).toLowerCase().trim();
+    const apkBridge = (typeof global.OcaAndroidBridge === 'object' && global.OcaAndroidBridge && typeof global.OcaAndroidBridge.showNotification === 'function') ? global.OcaAndroidBridge : null;
+    if (apkBridge) {
+      if (typeof apkBridge.hasNotificationPermission === 'function' && !apkBridge.hasNotificationPermission()) {
+        if (typeof apkBridge.requestNotificationPermission === 'function') apkBridge.requestNotificationPermission();
+        if (typeof global.showToast === 'function') global.showToast('กรุณาอนุญาตสิทธิ์แจ้งเตือนของแอป Android', 'กด "อนุญาต" แล้วลองกดทดสอบอีกครั้ง', 'warning');
+        return;
+      }
+      apkBridge.showNotification('ทดสอบแจ้งเตือน OCA Staff', `บัญชี ${u.username} พร้อมรับแจ้งเตือนบนแอป Android แล้ว`);
+      if (typeof global.showToast === 'function') global.showToast('ส่งแจ้งเตือนทดสอบเข้าแอป Android แล้ว', 'หากยังไม่เห็น โปรดตรวจตั้งค่าแจ้งเตือนของเครื่อง', 'success');
+      return;
+    }
+    const NotifApi = (typeof global.Notification !== 'undefined') ? global.Notification : null;
+    if (!NotifApi || NotifApi.permission !== 'granted') {
+      if (typeof global.showToast === 'function') global.showToast('ยังไม่ได้เปิดสิทธิ์แจ้งเตือน', 'กรุณากดปุ่ม "เปิดใช้งาน" และกดอนุญาตในเบราว์เซอร์ก่อน', 'warning');
+      return;
+    }
+    let hasCloudSub = false;
+    try {
+      if (typeof _supabase !== 'undefined' && _supabase) {
+        const { data: subRows, error: sErr } = await _supabase.from('fee_settings').select('key').like('key', `staff_push_sub:${uname}:%`).limit(1);
+        if (!sErr && Array.isArray(subRows) && subRows.length > 0) hasCloudSub = true;
+      }
+    } catch (_) {}
+    if (typeof global.triggerStaffPhoneNotification === 'function') {
+      global.triggerStaffPhoneNotification('leave', 'ทดสอบแจ้งเตือน OCA Staff', `บัญชี ${u.username} (${hasCloudSub ? 'ซิงก์ Push Cloud แล้ว' : 'แจ้งเตือนเฉพาะตอนเปิดหน้าเว็บ'})`, 'test-' + Date.now());
+    }
+    if (typeof global.showToast === 'function') {
+      global.showToast(
+        hasCloudSub ? 'ส่งแจ้งเตือนทดสอบสำเร็จ (พร้อมรับแม้ปิดหน้าเว็บ)' : 'ส่งแจ้งเตือนบนหน้าเว็บแล้ว (ยังไม่พบ Push Cloud)',
+        hasCloudSub ? `ตรวจพบการลงทะเบียนเครื่องของ ${uname} บนเซิร์ฟเวอร์แล้ว` : 'ลองกดปิดแล้วเปิดสวิตช์แจ้งเตือนใหม่อีกครั้งเพื่อซิงก์เครื่องขึ้นเซิร์ฟเวอร์',
+        hasCloudSub ? 'success' : 'warning'
+      );
+    }
+  }
+  global.ocaTestStaffPhoneNotification = ocaTestStaffPhoneNotification;
   global.ocaUpdateSearchReceiptBreakdown = ocaUpdateSearchReceiptBreakdown;
   global.ocaSetSearchStudentTypeFilter = ocaSetSearchStudentTypeFilter;
   global.ocaRenderSearchCohortSummaryBar = ocaRenderSearchCohortSummaryBar;
