@@ -1685,6 +1685,34 @@
       confirmBtn.onclick = () => { modal.remove(); ocaExecuteBatchCardPrint(verifiedList); };
     }
   }
+  // [v672] Print-Only AI Maroon (#800000) background helper for CR-80 cards (never overwrites DB or Student Portal photo)
+  async function ocaConvertPhotoToPrintMaroon(src) {
+    if (!src || typeof src !== 'string' || src.startsWith('data:image/svg') || typeof global.processPortraitToMaroonDataUri !== 'function') {
+      return src;
+    }
+    try {
+      let dataUrl = src;
+      if (/^https?:\/\//i.test(src)) {
+        const res = await fetch(src, { mode: 'cors', cache: 'no-cache' });
+        if (!res.ok) return src;
+        const blob = await res.blob();
+        dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(reader.error || new Error('read failed'));
+          reader.readAsDataURL(blob);
+        });
+      }
+      if (!dataUrl || !dataUrl.startsWith('data:image/')) return src;
+      const maroon = await global.processPortraitToMaroonDataUri(dataUrl, '#800000');
+      return maroon || src;
+    } catch (err) {
+      console.warn('[ocaConvertPhotoToPrintMaroon] fallback to original photo:', err);
+      return src;
+    }
+  }
+  global.ocaConvertPhotoToPrintMaroon = ocaConvertPhotoToPrintMaroon;
+
   async function ocaExecuteBatchCardPrint(verifiedList) {
     const list = Array.isArray(verifiedList) ? verifiedList.slice(0, OCA_CARD_BATCH_MAX) : [];
     const printContainer = document.getElementById('printCardContainer');
@@ -1693,7 +1721,11 @@
     const issueDate = (typeof global.updateCardDefaultIssueDate === 'function' ? global.updateCardDefaultIssueDate() : (document.getElementById('inpCardIssueDate')?.value || '-'));
     printContainer.innerHTML = '';
     const calibratedSelectors = ['#cardFrontFirstName', '#cardFrontLastName', '#cardFrontStudentId', '#cardFrontPhotoBox', '#cardFrontIssueDate'];
-    list.forEach((st, idx) => {
+    for (let idx = 0; idx < list.length; idx++) {
+      const st = list[idx];
+      if (typeof global.showToast === 'function') {
+        global.showToast('เตรียมพิมพ์บัตร CR-80', `กำลังปรับพื้นหลังแดงเลือดหมู AI (${idx + 1}/${list.length})...`, 'loading', 1500);
+      }
       const parts = typeof global.parseStudentNameParts === 'function' ? global.parseStudentNameParts(st.fullName || st.rawName || '') : { firstName: st.fullName || '-', lastName: '' };
       const clone = cardFront.cloneNode(true);
       clone.className = 'oca-cr80-card landscape';
@@ -1710,7 +1742,8 @@
       setTxt('#cardFrontIssueDate', issueDate);
       const photoEl = clone.querySelector('#cardFrontPhoto');
       const fbEl = clone.querySelector('#cardFrontPhotoFallback');
-      if (photoEl) { photoEl.src = st.verifiedPhotoUrl || st.photoUrl; photoEl.style.display = 'block'; }
+      const rawPhoto = st.verifiedPhotoUrl || st.photoUrl;
+      if (photoEl) { photoEl.src = await ocaConvertPhotoToPrintMaroon(rawPhoto); photoEl.style.display = 'block'; }
       if (fbEl) fbEl.style.display = 'none';
       calibratedSelectors.forEach(sel => { const el = clone.querySelector(sel); if (el) el.style.transform = ''; });
       clone.removeAttribute('id');
@@ -1723,7 +1756,7 @@
       scaler.appendChild(clone);
       pageDiv.appendChild(scaler);
       printContainer.appendChild(pageDiv);
-    });
+    }
     let pageStyleEl = document.getElementById('dynamicCardPrintPageStyle');
     if (!pageStyleEl) { pageStyleEl = document.createElement('style'); pageStyleEl.id = 'dynamicCardPrintPageStyle'; document.head.appendChild(pageStyleEl); }
     pageStyleEl.textContent = '@page { size: 85.6mm 54mm !important; margin: 0mm !important; }';
