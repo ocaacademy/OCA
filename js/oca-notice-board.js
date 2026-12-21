@@ -849,14 +849,22 @@
       await refreshStaffNoticeList();
       const todayStr = todayIso();
       const isFutureScheduled = Boolean(noticeStart && noticeStart > todayStr);
+      let pushSummary = '';
       if (!editId && !isFutureScheduled && global.OcaStudentNotify && typeof global.OcaStudentNotify.notifyNoticePublished === 'function') {
-        if (targetSids.length > 0) {
-          global.OcaStudentNotify.notifyNoticePublished(global._supabase, noticeTitle, noticeBody, noticeImageUrl, targetSids).catch(() => {});
-        } else {
-          global.OcaStudentNotify.notifyNoticePublished(global._supabase, noticeTitle, noticeBody, noticeImageUrl).catch(() => {});
-        }
+        try {
+          const pushPromise = targetSids.length > 0
+            ? global.OcaStudentNotify.notifyNoticePublished(global._supabase, noticeTitle, noticeBody, noticeImageUrl, targetSids)
+            : global.OcaStudentNotify.notifyNoticePublished(global._supabase, noticeTitle, noticeBody, noticeImageUrl);
+          const pushRes = await Promise.race([pushPromise, new Promise((r) => setTimeout(() => r(null), 5000))]);
+          if (pushRes && typeof pushRes === 'object') {
+            const sCnt = Number(pushRes.sent || 0);
+            pushSummary = sCnt > 0
+              ? ` (ส่งแจ้งเตือนถึง ${sCnt} อุปกรณ์)`
+              : ' (ยังไม่มีอุปกรณ์เปิดรับแจ้งเตือน)';
+          }
+        } catch (_) {}
       }
-      if (typeof global.showToast === 'function') global.showToast('เผยแพร่ประกาศไปยังแอปนักศึกษาแล้ว');
+      if (typeof global.showToast === 'function') global.showToast('เผยแพร่ประกาศไปยังแอปนักศึกษาแล้ว' + pushSummary);
     } catch (err) {
       if (typeof global.showToast === 'function') {
         global.showToast('บันทึกประกาศไม่สำเร็จ', (err && err.message) ? err.message : String(err), 'error');
