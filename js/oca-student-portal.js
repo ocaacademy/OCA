@@ -342,6 +342,7 @@
       btnDownloadReceipt: 'บันทึกรูปใบเสร็จ (PNG)',
       btnPrintReceiptA5: 'พิมพ์ใบเสร็จ (A5)',
       btnStudentManual: 'คู่มือการใช้งาน',
+      btnGuestEnablePush: 'เปิดรับข่าวประชาสัมพันธ์บนเครื่องนี้',
       manualModalTitle: 'คู่มือการใช้งานระบบนักศึกษา OCA',
       manualModalSub: 'ขั้นตอนการใช้งานทีละขั้น ตั้งแต่เข้าสู่ระบบจนถึงรับใบเสร็จและบัตรนักศึกษา',
       toggleThemeTitle: 'สลับโหมดมืด/สว่าง',
@@ -691,6 +692,7 @@
       btnDownloadReceipt: 'Save Receipt (PNG)',
       btnPrintReceiptA5: 'Print Receipt (A5)',
       btnStudentManual: 'User Guide',
+      btnGuestEnablePush: 'Enable Notice Alerts on This Device',
       manualModalTitle: 'OCA Student Portal Guide',
       manualModalSub: 'Step-by-step instructions from login to receipts and student ID card',
       toggleThemeTitle: 'Toggle Dark/Light Mode',
@@ -1040,6 +1042,7 @@
       btnDownloadReceipt: '保存收据 (PNG)',
       btnPrintReceiptA5: '打印收据 (A5)',
       btnStudentManual: '使用指南',
+      btnGuestEnablePush: '在此设备上开启公告通知',
       manualModalTitle: 'OCA 学生端使用指南',
       manualModalSub: '从登录到查看收据与学生证的分步操作说明',
       toggleThemeTitle: '切换深色/浅色模式',
@@ -2649,6 +2652,10 @@
       });
     }
     loadNoticeBoard().catch(() => {});
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && !sessionStorage.getItem('oca_st_push_synced_' + sid)) {
+      sessionStorage.setItem('oca_st_push_synced_' + sid, '1');
+      enableNotifications(true).catch(() => {});
+    }
   }
 
   function switchTab(tabName) {
@@ -5525,7 +5532,7 @@
     return outputArray;
   }
 
-  async function enableNotifications() {
+  async function enableNotifications(silentAutoSync = false) {
     const apkBridge = getAndroidBridge();
     if (apkBridge) {
       if (typeof apkBridge.hasNotificationPermission === 'function' && apkBridge.hasNotificationPermission()) {
@@ -5572,14 +5579,16 @@
       showStudentDialog({ mode: 'alert', tone: 'warn', title: titleTxt, message: msgTxt });
     };
     if (Notification.permission === 'denied') {
-      showBlockedGuide();
+      if (!silentAutoSync) showBlockedGuide();
       refreshPushStatusUi();
       return;
     }
-    const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    const perm = Notification.permission === 'granted' ? 'granted' : (silentAutoSync ? Notification.permission : await Notification.requestPermission());
     if (perm !== 'granted') {
-      if (perm === 'denied') showBlockedGuide();
-      else showToast(t('notifDenied'));
+      if (!silentAutoSync) {
+        if (perm === 'denied') showBlockedGuide();
+        else showToast(t('notifDenied'));
+      }
       refreshPushStatusUi();
       return;
     }
@@ -5588,7 +5597,7 @@
     if ('serviceWorker' in navigator) {
       try {
         const reg = await navigator.serviceWorker.ready;
-        if (reg && typeof reg.showNotification === 'function') {
+        if (!silentAutoSync && reg && typeof reg.showNotification === 'function') {
           await reg.showNotification('OCA Student', {
             body: t('notifActiveBody'),
             icon: '../student-icon-192.png',
@@ -5648,12 +5657,64 @@
     }
     if (!_student) return;
     if (pushPersisted) {
-      showToast(t('notifEnabledToast'));
-    } else {
+      if (!silentAutoSync) showToast(t('notifEnabledToast'));
+    } else if (!silentAutoSync) {
       const warnMsg = _currentLang === 'en' ? 'Browser notifications enabled, but push server sync failed.' : (_currentLang === 'zh' ? '已开启浏览器通知，但推送同步失败' : 'เปิดแจ้งเตือนบนเบราว์เซอร์แล้ว แต่ซิงก์เซิร์ฟเวอร์ไม่สำเร็จ');
       showToast(pushErrReason ? `${warnMsg} (${pushErrReason})` : warnMsg);
     }
     refreshPushStatusUi();
+  }
+
+  // [v666] Pre-Login Guest Device Push Registration (public broadcast notices only)
+  async function registerGuestPushSubscription(interactive = false) {
+    const btn = document.getElementById('btnGuestEnablePush');
+    if (typeof Notification === 'undefined' || !('serviceWorker' in navigator)) {
+      if (btn) btn.classList.add('st-hidden');
+      if (interactive) showToast(_currentLang === 'en' ? 'Push notifications are not supported on this browser.' : (_currentLang === 'zh' ? '当前浏览器不支持推送通知' : 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน (หากใช้ iPhone ให้เพิ่มแอปลงหน้าจอโฮมก่อน)'));
+      return false;
+    }
+    if (Notification.permission === 'denied') {
+      if (interactive) showToast(_currentLang === 'en' ? 'Please allow Notifications in browser site settings.' : (_currentLang === 'zh' ? '请在浏览器设置中允许通知权限' : 'กรุณาเปิดสิทธิ์การแจ้งเตือนในตั้งค่าเบราว์เซอร์'));
+      return false;
+    }
+    const perm = Notification.permission === 'granted' ? 'granted' : (interactive ? await Notification.requestPermission() : Notification.permission);
+    if (perm !== 'granted') {
+      if (btn) btn.classList.remove('st-hidden');
+      return false;
+    }
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      if (!reg || !reg.pushManager || !_sb) return false;
+      const { data: vapidRow, error: vErr } = await _sb.from('fee_settings').select('name').eq('key', 'student_vapid_public_key').maybeSingle();
+      if (vErr || !vapidRow || !vapidRow.name) return false;
+      let sub = await reg.pushManager.getSubscription();
+      if (sub && !sub.endpoint) { try { await sub.unsubscribe(); } catch (_) {} sub = null; }
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidRow.name.trim()) });
+      }
+      const subJson = typeof sub.toJSON === 'function' ? sub.toJSON() : JSON.parse(JSON.stringify(sub));
+      const resp = await fetchWithTimeout(`${SUPABASE_URL}/functions/v1/send-student-push`, {
+        method: 'POST',
+        headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'register_guest_push', subscription: subJson })
+      }, 12000);
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data && data.success) {
+        try { localStorage.setItem('oca_guest_push_synced', '1'); } catch (_) {}
+        if (btn) btn.classList.add('st-hidden');
+        if (interactive) {
+          try { await reg.showNotification('OCA Student', { body: t('notifActiveBody'), icon: '../student-icon-192.png', badge: '../student-favicon.png' }); } catch (_) {}
+          showToast(t('notifEnabledToast'));
+        }
+        return true;
+      }
+      if (interactive) showToast(_currentLang === 'en' ? 'Could not register device alerts right now.' : (_currentLang === 'zh' ? '暂时无法开启设备公告通知' : 'ยังไม่สามารถลงทะเบียนรับแจ้งเตือนได้ในขณะนี้'));
+      return false;
+    } catch (err) {
+      console.warn('[registerGuestPushSubscription]', err && err.message ? err.message : err);
+      if (interactive) showToast(_currentLang === 'en' ? 'Push registration failed.' : (_currentLang === 'zh' ? '开启通知失败' : 'เปิดรับแจ้งเตือนไม่สำเร็จ'));
+      return false;
+    }
   }
 
   async function refreshPushStatusUi() {
@@ -7163,7 +7224,7 @@
       { n: 4, title: 'กรณีสลิปถูกปฏิเสธ (ส่งสลิปใหม่)', items: ['สังเกตแถบแจ้งเตือนสีแดงบนหน้าหลักหรือกระดิ่งแจ้งเตือน อ่านเหตุผลจากเจ้าหน้าที่', 'กดปุ่มส่งสลิปใหม่ แนบสลิปที่ถูกต้องแล้วยืนยันส่งอีกครั้ง', 'สถานะจะเปลี่ยนกลับเป็น "รอตรวจสลิป" เพื่อรอเจ้าหน้าที่อนุมัติ'], tip: 'หากพบปัญหาการโอนเงิน ติดต่อ LINE @ocaacademy หรือโทร 02-216-2826' },
       { n: 5, title: 'บัตรนักศึกษาดิจิทัล & สถานะบัตรจริง', items: ['ไปที่เมนู "บัตรนักศึกษา" เพื่อดูหน้า-หลังบัตรและกดบันทึกรูป PNG', 'ตรวจสอบป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)'], tip: 'บัตรนักศึกษาจะไม่แสดงเลขบัตรประชาชน 13 หลักตามมาตรฐาน PDPA' },
       { n: 6, title: 'ดูตารางเรียน ใบเสร็จ (PNG / พิมพ์ A5) และพัสดุ', items: ['เมนู "ตารางเรียน" แสดงรอบเวลา ห้องเรียน และกลุ่มเรียนของคอร์สที่อนุมัติแล้ว', 'เมนู "การเงิน & พัสดุ" เปิดดูใบเสร็จเพื่อบันทึกรูป PNG หรือกด "พิมพ์ใบเสร็จ (A5)" ได้ทันที', 'สแกน QR บนใบเสร็จที่สถาบันเพื่อรับตำราเรียนได้ 1 ครั้ง (One-Time Claim)'], tip: 'เมื่อเจ้าหน้าที่อัปเดตสถานะจัดส่งพัสดุ ระบบจะส่งแจ้งเตือนไปยังกระดิ่งทันที' },
-      { n: 7, title: 'ความหมายป้ายแจ้งเตือนบนเมนูซ้าย (Action Badges)', items: ['การเงิน & พัสดุ: ป้ายแดง (!) หมายถึงสลิปถูกปฏิเสธหรือยอดไม่ครบต้องส่งใหม่; ป้ายสีส้มแสดงจำนวนรายการรอตรวจหรือรอรับตำรา', 'ประวัติส่วนตัว & รูปโปรไฟล์: ป้ายสีส้มแสดงจำนวนข้อมูลสำคัญที่ยังกรอกไม่ครบ (หายอัตโนมัติเมื่อบันทึกครบ)', 'บัตรนักศึกษา: ป้ายสีเขียว (OK) หมายถึงบัตรแข็งพิมพ์เสร็จพร้อมรับที่สถาบัน; ป้ายสีส้ม (!) หมายถึงยังไม่ได้อัปโหลดรูปถ่ายทำบัตร'], tip: 'ป้ายจะอัปเดตอัตโนมัติและล้างค่าทันทีเมื่อออกจากระบบ' }
+      { n: 7, title: 'ความหมายป้ายแจ้งเตือนบนเมนูซ้าย (Action Badges)', items: ['การเงิน & พัสดุ: ป้ายแดง (!) หมายถึงสลิปถูกปฏิเสธหรือยอดไม่ครบต้องส่งใหม่; ป้ายสีส้มแสดงจำนวนรายการรอตรวจหรือรอรับตำรา', 'ประวัติส่วนตัว & รูปโปรไฟล์: ป้ายสีส้มแสดงจำนวนข้อมูลสำคัญที่ยังกรอกไม่ครบ (หายอัตโนมัติเมื่อบันทึกครบ)', 'บัตรนักศึกษา: ป้ายสีเขียว (OK) หมายถึงบัตรแข็งพิมพ์เสร็จพร้อมรับที่สถาบัน; ป้ายสีส้ม (!) หมายถึงยังไม่ได้อัปโหลดรูปถ่ายทำบัตร', 'ข่าวประชาสัมพันธ์ก่อนเข้าสู่ระบบ: สามารถกดปุ่มเปิดรับข่าวประชาสัมพันธ์บนหน้าเข้าสู่ระบบเพื่อรับแจ้งเตือนบนมือถือได้แม้ยังไม่ได้ล็อกอิน (สำหรับ iPhone ต้องเพิ่มแอปลงหน้าจอโฮมก่อน)'], tip: 'ป้ายจะอัปเดตอัตโนมัติและล้างค่าทันทีเมื่อออกจากระบบ' }
     ],
     en: [
       { n: 1, title: 'First Login & Student ID Lookup', items: ['Enter your 7-digit Student ID and 8-digit birth date (DDMMYYYY in B.E., e.g. 15052540).', 'Legacy students without a birth date may enter 123456 once, then set their real birth date in Profile.', 'Use "Check Student ID" on the login screen if you forgot your ID.'], tip: 'For security, the portal signs out automatically after inactivity.' },
@@ -7172,7 +7233,7 @@
       { n: 4, title: 'Resubmitting a Rejected Slip', items: ['Read the rejection notice banner on Home or in the notification bell.', 'Re-upload a valid slip and submit again.', 'Your status automatically returns to "Pending Verification" for staff review.'], tip: 'For payment assistance, contact LINE @ocaacademy or call 02-216-2826.' },
       { n: 5, title: 'Digital ID Card & Physical Card Status', items: ['Open "Student Card" to view front/back or save as PNG.', 'Check your physical card badge (Preparing / Ready for Pickup / RFID Linked).'], tip: 'For PDPA privacy, citizen ID numbers are never printed on student cards.' },
       { n: 6, title: 'Schedule, Receipts (PNG / Print A5) & Shipping', items: ['View confirmed classes, schedules, rooms, and groups in "Schedule".', 'In "Finance & Shipping", open any receipt to save as PNG or click "Print Receipt (A5)".', 'Show the receipt QR code at OCA to claim textbooks (One-Time Claim).'], tip: 'You receive a bell notification whenever staff updates your shipping status.' },
-      { n: 7, title: 'Sidebar Action Badges (What Each Color Means)', items: ['Finance & Shipping: Red ! means a slip was rejected or shortfall needs top-up; Amber number counts pending slips or unclaimed textbooks.', 'Profile & Photo: Amber number shows how many required fields are still missing (disappears automatically once saved).', 'Student ID Card: Green OK means your physical card is printed and ready for pickup; Amber ! means your portrait photo is still missing.'], tip: 'All badges update automatically and clear on sign-out.' }
+      { n: 7, title: 'Sidebar Action Badges (What Each Color Means)', items: ['Finance & Shipping: Red ! means a slip was rejected or shortfall needs top-up; Amber number counts pending slips or unclaimed textbooks.', 'Profile & Photo: Amber number shows how many required fields are still missing (disappears automatically once saved).', 'Student ID Card: Green OK means your physical card is printed and ready for pickup; Amber ! means your portrait photo is still missing.', 'Pre-login Notice Alerts: Tap the notice alert button on the login screen to receive public academy announcements even before signing in (on iPhone, add the app to Home Screen first).'], tip: 'All badges update automatically and clear on sign-out.' }
     ],
     zh: [
       { n: 1, title: '首次登录与查询学号', items: ['输入 7 位学号及 8 位佛历出生日期（如 15052540）。', '尚未登记生日的老学员可先输入 123456 登录，随后在个人资料中补全真实生日。', '忘记学号时，请点击登录页的“查询学号”按钮。'], tip: '为保障账号安全，长时间未操作将自动退出登录。' },
@@ -7181,7 +7242,7 @@
       { n: 4, title: '凭证被退回时重新提交', items: ['查看首页红色提示横幅或通知铃铛中的退回原因。', '重新上传正确的转账凭证并再次提交。', '状态会自动恢复为“等待审核”，由财务人员重新核验。'], tip: '如有疑问请联系 LINE @ocaacademy 或致电 02-216-2826。' },
       { n: 5, title: '电子学生证与实体卡进度', items: ['进入“学生证”可正反面翻转查看并保存 PNG 图片。', '实时查看实体卡状态（制作中 / 待领取 / 已绑定 RFID）。'], tip: '依据 PDPA 法规，学生证绝不印制身份证号码。' },
       { n: 6, title: '课表、收据（PNG / A5 打印）与物流', items: ['在“课表”查看已确认的课程、时间、教室与班组。', '在“财务与物流”打开收据，可保存 PNG 或点击“打印收据 (A5)”。', '凭收据上的二维码可在学院一次性领取教材。'], tip: '教务人员更新寄送状态后，系统会立即推送通知。' },
-      { n: 7, title: '侧边栏提醒角标说明', items: ['财务与物流：红色感叹号表示凭证被驳回或金额不足需补缴；黄色数字表示待审核或待领取教材数量。', '个人资料与照片：黄色数字表示尚未填写的必填项数量（保存齐全后自动消失）。', '学生证：绿色标识表示实体卡已制作完成可到校领取；黄色感叹号表示尚未上传证件照。'], tip: '角标随状态实时更新，退出登录时自动清空。' }
+      { n: 7, title: '侧边栏提醒角标说明', items: ['财务与物流：红色感叹号表示凭证被驳回或金额不足需补缴；黄色数字表示待审核或待领取教材数量。', '个人资料与照片：黄色数字表示尚未填写的必填项数量（保存齐全后自动消失）。', '学生证：绿色标识表示实体卡已制作完成可到校领取；黄色感叹号表示尚未上传证件照。', '登录前公告提醒：可在登录页点击开启公告通知按钮，未登录时也能接收学院公告（苹果手机请先添加到主屏幕）。'], tip: '角标随状态实时更新，退出登录时自动清空。' }
     ]
   };
 
@@ -7256,6 +7317,15 @@
         else if (preView === 'auth') showOnlyView('viewStudentAuth');
         else document.documentElement.classList.remove('oca-skip-welcome');
         hydrateRememberedLoginFields();
+        const gBtn = document.getElementById('btnGuestEnablePush');
+        if (typeof Notification !== 'undefined' && 'serviceWorker' in navigator) {
+          if (Notification.permission === 'granted') {
+            if (gBtn) gBtn.classList.add('st-hidden');
+            registerGuestPushSubscription(false).catch(() => {});
+          } else if (gBtn) {
+            gBtn.classList.remove('st-hidden');
+          }
+        }
       }
       global.__ocaStudentBooted = true;
     } catch (bootErr) {
@@ -7409,6 +7479,7 @@
     saveProfile,
     updateAgeDisplay,
     enableNotifications,
+    registerGuestPushSubscription,
     onAndroidPushPermissionResult,
     openNotifModal,
     closeNotifModal,
