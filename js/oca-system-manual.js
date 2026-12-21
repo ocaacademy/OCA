@@ -128,7 +128,7 @@
             'Review the Pending Student ID Card Queue (hover photo to verify student identity).',
             'Select a single student or tick up to 30 students for batch printing.',
             'Verify X/Y calibration offset and tap a blank RFID card to link the chip UID.',
-            'Print directly to the CR-80 card printer (1 card = 1 page; zero photo mix-up).'
+            'Print directly to the CR-80 card printer (1 card = 1 page; zero photo mix-up). AI automatically applies a maroon background for print output only without changing the student profile photo.'
           ],
           tip: 'PDPA rule: never print Citizen ID / Passport numbers on the student ID card. Staff actions notify Student Portal automatically.',
           kw: 'card issuer cr-80 rfid batch queue pending print'
@@ -272,7 +272,7 @@
           steps: [
             '在待制卡队列勾选学员，悬停照片核对本人。',
             '调整 X/Y 偏移量，并刷空白 RFID 卡绑定 UID。',
-            '直接输出至 CR-80 制卡机打印（严禁印制身份证号）。'
+            '直接输出至 CR-80 制卡机打印，系统会通过智能抠图自动替换为栗红背景，仅用于实体证打印，不会覆盖学生端原头像（严禁印制身份证号）。'
           ],
           tip: '制卡完成或绑定 RFID 后会自动通知学生端。',
           kw: '制卡 cr-80 rfid 队列 批量'
@@ -414,7 +414,7 @@
           'เปิดเมนูออกบัตร ดูตาราง "คิวรอออกบัตร" (วางเมาส์ที่รูปเพื่อขยายตรวจสอบตัวตนก่อนพิมพ์)',
           'เลือกรายคน หรือติ๊กเลือกสูงสุด 30 คนเพื่อพิมพ์กลุ่ม (1 ใบ = 1 หน้า CR-80 ขนาด 85.6×54 มม.)',
           'ปรับ Offset แกน X/Y ให้ตรงเครื่องพิมพ์ และแตะบัตรเปล่าที่หัวอ่านเพื่อผูก RFID UID',
-          'สั่งพิมพ์ตรงออกเครื่องพิมพ์บัตร CR-80 ระบบจะแจ้งเตือนไปยังระบบนักศึกษาอัตโนมัติ'
+          'สั่งพิมพ์ตรงออกเครื่องพิมพ์บัตร CR-80 ระบบจะใช้ AI ปรับพื้นหลังรูปเป็นสีแดงเลือดหมูอัตโนมัติเฉพาะตอนพิมพ์เท่านั้น โดยไม่เปลี่ยนหรือเขียนทับรูปโปรไฟล์ฝั่งนักศึกษา และแจ้งเตือนไปยังระบบนักศึกษาอัตโนมัติ'
         ],
         tip: 'กฎเหล็ก PDPA: ห้ามพิมพ์เลขบัตรประชาชนหรือพาสปอร์ตลงบนหน้าบัตรนักศึกษาเด็ดขาด',
         kw: 'card ออกบัตร พิมพ์บัตร cr-80 rfid คิวรอออกบัตร พิมพ์กลุ่ม'
