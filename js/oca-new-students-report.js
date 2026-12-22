@@ -294,11 +294,15 @@
     render();
     try {
       const yy = String(targetYear).slice(-2);
+      const nextYy = String((Number(yy) + 1) % 100).padStart(2, '0');
+      const minSid = `${yy}00000`;
+      const maxSid = `${nextYy}00000`;
       const [students, receipts, pendRows] = await Promise.all([
         fetchAllPages((from, to) =>
           client.from('students')
             .select('student_id,prefix,full_name,phone_number,line_id,email,nationality,year_be,term,current_course,current_schedule,registration_channel,status,created_at')
-            .like('student_id', `${yy}%`)
+            .gte('student_id', minSid)
+            .lt('student_id', maxSid)
             .order('student_id', { ascending: true })
             .range(from, to)
         ),
@@ -306,7 +310,8 @@
           client.from('receipts')
             .select('receipt_no,student_id,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,grand_total,delivery_method,learning_mode,schedule,class_group,teacher_name,room,claim_status,edit_notes,created_at')
             .eq('year_be', targetYear)
-            .like('student_id', `${yy}%`)
+            .gte('student_id', minSid)
+            .lt('student_id', maxSid)
             .order('created_at', { ascending: true })
             .range(from, to)
         ),
@@ -330,7 +335,7 @@
       state.loadedYear = targetYear;
       buildCohortRows();
     } catch (err) {
-      console.error('[OcaNewStudentsReport.loadYearData]', err);
+      console.error('[OcaNewStudentsReport.loadYearData]', (err && err.message) ? err.message : err);
       state.error = (err && err.message) ? String(err.message) : String(err);
       toast(_lt('โหลดรายงานไม่สำเร็จ', 'Failed to load report', '报表加载失败'), state.error, 'error');
     } finally {
