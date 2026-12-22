@@ -551,9 +551,6 @@
             <p style="margin:4px 0 0;font-size:12.5px;color:#475569;">${esc(_lt(`สรุปรายชื่อนักศึกษาใหม่ปีการศึกษา ${activeYear} แยกตามภาคเรียน ช่องทางสมัคร คอร์สเรียน และสถานะการชำระเงิน`, `New students enrolled in academic year ${activeYear} by term, channel, course, and payment status`, `${activeYear} 学年新生汇总，按学期、报名渠道、课程及缴费状态统计`))}</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button type="button" id="btnNewStdRepRefresh" style="padding:8px 13px;border-radius:8px;border:1px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" onclick="OcaNewStudentsReport.reload()">
-              <i class="fa-solid fa-rotate"></i> ${esc(_lt('รีเฟรช', 'Refresh', '刷新'))}
-            </button>
             <button type="button" id="btnNewStdRepPrint" style="padding:8px 13px;border-radius:8px;border:1px solid #0F3D2E;background:#0F3D2E;color:#FFFFFF;font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" onclick="OcaNewStudentsReport.printReport()">
               <i class="fa-solid fa-print"></i> ${esc(_lt('พิมพ์ A4', 'Print A4', '打印'))}
             </button>
