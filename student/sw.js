@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oca-student-687';
+const CACHE_NAME = 'oca-student-688';
 const IMMUTABLE_MEDIA_CACHE = 'oca-student-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
@@ -17,6 +17,7 @@ const ASSETS_TO_CACHE = [
   '../js/oca-shared-utils.js',
   '../js/oca-watchdog.js',
   '../js/oca-slip-guard.js',
+  '../js/oca-idcard-draft.js',
   '../js/oca-student-ai-photo.js',
   '../js/oca-notice-board.js',
   '../js/oca-student-portal.js',
@@ -90,23 +91,29 @@ self.addEventListener('fetch', (event) => {
 
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetchWithSwTimeout(event.request, { cache: 'no-cache' }, 6000)
-        .then((res) => {
-          if (!res || res.status >= 500) {
-            throw new Error('HTTP ' + (res ? res.status : 'NET'));
-          }
-          if (res.status === 200) {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
-          }
-          return res;
-        })
-        .catch(async () => {
+      (async () => {
+        const cached = await caches.match(event.request) || await caches.match('./', { ignoreSearch: true });
+        const netPromise = fetchWithSwTimeout(event.request, { cache: 'no-cache' }, 6000)
+          .then((res) => {
+            if (!res || res.status >= 500) {
+              throw new Error('HTTP ' + (res ? res.status : 'NET'));
+            }
+            if (res.status === 200) {
+              const clone = res.clone();
+              caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
+            }
+            return res;
+          })
+          .catch(() => null);
+        if (cached) {
+          event.waitUntil(netPromise);
+          return cached;
+        }
+        const netRes = await netPromise;
+        if (netRes && netRes.status < 500) return netRes;
 const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OCA Student Offline</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#022C22;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:24px;text-align:center}.card{max-width:380px;background:#064E3B;border:1.5px solid #D4AF37;border-radius:18px;padding:28px 22px;box-shadow:0 20px 50px rgba(0,0,0,.45)}h1{margin:0 0 10px;font-size:20px;color:#FDE68A}p{margin:0 0 20px;font-size:14px;line-height:1.6;color:#E2E8F0}button{background:linear-gradient(135deg,#FDE68A,#F59E0B);color:#0F172A;border:none;border-radius:10px;padding:11px 22px;font-size:14px;font-weight:700;cursor:pointer}</style></head><body><div class="card"><h1>東方文化書院 · OCA Student</h1><p>ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาตรวจสอบสัญญาณแล้วลองใหม่อีกครั้ง<br>You are offline. Please check your connection.</p><button type="button" onclick="location.reload()">ลองเชื่อมต่อใหม่ / Retry</button></div></body></html>';
-
-          const cached = await caches.match(event.request) || await caches.match('./', { ignoreSearch: true });
-          return cached || new Response(OFFLINE_FALLBACK_HTML, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
-        })
+        return new Response(OFFLINE_FALLBACK_HTML, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      })()
     );
     return;
   }
