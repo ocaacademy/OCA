@@ -76,25 +76,25 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=709"></script>
-  <script src="js/oca-shared-utils.js?v=709"></script>
+  <script src="js/oca-pricing-engine.js?v=710"></script>
+  <script src="js/oca-shared-utils.js?v=710"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=709"></script>
-<script src="js/oca-student-notify.js?v=709"></script>
+<script src="js/oca-hover-popover.js?v=710"></script>
+<script src="js/oca-student-notify.js?v=710"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=709" defer></script>
-  <script src="js/oca-new-students-report.js?v=709" defer></script>
-  <script src="js/oca-idcard-draft.js?v=709" defer></script>
-  <script src="js/oca-external-exam-staff.js?v=709" defer></script>
+  <script src="js/oca-staff-leave.js?v=710" defer></script>
+  <script src="js/oca-new-students-report.js?v=710" defer></script>
+  <script src="js/oca-idcard-draft.js?v=710" defer></script>
+  <script src="js/oca-external-exam-staff.js?v=710" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=709"></script>
-  <script src="js/oca-offline-queue.js?v=709"></script>
-  <script src="js/oca-rls-guard.js?v=709"></script>
-  <script src="js/oca-backup-ops.js?v=709"></script>
-  <script src="js/oca-i18n-inner.js?v=709"></script>
-  <script src="js/oca-role-enhancements.js?v=709"></script>
-  <script src="js/oca-system-manual.js?v=709"></script>
-  <script src="js/oca-camera-capture.js?v=709"></script>
+  <script src="js/oca-watchdog.js?v=710"></script>
+  <script src="js/oca-offline-queue.js?v=710"></script>
+  <script src="js/oca-rls-guard.js?v=710"></script>
+  <script src="js/oca-backup-ops.js?v=710"></script>
+  <script src="js/oca-i18n-inner.js?v=710"></script>
+  <script src="js/oca-role-enhancements.js?v=710"></script>
+  <script src="js/oca-system-manual.js?v=710"></script>
+  <script src="js/oca-camera-capture.js?v=710"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1121,8 +1121,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=709">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=709">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=710">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=710">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4303,8 +4303,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=709">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=709">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=710">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=710">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8907,7 +8907,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '709';
+      var LATEST_VERSION = '710';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -22904,6 +22904,7 @@ body.printing-report #printReportContainer {
     }
     function invalidateOcaReportCaches(sourceTable = '*') {
       window._ocaDashStatsCache = {};
+      if (typeof window.ocaInvalidateRpcCaches === 'function') window.ocaInvalidateRpcCaches();
       const src = String(sourceTable || '*').toLowerCase().trim();
       if (src === '*' || src === 'receipts' || src === 'fee_settings' || src === 'classrooms') window._ocaClassroomOccupancyState = null;
       const allReports = [
@@ -74813,19 +74814,18 @@ function openPublicRegisterView() {
      * สั่งพิมพ์ใบแจ้งห้องเรียนประจำคอร์ส A4 Portrait (Pixel-Perfect Match to Photo)
      */
     async function printClassroomNoticeNow() {
-      // Auto-save configuration when printing
-      try { await saveClassroomAndInstructorConfig(); } catch (e) { console.warn('printClassroomNoticeNow save warn:', e); }
+      const selCourse = document.getElementById('selModalRosterCourse');
+      if (selCourse && selCourse.value) { try { await saveClassroomAndInstructorConfig(); } catch (e) { console.warn('printClassroomNoticeNow save warn:', e); } }
       const _actYT = (typeof getResolvedActiveYearTerm === 'function') ? getResolvedActiveYearTerm() : { yearBE: '2569', term: '5' };
       const selYT = document.getElementById('selRosterYearTerm')?.value || (_actYT.yearBE + '_' + _actYT.term);
       const [yearBE, termNo] = selYT.split('_').map(Number);
-      const selCourse = document.getElementById('selModalRosterCourse');
       const selSched = document.getElementById('selRosterSchedule');
-      const courseCode = selCourse ? selCourse.value : 'P0001';
-      const courseName = (selCourse && selCourse.selectedIndex >= 0) ? selCourse.options[selCourse.selectedIndex].text : '';
-      const schedText = (selSched && selSched.selectedIndex >= 0) ? selSched.options[selSched.selectedIndex].text : 'วันเสาร์ เด็กเช้า';
-      const groupName = (document.getElementById('txtRosterGroup')?.value || '').trim().replace(/^กลุ่มเรียน\s*/, '') || 'A';
-      const roomNumber = (document.getElementById('txtRosterRoom')?.value || '').trim() || '-';
       const instructor = (document.getElementById('selRosterInstructor')?.value || document.getElementById('txtRosterInstructor')?.value || '').trim() || '-';
+      const courseCode = (selCourse && selCourse.value) ? selCourse.value : '';
+      const courseName = courseCode ? ((selCourse && selCourse.selectedIndex >= 0) ? selCourse.options[selCourse.selectedIndex].text : '') : (instructor !== '-' ? `ทุกคอร์สที่สอน (${instructor})` : 'ทุกคอร์สเรียน');
+      const schedText = (selSched && selSched.selectedIndex >= 0) ? selSched.options[selSched.selectedIndex].text : 'วันเสาร์ เด็กเช้า';
+      const groupName = courseCode ? ((document.getElementById('txtRosterGroup')?.value || '').trim().replace(/^กลุ่มเรียน\s*/, '') || 'A') : ((document.getElementById('txtRosterGroup')?.value || '').trim().replace(/^กลุ่มเรียน\s*/, '') || 'ทั้งหมด');
+      const roomNumber = (document.getElementById('txtRosterRoom')?.value || '').trim() || '-';
       const _openT = (typeof cachedTermOpenDates === 'object' && cachedTermOpenDates && cachedTermOpenDates[termNo]) ? cachedTermOpenDates[termNo] : '';
       const _closeT = (typeof cachedTermCloseDates === 'object' && cachedTermCloseDates && cachedTermCloseDates[termNo]) ? cachedTermCloseDates[termNo] : '';
       const _dynRange = (_openT && _closeT) ? `${_openT} - ${_closeT}` : (_openT || '-');
@@ -85921,7 +85921,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=709';
+      const swPath = basePath + 'sw.js?v=710';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86081,7 +86081,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (709):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (710):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
