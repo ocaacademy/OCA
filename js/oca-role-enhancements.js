@@ -3048,8 +3048,9 @@
             (!force && hasC) ? Promise.resolve({ data: global.cachedCoursesList, error: null }) : _supabase.from('courses').select('id, code, name, price, linked_book, is_active').eq('is_active', true).order('code', { ascending: true }),
             (!force && hasS && global._ocaDbSchedulesHydrated) ? Promise.resolve({ data: global.cachedSchedulesList, error: null }) : _supabase.from('schedules').select('id, name, day_time, is_active').eq('is_active', true).order('id', { ascending: true })
           ]);
-          if (!cRes.error && Array.isArray(cRes.data) && cRes.data.length > 0) {
-            global.cachedCoursesList = cRes.data;
+          if (!cRes.error && Array.isArray(cRes.data)) {
+            if (cRes.data.length > 0) global.cachedCoursesList = cRes.data;
+            global._ocaDbCoursesHydrated = true;
           }
           if (!sRes.error && Array.isArray(sRes.data) && sRes.data.length > 0) {
             global.cachedSchedulesList = sRes.data;
