@@ -3345,6 +3345,7 @@
     _ocaExactCountsCache = null;
     ocaInvalidateFeeSettingsCache();
   }
+
   global.ocaCachedFeeSettingsQuery = ocaCachedFeeSettingsQuery;
   global.ocaInvalidateFeeSettingsCache = ocaInvalidateFeeSettingsCache;
   global.ocaCachedCloudStorageMetrics = ocaCachedCloudStorageMetrics;
@@ -3372,6 +3373,318 @@
   global.sortClassGroupList = sortClassGroupList;
   global.ocaRefreshEmptyTermRolloverBanner = ocaRefreshEmptyTermRolloverBanner;
   global.ocaOpenRestoreDroppedStudentModal = ocaOpenRestoreDroppedStudentModal;
+
+  // [v713] Multi-Slip Attachment (Image-Only, Staff-Verified) & Multi-Slip Receipt Viewer Engine
+  function ocaNormalizeSlipStoragePath(rawVal) {
+    const s = String(rawVal || '').trim();
+    if (!s || s.startsWith('data:')) return '';
+    if (/\/(?:payment-slips|student-photos)\//.test(s)) {
+      return (s.split(/\/(?:payment-slips|student-photos)\//)[1] || '').split('?')[0].replace(/^\/+/, '').slice(0, 90);
+    }
+    return s.replace(/^\/+/, '').replace(/^(?:payment-slips|student-photos)\//, '').split('?')[0].slice(0, 90);
+  }
+
+  function ocaGetSlipCountForReceipt(receiptNo) {
+    const rNo = String(receiptNo || '').trim();
+    if (!rNo) return 0;
+    if (global._receiptSlipsCountMap && typeof global._receiptSlipsCountMap.get === 'function') {
+      const cnt = Number(global._receiptSlipsCountMap.get(rNo) || 0);
+      if (cnt > 0) return cnt;
+    }
+    if (global._receiptSlipsMap && typeof global._receiptSlipsMap.has === 'function' && global._receiptSlipsMap.has(rNo)) return 1;
+    return 0;
+  }
+
+  function ocaBuildReceiptSlipBadgeText(receiptNo) {
+    const cnt = ocaGetSlipCountForReceipt(receiptNo);
+    return cnt > 1 ? `สลิป (${cnt})` : 'สลิป';
+  }
+
+  async function ocaResolveSlipPathSafe(rawVal) {
+    const s = String(rawVal || '').trim();
+    if (!s) return '';
+    if (typeof global.resolvePrivateSlipUrl === 'function') {
+      return await global.resolvePrivateSlipUrl(s).catch(() => s);
+    }
+    return s;
+  }
+
+  async function ocaFetchPendingExtraSlips(targetId) {
+    const cleanId = String(targetId || '').trim().replace(/[^0-9A-Za-z_-]/g, '');
+    if (!cleanId || typeof global._supabase === 'undefined' || !global._supabase) return [];
+    try {
+      const { data, error } = await global._supabase
+        .from('fee_settings')
+        .select('key, name, amount, mode, updated_at')
+        .or(`key.eq.pending_slip_topup:${cleanId},key.like.pending_slip_extra:${cleanId}:%`)
+        .order('key', { ascending: true });
+      if (error || !Array.isArray(data)) return [];
+      const rows = data.filter((r) => r && r.name);
+      const out = [];
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        const m = String(r.key || '').match(/:(\d+)$/);
+        const idx = m ? Number(m[1]) : (i + 2);
+        const url = await ocaResolveSlipPathSafe(r.name);
+        out.push({ key: r.key, idx, path: String(r.name), url, amount: Number(r.amount || 0), updatedAt: r.updated_at || '' });
+      }
+      out.sort((a, b) => a.idx - b.idx);
+      return out;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function ocaTransferPendingSlipsToReceipt(targetId, receiptNo, primarySlipPath, primaryAmount, primaryMode) {
+    const cleanId = String(targetId || '').trim().replace(/[^0-9A-Za-z_-]/g, '');
+    const cleanRc = String(receiptNo || '').trim();
+    if (!cleanId || !cleanRc || typeof global._supabase === 'undefined' || !global._supabase) return 0;
+    try {
+      const { data: extraRows, error: exErr } = await global._supabase
+        .from('fee_settings')
+        .select('key, name, amount, mode')
+        .or(`key.eq.pending_slip_topup:${cleanId},key.like.pending_slip_extra:${cleanId}:%`)
+        .order('key', { ascending: true });
+      if (exErr) console.warn('[ocaTransferPendingSlipsToReceipt] read warn:', exErr.message);
+      const validExtras = (Array.isArray(extraRows) ? extraRows : []).filter((r) => r && r.name);
+      const nowIso = new Date().toISOString();
+      const upsertRows = [];
+      if (primarySlipPath) {
+        const normPrimary = ocaNormalizeSlipStoragePath(primarySlipPath);
+        if (normPrimary) {
+          upsertRows.push({
+            key: 'receipt_slip:' + cleanRc,
+            name: normPrimary,
+            amount: Number(primaryAmount || 0),
+            mode: String(primaryMode || 'ONLINE_VERIFIED').slice(0, 50),
+            updated_at: nowIso
+          });
+        }
+      }
+      validExtras.forEach((r, idx) => {
+        const normPath = ocaNormalizeSlipStoragePath(r.name);
+        if (!normPath) return;
+        upsertRows.push({
+          key: `receipt_slip:${cleanRc}:${idx + 2}`,
+          name: normPath,
+          amount: Number(r.amount || 0),
+          mode: 'SLIP_EXTRA',
+          updated_at: nowIso
+        });
+      });
+      if (upsertRows.length > 0) {
+        const { error: upErr } = await global._supabase.from('fee_settings').upsert(upsertRows, { onConflict: 'key' });
+        if (upErr) console.warn('[ocaTransferPendingSlipsToReceipt] upsert warn:', upErr.message);
+      }
+      if (validExtras.length > 0) {
+        const delKeys = validExtras.map((r) => r.key).filter(Boolean);
+        const { error: delErr } = await global._supabase.from('fee_settings').delete().in('key', delKeys);
+        if (delErr) console.warn('[ocaTransferPendingSlipsToReceipt] delete warn:', delErr.message);
+      }
+      const totalCount = 1 + validExtras.length;
+      if (!global._receiptSlipsCountMap) global._receiptSlipsCountMap = new Map();
+      global._receiptSlipsCountMap.set(cleanRc, totalCount);
+      if (primarySlipPath && global._receiptSlipsMap && !global._receiptSlipsMap.has(cleanRc)) {
+        global._receiptSlipsMap.set(cleanRc, { name: ocaNormalizeSlipStoragePath(primarySlipPath), amount: Number(primaryAmount || 0), mode: String(primaryMode || 'ONLINE_VERIFIED') });
+      }
+      return totalCount;
+    } catch (err) {
+      console.warn('[ocaTransferPendingSlipsToReceipt] exception:', err);
+      return 1;
+    }
+  }
+
+  async function ocaRenderReceiptMultiSlips(receiptNo, primaryUrl, imgEl, statusBadgeEl) {
+    const cleanRc = String(receiptNo || '').trim();
+    if (!imgEl || !imgEl.parentElement) return;
+    let host = document.getElementById('boxOcaReceiptExtraSlips');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'boxOcaReceiptExtraSlips';
+      host.style.cssText = 'margin-top:12px; text-align:left;';
+      imgEl.parentElement.appendChild(host);
+    }
+    host.innerHTML = '';
+    if (!cleanRc || typeof global._supabase === 'undefined' || !global._supabase) return;
+    try {
+      const { data, error } = await global._supabase
+        .from('fee_settings')
+        .select('key, name, amount, updated_at')
+        .like('key', `receipt_slip:${cleanRc}:%`)
+        .order('key', { ascending: true });
+      if (error || !Array.isArray(data) || data.length === 0) return;
+      const resolved = [];
+      for (let i = 0; i < data.length; i++) {
+        const row = data[i];
+        if (!row || !row.name) continue;
+        const url = await ocaResolveSlipPathSafe(row.name);
+        if (url) resolved.push({ idx: i + 2, url });
+      }
+      if (resolved.length === 0) return;
+      const totalSlips = (primaryUrl ? 1 : 0) + resolved.length;
+      if (statusBadgeEl) {
+        statusBadgeEl.style.display = 'inline-flex';
+        statusBadgeEl.innerHTML = `<i class="fa-solid fa-circle-check"></i> มีสลิปคู่ใบเสร็จ (${totalSlips} ใบ · Verified)`;
+      }
+      if (!global._receiptSlipsCountMap) global._receiptSlipsCountMap = new Map();
+      global._receiptSlipsCountMap.set(cleanRc, totalSlips);
+      const esc = (v) => (typeof global.escapeHtml === 'function' ? global.escapeHtml(v) : String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+      host.innerHTML = `<div style="border-top:1.5px dashed #0284C7; padding-top:10px; margin-top:8px;">
+        <div style="font-size:12.5px; font-weight:800; color:#0369A1; margin-bottom:8px;"><i class="fa-solid fa-paperclip"></i> สลิปโอนเพิ่มที่แนบคู่ใบเสร็จนี้ (รวมทั้งหมด ${totalSlips} ใบ)</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+          ${resolved.map((s) => `<div style="background:var(--bg-card); border:1.5px solid #38BDF8; border-radius:10px; padding:8px; text-align:center;">
+            <div style="font-size:11.5px; font-weight:800; color:#0369A1; margin-bottom:6px;">สลิปใบที่ ${s.idx} (โอนเพิ่ม)</div>
+            <img src="${esc(s.url)}" data-url="${esc(s.url)}" alt="Extra Slip ${s.idx}" onclick="if(typeof zoomSlipModal==='function')zoomSlipModal(this.dataset.url)" style="max-height:200px; width:100%; object-fit:contain; border-radius:8px; cursor:pointer; background:#FFFFFF;" title="คลิกเพื่อขยายภาพสลิปใบที่ ${s.idx}" />
+          </div>`).join('')}
+        </div>
+      </div>`;
+    } catch (_) {}
+  }
+
+  function ocaOpenAttachExtraSlipModal(targetId, contextType) {
+    const cleanId = String(targetId || '').trim().replace(/[^0-9A-Za-z_-]/g, '');
+    if (!cleanId) return;
+    const ctx = String(contextType || 'general');
+    const esc = (v) => (typeof global.escapeHtml === 'function' ? global.escapeHtml(v) : String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+    let modal = document.getElementById('modalOcaAttachExtraSlip');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modalOcaAttachExtraSlip';
+      modal.style.cssText = 'position:fixed; inset:0; z-index:100020; background:rgba(2,6,23,0.78); backdrop-filter:blur(4px); display:none; align-items:center; justify-content:center; padding:16px;';
+      document.body.appendChild(modal);
+    }
+    modal.dataset.targetId = cleanId;
+    modal.dataset.contextType = ctx;
+    modal.innerHTML = `<div style="background:var(--bg-card, #FFFFFF); color:var(--text-main, #0F172A); border:1px solid var(--border-soft, #CBD5E1); border-radius:16px; max-width:460px; width:100%; padding:20px; box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-soft, #E2E8F0); padding-bottom:10px; margin-bottom:14px;">
+        <div style="font-size:15.5px; font-weight:800; display:flex; align-items:center; gap:8px;">
+          <i class="fa-solid fa-paperclip" style="color:#D97706;"></i>
+          <span>แนบสลิปโอนเพิ่ม</span>
+          <span style="font-family:monospace; font-size:12px; padding:2px 8px; border-radius:999px; background:#FEF3C7; color:#78350F; border:1px solid #F59E0B;">${esc(cleanId)}</span>
+        </div>
+        <button type="button" onclick="document.getElementById('modalOcaAttachExtraSlip').style.display='none'" style="background:none; border:none; font-size:18px; cursor:pointer; color:var(--text-muted, #64748B);" title="ปิดหน้าต่าง">✕</button>
+      </div>
+      <div style="border:2px dashed #059669; border-radius:12px; padding:16px; text-align:center; background:var(--bg-subcard, #F8FAFC); margin-bottom:12px;">
+        <label for="inpOcaExtraSlipFile" style="display:block; cursor:pointer;">
+          <div style="font-size:24px; color:#047857; margin-bottom:6px;"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+          <div style="font-size:13px; font-weight:800; color:var(--text-main, #0F172A);">คลิกเพื่อเลือกรูปสลิปโอนเพิ่ม (JPG / PNG)</div>
+          <div style="font-size:12px; color:var(--text-muted, #64748B); margin-top:2px;">แนบรูปภาพอย่างเดียว • ไม่ต้องกรอกจำนวนเงิน</div>
+        </label>
+        <input type="file" id="inpOcaExtraSlipFile" accept="image/*" style="margin-top:10px; max-width:100%; font-size:12px;" />
+        <img id="imgOcaExtraSlipPreview" alt="Preview" style="display:none; max-height:200px; max-width:100%; margin:10px auto 0; border-radius:8px; border:1px solid #CBD5E1; object-fit:contain;" />
+      </div>
+      <div id="boxOcaExtraSlipStatus" style="font-size:12px; padding:8px 10px; border-radius:8px; background:rgba(16,185,129,0.1); border:1px solid rgba(5,150,105,0.35); color:var(--text-main, #0F172A); margin-bottom:14px;">
+        <i class="fa-solid fa-shield-halved" style="color:#047857; margin-right:5px;"></i>ระบบตรวจ QR และกันสลิปซ้ำอัตโนมัติก่อนบันทึก เจ้าหน้าที่ตรวจสอบยอดเงินเองก่อนกดอนุมัติ
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="oca-btn-secondary" style="padding:8px 14px; font-size:12.5px;" onclick="document.getElementById('modalOcaAttachExtraSlip').style.display='none'">ยกเลิก</button>
+        <button type="button" id="btnOcaSubmitExtraSlip" style="padding:8px 16px; font-size:12.5px; font-weight:800; border:none; border-radius:8px; background:#047857; color:#FFFFFF; cursor:pointer;" onclick="window.ocaSubmitAttachExtraSlip()">
+          <i class="fa-solid fa-floppy-disk" style="margin-right:4px;"></i>บันทึกรูปสลิปเพิ่ม
+        </button>
+      </div>
+    </div>`;
+    const fileInp = modal.querySelector('#inpOcaExtraSlipFile');
+    const prevImg = modal.querySelector('#imgOcaExtraSlipPreview');
+    if (fileInp && prevImg) {
+      fileInp.onchange = () => {
+        const f = fileInp.files && fileInp.files[0];
+        if (!f) { prevImg.style.display = 'none'; return; }
+        const rd = new FileReader();
+        rd.onload = () => { prevImg.src = rd.result; prevImg.style.display = 'block'; };
+        rd.readAsDataURL(f);
+      };
+    }
+    modal.style.display = 'flex';
+  }
+
+  async function ocaSubmitAttachExtraSlip() {
+    const modal = document.getElementById('modalOcaAttachExtraSlip');
+    if (!modal) return;
+    const cleanId = modal.dataset.targetId || '';
+    const ctx = modal.dataset.contextType || 'general';
+    const fileInp = document.getElementById('inpOcaExtraSlipFile');
+    const btn = document.getElementById('btnOcaSubmitExtraSlip');
+    const statusEl = document.getElementById('boxOcaExtraSlipStatus');
+    const file = fileInp && fileInp.files && fileInp.files[0];
+    if (!file) {
+      if (typeof global.showToast === 'function') global.showToast('กรุณาเลือกรูปสลิปก่อน', 'โปรดเลือกไฟล์รูปภาพสลิปโอนเพิ่ม', 'warning');
+      return;
+    }
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
+    const origHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังตรวจและอัปโหลด...';
+    try {
+      if (global.OcaSlipGuard && typeof global.OcaSlipGuard.verifySlipBeforeUpload === 'function') {
+        const guardRes = await global.OcaSlipGuard.verifySlipBeforeUpload(global._supabase, file, cleanId);
+        if (guardRes && guardRes.blocked) {
+          if (statusEl) {
+            statusEl.style.background = '#FEF2F2';
+            statusEl.style.borderColor = '#FCA5A5';
+            statusEl.style.color = '#991B1B';
+            statusEl.textContent = guardRes.reason || 'สลิปนี้ซ้ำหรือไม่ผ่านการตรวจสอบ';
+          }
+          if (typeof global.showToast === 'function') global.showToast('ไม่สามารถแนบสลิปนี้ได้', guardRes.reason || 'พบสลิปซ้ำในระบบ', 'error');
+          return;
+        }
+      }
+      const extMatch = String(file.name || '').toLowerCase().match(/\.(jpg|jpeg|png|webp)$/);
+      const ext = extMatch ? extMatch[1] : 'jpg';
+      const storagePath = `slips/extra_${cleanId}_${Date.now()}.${ext}`.slice(0, 90);
+      const { error: upErr } = await global._supabase.storage.from('payment-slips').upload(storagePath, file, {
+        upsert: true,
+        contentType: file.type || 'image/jpeg'
+      });
+      if (upErr) throw upErr;
+      const existing = await ocaFetchPendingExtraSlips(cleanId);
+      const maxIdx = existing.reduce((m, x) => Math.max(m, Number(x.idx || 1)), 1);
+      const nextIdx = maxIdx + 1;
+      const key = `pending_slip_extra:${cleanId}:${nextIdx}`;
+      const { error: fsErr } = await global._supabase.from('fee_settings').upsert([{
+        key,
+        name: storagePath,
+        amount: 0,
+        mode: 'SLIP_EXTRA',
+        updated_at: new Date().toISOString()
+      }], { onConflict: 'key' });
+      if (fsErr) throw fsErr;
+      if (typeof global.logSecurityAuditAction === 'function') {
+        global.logSecurityAuditAction('SLIP_EXTRA_ATTACHED', `แนบสลิปโอนเพิ่ม (ใบที่ ${nextIdx}) ให้รายการ ${cleanId}`, 1);
+      }
+      global._ocaFinSlipsCache = null;
+      modal.style.display = 'none';
+      if (typeof global.showToast === 'function') {
+        global.showToast(`แนบสลิปใบที่ ${nextIdx} เรียบร้อย`, `บันทึกรูปสลิปเพิ่มให้รายการ ${cleanId} แล้ว`, 'success');
+      }
+      if (ctx === 'hsk_ext' || ctx === 'hsk_oca') {
+        if (global.OcaExternalExamStaff && typeof global.OcaExternalExamStaff.loadHskCenterData === 'function') {
+          await global.OcaExternalExamStaff.loadHskCenterData();
+        }
+      }
+      if (typeof global.renderFinancialEmbeddedSlipsQueue === 'function') {
+        global.renderFinancialEmbeddedSlipsQueue(false);
+      }
+      const verifyModal = document.getElementById('modalVerifySlipVariance');
+      if (verifyModal && verifyModal.style.display === 'flex' && typeof global.openVerifySlipVarianceModal === 'function') {
+        global.openVerifySlipVarianceModal(cleanId);
+      }
+    } catch (err) {
+      console.error('[ocaSubmitAttachExtraSlip] error:', err);
+      if (typeof global.showToast === 'function') global.showToast('อัปโหลดสลิปไม่สำเร็จ', (err && err.message) || String(err), 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  }
+
+  global.ocaNormalizeSlipStoragePath = ocaNormalizeSlipStoragePath;
+  global.ocaGetSlipCountForReceipt = ocaGetSlipCountForReceipt;
+  global.ocaBuildReceiptSlipBadgeText = ocaBuildReceiptSlipBadgeText;
+  global.ocaFetchPendingExtraSlips = ocaFetchPendingExtraSlips;
+  global.ocaTransferPendingSlipsToReceipt = ocaTransferPendingSlipsToReceipt;
+  global.ocaRenderReceiptMultiSlips = ocaRenderReceiptMultiSlips;
+  global.ocaOpenAttachExtraSlipModal = ocaOpenAttachExtraSlipModal;
+  global.ocaSubmitAttachExtraSlip = ocaSubmitAttachExtraSlip;
 
   global.OcaRoleSuite = {
     openQuickCardQrLookup,
