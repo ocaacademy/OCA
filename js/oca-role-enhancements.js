@@ -1448,11 +1448,11 @@
         </div>
         <div style="font-size:11.5px; color:var(--text-muted);">กรอกครั้งเดียวแล้วนำไปใช้กับทุกระดับที่เลือก — เว้นว่างช่องที่ไม่บังคับเพื่อคงค่าเดิมของแต่ละระดับ</div>
       </div>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:8px; align-items:end;">
-        <div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(195px, 1fr)); gap:8px; align-items:end;">
+        <div style="min-width:0;">
           <label for="selExamBulkScope" style="font-size:11px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">ขอบเขตระดับสอบ</label>
-          <select id="selExamBulkScope" class="oca-input" style="width:100%; height:34px; font-size:12.5px; font-weight:700; padding-right:28px; text-overflow:ellipsis;">
-            <option value="ALL">ทุกระดับทั้งหมด (HSK + HSKK + YCT)</option>
+          <select id="selExamBulkScope" class="oca-input" style="width:100%; height:34px; font-size:12.5px; font-weight:700; padding-right:34px; box-sizing:border-box; text-overflow:ellipsis;">
+            <option value="ALL">ทุกระดับ (HSK/HSKK/YCT)</option>
             <option value="HSK">เฉพาะ HSK</option>
             <option value="HSKK">เฉพาะ HSKK</option>
             <option value="YCT">เฉพาะ YCT</option>
@@ -3313,9 +3313,40 @@
     });
     return _ocaExactCountsInflight;
   }
+  const _ocaFeeSettingsCache = {};
+  const _ocaFeeSettingsInflight = {};
+  function ocaCachedFeeSettingsQuery(cacheKey, queryFn, ttlMs, force) {
+    if (typeof queryFn !== 'function') return Promise.resolve({ data: null, error: null });
+    const key = String(cacheKey || 'default');
+    const ttl = Math.max(0, Number(ttlMs) || 45000);
+    const now = Date.now();
+    if (!force && _ocaFeeSettingsCache[key] && (now - _ocaFeeSettingsCache[key].ts) < ttl) {
+      return Promise.resolve(_ocaFeeSettingsCache[key].res);
+    }
+    if (!force && _ocaFeeSettingsInflight[key]) return _ocaFeeSettingsInflight[key];
+    const exec = () => (typeof global.withSupabaseRetry === 'function'
+      ? global.withSupabaseRetry(queryFn, { retries: 2, baseDelayMs: 450 })
+      : Promise.resolve().then(queryFn));
+    _ocaFeeSettingsInflight[key] = Promise.resolve().then(exec).then((res) => {
+      if (res && !res.error) _ocaFeeSettingsCache[key] = { ts: Date.now(), res };
+      delete _ocaFeeSettingsInflight[key];
+      return res;
+    }, (err) => {
+      delete _ocaFeeSettingsInflight[key];
+      throw err;
+    });
+    return _ocaFeeSettingsInflight[key];
+  }
+  function ocaInvalidateFeeSettingsCache(prefix) {
+    const p = prefix ? String(prefix) : '';
+    Object.keys(_ocaFeeSettingsCache).forEach((k) => { if (!p || k.startsWith(p)) delete _ocaFeeSettingsCache[k]; });
+  }
   function ocaInvalidateRpcCaches() {
     _ocaExactCountsCache = null;
+    ocaInvalidateFeeSettingsCache();
   }
+  global.ocaCachedFeeSettingsQuery = ocaCachedFeeSettingsQuery;
+  global.ocaInvalidateFeeSettingsCache = ocaInvalidateFeeSettingsCache;
   global.ocaCachedCloudStorageMetrics = ocaCachedCloudStorageMetrics;
   global.ocaCachedExactTableCounts = ocaCachedExactTableCounts;
   global.ocaInvalidateRpcCaches = ocaInvalidateRpcCaches;
