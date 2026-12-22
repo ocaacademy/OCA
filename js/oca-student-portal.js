@@ -3952,6 +3952,7 @@
     }
     if (c && c._isBookItem) return 'BOOKS';
     const codeUp = String((c && c.code) || '').toUpperCase().trim();
+    if (c && (c._isExamItem || /^EXAM[-_]/i.test(codeUp))) return 'EXAM';
     const txt = ((c && c.code || '') + ' ' + (c && c.name || '') + ' ' + (c && c.level || '')).toLowerCase();
     if (txt.includes('ตำรา') || txt.includes('หนังสือ') || txt.includes('book') || /^TB/.test(codeUp)) return 'BOOKS';
     if (txt.includes('hsk')) return 'HSK';
