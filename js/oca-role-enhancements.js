@@ -537,6 +537,9 @@
       if (typeof ocaPromoteTeacherMenuToTopLevel === 'function') ocaPromoteTeacherMenuToTopLevel();
       if (typeof ocaRenderTeacherGroupSwitcherBar === 'function') ocaRenderTeacherGroupSwitcherBar();
       ocaHideDuplicateStaffButtons();
+      if (typeof global.OcaAutoSync === 'object' && global.OcaAutoSync && typeof global.OcaAutoSync.start === 'function') {
+        global.OcaAutoSync.start();
+      }
     } catch (_) {}
   }
 
@@ -547,7 +550,20 @@
       '#btnOpenDailyShiftClosingFin',
       '#modalTransferCourse button[onclick*="transferJumpToCashierReceipt"]',
       'button[onclick*="applyDefaultTerm695ToCourseModal"]',
-      'button[onclick*="applyDefaultTerm695ToCourseGroupManager"]'
+      'button[onclick*="applyDefaultTerm695ToCourseGroupManager"]',
+      '#btnRefreshFinSlipsQueue',
+      '#btnRefreshClaimLogs',
+      '#txtRefreshContactsBtn',
+      'button[onclick*="loadExamConfigsFromDb"]',
+      'button[onclick*="loadKioskCategoryLocksFromDb"]',
+      'button[onclick*="loadTextbooksData()"]',
+      'button[onclick*="loadCourseBreakdownReport()"]',
+      'button[onclick*="loadDeferralReport()"]',
+      'button[onclick*="loadTextbookSalesReport(true)"]',
+      'button[onclick*="loadExamRegReport(true)"]',
+      'button[onclick*="loadExamRoomsReport(true)"]',
+      'button[onclick*="loadMinistryReport(true)"]',
+      'button[onclick*="renderAppSettingsInspector"]'
     ].forEach((sel) => {
       document.querySelectorAll(sel).forEach((el) => {
         el.style.setProperty('display', 'none', 'important');
@@ -555,6 +571,157 @@
     });
   }
   global.ocaHideDuplicateStaffButtons = ocaHideDuplicateStaffButtons;
+
+  // [v700] OcaAutoSync: Background delta watcher + Realtime broadcast + visibilitychange (replaces all manual Refresh buttons)
+  const OcaAutoSync = (function () {
+    const _lastSig = Object.create(null);
+    let _started = false;
+    let _hiddenAt = 0;
+    let _checking = false;
+    let _debounceTimer = null;
+
+    function isVisible(id) {
+      const el = document.getElementById(id);
+      if (!el) return false;
+      const st = window.getComputedStyle(el);
+      return st.display !== 'none' && st.visibility !== 'hidden' && el.offsetParent !== null;
+    }
+
+    function detectActiveViewKey() {
+      if (isVisible('tabHskCenter')) return 'hsk';
+      if (isVisible('tabFinancial')) return 'financial';
+      if (isVisible('tabReport')) return 'report';
+      if (isVisible('tabTextbooks')) return 'textbooks';
+      if (isVisible('tabTeacher')) return 'teacher';
+      if (isVisible('tabCourses')) return 'courses';
+      return 'other';
+    }
+
+    function refreshActiveView(viewKey, silent) {
+      try {
+        if (viewKey === 'hsk' && global.OcaExternalExamStaff && typeof global.OcaExternalExamStaff.loadHskCenterData === 'function') {
+          global.OcaExternalExamStaff.loadHskCenterData();
+        } else if (viewKey === 'financial') {
+          if (typeof global.loadPendingSlipsQueue === 'function') global.loadPendingSlipsQueue();
+          if (typeof global.renderFinancialEmbeddedSlipsQueue === 'function') global.renderFinancialEmbeddedSlipsQueue();
+        } else if (viewKey === 'report') {
+          if (isVisible('ocaNewStudentsReportView') && global.OcaNewStudentsReport && typeof global.OcaNewStudentsReport.reload === 'function') {
+            global.OcaNewStudentsReport.reload();
+          } else if (isVisible('reportSubMinistry') && typeof global.loadMinistryReport === 'function') {
+            global.loadMinistryReport(true);
+          } else if (isVisible('reportSubCourseBreakdown') && typeof global.loadCourseBreakdownReport === 'function') {
+            global.loadCourseBreakdownReport();
+          } else if (isVisible('reportSubDeferral') && typeof global.loadDeferralReport === 'function') {
+            global.loadDeferralReport();
+          } else if (isVisible('reportSubTextbookSales') && typeof global.loadTextbookSalesReport === 'function') {
+            global.loadTextbookSalesReport(true);
+          } else if (isVisible('reportSubExamReg') && typeof global.loadExamRegReport === 'function') {
+            global.loadExamRegReport(true);
+          } else if (isVisible('reportSubExamRooms') && typeof global.loadExamRoomsReport === 'function') {
+            global.loadExamRoomsReport(true);
+          }
+        } else if (viewKey === 'textbooks') {
+          if (typeof global.loadTextbookClaimLogs === 'function') global.loadTextbookClaimLogs(true);
+          if (typeof global.loadTextbooksData === 'function') global.loadTextbooksData();
+        } else if (viewKey === 'teacher') {
+          if (typeof global.loadTeacherCourseContacts === 'function') global.loadTeacherCourseContacts();
+        } else if (viewKey === 'courses') {
+          if (typeof global.loadExamConfigsFromDb === 'function') global.loadExamConfigsFromDb(true);
+          if (typeof global.loadKioskCategoryLocksFromDb === 'function') global.loadKioskCategoryLocksFromDb(true);
+        }
+        if (!silent && typeof global.showToast === 'function') {
+          global.showToast('อัปเดตข้อมูลล่าสุดอัตโนมัติแล้ว', '', '✓', 2200);
+        }
+      } catch (err) {
+        console.warn('[OcaAutoSync] refresh err:', err && err.message ? err.message : err);
+      }
+    }
+
+    async function checkNow() {
+      if (_checking || document.visibilityState !== 'visible') return;
+      const sb = getSb();
+      if (!sb) return;
+      const user = typeof global.getSavedCurrentUser === 'function' ? global.getSavedCurrentUser() : null;
+      if (!user) return;
+      const viewKey = detectActiveViewKey();
+      if (viewKey === 'other') return;
+      _checking = true;
+      try {
+        const parts = [];
+        if (viewKey === 'financial') {
+          const [{ data: pRow }, { data: rRow }] = await Promise.all([
+            sb.from('fee_settings').select('updated_at').like('key', 'pending_slip%').order('updated_at', { ascending: false }).limit(1),
+            sb.from('receipts').select('created_at').order('created_at', { ascending: false }).limit(1)
+          ]);
+          parts.push((pRow && pRow[0] && pRow[0].updated_at) || '', (rRow && rRow[0] && rRow[0].created_at) || '');
+        } else if (viewKey === 'hsk') {
+          const [{ data: eRow }, { data: rRow }] = await Promise.all([
+            sb.from('hsk_external_registrations').select('updated_at').order('updated_at', { ascending: false }).limit(1),
+            sb.from('receipts').select('created_at').eq('receipt_type', 'exam').order('created_at', { ascending: false }).limit(1)
+          ]);
+          parts.push((eRow && eRow[0] && eRow[0].updated_at) || '', (rRow && rRow[0] && rRow[0].created_at) || '');
+        } else if (viewKey === 'report') {
+          const [{ data: rRow }, { data: sRow }] = await Promise.all([
+            sb.from('receipts').select('created_at').order('created_at', { ascending: false }).limit(1),
+            sb.from('students').select('created_at').order('created_at', { ascending: false }).limit(1)
+          ]);
+          parts.push((rRow && rRow[0] && rRow[0].created_at) || '', (sRow && sRow[0] && sRow[0].created_at) || '');
+        } else {
+          const { data: rRow } = await sb.from('receipts').select('created_at').order('created_at', { ascending: false }).limit(1);
+          parts.push((rRow && rRow[0] && rRow[0].created_at) || '');
+        }
+        const sig = parts.join('|');
+        const prev = _lastSig[viewKey];
+        _lastSig[viewKey] = sig;
+        if (prev !== undefined && sig && prev !== sig) {
+          refreshActiveView(viewKey, false);
+        }
+      } catch (err) {
+        console.warn('[OcaAutoSync] checkNow warn:', err && err.message ? err.message : err);
+      } finally {
+        _checking = false;
+      }
+    }
+
+    function notifyTableChanged(tableName) {
+      if (_debounceTimer) clearTimeout(_debounceTimer);
+      _debounceTimer = setTimeout(() => {
+        const viewKey = detectActiveViewKey();
+        if (viewKey === 'other') return;
+        const t = String(tableName || '').toLowerCase();
+        if (['students', 'receipts', 'fee_settings', 'hsk_external_registrations', 'textbooks', 'courses'].includes(t)) {
+          refreshActiveView(viewKey, true);
+        }
+      }, 800);
+    }
+
+    function start() {
+      if (_started) return;
+      _started = true;
+      if (global._ocaAutoSyncTimer) clearInterval(global._ocaAutoSyncTimer);
+      global._ocaAutoSyncTimer = setInterval(checkNow, 20000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          _hiddenAt = Date.now();
+        } else if (document.visibilityState === 'visible' && _hiddenAt && Date.now() - _hiddenAt > 10000) {
+          checkNow();
+        }
+      });
+      if (typeof global.handleRealtimeBroadcast === 'function' && !global.handleRealtimeBroadcast.__ocaAutoSyncWrapped) {
+        const origB = global.handleRealtimeBroadcast;
+        const wrappedB = function (tbl, payload) {
+          const r = origB.apply(this, arguments);
+          notifyTableChanged(tbl);
+          return r;
+        };
+        wrappedB.__ocaAutoSyncWrapped = true;
+        global.handleRealtimeBroadcast = wrappedB;
+      }
+    }
+
+    return { start, checkNow, notifyTableChanged };
+  })();
+  global.OcaAutoSync = OcaAutoSync;
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountRoleToolbars);
@@ -1516,7 +1683,6 @@
           <option value="ALL">ทั้งหมด</option>
         </select>
         <input type="text" id="inpPendingCardSearch" class="oca-input" style="height:34px; font-size:12px; width:200px;" placeholder="กรองรหัส / ชื่อ / คอร์ส..." oninput="if(typeof window.ocaRenderPendingCardQueue==='function')window.ocaRenderPendingCardQueue();">
-        <button type="button" class="oca-btn-secondary" style="height:34px; padding:0 11px; font-size:12px;" onclick="if(typeof window.ocaLoadPendingCardQueue==='function')window.ocaLoadPendingCardQueue(true);"><i class="fa-solid fa-rotate"></i> รีเฟรชคิว</button>
         <button type="button" class="oca-btn-secondary" style="height:34px; padding:0 11px; font-size:12px;" onclick="if(typeof window.ocaSelectBatchPendingCards==='function')window.ocaSelectBatchPendingCards(${OCA_CARD_BATCH_MAX});"><i class="fa-solid fa-check-double"></i> เลือก ${OCA_CARD_BATCH_MAX} คนแรก (มีรูป)</button>
         <button type="button" class="oca-btn-cancel-custom" style="height:34px; padding:0 11px; font-size:12px;" onclick="if(typeof window.ocaClearBatchPendingCards==='function')window.ocaClearBatchPendingCards();">ล้างที่เลือก</button>
         <button type="button" id="btnOpenBatchCardPrint" onclick="if(typeof window.ocaOpenBatchCardPrintPreview==='function')window.ocaOpenBatchCardPrintPreview();" style="height:34px; padding:0 14px; font-size:12px; font-weight:800; border-radius:8px; border:none; background:#047857; color:#FFFFFF; cursor:pointer; margin-left:auto; white-space:nowrap;"><i class="fa-solid fa-print" style="margin-right:5px;"></i>ตรวจสอบและพิมพ์บัตรแบบชุด (0 ใบ)</button>
