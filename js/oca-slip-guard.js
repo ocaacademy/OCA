@@ -1029,6 +1029,29 @@
     return result;
   }
 
+  function buildPendingSlipQueueBadgesHtml(item, refCounts, hashCounts) {
+    const it = item || {};
+    const rc = refCounts || {};
+    const hc = hashCounts || {};
+    const refRaw = String(it.slipRef || '').trim();
+    const isValidRef = !it.unverifiedQr && isValidThaiBankSlipRef(refRaw, it.course);
+    const refKey = isValidRef ? refRaw.toUpperCase() : '';
+    const hashKey = String(it.slipSha256 || '').trim().toLowerCase();
+    const dupCount = Math.max(refKey ? (rc[refKey] || 0) : 0, hashKey ? (hc[hashKey] || 0) : 0);
+    const qrBadge = isValidRef
+      ? '<span style="background:rgba(16,185,129,0.15); border:1px solid #10B981; color:var(--accent-emerald); font-size:10px; font-weight:700; padding:1px 6px; border-radius:4px;"><i class="fa-solid fa-circle-check"></i> EMVCo Bank QR Verified</span>'
+      : '<span style="background:#FEF3C7; border:1px solid #D97706; color:#92400E; font-size:10px; font-weight:800; padding:1px 6px; border-radius:4px;"><i class="fa-solid fa-triangle-exclamation"></i> ไม่พบ QR ธนาคารไทย (ต้องตรวจสลิปเอง)</span>';
+    let dupBadge = '';
+    if (dupCount > 1) {
+      dupBadge = `<span style="background:#FEE2E2; border:1px solid #DC2626; color:#991B1B; font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:4px;"><i class="fa-solid fa-ban"></i> สลิปซ้ำในคิว (${dupCount} รายการ) — ห้ามอนุมัติซ้ำ</span>`;
+    } else if (isValidRef || hashKey) {
+      dupBadge = '<span style="background:rgba(56,189,248,0.15); border:1px solid #0284C7; color:#0369A1; font-size:10px; font-weight:700; padding:1px 6px; border-radius:4px;"><i class="fa-solid fa-fingerprint"></i> ไม่พบซ้ำในคิว</span>';
+    } else {
+      dupBadge = '<span style="background:#F1F5F9; border:1px solid #94A3B8; color:#475569; font-size:10px; font-weight:700; padding:1px 6px; border-radius:4px;">ยังไม่มีรหัสอ้างอิง/Hash</span>';
+    }
+    return qrBadge + ' ' + dupBadge;
+  }
+
   global.OcaSlipGuard = {
     DEFAULT_CONFIG: DEFAULT_SLIP_GUARD_CONFIG,
     getConfigSync: () => ({ ..._cachedSlipGuardConfig }),
@@ -1039,6 +1062,7 @@
     checkSlipDuplicateForStaff,
     assertStaffApproveSlipAllowed,
     buildStaffDuplicateAlertHtml,
+    buildPendingSlipQueueBadgesHtml,
     isValidThaiBankSlipRef,
     scanSlipQrMultiPass,
     computeEmvCoCrc16,
