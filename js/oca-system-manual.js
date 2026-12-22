@@ -182,7 +182,7 @@
             'Select the desired year/term in Report Center (all reports are scoped cleanly to the selected term).',
             'Use Report 4 (Attendance Tracking) to monitor every paid course per student (supports multiple courses per student).',
             'Use Report 14 (New Students Report) to view first-time students in the current active academic year automatically (by term 1–5, course, Online/Counter channel, and payment status), with A4 print and CSV export.',
-            'Same-price course transfers never issue a duplicate receipt; the existing active tuition receipt and group student counts update immediately. Teacher lists sort alphabetically (A–Z) and Teacher Portal is now a top-level main menu.',
+            'Same-price course transfers never issue a duplicate receipt; the existing active tuition receipt and group student counts update immediately. Teacher lists sort alphabetically (A–Z) and Teacher Portal is now a top-level main menu. Approving any pending slip (course, HSK, or combined) automatically opens the Dot-Matrix receipt viewer, and background auto-sync replaces manual refresh buttons.',
             'In Settings, manage staff accounts, RBAC roles, audit logs, and leave requests (5 leave types with required contact during leave; use the bell Test button to verify phone notifications).',
             'Admin resets forgotten passwords directly; self-service reset is disabled for security.'
           ],
@@ -326,7 +326,7 @@
             '在报表中心选择学年与学期，查看 7 类专项报表。',
             '报表 4（点名追踪）已支持显示同一学生报读的全部已缴费课程。',
             '报表 14（新生统计报表）默认自动打开当前学年，查看新生总人数、第 1 至 5 学期分布、课程汇总、报名渠道（线上与现场）及缴费状态，支持打印与导出表格。',
-            '同价转课不重复开具新收据，系统会直接更新原学费收据并立即刷新班组人数；教师名单按字母顺序排列，教师端已提升为主导航一级菜单。',
+            '同价转课不重复开具新收据，系统会直接更新原学费收据并立即刷新班组人数；教师名单按字母顺序排列，教师端已提升为主导航一级菜单。确认任何付款凭证（课程、HSK 或合并订单）后都会自动打开针式收据打印窗口，后台自动同步取代手动刷新按钮。',
             '在设置中管理账号、权限、审计日志与请假审批（共 5 类请假且必须填写请假期间联系方式，可在铃铛菜单点击测试手机通知）。'
           ],
           tip: '所有教务与教师列表均按学号升序排列。',
@@ -472,7 +472,7 @@
           'เลือกปีการศึกษาและเทอมในศูนย์รายงานทั้ง 7 เมนูย่อยก่อนพิมพ์หรือส่งออก Excel/CSV',
           'รายงานที่ 4 (ติดตามเช็คชื่อ) แสดงครบทุกคอร์สที่ น.ศ. ชำระเงินแล้ว และกรอง น.ศ. ดรอป/รอตรวจสลิปออกอัตโนมัติ',
           'รายงานที่ 14 (รายงานนักศึกษาใหม่) เปิดแสดงข้อมูลปีการศึกษาปัจจุบันโดยอัตโนมัติ แยกตามเทอม 1–5 คอร์สเรียน ช่องทางสมัคร (ออนไลน์/เคาน์เตอร์) และสถานะชำระเงิน พร้อมพิมพ์ A4 และส่งออก CSV',
-          'การย้ายคอร์สที่ราคาเท่าเดิมจะไม่ออกใบเสร็จใหม่ โดยระบบจะอัปเดตใบเสร็จค่าเล่าเรียนเดิมและปรับยอดจำนวนนักศึกษาในกลุ่มเดิม/กลุ่มใหม่ทันที รายชื่อครูผู้สอนเรียงตามตัวอักษร และเมนูระบบสำหรับครูผู้สอนย้ายออกมาเป็นเมนูหลักระดับบนสุดแล้ว',
+          'การย้ายคอร์สที่ราคาเท่าเดิมจะไม่ออกใบเสร็จใหม่ โดยระบบจะอัปเดตใบเสร็จค่าเล่าเรียนเดิมและปรับยอดจำนวนนักศึกษาในกลุ่มเดิม/กลุ่มใหม่ทันที รายชื่อครูผู้สอนเรียงตามตัวอักษร เมนูระบบสำหรับครูผู้สอนเป็นเมนูหลักระดับบนสุดแล้ว เมื่ออนุมัติสลิปทุกประเภท (คอร์สเรียน HSK หรือรวมใบเสร็จ) ระบบจะเปิดหน้าพิมพ์ใบเสร็จ Dot-Matrix ทันที และซิงค์ข้อมูลเบื้องหลังอัตโนมัติแทนปุ่มรีเฟรช',
           'ในหน้าตั้งค่า จัดการบัญชีพนักงาน RBAC ตรวจสอบประวัติการใช้งาน และอนุมัติวันลา (มี 5 ประเภทการลา โดยบังคับกรอกช่องทางติดต่อระหว่างลา และกดปุ่ม "ทดสอบ" ที่กระดิ่งเพื่อเช็กแจ้งเตือนมือถือ)',
           'การรีเซ็ตรหัสผ่านทำโดย Admin เท่านั้น (ปิดการรีเซ็ตด้วยตนเองเพื่อความปลอดภัย)'
         ],
