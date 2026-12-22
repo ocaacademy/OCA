@@ -2572,7 +2572,7 @@
   }
   global.ocaSortTeachersAlpha = ocaSortTeachersAlpha;
 
-  // [v695] Point 6: Promote 'ระบบสำหรับครูผู้สอน' (#btnNavTeacher) to top-level sidebar menu
+  // [v696] Point 6: Promote 'ระบบสำหรับครูผู้สอน' (#btnNavTeacher) to top-level sidebar menu
   function ocaPromoteTeacherMenuToTopLevel() {
     try {
       const btn = document.getElementById('btnNavTeacher');
@@ -2580,16 +2580,16 @@
       btn.classList.add('oca-main-top-item');
       const existingTopLi = document.getElementById('liNavTeacherTop');
       if (existingTopLi && existingTopLi.contains(btn)) return;
-      const catCourses = document.getElementById('catCourses');
-      const catCoursesLi = catCourses ? catCourses.closest('li.oca-sidebar-group') : null;
-      const topUl = catCoursesLi ? catCoursesLi.parentNode : document.querySelector('ul.oca-sidebar-nav');
+      const catEl = document.getElementById('catAcademic') || btn.closest('div.oca-cat-submenu');
+      const catLi = catEl ? catEl.closest('li.oca-sidebar-group') : btn.closest('li.oca-sidebar-group');
+      const topUl = catLi ? catLi.parentNode : document.querySelector('ul.oca-sidebar-nav');
       if (!topUl) return;
       const li = existingTopLi || document.createElement('li');
       li.id = 'liNavTeacherTop';
       li.className = 'oca-sidebar-top-item';
       li.appendChild(btn);
-      if (catCoursesLi && catCoursesLi.parentNode === topUl) {
-        topUl.insertBefore(li, catCoursesLi.nextSibling);
+      if (catLi && catLi.parentNode === topUl) {
+        topUl.insertBefore(li, catLi.nextSibling);
       } else {
         topUl.appendChild(li);
       }
