@@ -5560,7 +5560,7 @@
     const curSched = String(_student?.current_schedule || '').trim();
     const activeY = Number((_activeYearTerm && _activeYearTerm.yearBE) || (_dbTermMeta && _dbTermMeta.yearBE) || 0);
     const activeT = Number((_activeYearTerm && _activeYearTerm.term) || (_dbTermMeta && _dbTermMeta.term) || 0);
-    const validTuition = (Array.isArray(_receipts) ? _receipts : []).filter((r) => {
+    const _allValidTuition = (Array.isArray(_receipts) ? _receipts : []).filter((r) => {
       if (!r) return false;
       const st = String(r.status || '').toUpperCase();
       const claimSt = String(r.claim_status || '').toUpperCase();
@@ -5568,6 +5568,8 @@
       const rType = String(r.receipt_type || 'tuition').toLowerCase().trim();
       return rType !== 'book' && rType !== 'textbook' && rType !== 'exam' && rType !== 'hsk' && rType !== 'yct';
     });
+    const _nonTransferTuition = _allValidTuition.filter((r) => !String(r.item_name || '').includes('ค่าธรรมเนียมย้ายคอร์ส'));
+    const validTuition = _nonTransferTuition.length > 0 ? _nonTransferTuition : _allValidTuition;
     let activeReceipts = activeY && activeT
       ? validTuition.filter(r => Number(r.year_be || 0) === activeY && Number(r.term || 0) === activeT)
       : validTuition;
