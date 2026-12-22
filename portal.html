@@ -76,25 +76,25 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=704"></script>
-  <script src="js/oca-shared-utils.js?v=704"></script>
+  <script src="js/oca-pricing-engine.js?v=705"></script>
+  <script src="js/oca-shared-utils.js?v=705"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=704"></script>
-<script src="js/oca-student-notify.js?v=704"></script>
+<script src="js/oca-hover-popover.js?v=705"></script>
+<script src="js/oca-student-notify.js?v=705"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=704" defer></script>
-  <script src="js/oca-new-students-report.js?v=704" defer></script>
-  <script src="js/oca-idcard-draft.js?v=704" defer></script>
-  <script src="js/oca-external-exam-staff.js?v=704" defer></script>
+  <script src="js/oca-staff-leave.js?v=705" defer></script>
+  <script src="js/oca-new-students-report.js?v=705" defer></script>
+  <script src="js/oca-idcard-draft.js?v=705" defer></script>
+  <script src="js/oca-external-exam-staff.js?v=705" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=704"></script>
-  <script src="js/oca-offline-queue.js?v=704"></script>
-  <script src="js/oca-rls-guard.js?v=704"></script>
-  <script src="js/oca-backup-ops.js?v=704"></script>
-  <script src="js/oca-i18n-inner.js?v=704"></script>
-  <script src="js/oca-role-enhancements.js?v=704"></script>
-  <script src="js/oca-system-manual.js?v=704"></script>
-  <script src="js/oca-camera-capture.js?v=704"></script>
+  <script src="js/oca-watchdog.js?v=705"></script>
+  <script src="js/oca-offline-queue.js?v=705"></script>
+  <script src="js/oca-rls-guard.js?v=705"></script>
+  <script src="js/oca-backup-ops.js?v=705"></script>
+  <script src="js/oca-i18n-inner.js?v=705"></script>
+  <script src="js/oca-role-enhancements.js?v=705"></script>
+  <script src="js/oca-system-manual.js?v=705"></script>
+  <script src="js/oca-camera-capture.js?v=705"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1121,8 +1121,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=704">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=704">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=705">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=705">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4303,8 +4303,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=704">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=704">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=705">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=705">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8907,7 +8907,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '704';
+      var LATEST_VERSION = '705';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -10866,7 +10866,7 @@ body.printing-report #printReportContainer {
                     <i class="fa-solid fa-bolt"></i> ต่อคอร์สด่วน
                   </button>
 
-                  <button type="button" class="oca-action-btn oca-action-btn--transfer" style="height:32px; padding:0 13px; font-size:12.5px;" onclick="openReceiptForTransferFromCard()" title="ย้ายคอร์สและรอบเวลาเรียน (ออกใบเสร็จด่วน)">
+                  <button type="button" class="oca-action-btn oca-action-btn--transfer" style="height:32px; padding:0 13px; font-size:12.5px;" onclick="openTransferCourseModal(activeSearchStudent?.studentId)" title="ย้ายคอร์สเรียน (เปลี่ยนคอร์สเท่านั้น)">
                     <i class="fa-solid fa-right-left"></i> ย้ายคอร์ส
                   </button>
 
@@ -34782,10 +34782,6 @@ if (action === 'getDashboardStats') {
         }
       }
     }
-    function openReceiptForTransferFromCard() {
-      if (!activeSearchStudent || !activeSearchStudent.studentId) return;
-      openReceiptForTransfer(activeSearchStudent.studentId);
-    }
     function prepareStudentCourseTransfer() {
       applyReceiptPreset('transfer');
       const selCourse = document.getElementById('selRcptCourse');
@@ -36074,6 +36070,7 @@ if (action === 'getDashboardStats') {
       if (selTb) selTb.value = 'keep';
       const inpReason = document.getElementById('inpTransferReason');
       if (inpReason) inpReason.value = 'นักศึกษาขอย้ายคอร์สและรอบเวลาเรียน';
+      if (typeof window.ocaSyncTransferSameCourseGuard === 'function') window.ocaSyncTransferSameCourseGuard(student);
       modal.classList.add('active');
       modal.style.display = 'flex';
     }
@@ -36125,6 +36122,11 @@ if (action === 'getDashboardStats') {
       }
       const oldCourse = currentTransferStudent.course || currentTransferStudent.current_course || '';
       const oldSchedule = currentTransferStudent.schedule || currentTransferStudent.current_schedule || '';
+      if (typeof window.ocaIsSameCanonicalCourse === 'function' && window.ocaIsSameCanonicalCourse(oldCourse, currentTransferStudent.courseCode || currentTransferStudent.item_code || '', newCourse)) {
+        if (typeof window.ocaSyncTransferSameCourseGuard === 'function') window.ocaSyncTransferSameCourseGuard(currentTransferStudent);
+        showConfirmModal('คอร์สปลายทางตรงกับคอร์สเดิม — เมนูย้ายคอร์สใช้สำหรับเปลี่ยนคอร์สเรียนเท่านั้น\nต้องการเปิดหน้า "โอนย้ายกลุ่มเรียน (รายบุคคล)" ทันทีหรือไม่?').then(ok => { if (ok && typeof window.ocaOpenIndividualGroupTransferForStudent === 'function') window.ocaOpenIndividualGroupTransferForStudent(currentTransferStudent.studentId); });
+        return;
+      }
       if (newCourse === oldCourse && newSchedule === oldSchedule && !newGroup && !transferNewRoom) {
         showModal('แจ้งเตือน', 'คอร์สเรียนและรอบเวลาที่เลือกตรงกับข้อมูลเดิม กรุณาเลือกคอร์ส, รอบเวลา, กลุ่มเรียน หรือห้องใหม่', 'warning');
         return;
@@ -50970,6 +50972,10 @@ if (action === 'getDashboardStats') {
       }
       if (isCourseTransfer) {
         const oldC = (currentReceiptStudent && currentReceiptStudent.profile && (currentReceiptStudent.profile.latestCourse || currentReceiptStudent.profile.course)) || '';
+        if (typeof window.ocaIsSameCanonicalCourse === 'function' && window.ocaIsSameCanonicalCourse(oldC, '', itemCode || itemName)) {
+          showConfirmModal('คอร์สปลายทางตรงกับคอร์สเดิม — โหมดย้ายคอร์สใช้สำหรับเปลี่ยนคอร์สเรียนเท่านั้น\nต้องการเปิดหน้า "โอนย้ายกลุ่มเรียน (รายบุคคล)" ทันทีหรือไม่?').then(ok => { if (ok && typeof window.ocaOpenIndividualGroupTransferForStudent === 'function') window.ocaOpenIndividualGroupTransferForStudent(buyerId); });
+          return;
+        }
         itemName = oldC && oldC !== '-' && oldC !== itemName
           ? `ค่าธรรมเนียมย้ายคอร์ส (${oldC} -> ${itemName})`
           : `ค่าธรรมเนียมย้ายคอร์ส (${itemName})`;
@@ -75587,6 +75593,7 @@ function openPublicRegisterView() {
         boxDiff.style.display = 'none';
         boxDiff.innerHTML = '';
       }
+      if (typeof window.ocaSyncTransferSameCourseGuard === 'function') window.ocaSyncTransferSameCourseGuard(currentTransferStudent);
     }
     function buildOcaRequestFormHtml(title, subtitle, rowsHtml) {
       const hdr = (typeof buildOfficialOcaPrintHeaderHtml === 'function')
@@ -75649,6 +75656,8 @@ function openPublicRegisterView() {
     // Quick Edit Student Classroom Functions
     let activeQuickEditStudentId = null;
     function openQuickEditRoomModal(studentId, currentRoom = '') {
+      const _qSid = studentId || activeSearchStudent?.studentId || activeCheckerStudent?.studentId || '';
+      if (_qSid && typeof window.ocaOpenIndividualGroupTransferForStudent === 'function') { return window.ocaOpenIndividualGroupTransferForStudent(_qSid); }
       if (!studentId && activeSearchStudent) {
         studentId = activeSearchStudent.studentId;
         currentRoom = activeSearchStudent.room || activeSearchStudent.classroom || '';
@@ -85913,7 +85922,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=704';
+      const swPath = basePath + 'sw.js?v=705';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86073,7 +86082,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (704):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (705):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
