@@ -537,6 +537,7 @@
       const teacherBar = document.querySelector('#tabTeacher .oca-tp-control-ribbon') || document.querySelector('#tabTeacher > div:first-child');
       injectBtn(teacherBar, 'btnRoleTeacherHours', '<i class="fa-solid fa-clock"></i> สรุปชั่วโมงสอนเดือนนี้', '#047857', '#FFFFFF', openTeacherMonthlySummary);
       if (typeof ocaBindReceiptRoomCapacityListener === 'function') ocaBindReceiptRoomCapacityListener();
+      if (typeof ocaPromoteTeacherMenuToTopLevel === 'function') ocaPromoteTeacherMenuToTopLevel();
     } catch (_) {}
   }
 
@@ -2387,7 +2388,28 @@
     }
     return '';
   }
-  // [v678] Auto-fill Tuition Price Difference ONLY (no extra transfer fee) when transferring to a higher-priced course
+  // [v695] Point 1: Same-price course transfer never issues a new receipt
+  function ocaSyncTransferReceiptCheckboxState() {
+    const selFee = document.getElementById('selTransferFeeType');
+    const inpCustom = document.getElementById('inpTransferCustomFee');
+    const chkRcpt = document.getElementById('chkTransferIssueReceipt');
+    if (!chkRcpt) return;
+    let feeVal = 0;
+    if (selFee && selFee.value === 'custom') {
+      feeVal = Number(inpCustom ? inpCustom.value : 0) || 0;
+    } else if (selFee) {
+      feeVal = Number(selFee.value || 0) || 0;
+    }
+    if (feeVal <= 0) {
+      chkRcpt.checked = false;
+      chkRcpt.disabled = true;
+    } else {
+      chkRcpt.disabled = false;
+      chkRcpt.checked = true;
+    }
+  }
+  global.ocaSyncTransferReceiptCheckboxState = ocaSyncTransferReceiptCheckboxState;
+
   function ocaApplyTransferTuitionDiff(diff) {
     global._ocaTransferZeroDiffAck = false;
     const d = Number(diff || 0);
@@ -2400,18 +2422,188 @@
       if (selFee) selFee.value = 'custom';
       if (boxCustom) boxCustom.style.display = 'block';
       if (inpCustom) inpCustom.value = String(d);
-      if (chkRcpt) chkRcpt.checked = true;
+      if (chkRcpt) { chkRcpt.disabled = false; chkRcpt.checked = true; }
     } else {
-      if (global._ocaTransferAutoPriceDiff > 0) {
-        if (selFee) selFee.value = '0';
-        if (boxCustom) boxCustom.style.display = 'none';
-        if (inpCustom) inpCustom.value = '';
-        if (chkRcpt) chkRcpt.checked = false;
-      }
       global._ocaTransferAutoPriceDiff = 0;
+      if (selFee) selFee.value = '0';
+      if (boxCustom) boxCustom.style.display = 'none';
+      if (inpCustom) inpCustom.value = '';
+      if (chkRcpt) { chkRcpt.checked = false; chkRcpt.disabled = (d === 0); }
     }
   }
   global.ocaApplyTransferTuitionDiff = ocaApplyTransferTuitionDiff;
+
+  // [v695] Point 2: Shared tuition receipt sync & cache invalidation on course transfer
+  async function ocaSyncTuitionReceiptOnTransfer(supabaseClient, opts) {
+    if (!supabaseClient || !opts || !opts.studentId || !opts.newCourse) return null;
+    const sid = String(opts.studentId).trim();
+    const { data: rRaw, error: rErr } = await supabaseClient
+      .from('receipts')
+      .select('receipt_no, edit_notes, item_code, item_name, receipt_type, claim_status, year_be, term, schedule, class_group, teacher_name, room')
+      .eq('student_id', sid)
+      .order('receipt_no', { ascending: false })
+      .limit(20);
+    if (rErr) throw rErr;
+    const isVoidFn = typeof global.isReceiptVoided === 'function'
+      ? global.isReceiptVoided
+      : (r) => String(r && r.claim_status || '').toUpperCase() === 'VOIDED';
+    const skipNo = String(opts.skipReceiptNo || '').trim();
+    const activeTuition = (rRaw || []).filter(r =>
+      r &&
+      String(r.receipt_type || '').trim().toLowerCase() === 'tuition' &&
+      !isVoidFn(r) &&
+      String(r.claim_status || '').trim().toUpperCase() !== 'VOIDED' &&
+      (!skipNo || String(r.receipt_no || '').trim() !== skipNo)
+    );
+    if (activeTuition.length === 0) return null;
+    const targetY = Number(opts.newYearBE || 0);
+    const targetT = Number(opts.newTerm || 0);
+    const oldNorm = String(opts.oldCourse || '').trim().toUpperCase();
+    let targetRc = null;
+    if (targetY > 0 && targetT > 0) {
+      const sameTerm = activeTuition.filter(r => Number(r.year_be || 0) === targetY && Number(r.term || 0) === targetT);
+      if (sameTerm.length > 0) {
+        if (oldNorm) {
+          targetRc = sameTerm.find(r => {
+            const ic = String(r.item_code || '').trim().toUpperCase();
+            const iname = String(r.item_name || '').trim().toUpperCase();
+            return (ic && (ic === oldNorm || oldNorm.includes(ic))) || (iname && iname.includes(oldNorm));
+          }) || sameTerm[0];
+        } else {
+          targetRc = sameTerm[0];
+        }
+      }
+    }
+    if (!targetRc) {
+      if (oldNorm) {
+        targetRc = activeTuition.find(r => {
+          const ic = String(r.item_code || '').trim().toUpperCase();
+          const iname = String(r.item_name || '').trim().toUpperCase();
+          return (ic && (ic === oldNorm || oldNorm.includes(ic))) || (iname && iname.includes(oldNorm));
+        }) || activeTuition[0];
+      } else {
+        targetRc = activeTuition[0];
+      }
+    }
+    let tRoom = String(opts.room || '').trim();
+    let tGrp = String(opts.classGroup || '').trim();
+    let tTeacher = String(opts.teacherName || '').trim();
+    const newCourse = String(opts.newCourse || '').trim();
+    const newSchedule = String(opts.newSchedule || '').trim();
+    if ((!tRoom || !tGrp || !tTeacher) && typeof global.getCourseGroupInstructorList === 'function') {
+      try {
+        const actYT = (typeof global.resolveCurrentAcademicTerm === 'function' ? global.resolveCurrentAcademicTerm() : null) || { yearBE: 2570, term: 1 };
+        const canonSch = (typeof global.resolveCanonicalScheduleId === 'function' ? global.resolveCanonicalScheduleId(newSchedule) : '') || newSchedule || 'SCH-01';
+        const gList = global.getCourseGroupInstructorList(newCourse, canonSch, targetT || targetRc.term || actYT.term, targetY || targetRc.year_be || actYT.yearBE);
+        if (Array.isArray(gList) && gList.length > 0) {
+          const mg = (tGrp ? gList.find(g => String(g.section || '').trim().toUpperCase() === tGrp.toUpperCase()) : null) || gList[0];
+          if (!tRoom && mg.room) tRoom = String(mg.room).trim();
+          if (!tGrp && mg.section) tGrp = String(mg.section).trim();
+          if (!tTeacher && mg.lecturerName) tTeacher = String(mg.lecturerName).trim();
+        }
+      } catch (_) {}
+    }
+    const isNewTextbook = opts.textbookOption === 'new';
+    const rNote = `${targetRc.edit_notes || ''} [ย้ายคอร์ส: ${opts.oldCourse || '-'} -> ${newCourse}${isNewTextbook ? ' | สิทธิ์ตำราใหม่' : ''}]`.trim();
+    const rcUpdatePayload = {
+      item_code: newCourse,
+      item_name: `ค่าเล่าเรียนและอุปกรณ์ (${newCourse})`,
+      edit_notes: rNote,
+      ...(newSchedule ? { schedule: newSchedule } : {}),
+      ...(tRoom ? { room: tRoom } : {}),
+      ...(tGrp ? { class_group: tGrp } : {}),
+      ...(tTeacher ? { teacher_name: tTeacher } : {}),
+      ...(isNewTextbook ? {
+        claim_status: 'PENDING',
+        claimed_at: null,
+        claimed_by: null,
+        material_type: 'หนังสือและสมุด'
+      } : {})
+    };
+    const { error: uErr } = await supabaseClient.from('receipts').update(rcUpdatePayload).eq('receipt_no', targetRc.receipt_no);
+    if (uErr) throw uErr;
+    return targetRc.receipt_no;
+  }
+  global.ocaSyncTuitionReceiptOnTransfer = ocaSyncTuitionReceiptOnTransfer;
+
+  function ocaRefreshCachesAfterTransfer() {
+    try {
+      if (typeof global.cachedReceiptsData !== 'undefined') global.cachedReceiptsData = [];
+      if (typeof global.cachedStudentReportData !== 'undefined') global.cachedStudentReportData = [];
+      if (global._ocaCoreCacheDirty && typeof global._ocaCoreCacheDirty === 'object') {
+        global._ocaCoreCacheDirty.receipts = true;
+        global._ocaCoreCacheDirty.students = true;
+        global._ocaCoreCacheDirty.courses = true;
+      }
+      if (typeof global.invalidateOcaReportCaches === 'function') {
+        global.invalidateOcaReportCaches('students');
+        global.invalidateOcaReportCaches('receipts');
+      }
+      if (typeof global.onRosterFilterChanged === 'function') global.onRosterFilterChanged();
+      if (typeof global.renderCoursesTable === 'function' && Array.isArray(global.cachedCoursesList) && global.cachedCoursesList.length > 0) {
+        global.renderCoursesTable(global.cachedCoursesList);
+      }
+      if (typeof global.refreshCourseGroupManagerCounts === 'function') global.refreshCourseGroupManagerCounts();
+    } catch (_) {}
+  }
+  global.ocaRefreshCachesAfterTransfer = ocaRefreshCachesAfterTransfer;
+
+  // [v695] Point 3: Alphabetical teacher name sorting helper (keeps 'ไม่ระบุผู้สอน' / 'อื่นๆ' at end)
+  function ocaSortTeachersAlpha(list) {
+    if (!Array.isArray(list)) return [];
+    const getName = (item) => {
+      if (typeof item === 'string') return item.trim();
+      if (!item || typeof item !== 'object') return '';
+      return String(item.label || item.fullName || item.full_name || item.name || item.username || '').trim();
+    };
+    const tailOrder = (name) => {
+      if (name === 'ไม่ระบุผู้สอน') return 1;
+      if (name === 'อื่นๆ' || name === 'Other') return 2;
+      return 0;
+    };
+    return list.slice().sort((a, b) => {
+      const na = getName(a);
+      const nb = getName(b);
+      const ta = tailOrder(na);
+      const tb = tailOrder(nb);
+      if (ta !== tb) return ta - tb;
+      return na.localeCompare(nb, 'th', { sensitivity: 'base' });
+    });
+  }
+  global.ocaSortTeachersAlpha = ocaSortTeachersAlpha;
+
+  // [v695] Point 6: Promote 'ระบบสำหรับครูผู้สอน' (#btnNavTeacher) to top-level sidebar menu
+  function ocaPromoteTeacherMenuToTopLevel() {
+    try {
+      const btn = document.getElementById('btnNavTeacher');
+      if (!btn) return;
+      btn.classList.add('oca-main-top-item');
+      const existingTopLi = document.getElementById('liNavTeacherTop');
+      if (existingTopLi && existingTopLi.contains(btn)) return;
+      const catCourses = document.getElementById('catCourses');
+      const catCoursesLi = catCourses ? catCourses.closest('li.oca-sidebar-group') : null;
+      const topUl = catCoursesLi ? catCoursesLi.parentNode : document.querySelector('ul.oca-sidebar-nav');
+      if (!topUl) return;
+      const li = existingTopLi || document.createElement('li');
+      li.id = 'liNavTeacherTop';
+      li.className = 'oca-sidebar-top-item';
+      li.appendChild(btn);
+      if (catCoursesLi && catCoursesLi.parentNode === topUl) {
+        topUl.insertBefore(li, catCoursesLi.nextSibling);
+      } else {
+        topUl.appendChild(li);
+      }
+      if (typeof global.applyUserPermissions === 'function') {
+        const curUser = typeof global.getSavedCurrentUser === 'function' ? global.getSavedCurrentUser() : null;
+        if (curUser) {
+          const allowed = typeof global.hasUserPermission === 'function' ? global.hasUserPermission('teacher') : true;
+          btn.style.display = allowed ? '' : 'none';
+          li.style.display = allowed ? '' : 'none';
+        }
+      }
+    } catch (_) {}
+  }
+  global.ocaPromoteTeacherMenuToTopLevel = ocaPromoteTeacherMenuToTopLevel;
   function ocaSetSearchStudentTypeFilter(val) {
     const sel = document.getElementById('selSearchStudentType');
     if (sel) sel.value = val || '';
