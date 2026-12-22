@@ -2587,12 +2587,19 @@
   }
   global.ocaSortTeachersAlpha = ocaSortTeachersAlpha;
 
-  // [v696] Point 6: Promote 'ระบบสำหรับครูผู้สอน' (#btnNavTeacher) to top-level sidebar menu
+  // [v699] Point 6: Promote 'ระบบสำหรับครูผู้สอน' (#btnNavTeacher) to top-level sidebar menu with matching gold FA icon
   function ocaPromoteTeacherMenuToTopLevel() {
     try {
       const btn = document.getElementById('btnNavTeacher');
       if (!btn) return;
       btn.classList.add('oca-main-top-item');
+      const oldSvg = btn.querySelector('svg.oca-duotone-svg');
+      if (oldSvg) {
+        const ico = document.createElement('i');
+        ico.className = 'fa-solid fa-chalkboard-user oca-main-menu-fa';
+        ico.setAttribute('aria-hidden', 'true');
+        oldSvg.replaceWith(ico);
+      }
       const existingTopLi = document.getElementById('liNavTeacherTop');
       if (existingTopLi && existingTopLi.contains(btn)) return;
       const catEl = document.getElementById('catAcademic') || btn.closest('div.oca-cat-submenu');
