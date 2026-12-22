@@ -76,25 +76,25 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=v694"></script>
-  <script src="js/oca-shared-utils.js?v=v694"></script>
+  <script src="js/oca-pricing-engine.js?v=v695"></script>
+  <script src="js/oca-shared-utils.js?v=v695"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=v694"></script>
-<script src="js/oca-student-notify.js?v=v694"></script>
+<script src="js/oca-hover-popover.js?v=v695"></script>
+<script src="js/oca-student-notify.js?v=v695"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=v694" defer></script>
-  <script src="js/oca-new-students-report.js?v=v694" defer></script>
+  <script src="js/oca-staff-leave.js?v=v695" defer></script>
+  <script src="js/oca-new-students-report.js?v=v695" defer></script>
   <script src="js/oca-idcard-draft.js?v=v693" defer></script>
   <script src="js/oca-external-exam-staff.js?v=v693" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=v694"></script>
-  <script src="js/oca-offline-queue.js?v=v694"></script>
-  <script src="js/oca-rls-guard.js?v=v694"></script>
-  <script src="js/oca-backup-ops.js?v=v694"></script>
-  <script src="js/oca-i18n-inner.js?v=v694"></script>
-  <script src="js/oca-role-enhancements.js?v=v694"></script>
-  <script src="js/oca-system-manual.js?v=v694"></script>
-  <script src="js/oca-camera-capture.js?v=v694"></script>
+  <script src="js/oca-watchdog.js?v=v695"></script>
+  <script src="js/oca-offline-queue.js?v=v695"></script>
+  <script src="js/oca-rls-guard.js?v=v695"></script>
+  <script src="js/oca-backup-ops.js?v=v695"></script>
+  <script src="js/oca-i18n-inner.js?v=v695"></script>
+  <script src="js/oca-role-enhancements.js?v=v695"></script>
+  <script src="js/oca-system-manual.js?v=v695"></script>
+  <script src="js/oca-camera-capture.js?v=v695"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1121,8 +1121,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=v694">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=v694">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=v695">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=v695">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4303,8 +4303,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=v694">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=v694">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=v695">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=v695">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8907,7 +8907,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = 'v694';
+      var LATEST_VERSION = 'v695';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -26809,6 +26809,9 @@ if (action === 'getDashboardStats') {
               console.error('[saveReceipt] Failed to update student enrollment/status:', stErr);
               throw new Error('ไม่สามารถบันทึกสถานะและคอร์สของนักเรียนได้: ' + (stErr.message || JSON.stringify(stErr)));
             }
+            if (action === 'transferStudentCourseAndReceipt' && typeof window.ocaSyncTuitionReceiptOnTransfer === 'function') {
+              try { await window.ocaSyncTuitionReceiptOnTransfer(_supabase, { studentId: targetSid, oldCourse: params.oldCourse, newCourse: targetCourse, newSchedule: targetSchedule, newYearBE: rcYear, newTerm: rcTerm, room: rcRoom, classGroup: rcClassGroup, teacherName: rcTeacherName, skipReceiptNo: assignedRcNo }); } catch (trErr) { console.warn('[transferStudentCourseAndReceipt] old tuition sync error:', trErr); }
+            }
           }
           let emailSentResult = false;
           let emailStatusMsg = '';
@@ -27185,51 +27188,14 @@ if (action === 'getDashboardStats') {
             if (updErr) {
               return { success: false, message: 'ไม่สามารถอัปเดตข้อมูลนักศึกษาได้: ' + updErr.message };
             }
-            // 2. Always sync latest tuition receipt (course/schedule/room/group/teacher) for BOTH keep and new
+            // 2. Always sync active tuition receipt (course/schedule/room/group/teacher) via shared helper
             try {
-              const rRaw = await fetchStudentReceiptsSafely(sid, 'receipt_no, edit_notes, item_name, receipt_type, claim_status', 10);
-              const rList = (rRaw || []).filter(r => r && r.receipt_type === 'tuition' && !isReceiptVoided(r) && String(r.claim_status || '').toUpperCase() !== 'VOIDED');
-              if (rList && rList.length > 0) {
-                const r = rList[0];
-                const isNewTextbook = params.textbookOption === 'new';
-                const rNote = (r.edit_notes || '') + ` [ย้ายคอร์ส: ${oldCourse} -> ${newCourse}${isNewTextbook ? ' | สิทธิ์ตำราใหม่' : ''}]`;
-                let tRoom = String(params.newRoom || params.room || '').trim();
-                let tGrp = String(params.newClassGroup || params.classGroup || '').trim();
-                let tTeacher = String(params.newTeacherName || params.teacherName || '').trim();
-                if ((!tRoom || !tGrp || !tTeacher) && typeof getCourseGroupInstructorList === 'function') {
-                  try {
-                    const _actYT = (typeof resolveCurrentAcademicTerm === 'function' ? resolveCurrentAcademicTerm() : null) || { yearBE: 2569, term: 5 };
-                    const gList = getCourseGroupInstructorList(newCourse, (typeof resolveCanonicalScheduleId === 'function' ? resolveCanonicalScheduleId(newSchedule) : '') || newSchedule || 'SCH-01', params.newTerm || stData.term || _actYT.term, params.newYearBE || stData.year_be || _actYT.yearBE);
-                    if (Array.isArray(gList) && gList.length > 0) {
-                      const mg = (tGrp ? gList.find(g => String(g.section || '').toUpperCase() === tGrp.toUpperCase()) : null) || gList[0];
-                      if (!tRoom && mg.room) tRoom = mg.room;
-                      if (!tGrp && mg.section) tGrp = mg.section;
-                      if (!tTeacher && mg.lecturerName) tTeacher = mg.lecturerName;
-                    }
-                  } catch (_) {}
-                }
-                const rcUpdatePayload = {
-                  item_code: newCourse,
-                  item_name: `ค่าเล่าเรียนและอุปกรณ์ (${newCourse})`,
-                  edit_notes: rNote,
-                  ...(newSchedule ? { schedule: newSchedule } : {}),
-                  ...(tRoom ? { room: tRoom } : {}),
-                  ...(tGrp ? { class_group: tGrp } : {}),
-                  ...(tTeacher ? { teacher_name: tTeacher } : {}),
-                  ...(isNewTextbook ? {
-                    claim_status: 'PENDING',
-                    claimed_at: null,
-                    claimed_by: null,
-                    material_type: 'หนังสือและสมุด'
-                  } : {})
-                };
-                { const { error: wErr } = await _supabase.from('receipts')
-                  .update(rcUpdatePayload)
-                  .eq('receipt_no', r.receipt_no); if (wErr) throw wErr; }
+              const isNewTextbook = params.textbookOption === 'new';
+              const canonSch = (typeof resolveCanonicalScheduleId === 'function' ? resolveCanonicalScheduleId(newSchedule) : '') || newSchedule || 'SCH-01';
+              if (typeof window.ocaSyncTuitionReceiptOnTransfer === 'function') {
+                await window.ocaSyncTuitionReceiptOnTransfer(_supabase, { studentId: sid, oldCourse, newCourse, newSchedule, canonSchedule: canonSch, newYearBE: params.newYearBE || stData.year_be, newTerm: params.newTerm || stData.term, room: params.newRoom || params.room, classGroup: params.newClassGroup || params.classGroup, teacherName: params.newTeacherName || params.teacherName, textbookOption: isNewTextbook ? 'new' : 'keep' });
               }
-            } catch (tbResetErr) {
-              console.warn('Tuition receipt transfer sync error:', tbResetErr);
-            }
+            } catch (tbResetErr) { console.warn('Tuition receipt transfer sync error:', tbResetErr); }
             // 3. If fee is charged and receipt requested
             let createdReceiptNo = null;
             const fee = Number(params.feeAmount || 0);
@@ -36127,6 +36093,7 @@ if (action === 'getDashboardStats') {
       const boxCustom = document.getElementById('boxTransferCustomFee');
       if (!selFee || !boxCustom) return;
       boxCustom.style.display = (selFee.value === 'custom') ? 'block' : 'none';
+      if (typeof window.ocaSyncTransferReceiptCheckboxState === 'function') window.ocaSyncTransferReceiptCheckboxState();
     }
     function submitTransferCourse(e) {
       if (e) e.preventDefault();
@@ -36266,11 +36233,8 @@ if (action === 'getDashboardStats') {
           if (sid && window.OcaStudentNotify && typeof window.OcaStudentNotify.notifyStudentEvent === 'function') {
             window.OcaStudentNotify.notifyStudentEvent(sid, 'COURSE_TRANSFERRED', 'แจ้งเตือนการย้ายคอร์สเรียน', `${oldCourse} -> ${newCourse}${transferNewRoom ? ' (' + transferNewRoom + ')' : ''}`, { url: './student/?tab=schedule' });
           }
-          if (typeof invalidateOcaReportCaches === 'function') {
-            invalidateOcaReportCaches('students');
-            invalidateOcaReportCaches('receipts');
-          }
-          if (typeof onRosterFilterChanged === 'function') onRosterFilterChanged();
+          if (typeof window.ocaRefreshCachesAfterTransfer === 'function') window.ocaRefreshCachesAfterTransfer();
+          else { if (typeof invalidateOcaReportCaches === 'function') { invalidateOcaReportCaches('students'); invalidateOcaReportCaches('receipts'); } if (typeof onRosterFilterChanged === 'function') onRosterFilterChanged(); }
           if (typeof showConfirmModal === 'function') {
             showConfirmModal({
               title: 'ย้ายคอร์สเรียนสำเร็จ!',
@@ -43898,7 +43862,7 @@ if (action === 'getDashboardStats') {
           role: u.role || 'Teacher',
           assignedSchedule: u.assignedSchedule || u.assigned_schedule || ''
         };
-      }).sort((a, b) => a.label.localeCompare(b.label, 'th'));
+      }).sort((a, b) => a.label.localeCompare(b.label, 'th', { sensitivity: 'base' }));
     }
     window.getAuthorizedTeachersList = getAuthorizedTeachersList;
     function getSafeInstructorsList() {
@@ -63971,7 +63935,13 @@ if (action === 'getDashboardStats') {
         });
       };
       let html = '';
-      users.forEach(u => {
+      const _sortedUsers = users.slice().sort((a, b) => {
+        const at = typeof isUserTeacher === 'function' && isUserTeacher(a);
+        const bt = typeof isUserTeacher === 'function' && isUserTeacher(b);
+        if (at && bt) return String(a.fullName || a.full_name || a.username || '').localeCompare(String(b.fullName || b.full_name || b.username || ''), 'th', { sensitivity: 'base' });
+        return 0;
+      });
+      _sortedUsers.forEach(u => {
         const isAdm = (u.username === 'admin');
         const isActive = (u.status === 'Active');
         const statusBadge = isActive ?
@@ -75632,7 +75602,7 @@ function openPublicRegisterView() {
             boxDiff.style.background = '#ECFDF5';
             boxDiff.style.border = '1px solid #10B981';
             boxDiff.style.color = '#0F172A';
-            boxDiff.innerHTML = `<i class="fa-solid fa-circle-check" style="color:#047857; margin-right:6px;"></i> <strong>ราคาคอร์สเท่ากัน (${toArabicDigits(newP.toLocaleString())} บาท)</strong> — ไม่มีส่วนต่างค่าเล่าเรียน`;
+            boxDiff.innerHTML = `<i class="fa-solid fa-circle-check" style="color:#047857; margin-right:6px;"></i> <strong>ราคาคอร์สเท่ากัน (${toArabicDigits(newP.toLocaleString())} บาท)</strong> — ไม่ต้องออกใบเสร็จใหม่ (อัปเดตใบเสร็จเดิมให้อัตโนมัติ)`;
           }
         } else {
           boxDiff.style.display = 'none';
@@ -81129,6 +81099,7 @@ function openPublicRegisterView() {
               full_name: d.full_name || d.fullName || d.username,
               role: d.role || 'Teacher'
             }));
+            if (typeof window.ocaSortTeachersAlpha === 'function') teachers = window.ocaSortTeachersAlpha(teachers);
           }
         } catch (rpcErr) {
           console.warn('[loadTeacherActivityTrackerReport] rpc warning:', rpcErr);
@@ -82996,6 +82967,7 @@ function openPublicRegisterView() {
               full_name: d.full_name || d.fullName || d.username,
               role: d.role || 'Teacher'
             }));
+            if (typeof window.ocaSortTeachersAlpha === 'function') teachers = window.ocaSortTeachersAlpha(teachers);
           }
         } catch (rpcErr) {
           console.warn('[loadTeacherActivityTrackerReport] rpc warning:', rpcErr);
@@ -85960,7 +85932,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=v694';
+      const swPath = basePath + 'sw.js?v=v695';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86120,7 +86092,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (v694):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (v695):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
