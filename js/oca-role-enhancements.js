@@ -2901,7 +2901,7 @@
       const unackedCnt = gk ? roster.filter((s) => s && s.student_id && !ackSet.has(String(s.student_id).trim())).length : 0;
       const pillsHtml = opts.length > 1 ? `<div class="oca-tp-grp-pills">${opts.map((o) => {
         const isAct = o.value === curVal;
-        return `<button type="button" class="oca-tp-grp-pill ${isAct ? 'is-active' : ''}" onclick="const s=document.getElementById('selTeacherCourseGroup');if(s){s.value='${esc(o.value)}';s.dispatchEvent(new Event('change',{bubbles:true}));}">${esc(o.textContent.trim().slice(0, 48))}</button>`;
+        return `<button type="button" class="oca-tp-grp-pill ${isAct ? 'is-active' : ''}" onclick="const s=document.getElementById('selTeacherCourseGroup');if(s){s.value='${esc(o.value)}';if(typeof window.onTeacherCourseGroupChange==='function'){window.onTeacherCourseGroupChange();}else{s.dispatchEvent(new Event('change',{bubbles:true}));}}if(typeof window.ocaRenderTeacherGroupSwitcherBar==='function')window.ocaRenderTeacherGroupSwitcherBar();">${esc(o.textContent.trim().slice(0, 48))}</button>`;
       }).join('')}</div>` : '';
       const activeText = curOpt ? curOpt.textContent.trim() : '-';
       const cntBadge = unackedCnt > 0 ? `<span style="background:#F59E0B;color:#0F172A;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:800;">รอรับทราบ/ติดต่อ: ${unackedCnt} คน</span>` : `<span style="background:#DCFCE7;color:#166534;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:800;">รับทราบครบแล้ว</span>`;
