@@ -113,14 +113,8 @@
     return total;
   }
 
-  function switchExtTab(tab) {
-    const isStatus = tab === 'status';
-    document.getElementById('panelExtHskRegister')?.classList.toggle('st-hidden', isStatus);
-    document.getElementById('panelExtHskStatus')?.classList.toggle('st-hidden', !isStatus);
-    const bReg = document.getElementById('btnExtTabReg');
-    const bStat = document.getElementById('btnExtTabStatus');
-    if (bReg) bReg.className = isStatus ? 'st-btn-slate' : 'st-btn-primary';
-    if (bStat) bStat.className = isStatus ? 'st-btn-primary' : 'st-btn-slate';
+  function switchExtTab() {
+    document.getElementById('panelExtHskRegister')?.classList.remove('st-hidden');
   }
 
   function openExternalHskView() {
