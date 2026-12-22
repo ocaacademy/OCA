@@ -3097,6 +3097,105 @@
     }
     return null;
   }
+  // [v704] Full-chain helpers: sync all related tuition receipts on group transfer & roster instructor->group sync
+  async function ocaSyncRelatedGroupReceipts(sb, opts) {
+    if (!sb || !opts || !Array.isArray(opts.studentIds) || opts.studentIds.length === 0) return 0;
+    const sids = Array.from(new Set(opts.studentIds.map((x) => String(x || '').trim()).filter(Boolean)));
+    const y = Number(opts.yearBE || 0);
+    const t = Number(opts.term || 0);
+    if (!sids.length || !y || !t) return 0;
+    const itemCodeUp = String(opts.itemCode || '').trim().toUpperCase();
+    const excludeSet = new Set((Array.isArray(opts.excludeIds) ? opts.excludeIds : []).map(String));
+    let q = sb.from('receipts')
+      .select('id, student_id, item_code, item_name, receipt_type, claim_status, edit_notes')
+      .in('student_id', sids)
+      .eq('year_be', y)
+      .eq('term', t)
+      .or('claim_status.is.null,claim_status.neq.VOIDED');
+    const { data: rows, error: fErr } = await q;
+    if (fErr) throw fErr;
+    const isVoidFn = typeof global.isReceiptVoided === 'function' ? global.isReceiptVoided : () => false;
+    const targetIds = (rows || []).filter((r) => {
+      if (!r || !r.id || excludeSet.has(String(r.id))) return false;
+      if (isVoidFn(r) || String(r.claim_status || '').toUpperCase() === 'VOIDED') return false;
+      const rt = String(r.receipt_type || '').trim().toLowerCase();
+      if (rt && rt !== 'tuition') return false;
+      if (itemCodeUp && String(r.item_code || '').trim().toUpperCase() !== itemCodeUp) return false;
+      return true;
+    }).map((r) => r.id);
+    if (targetIds.length === 0) return 0;
+    const payload = {
+      class_group: String(opts.classGroup || '').trim(),
+      room: String(opts.room || '').trim(),
+      teacher_name: opts.teacherName ? String(opts.teacherName).trim() : null
+    };
+    const { data: upd, error: uErr } = await sb.from('receipts').update(payload).in('id', targetIds).select('id');
+    if (uErr) throw uErr;
+    return Array.isArray(upd) ? upd.length : 0;
+  }
+  function ocaHandleRosterInstructorChange(val) {
+    const cleanVal = String(val || '').trim();
+    const inp = document.getElementById('txtRosterInstructor');
+    if (inp) inp.value = cleanVal;
+    try {
+      const selYT = document.getElementById('selRosterYearTerm')?.value || '';
+      const [yStr, tStr] = selYT.split('_');
+      const courseVal = document.getElementById('selModalRosterCourse')?.value || '';
+      const schedVal = document.getElementById('selRosterSchedule')?.value || 'ALL';
+      if (cleanVal && courseVal && typeof global.getCourseGroupInstructorList === 'function') {
+        const gList = global.getCourseGroupInstructorList(courseVal, schedVal, Number(tStr) || 1, Number(yStr) || 2570) || [];
+        const matchFn = typeof global.isLecturerAssignedToTeacher === 'function' ? global.isLecturerAssignedToTeacher : null;
+        const matched = gList.find((g) => {
+          const lec = String((g && g.lecturerName) || '').trim();
+          if (!lec) return false;
+          if (lec === cleanVal || lec.includes(cleanVal) || cleanVal.includes(lec)) return true;
+          return matchFn ? matchFn(lec, { fullName: cleanVal, username: cleanVal }) : false;
+        });
+        if (matched) {
+          const inpGrp = document.getElementById('txtRosterGroup');
+          const inpRoom = document.getElementById('txtRosterRoom');
+          if (inpGrp && matched.section) inpGrp.value = String(matched.section).trim();
+          if (inpRoom && matched.room) inpRoom.value = String(matched.room).trim();
+        }
+      }
+    } catch (_) {}
+    if (typeof global.onRosterFilterChanged === 'function') global.onRosterFilterChanged('instructor');
+  }
+  function ocaSyncRosterGroupMetadata(courseVal, schedVal, termNo, yearBE, targetGrpFilter, triggerSource) {
+    try {
+      const gList = (courseVal && typeof global.getCourseGroupInstructorList === 'function')
+        ? (global.getCourseGroupInstructorList(courseVal, schedVal, termNo, yearBE) || [])
+        : [];
+      const dl = document.getElementById('dlRosterGroups');
+      if (dl) {
+        const secs = Array.from(new Set(gList.map((g) => String((g && g.section) || '').trim()).filter(Boolean)));
+        dl.innerHTML = secs.map((s) => `<option value="${esc(s)}"></option>`).join('');
+      }
+      if (!targetGrpFilter) return false;
+      const mg = gList.find((g) => String((g && g.section) || '').replace(/^กลุ่ม\s*/i, '').trim().toUpperCase() === targetGrpFilter);
+      if (!mg) return false;
+      const inpRoom = document.getElementById('txtRosterRoom');
+      const inpInst = document.getElementById('txtRosterInstructor');
+      const selInst = document.getElementById('selRosterInstructor');
+      if (inpRoom && mg.room) inpRoom.value = String(mg.room).trim();
+      if (triggerSource !== 'instructor' && mg.lecturerName) {
+        const lec = String(mg.lecturerName).trim();
+        if (inpInst) inpInst.value = lec;
+        if (selInst) {
+          selInst.value = lec;
+          if (!selInst.value) {
+            for (let i = 0; i < selInst.options.length; i++) {
+              if (selInst.options[i].text.includes(lec) || lec.includes(selInst.options[i].value)) { selInst.selectedIndex = i; break; }
+            }
+          }
+        }
+      }
+      return true;
+    } catch (_) { return false; }
+  }
+  global.ocaSyncRelatedGroupReceipts = ocaSyncRelatedGroupReceipts;
+  global.ocaHandleRosterInstructorChange = ocaHandleRosterInstructorChange;
+  global.ocaSyncRosterGroupMetadata = ocaSyncRosterGroupMetadata;
   global.ocaResolveCanonicalCourseMatch = ocaResolveCanonicalCourseMatch;
   global.ocaMatchesScheduleFilter = ocaMatchesScheduleFilter;
   global.ocaEnsureCoursesAndSchedulesLoaded = ocaEnsureCoursesAndSchedulesLoaded;
