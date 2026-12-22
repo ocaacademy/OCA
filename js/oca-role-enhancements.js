@@ -527,9 +527,6 @@
 
   function mountRoleToolbars() {
     try {
-      const rcptBar = document.querySelector('#tabReceipts .oca-receipt-ctrl-panel > div') || document.querySelector('#tabReceipts .oca-action-toolbar');
-      injectBtn(rcptBar, 'btnRoleScanQrRcpt', '<i class="fa-solid fa-qrcode"></i> สแกนบัตรออกใบเสร็จ', '#0369A1', '#FFFFFF', () => openQuickCardQrLookup('receipts'));
-
       const finBar = document.querySelector('#tabFinancial > div:first-child');
       injectBtn(finBar, 'btnRoleChannelCsv', '<i class="fa-solid fa-cash-register"></i> สรุปเงินสด vs โอน (CSV)', '#047857', '#FFFFFF', exportDailyChannelReconciliation);
       injectBtn(finBar, 'btnRoleRetentionReport', '<i class="fa-solid fa-chart-line"></i> วิเคราะห์อัตราเรียนต่อ', '#0F172A', '#FDE68A', openTermRetentionModal);
@@ -538,6 +535,7 @@
       injectBtn(teacherBar, 'btnRoleTeacherHours', '<i class="fa-solid fa-clock"></i> สรุปชั่วโมงสอนเดือนนี้', '#047857', '#FFFFFF', openTeacherMonthlySummary);
       if (typeof ocaBindReceiptRoomCapacityListener === 'function') ocaBindReceiptRoomCapacityListener();
       if (typeof ocaPromoteTeacherMenuToTopLevel === 'function') ocaPromoteTeacherMenuToTopLevel();
+      if (typeof ocaRenderTeacherGroupSwitcherBar === 'function') ocaRenderTeacherGroupSwitcherBar();
     } catch (_) {}
   }
 
@@ -2604,6 +2602,123 @@
     } catch (_) {}
   }
   global.ocaPromoteTeacherMenuToTopLevel = ocaPromoteTeacherMenuToTopLevel;
+
+  // [v697] Point 6: Teacher New-Student-in-Group Alert (Click-to-Acknowledge) & Strict Multi-Group Switcher
+  global._ocaTeacherAckCache = global._ocaTeacherAckCache || new Map();
+
+  function ocaGetCurrentTeacherGroupKey() {
+    const sel = document.getElementById('selTeacherCourseGroup');
+    const val = String((sel && sel.value) || 'ALL').trim();
+    if (!val || val === 'ALL') return '';
+    const act = (typeof global.resolveCurrentAcademicTerm === 'function' ? global.resolveCurrentAcademicTerm() : null) || { yearBE: 2570, term: 1 };
+    const yy = String(act.yearBE || 2570).slice(-2);
+    const t = String(act.term || 1).replace(/\D/g, '') || '1';
+    const safeVal = val.replace(/[^A-Za-z0-9:_-]/g, '_').replace(/::/g, '_').slice(0, 24);
+    return `${yy}${t}_${safeVal}`;
+  }
+  global.ocaGetCurrentTeacherGroupKey = ocaGetCurrentTeacherGroupKey;
+
+  async function ocaLoadTeacherGroupAckSet(groupKey) {
+    const gk = String(groupKey || ocaGetCurrentTeacherGroupKey() || '').trim();
+    if (!gk) return new Set();
+    if (global._ocaTeacherAckCache.has(gk)) return global._ocaTeacherAckCache.get(gk);
+    const set = new Set();
+    const sb = getSb();
+    if (sb) {
+      try {
+        const prefix = `t_ack:${gk}:`;
+        const { data, error } = await sb.from('fee_settings').select('key').like('key', `${prefix}%`).limit(1000);
+        if (error) console.warn('[ocaLoadTeacherGroupAckSet]', error.message);
+        (data || []).forEach((r) => {
+          const sid = String(r.key || '').slice(prefix.length).trim();
+          if (sid) set.add(sid);
+        });
+      } catch (err) {
+        console.warn('[ocaLoadTeacherGroupAckSet] err:', err && err.message ? err.message : err);
+      }
+    }
+    global._ocaTeacherAckCache.set(gk, set);
+    return set;
+  }
+  global.ocaLoadTeacherGroupAckSet = ocaLoadTeacherGroupAckSet;
+
+  async function ocaAckTeacherNewStudent(studentId, groupKey, btnEl) {
+    const sid = String(studentId || '').trim();
+    const gk = String(groupKey || ocaGetCurrentTeacherGroupKey() || '').trim();
+    if (!sid || !gk) return;
+    if (!global._ocaTeacherAckCache.has(gk)) global._ocaTeacherAckCache.set(gk, new Set());
+    global._ocaTeacherAckCache.get(gk).add(sid);
+    if (btnEl) {
+      btnEl.classList.add('is-acked');
+      btnEl.innerHTML = '<i class="fa-solid fa-check"></i> รับทราบแล้ว';
+      btnEl.disabled = true;
+    }
+    document.querySelectorAll(`.oca-tp-new-in-group-badge[data-ack-sid="${sid.replace(/"/g, '')}"]`).forEach((el) => {
+      el.classList.add('is-acked');
+      el.innerHTML = '<i class="fa-solid fa-check"></i> รับทราบแล้ว';
+    });
+    const sb = getSb();
+    if (sb) {
+      try {
+        const key = `t_ack:${gk}:${sid}`.slice(0, 50);
+        const { error } = await sb.from('fee_settings').upsert([{ key, name: 'ACK', amount: 1, mode: 'teacher_ack', updated_at: new Date().toISOString() }], { onConflict: 'key' });
+        if (error) throw error;
+      } catch (err) {
+        console.warn('[ocaAckTeacherNewStudent] save err:', err && err.message ? err.message : err);
+      }
+    }
+    ocaRenderTeacherGroupSwitcherBar();
+  }
+  global.ocaAckTeacherNewStudent = ocaAckTeacherNewStudent;
+
+  function ocaRenderTeacherNewStudentBadgeHtml(student, isContacted) {
+    const sid = String((student && student.student_id) || '').trim();
+    if (!sid || isContacted) return '';
+    const gk = ocaGetCurrentTeacherGroupKey();
+    if (!gk) return '';
+    const ackSet = global._ocaTeacherAckCache.get(gk);
+    if (ackSet && ackSet.has(sid)) {
+      return `<span class="oca-tp-new-in-group-badge is-acked" data-ack-sid="${esc(sid)}"><i class="fa-solid fa-check"></i> รับทราบแล้ว</span>`;
+    }
+    return `<button type="button" class="oca-tp-new-in-group-badge" data-ack-sid="${esc(sid)}" onclick="window.ocaAckTeacherNewStudent('${esc(sid)}','${esc(gk)}',this)" title="คลิกเพื่อรับทราบว่าเห็นนักศึกษาใหม่ในกลุ่มนี้แล้ว"><i class="fa-solid fa-bell"></i> น.ศ. ใหม่เข้ากลุ่ม • รอติดต่อ</button>`;
+  }
+  global.ocaRenderTeacherNewStudentBadgeHtml = ocaRenderTeacherNewStudentBadgeHtml;
+
+  function ocaRenderTeacherGroupSwitcherBar() {
+    try {
+      const sel = document.getElementById('selTeacherCourseGroup');
+      const tab = document.getElementById('tabTeacher');
+      if (!sel || !tab) return;
+      let bar = document.getElementById('ocaTeacherMultiGroupBar');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'ocaTeacherMultiGroupBar';
+        const anchor = tab.querySelector('.oca-tp-control-ribbon') || sel.closest('div');
+        if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(bar, anchor.nextSibling);
+        else tab.insertBefore(bar, tab.firstChild);
+      }
+      const opts = Array.from(sel.options || []).filter((o) => o && o.value && o.value !== 'ALL');
+      if (opts.length === 0) { bar.style.display = 'none'; return; }
+      bar.style.display = 'flex';
+      const curVal = sel.value;
+      const curOpt = opts.find((o) => o.value === curVal) || opts[0];
+      const gk = ocaGetCurrentTeacherGroupKey();
+      const ackSet = global._ocaTeacherAckCache.get(gk) || new Set();
+      if (gk && !global._ocaTeacherAckCache.has(gk)) {
+        ocaLoadTeacherGroupAckSet(gk).then(() => { if (typeof global.renderTeacherAttendanceTable === 'function') global.renderTeacherAttendanceTable(); });
+      }
+      const roster = Array.isArray(global._teacherRosterData) ? global._teacherRosterData : [];
+      const unackedCnt = gk ? roster.filter((s) => s && s.student_id && !ackSet.has(String(s.student_id).trim())).length : 0;
+      const pillsHtml = opts.length > 1 ? `<div class="oca-tp-grp-pills">${opts.map((o) => {
+        const isAct = o.value === curVal;
+        return `<button type="button" class="oca-tp-grp-pill ${isAct ? 'is-active' : ''}" onclick="const s=document.getElementById('selTeacherCourseGroup');if(s){s.value='${esc(o.value)}';s.dispatchEvent(new Event('change',{bubbles:true}));}">${esc(o.textContent.trim().slice(0, 48))}</button>`;
+      }).join('')}</div>` : '';
+      const activeText = curOpt ? curOpt.textContent.trim() : '-';
+      const cntBadge = unackedCnt > 0 ? `<span style="background:#F59E0B;color:#0F172A;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:800;">รอรับทราบ/ติดต่อ: ${unackedCnt} คน</span>` : `<span style="background:#DCFCE7;color:#166534;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:800;">รับทราบครบแล้ว</span>`;
+      bar.innerHTML = `${pillsHtml}<div id="ocaTeacherActiveGroupBanner"><span><i class="fa-solid fa-layer-group" style="color:#0369A1;margin-right:6px;"></i>กำลังดูกลุ่ม: ${esc(activeText)}</span>${cntBadge}</div>`;
+    } catch (_) {}
+  }
+  global.ocaRenderTeacherGroupSwitcherBar = ocaRenderTeacherGroupSwitcherBar;
   function ocaSetSearchStudentTypeFilter(val) {
     const sel = document.getElementById('selSearchStudentType');
     if (sel) sel.value = val || '';
