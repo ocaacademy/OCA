@@ -216,7 +216,7 @@
       '<div id="boxHskCenterKpis" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;"></div>',
       '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:540px; overflow:auto;"><table style="width:100%; border-collapse:collapse; font-size:12.5px;"><thead><tr><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">#</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ปี/เทอม</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ประเภท / รหัส</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;">ข้อมูลผู้สมัคร (ครบ 7 หัวข้อ &amp; วันเกิด YYYY-MM-DD)</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ระดับสอบ</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;text-align:right;">ยอดเงิน</th></tr></thead><tbody id="tbodyHskCenterHistory"></tbody></table></div>',
       '</div>',
-      '<div id="hskPanelSlips" style="display:none; background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;"><div id="boxHskCenterSlips"></div></div>'
+      '<div id="hskPanelSlips" style="display:none; background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;"><div id="boxHskCenterSlips"><div style="padding:18px; text-align:center; color:#64748B;"><i class="fa-solid fa-spinner fa-spin"></i> กำลังโหลดรายการสลิป HSK / YCT...</div></div></div>'
     ].join('');
     parent.appendChild(sec);
     return sec;
