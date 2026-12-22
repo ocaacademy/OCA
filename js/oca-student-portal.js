@@ -3101,6 +3101,7 @@
     setVal('profEmergRelation', _student.emergency_relation || '');
     setVal('profEmergPhone', spPhoneProf.emergency || '');
     setVal('profNotes', decodeStudentExtNotes(_student.notes || '').cleanText);
+    setVal('profChineseDuration', (decodeStudentExtNotes(_student.notes || '').ext || {}).chinese_study_duration || '');
     applyProfileFieldLocks(ext);
 
     const sumBox = document.getElementById('boxProfileDbSummary');
@@ -5932,10 +5933,13 @@
         const companyBranch = (document.getElementById('profCompanyBranch')?.value || '').trim();
         const companyAddress = (document.getElementById('profCompanyAddress')?.value || '').trim();
         const rawNotes = (document.getElementById('profNotes')?.value || '').trim().slice(0, 300);
+      const chineseStudyDuration = (document.getElementById('profChineseDuration')?.value || '').trim();
         const notes = encodeStudentExtNotes(rawNotes, {
+          ...prevExt,
           id_type: idType,
           full_name_en: fullNameEn,
           gender,
+          chinese_study_duration: chineseStudyDuration || prevExt.chinese_study_duration || '',
           company_name: companyName,
           company_branch: companyBranch,
           company_tax_id: companyTaxId,
