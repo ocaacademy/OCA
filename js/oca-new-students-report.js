@@ -317,22 +317,13 @@
       const nextYy = String((Number(yy) + 1) % 100).padStart(2, '0');
       const minSid = `${yy}00000`;
       const maxSid = `${nextYy}00000`;
-      const [students, receipts, pendRows] = await Promise.all([
+      const [students, pendRows] = await Promise.all([
         fetchAllPages((from, to) =>
           client.from('students')
             .select('student_id,prefix,full_name,phone_number,line_id,email,nationality,year_be,term,current_course,current_schedule,registration_channel,status,created_at')
             .gte('student_id', minSid)
             .lt('student_id', maxSid)
             .order('student_id', { ascending: true })
-            .range(from, to)
-        ),
-        fetchAllPages((from, to) =>
-          client.from('receipts')
-            .select('receipt_no,student_id,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,grand_total,delivery_method,learning_mode,schedule,class_group,teacher_name,room,claim_status,edit_notes,created_at')
-            .eq('year_be', targetYear)
-            .gte('student_id', minSid)
-            .lt('student_id', maxSid)
-            .order('created_at', { ascending: true })
             .range(from, to)
         ),
         fetchAllPages((from, to) =>
@@ -343,6 +334,29 @@
             .range(from, to)
         )
       ]);
+      const sidList = Array.from(new Set(students.map((s) => String(s.student_id || '').trim()).filter(Boolean)));
+      const receipts = [];
+      const chunkSize = 200;
+      const rcPromises = [];
+      for (let i = 0; i < sidList.length; i += chunkSize) {
+        const chunk = sidList.slice(i, i + chunkSize);
+        rcPromises.push(
+          client.from('receipts')
+            .select('receipt_no,student_id,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,grand_total,delivery_method,learning_mode,schedule,class_group,teacher_name,room,claim_status,edit_notes,created_at')
+            .in('student_id', chunk)
+            .eq('year_be', targetYear)
+            .limit(1000)
+            .then(({ data, error }) => {
+              if (error) throw error;
+              return Array.isArray(data) ? data : [];
+            })
+        );
+      }
+      if (rcPromises.length > 0) {
+        const chunks = await Promise.all(rcPromises);
+        chunks.forEach((arr) => { receipts.push(...arr); });
+        receipts.sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+      }
       if (mySeq !== state.loadSeq) return;
       const pMap = {};
       pendRows.forEach((p) => {
