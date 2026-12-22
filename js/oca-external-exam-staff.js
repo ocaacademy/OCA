@@ -93,16 +93,19 @@
     if (Array.isArray(sysMenus) && !sysMenus.some((m) => m && m.key === 'hsk-center')) {
       sysMenus.push({
         key: 'hsk-center',
-        label: 'ศูนย์สอบ HSK / YCT',
-        icon: 'fa-solid fa-file-signature',
+        no: sysMenus.length + 1,
+        name: 'ศูนย์สอบ HSK / YCT (HSK Center)',
         desc: 'จัดการผู้สมัครสอบ HSK/YCT รายปี คิวสลิปสอบ รอบสอบ และใบแจ้งห้องสอบ (Admin กำหนดสิทธิ์รายบุคคลได้)',
-        submenus: []
+        icon: 'fa-file-signature',
+        color: '#2563eb'
       });
     }
   }
 
   function ensureHskCenterSidebarButton() {
-    if (document.getElementById('btnNavHskCenter')) return;
+    const existing = document.getElementById('btnNavHskCenter');
+    if (existing && existing.innerHTML && existing.innerHTML.trim() !== '') return;
+    if (existing) existing.remove();
     const leaveBtn = document.getElementById('btnNavStaffLeave');
     const leaveLi = leaveBtn ? leaveBtn.closest('li') : null;
     if (!leaveLi || !leaveLi.parentNode) return;
