@@ -55,6 +55,16 @@
     return { ok: res.ok, status: res.status, data };
   }
 
+  function formatExamDisplayLabel(rawName) {
+    const s = String(rawName || '').trim();
+    if (!s.includes('|')) return s;
+    const parts = s.split('|').map((p) => p.trim()).filter(Boolean);
+    const level = parts[1] || parts[0] || s;
+    const fmt = parts[2] ? ` (${parts[2]})` : '';
+    const time = parts[3] ? ` • เวลา ${parts[3]}` : '';
+    return `${level}${fmt}${time}`;
+  }
+
   async function loadPublicExams() {
     const box = document.getElementById('listExtHskExams');
     const client = sb();
@@ -82,7 +92,7 @@
         <label for="chkExtExam_${i}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border:1.5px solid #CBD5E1; border-radius:10px; cursor:pointer; background:#FFFFFF;">
           <span style="display:flex; align-items:center; gap:9px; min-width:0;">
             <input type="checkbox" id="chkExtExam_${i}" data-key="${esc(ex.key)}" data-price="${ex.price}" class="ext-hsk-exam-chk" onchange="OcaExternalExam.recalcTotal()" style="width:17px; height:17px; accent-color:#047857; flex-shrink:0;" />
-            <span style="font-size:13px; font-weight:700; color:#0F172A;">${esc(ex.name)}</span>
+            <span style="font-size:13px; font-weight:700; color:#0F172A;">${esc(formatExamDisplayLabel(ex.name))}</span>
           </span>
           <span style="font-size:13.5px; font-weight:800; color:#047857; white-space:nowrap;">฿${ex.price.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
         </label>
@@ -114,10 +124,15 @@
   }
 
   function openExternalHskView() {
+    if (document.documentElement) {
+      document.documentElement.classList.add('oca-view-switched');
+      document.documentElement.classList.remove('oca-boot-auth', 'oca-boot-register', 'oca-boot-app');
+    }
     ['viewStudentWelcome', 'viewStudentAuth', 'viewStudentRegister', 'viewStudentApp'].forEach((id) => {
       document.getElementById(id)?.classList.add('st-hidden');
     });
     document.getElementById('viewExternalHsk')?.classList.remove('st-hidden');
+    try { global.scrollTo({ top: 0, behavior: 'instant' }); } catch (_) { global.scrollTo(0, 0); }
     switchExtTab('register');
     loadPublicExams();
     if (global.OcaIdCardDraft) {
@@ -150,8 +165,12 @@
   }
 
   function closeExternalHskView() {
+    if (document.documentElement) {
+      document.documentElement.classList.add('oca-view-switched');
+    }
     document.getElementById('viewExternalHsk')?.classList.add('st-hidden');
     document.getElementById('viewStudentAuth')?.classList.remove('st-hidden');
+    try { global.scrollTo({ top: 0, behavior: 'instant' }); } catch (_) { global.scrollTo(0, 0); }
   }
 
   async function onIdCardSelected(inp) {
@@ -332,6 +351,7 @@
   }
 
   global.OcaExternalExam = {
+    formatExamDisplayLabel,
     openExternalHskView,
     closeExternalHskView,
     switchExtTab,
