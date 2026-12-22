@@ -129,6 +129,7 @@
     if (!course) return 'OTHER';
     if (course._isBookItem) return 'BOOKS';
     const codeUp = String(course.code || '').toUpperCase().trim();
+    if (course._isExamItem || /^EXAM[-_]/i.test(codeUp)) return 'EXAM';
     const txt = ((course.code || '') + ' ' + (course.name || '') + ' ' + (course.level || '')).toLowerCase();
     if (txt.includes('ตำรา') || txt.includes('หนังสือ') || txt.includes('book') || txt.includes('สมุดคัด') || /^(TB|BK|BOOK)/.test(codeUp)) return 'BOOKS';
     if (txt.includes('hsk') || txt.includes('yct')) return 'HSK';
