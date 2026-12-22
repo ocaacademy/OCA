@@ -2716,6 +2716,7 @@
         global._ocaCoreCacheDirty.students = true;
         global._ocaCoreCacheDirty.courses = true;
       }
+      if (typeof global.ocaInvalidateRpcCaches === 'function') global.ocaInvalidateRpcCaches();
       if (typeof global.invalidateOcaReportCaches === 'function') {
         global.invalidateOcaReportCaches('students');
         global.invalidateOcaReportCaches('receipts');
@@ -3257,6 +3258,51 @@
     }
     return isSame;
   }
+  // [v707] Client-side TTL caches for heavy Supabase RPCs (cloud storage metrics: 10m, exact table counts: 2m)
+  let _ocaCloudMetricsCache = null;
+  let _ocaCloudMetricsInflight = null;
+  function ocaCachedCloudStorageMetrics(sb, force) {
+    if (!sb || typeof sb.rpc !== 'function') return Promise.resolve({ data: null, error: null });
+    const now = Date.now();
+    if (!force && _ocaCloudMetricsCache && (now - _ocaCloudMetricsCache.ts) < 600000) {
+      return Promise.resolve(_ocaCloudMetricsCache.res);
+    }
+    if (!force && _ocaCloudMetricsInflight) return _ocaCloudMetricsInflight;
+    _ocaCloudMetricsInflight = sb.rpc('get_oca_cloud_storage_metrics').then((res) => {
+      if (res && !res.error && res.data) _ocaCloudMetricsCache = { ts: Date.now(), res };
+      _ocaCloudMetricsInflight = null;
+      return res;
+    }, (err) => {
+      _ocaCloudMetricsInflight = null;
+      return { data: null, error: err };
+    });
+    return _ocaCloudMetricsInflight;
+  }
+  let _ocaExactCountsCache = null;
+  let _ocaExactCountsInflight = null;
+  function ocaCachedExactTableCounts(sb, force) {
+    if (!sb || typeof sb.rpc !== 'function') return Promise.resolve({ data: null, error: null });
+    const now = Date.now();
+    if (!force && _ocaExactCountsCache && (now - _ocaExactCountsCache.ts) < 120000) {
+      return Promise.resolve(_ocaExactCountsCache.res);
+    }
+    if (!force && _ocaExactCountsInflight) return _ocaExactCountsInflight;
+    _ocaExactCountsInflight = sb.rpc('get_oca_exact_table_counts').then((res) => {
+      if (res && !res.error && res.data) _ocaExactCountsCache = { ts: Date.now(), res };
+      _ocaExactCountsInflight = null;
+      return res;
+    }, (err) => {
+      _ocaExactCountsInflight = null;
+      return { data: null, error: err };
+    });
+    return _ocaExactCountsInflight;
+  }
+  function ocaInvalidateRpcCaches() {
+    _ocaExactCountsCache = null;
+  }
+  global.ocaCachedCloudStorageMetrics = ocaCachedCloudStorageMetrics;
+  global.ocaCachedExactTableCounts = ocaCachedExactTableCounts;
+  global.ocaInvalidateRpcCaches = ocaInvalidateRpcCaches;
   global.ocaIsSameCanonicalCourse = ocaIsSameCanonicalCourse;
   global.ocaOpenIndividualGroupTransferForStudent = ocaOpenIndividualGroupTransferForStudent;
   global.ocaSyncTransferSameCourseGuard = ocaSyncTransferSameCourseGuard;
