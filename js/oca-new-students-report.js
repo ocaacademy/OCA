@@ -98,6 +98,13 @@
   }
 
   async function resolveActiveYearBE() {
+    if (typeof global.resolveCurrentAcademicTerm === 'function') {
+      try {
+        const yt = global.resolveCurrentAcademicTerm();
+        const y = Number(yt && yt.yearBE || 0);
+        if (y >= 2500 && y <= 2700) return y;
+      } catch (_) {}
+    }
     const client = sb();
     if (typeof global.resolveOcaActiveAcademicYearBE === 'function') {
       const y = Number(global.resolveOcaActiveAcademicYearBE() || 0);
@@ -105,10 +112,22 @@
     }
     if (client) {
       try {
-        const { data, error } = await client.from('fee_settings').select('key,amount,name').eq('key', 'active_academic_year').maybeSingle();
-        if (!error && data) {
-          const val = Number(data.amount || data.name || 0);
-          if (val >= 2500 && val <= 2700) return val;
+        const { data, error } = await client
+          .from('fee_settings')
+          .select('key,amount,name')
+          .in('key', ['active_academic_term', 'active_academic_year']);
+        if (!error && Array.isArray(data) && data.length > 0) {
+          const termRow = data.find(r => r && r.key === 'active_academic_term');
+          if (termRow) {
+            const rawStr = String(termRow.name || termRow.amount || '').trim();
+            const m = rawStr.match(/(25\d{2}|26\d{2})/);
+            if (m) return Number(m[1]);
+          }
+          const yearRow = data.find(r => r && r.key === 'active_academic_year');
+          if (yearRow) {
+            const val = Number(yearRow.amount || yearRow.name || 0);
+            if (val >= 2500 && val <= 2700) return val;
+          }
         }
       } catch (_) {}
     }
