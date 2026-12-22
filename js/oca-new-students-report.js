@@ -288,6 +288,7 @@
       render();
       return;
     }
+    const mySeq = (state.loadSeq = (state.loadSeq || 0) + 1);
     state.loading = true;
     state.error = '';
     state.filters.yearBE = targetYear;
@@ -323,6 +324,7 @@
             .range(from, to)
         )
       ]);
+      if (mySeq !== state.loadSeq) return;
       const pMap = {};
       pendRows.forEach((p) => {
         if (!p || !p.key) return;
@@ -335,12 +337,15 @@
       state.loadedYear = targetYear;
       buildCohortRows();
     } catch (err) {
+      if (mySeq !== state.loadSeq) return;
       console.error('[OcaNewStudentsReport.loadYearData]', (err && err.message) ? err.message : err);
       state.error = (err && err.message) ? String(err.message) : String(err);
       toast(_lt('โหลดรายงานไม่สำเร็จ', 'Failed to load report', '报表加载失败'), state.error, 'error');
     } finally {
-      state.loading = false;
-      render();
+      if (mySeq === state.loadSeq) {
+        state.loading = false;
+        render();
+      }
     }
   }
 
@@ -471,7 +476,7 @@
         <td style="${tdStyle}text-align:right;font-family:monospace;color:#0369A1;">${tRow.online}</td>
         <td style="${tdStyle}text-align:right;font-family:monospace;color:#334155;">${tRow.counter}</td>
         <td style="${tdStyle}text-align:right;font-family:monospace;color:#166534;font-weight:700;">${tRow.paid}</td>
-        <td style="${tdStyle}text-align:right;font-family:monospace;font-weight:700;">฿${formatMoney(tRow.revenue)}</td>
+        <td style="${tdStyle}text-align:right;font-family:monospace;font-weight:700;white-space:nowrap;">฿${formatMoney(tRow.revenue)}</td>
       </tr>
     `).join('');
 
@@ -480,7 +485,7 @@
         <td style="${tdStyle}">${renderCourseBadge(cRow.code, cRow.name)}</td>
         <td style="${tdStyle}text-align:right;font-family:monospace;font-weight:800;">${cRow.total}</td>
         <td style="${tdStyle}text-align:right;font-family:monospace;color:#166534;font-weight:700;">${cRow.paid}</td>
-        <td style="${tdStyle}text-align:right;font-family:monospace;font-weight:700;">฿${formatMoney(cRow.revenue)}</td>
+        <td style="${tdStyle}text-align:right;font-family:monospace;font-weight:700;white-space:nowrap;">฿${formatMoney(cRow.revenue)}</td>
       </tr>
     `).join('') : `<tr><td colspan="4" style="${tdStyle}text-align:center;color:#475569;">${esc(_lt('ไม่มีข้อมูลคอร์สในช่วงที่เลือก', 'No courses for selected filter', '当前筛选暂无课程数据'))}</td></tr>`;
 
