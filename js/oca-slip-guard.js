@@ -130,18 +130,54 @@
     };
   }
 
+  function isValidThaiBankSlipRef(refVal, courseName) {
+    const cleanRef = String(refVal || '').trim();
+    const cleanCourse = String(courseName || '').trim();
+    if (!cleanRef || cleanRef.length < 6) return false;
+    if (cleanCourse && cleanRef === cleanCourse) return false;
+    if (/^(ONLINE_SLIP_VERIFIED|ONLINE_VERIFIED|TX_|UNVERIFIED_QR|หลักสูตร)/i.test(cleanRef)) return false;
+    return /^[A-Za-z0-9_-]{6,64}$/.test(cleanRef);
+  }
+
   /**
-   * Strict Thai Bank Slip QR Parser
-   * - Validates EMVCo CRC-16 when Tag 63 is present
-   * - NEVER fabricates 'TX_' + raw.slice(-28)
-   * - Flags unverifiedQr: true whenever CRC fails or transRef cannot be extracted
+   * Strict Thai Bank Slip QR Parser (ITMX Mini-QR Standard)
+   * - Explicitly REJECTS PromptPay / Bill Payment Receive QRs (A000000677010111/112/113/12006)
+   * - Requires ITMX Mini-QR AID (0006000001) with 3-digit BOT bank code + transRef (>= 6 chars)
+   * - Validates EMVCo CRC-16 when Tag 63 (6304XXXX) is present and 4-hex format on Tag 91 (9104XXXX)
+   * - NEVER fabricates 'TX_' refs or falls back to merchant receive Tags 29/30/51
    */
   function parseThaiBankSlipQrStrict(qrRaw, opts = {}) {
     if (!qrRaw || typeof qrRaw !== 'string') return null;
     const raw = qrRaw.trim();
     const isItmx = raw.startsWith('00') && (raw.includes('0006000001') || raw.slice(4, 16) === '000600000101');
-    const isEmvCo = raw.startsWith('000201') || raw.startsWith('000202');
-    if (!isItmx && !isEmvCo && !raw.includes('000201')) {
+    const isPaymentReceiveQr = !isItmx && (
+      raw.includes('A000000677010111') ||
+      raw.includes('A000000677010112') ||
+      raw.includes('A000000677010113') ||
+      raw.includes('A000000677012006') ||
+      raw.startsWith('000201010211') ||
+      raw.startsWith('000201010212')
+    );
+    if (isPaymentReceiveQr) {
+      return {
+        valid: false,
+        crcFailed: false,
+        isPaymentQr: true,
+        unverifiedQr: true,
+        standard: 'PROMPTPAY_RECEIVE_QR',
+        bankCode: '',
+        transRef: '',
+        crcValid: null,
+        reason: _t(
+          'ภาพนี้เป็น QR Code สำหรับสแกนจ่ายเงิน (PromptPay/Bill Payment) ไม่ใช่สลิปยืนยันการโอนเงิน กรุณาแนบภาพสลิปโอนเงินจริงจากแอปธนาคาร',
+          'This image is a PromptPay/Bill Payment QR code, not a bank transfer slip. Please upload the transfer receipt slip from your banking app.',
+          '此图片为收款二维码，并非银行转账凭证，请上传银行应用生成的正式转账水单。'
+        ),
+        qrRaw: raw,
+        raw
+      };
+    }
+    if (!isItmx) {
       return null;
     }
 
@@ -155,7 +191,7 @@
         valid: false,
         crcFailed: true,
         unverifiedQr: true,
-        standard: isItmx ? 'ITMX_MINI_QR' : 'EMVCO',
+        standard: 'ITMX_MINI_QR',
         bankCode: '',
         transRef: '',
         crcValid: false,
@@ -163,7 +199,25 @@
         reason: _t(
           'รหัสตรวจสอบความถูกต้อง EMVCo CRC-16 (Tag 63) ไม่ตรงกัน — สลิปอาจถูกดัดแปลงหรือปลอมแปลง',
           'EMVCo CRC-16 (Tag 63) checksum mismatch — slip may be altered or counterfeit',
-          'EMVCo CRC-16 (Tag 63) 校验不匹配 — 凭条可能被篡改或伪造'
+          '校验码不匹配 — 凭条可能被篡改或伪造'
+        ),
+        qrRaw: raw,
+        raw
+      };
+    }
+    if (raw.length >= 12 && raw.slice(-8, -4) === '9104' && !/^[0-9A-Fa-f]{4}$/.test(raw.slice(-4))) {
+      return {
+        valid: false,
+        crcFailed: true,
+        unverifiedQr: true,
+        standard: 'ITMX_MINI_QR',
+        bankCode: '',
+        transRef: '',
+        crcValid: false,
+        reason: _t(
+          'รูปแบบรหัสตรวจสอบท้ายสลิป (Tag 91) ไม่ถูกต้อง — สลิปอาจถูกดัดแปลง',
+          'Invalid ITMX Mini-QR checksum format (Tag 91) — slip may be altered',
+          '凭条校验格式无效 — 凭条可能被篡改'
         ),
         qrRaw: raw,
         raw
@@ -183,67 +237,40 @@
 
     let bankCode = '';
     let transRef = '';
-    let standard = isItmx ? 'ITMX_MINI_QR' : 'EMVCO';
+    const standard = 'ITMX_MINI_QR';
 
-    if (isItmx) {
-      const tag00Val = outerTags['00'] || '';
-      if (tag00Val) {
-        let subIdx = 0;
-        const subLen = tag00Val.length;
-        while (subIdx + 4 <= subLen) {
-          const subTag = tag00Val.slice(subIdx, subIdx + 2);
-          const subValLen = parseInt(tag00Val.slice(subIdx + 2, subIdx + 4), 10);
-          if (isNaN(subValLen) || subValLen < 0 || subIdx + 4 + subValLen > subLen) break;
-          const subVal = tag00Val.slice(subIdx + 4, subIdx + 4 + subValLen);
-          if (subTag === '01') bankCode = subVal;
-          else if (subTag === '02') transRef = subVal;
-          subIdx += 4 + subValLen;
-        }
+    const tag00Val = outerTags['00'] || '';
+    if (tag00Val) {
+      let subIdx = 0;
+      const subLen = tag00Val.length;
+      while (subIdx + 4 <= subLen) {
+        const subTag = tag00Val.slice(subIdx, subIdx + 2);
+        const subValLen = parseInt(tag00Val.slice(subIdx + 2, subIdx + 4), 10);
+        if (isNaN(subValLen) || subValLen < 0 || subIdx + 4 + subValLen > subLen) break;
+        const subVal = tag00Val.slice(subIdx + 4, subIdx + 4 + subValLen);
+        if (subTag === '01') bankCode = subVal;
+        else if (subTag === '02') transRef = subVal;
+        subIdx += 4 + subValLen;
       }
-      if (!transRef) {
-        const match = tag00Val.match(/02(\d{2})([A-Za-z0-9_-]+)/);
-        if (match) {
-          const vLen = parseInt(match[1], 10);
-          transRef = match[2].slice(0, vLen);
-        }
+    }
+    if (!transRef) {
+      const match = tag00Val.match(/02(\d{2})([A-Za-z0-9_-]+)/);
+      if (match) {
+        const vLen = parseInt(match[1], 10);
+        transRef = match[2].slice(0, vLen);
       }
-      if (!bankCode) {
-        const matchB = tag00Val.match(/01(\d{2})(\d+)/);
-        if (matchB) {
-          const bLen = parseInt(matchB[1], 10);
-          bankCode = matchB[2].slice(0, bLen);
-        }
+    }
+    if (!bankCode) {
+      const matchB = tag00Val.match(/01(\d{2})(\d+)/);
+      if (matchB) {
+        const bLen = parseInt(matchB[1], 10);
+        bankCode = matchB[2].slice(0, bLen);
       }
-    } else {
-      if (outerTags['62']) {
-        const t62 = outerTags['62'];
-        let sIdx = 0;
-        while (sIdx + 4 <= t62.length) {
-          const sTag = t62.slice(sIdx, sIdx + 2);
-          const sLen = parseInt(t62.slice(sIdx + 2, sIdx + 4), 10);
-          if (isNaN(sLen) || sLen < 0 || sIdx + 4 + sLen > t62.length) break;
-          const sVal = t62.slice(sIdx + 4, sIdx + 4 + sLen);
-          if (sTag === '05' || sTag === '01' || sTag === '07') {
-            if (sVal.length >= 6 && !transRef) {
-              transRef = sVal.replace(/[^A-Za-z0-9_-]/g, '');
-            }
-          }
-          sIdx += 4 + sLen;
-        }
-        if (!transRef && t62.length >= 6) {
-          transRef = t62.replace(/[^A-Za-z0-9_-]/g, '');
-        }
-      }
-      for (const tag of ['29', '30', '51']) {
-        if (!transRef && outerTags[tag] && outerTags[tag].length >= 8) {
-          transRef = outerTags[tag].replace(/[^A-Za-z0-9_-]/g, '');
-        }
-      }
-      bankCode = outerTags['30'] ? outerTags['30'].slice(0, 3) : '';
     }
 
     transRef = String(transRef || '').trim();
-    if (!transRef || transRef.length < 6) {
+    bankCode = String(bankCode || '').trim();
+    if (!transRef || transRef.length < 6 || !/^[A-Za-z0-9_-]{6,64}$/.test(transRef) || (bankCode && !/^\d{3}$/.test(bankCode))) {
       return {
         valid: false,
         crcFailed: false,
@@ -254,9 +281,9 @@
         crcValid: crcCheck.hasCrcTag ? crcCheck.valid : null,
         crcResult: crcCheck,
         reason: _t(
-          'ไม่พบรหัสอ้างอิงธุรกรรม (transRef) ใน QR — ระบบไม่อนุญาตให้สร้างรหัสจำลอง กรุณาให้แคชเชียร์ตรวจสอบสลิปด้วยตนเอง',
-          'Transaction reference (transRef) not found in QR — synthetic IDs are blocked; please ask cashier to verify manually',
-          'QR 中未找到交易参考号 (transRef) — 系统禁止生成模拟单号，请由收银员人工核验凭条'
+          'ไม่พบรหัสอ้างอิงธุรกรรมมาตรฐานธนาคารไทย (transRef) ใน QR — กรุณาอัปโหลดสลิปโอนเงินจริงจากแอปธนาคาร',
+          'Valid Thai bank transaction reference (transRef) not found in QR — please upload the genuine bank slip',
+          '二维码中未找到有效的泰国银行交易参考号，请上传银行应用生成的真实转账凭证'
         ),
         qrRaw: raw,
         raw
@@ -478,7 +505,7 @@
       const { data: lockedRows, error: fetchErr } = await sb
         .from('fee_settings')
         .select('key, amount')
-        .eq('name', ('LOCKED:' + cleanSid).slice(0, 90));
+        .in('name', [('LOCKED:' + cleanSid).slice(0, 90), ('PENDING:' + cleanSid).slice(0, 90)]);
       if (fetchErr) console.warn('[OcaSlipGuard.blacklistRejectedSlip] fetch warning:', fetchErr);
       const upsertBatch = [];
       if (Array.isArray(lockedRows) && lockedRows.length > 0) {
@@ -568,7 +595,8 @@
     const accName = escapeGuardHtml(cfg.bankAccountName || 'โรงเรียนวิทยสถานแห่งวัฒนธรรมตะวันออก (OCA)');
     const accNo = escapeGuardHtml(cfg.bankAccountNo || 'ตั้งค่าเลขบัญชีได้ที่เมนู การตั้งค่า -> ป้องกันสลิป & อีเมล');
     const ageInfo = evaluateSlipAge(info && (info.slipRef || info.createdAt), cfg.maxSlipAgeDays);
-    const isUnverified = Boolean(info && (info.unverifiedQr || !info.slipRef || String(info.slipRef).startsWith('TX_')));
+    const hasRealRef = Boolean(info && isValidThaiBankSlipRef(info.slipRef, info.course));
+    const isUnverified = Boolean(info && (info.unverifiedQr || !hasRealRef));
     const providerLabel = cfg.bankApiProvider === 'slipok'
       ? 'SlipOK API (Edge Function)'
       : (cfg.bankApiProvider === 'easyslip' ? 'EasySlip API (Edge Function)' : 'ตรวจมือ + QR EMVCo (ปิด Bank API)');
@@ -651,7 +679,7 @@
       const { error: unlockErr } = await sb
         .from('fee_settings')
         .delete()
-        .eq('name', ('LOCKED:' + sid).slice(0, 90));
+        .in('name', [('LOCKED:' + sid).slice(0, 90), ('PENDING:' + sid).slice(0, 90)]);
       if (unlockErr) console.warn('[OcaSlipGuard.deletePendingSlipWithPin] unlock warning:', unlockErr);
 
       try {
@@ -700,10 +728,169 @@
     }
   }
 
-  async function verifySlipBeforeUpload(file, sb) {
-    if (!file || !(file instanceof Blob)) return { blocked: false };
+  function scanSlipQrMultiPass(img) {
+    if (!img || typeof global.jsQR !== 'function' || typeof document === 'undefined') return '';
+    const w = img.naturalWidth || img.width || 0;
+    const h = img.naturalHeight || img.height || 0;
+    if (w < 16 || h < 16) return '';
+    const cv = document.createElement('canvas');
+    const tryCrop = (sx, sy, sw, sh, maxDim, contrastBoost) => {
+      const scale = Math.min(2, maxDim / Math.max(sw || 1, sh || 1));
+      cv.width = Math.max(1, Math.round(sw * scale));
+      cv.height = Math.max(1, Math.round(sh * scale));
+      const ctx = cv.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return '';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+      const imgData = ctx.getImageData(0, 0, cv.width, cv.height);
+      if (contrastBoost) {
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const g = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+          const v = Math.max(0, Math.min(255, (g - 128) * 1.55 + 128));
+          d[i] = d[i + 1] = d[i + 2] = v;
+        }
+      }
+      const qr = global.jsQR(imgData.data, cv.width, cv.height, { inversionAttempts: 'attemptBoth' });
+      return (qr && qr.data) ? String(qr.data).trim() : '';
+    };
+    try {
+      const passes = [
+        [0, 0, w, h, 1600, false],
+        [0, Math.floor(h * 0.48), w, Math.ceil(h * 0.52), 1800, false],
+        [Math.floor(w * 0.35), Math.floor(h * 0.55), Math.ceil(w * 0.65), Math.ceil(h * 0.45), 1400, true],
+        [0, Math.floor(h * 0.55), Math.ceil(w * 0.65), Math.ceil(h * 0.45), 1400, true],
+        [0, 0, w, Math.ceil(h * 0.52), 1400, false]
+      ];
+      for (const [sx, sy, sw, sh, md, cb] of passes) {
+        const found = tryCrop(sx, sy, sw, sh, md, cb);
+        if (found) return found;
+      }
+      return '';
+    } finally {
+      cv.width = 0;
+      cv.height = 0;
+    }
+  }
+
+  async function releasePendingSlipReservation(sb, studentId) {
+    const sid = String(studentId || '').trim();
+    if (!sb || !sid || typeof sb.rpc !== 'function') return 0;
+    try {
+      const { data, error } = await sb.rpc('release_pending_slip_reservation', { p_student_id: sid });
+      if (error) {
+        console.warn('[OcaSlipGuard.releasePendingSlipReservation] warning:', error.message || error);
+        return 0;
+      }
+      return Number(data || 0);
+    } catch (err) {
+      console.warn('[OcaSlipGuard.releasePendingSlipReservation] exception:', err && err.message ? err.message : err);
+      return 0;
+    }
+  }
+
+  async function checkSlipDuplicateForStaff(sb, info, studentId) {
+    const client = sb || global._supabase;
+    const sid = String(studentId || (info && info.studentId) || '').trim();
+    if (!client || typeof client.rpc !== 'function') {
+      return { checked: false, error: 'Database not connected', is_duplicate: false, is_blacklisted: false, colliding_receipts: [], colliding_locks: [], colliding_pending_sids: [], similar_dhash_matches: [] };
+    }
+    const rawRef = String((info && info.slipRef) || '').trim();
+    const cleanRef = isValidThaiBankSlipRef(rawRef, info && info.course) ? rawRef : '';
+    const cleanSha = String((info && info.slipSha256) || '').trim().toLowerCase();
+    const cleanDh = String((info && info.slipDhash) || '').trim().toLowerCase();
+    try {
+      const { data, error } = await client.rpc('check_slip_duplicate_for_staff', {
+        p_student_id: sid,
+        p_trans_ref: cleanRef,
+        p_sha256: cleanSha,
+        p_dhash: cleanDh
+      });
+      if (error) {
+        console.error('[OcaSlipGuard.checkSlipDuplicateForStaff] RPC error:', error);
+        return { checked: false, error: error.message || String(error), is_duplicate: false, is_blacklisted: false, colliding_receipts: [], colliding_locks: [], colliding_pending_sids: [], similar_dhash_matches: [] };
+      }
+      return {
+        checked: true,
+        error: '',
+        is_blacklisted: Boolean(data && data.is_blacklisted),
+        is_duplicate: Boolean(data && data.is_duplicate),
+        colliding_receipts: Array.isArray(data && data.colliding_receipts) ? data.colliding_receipts : [],
+        colliding_locks: Array.isArray(data && data.colliding_locks) ? data.colliding_locks : [],
+        colliding_pending_sids: Array.isArray(data && data.colliding_pending_sids) ? data.colliding_pending_sids : [],
+        similar_dhash_matches: Array.isArray(data && data.similar_dhash_matches) ? data.similar_dhash_matches : []
+      };
+    } catch (err) {
+      console.error('[OcaSlipGuard.checkSlipDuplicateForStaff] exception:', err);
+      return { checked: false, error: (err && err.message) || String(err), is_duplicate: false, is_blacklisted: false, colliding_receipts: [], colliding_locks: [], colliding_pending_sids: [], similar_dhash_matches: [] };
+    }
+  }
+
+  async function assertStaffApproveSlipAllowed(sb, info, studentId) {
+    const dupGate = await checkSlipDuplicateForStaff(sb, info, studentId);
+    if (!dupGate.checked || dupGate.is_duplicate || dupGate.is_blacklisted) {
+      throw new Error(dupGate.is_blacklisted ? 'ปฏิเสธการอนุมัติ: สลิปนี้ถูกขึ้นบัญชีดำ (BLACKLISTED)' : (!dupGate.checked ? ('ไม่สามารถตรวจสอบสลิปซ้ำกับฐานข้อมูลได้: ' + (dupGate.error || 'กรุณาลองใหม่')) : 'ปฏิเสธการอนุมัติ: ตรวจพบสลิปซ้ำในระบบ (นโยบาย 1 นักศึกษา ต่อ 1 สลิป ต่อ 1 ใบเสร็จ)'));
+    }
+    return dupGate;
+  }
+
+  function buildStaffDuplicateAlertHtml(dupCheck, info) {
+    const blocks = [];
+    const hasRealRef = Boolean(info && isValidThaiBankSlipRef(info.slipRef, info.course));
+    if (dupCheck && !dupCheck.checked && dupCheck.error) {
+      blocks.push(`<div style="padding:10px 12px;border-radius:10px;background:#FEE2E2;border:2px solid #DC2626;color:#991B1B;font-size:12.5px;font-weight:800;"><i class="fa-solid fa-triangle-exclamation"></i> ไม่สามารถตรวจสอบสลิปซ้ำกับฐานข้อมูลได้ (${escapeGuardHtml(dupCheck.error)}) — ระบบระงับการอนุมัติชั่วคราว กรุณารีเฟรชแล้วลองใหม่</div>`);
+    }
+    if (dupCheck && (dupCheck.is_duplicate || dupCheck.is_blacklisted)) {
+      const details = [];
+      if (dupCheck.is_blacklisted) details.push('สลิปนี้อยู่ในบัญชีดำ (BLACKLISTED)');
+      if (dupCheck.colliding_receipts.length > 0) {
+        const rcList = dupCheck.colliding_receipts.map(r => `#${r.receipt_no} (น.ศ. ${r.student_id})`).join(', ');
+        details.push(`เคยออกใบเสร็จแล้ว: ${rcList}`);
+      }
+      if (dupCheck.colliding_pending_sids.length > 0) {
+        details.push(`พบสลิปเดียวกันในคิวรอตรวจอีก ${dupCheck.colliding_pending_sids.length} รายการ (รหัส: ${dupCheck.colliding_pending_sids.slice(0, 6).join(', ')}${dupCheck.colliding_pending_sids.length > 6 ? '...' : ''})`);
+      }
+      if (dupCheck.colliding_locks.length > 0 && dupCheck.colliding_receipts.length === 0) {
+        details.push(`พบล็อกสลิปเดิมในระบบ: ${dupCheck.colliding_locks.map(l => l.name || l.key).slice(0, 3).join(', ')}`);
+      }
+      const safeSid = escapeGuardHtml(String((info && info.studentId) || ''));
+      blocks.push(`
+        <div style="padding:12px 14px;border-radius:10px;background:#FEE2E2;border:2px solid #B91C1C;color:#991B1B;font-size:12.5px;line-height:1.55;">
+          <div style="font-size:14px;font-weight:900;margin-bottom:4px;"><i class="fa-solid fa-ban"></i> บล็อกการอนุมัติ: ตรวจพบสลิปซ้ำ (นโยบาย 1 นักศึกษา ต่อ 1 สลิป ต่อ 1 ใบเสร็จ)</div>
+          <div>${details.map(d => `• ${escapeGuardHtml(d)}`).join('<br>')}</div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" onclick="if(typeof closeVerifySlipVarianceModal==='function')closeVerifySlipVarianceModal();if(typeof rejectPendingSlip==='function')rejectPendingSlip('${safeSid}','สลิปซ้ำ/ปลอม');" style="background:#B91C1C;color:#FFFFFF;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;"><i class="fa-solid fa-ban"></i> ปฏิเสธสลิป &amp; ขึ้นบัญชีดำ</button>
+          </div>
+        </div>
+      `);
+    } else if (!hasRealRef) {
+      blocks.push(`
+        <div style="padding:10px 12px;border-radius:10px;background:#FEE2E2;border:2px solid #DC2626;color:#991B1B;font-size:12.5px;font-weight:800;">
+          <i class="fa-solid fa-qrcode"></i> ไม่พบ QR สลิปธนาคารมาตรฐาน (UNVERIFIED_QR) — ห้ามอนุมัติหากไม่ได้ตรวจสอบภาพสลิปจริงและยอดเงินเข้าบัญชีธนาคารแล้ว
+        </div>
+      `);
+    }
+    if (dupCheck && !dupCheck.is_duplicate && Array.isArray(dupCheck.similar_dhash_matches) && dupCheck.similar_dhash_matches.length > 0) {
+      const simList = dupCheck.similar_dhash_matches.map(m => `${m.name} (ต่าง ${m.dist} บิต)`).join(', ');
+      blocks.push(`
+        <div style="padding:9px 12px;border-radius:10px;background:#FEF3C7;border:1.5px solid #D97706;color:#92400E;font-size:12px;font-weight:700;">
+          <i class="fa-solid fa-eye"></i> คำเตือนภาพคล้ายสลิปเดิม (${escapeGuardHtml(simList)}) — อาจเป็นเทมเพลตธนาคารเดียวกัน โปรดตรวจเลข Ref วันเวลา และยอดโอนให้ชัดเจนก่อนอนุมัติ
+        </div>
+      `);
+    }
+    return blocks.join('');
+  }
+
+  async function verifySlipBeforeUpload(file, sb, opts = {}) {
+    if (!file || !(file instanceof Blob)) return { blocked: true, code: 'NO_FILE', reason: 'กรุณาเลือกไฟล์ภาพสลิปโอนเงิน' };
     const cfg = await loadSlipGuardConfig(false, sb).catch(() => ({ ...DEFAULT_SLIP_GUARD_CONFIG }));
-    const result = { blocked: false, reason: '', sha256: '', dhash: '', transRef: '', qrRaw: '' };
+    const requireBankQr = opts.requireBankQr !== false;
+    const checkAge = opts.checkAge !== false;
+    const reserve = Boolean(opts.reserve);
+    const studentId = String(opts.studentId || '').trim();
+    const amount = Number(opts.amount || 0);
+    const result = { blocked: false, reserved: false, code: 'OK', reason: '', sha256: '', dhash: '', transRef: '', bankCode: '', qrRaw: '' };
     try {
       if (global.crypto && global.crypto.subtle && typeof file.arrayBuffer === 'function') {
         const buf = await file.arrayBuffer();
@@ -711,6 +898,7 @@
         result.sha256 = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
       }
     } catch (_) {}
+    let parsed = null;
     try {
       const imgUrl = URL.createObjectURL(file);
       try {
@@ -721,61 +909,122 @@
           im.src = imgUrl;
         });
         result.dhash = await computeSlipDHash(imgUrl) || '';
-        if (typeof global.jsQR === 'function') {
-          const cv = document.createElement('canvas');
-          try {
-            const maxDim = 960;
-            const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-            cv.width = Math.max(1, Math.round((img.width || 1) * scale));
-            cv.height = Math.max(1, Math.round((img.height || 1) * scale));
-            const ctx = cv.getContext('2d');
-            if (ctx) {
-              ctx.drawImage(img, 0, 0, cv.width, cv.height);
-              const imgData = ctx.getImageData(0, 0, cv.width, cv.height);
-              const qr = global.jsQR(imgData.data, cv.width, cv.height);
-              if (qr && qr.data) {
-                result.qrRaw = qr.data;
-                const parsed = parseThaiBankSlipQrStrict(qr.data);
-                if (cfg.strictCrc16 !== false && parsed && parsed.crcFailed) {
-                  return {
-                    blocked: true,
-                    code: 'INVALID_QR_CRC',
-                    reason: parsed.reason || 'QR Code บนสลิปไม่ถูกต้อง (CRC-16 ไม่ผ่าน กรุณาตรวจสอบสลิปจริง)',
-                    sha256: result.sha256,
-                    dhash: result.dhash,
-                    transRef: '',
-                    qrRaw: result.qrRaw
-                  };
-                }
-                if (parsed && parsed.valid && parsed.transRef) {
-                  result.transRef = parsed.transRef;
-                }
-              }
-            }
-          } finally {
-            cv.width = 0;
-            cv.height = 0;
+        const qrText = scanSlipQrMultiPass(img);
+        if (qrText) {
+          result.qrRaw = qrText;
+          parsed = parseThaiBankSlipQrStrict(qrText, { strictCrc16: cfg.strictCrc16 !== false, maxSlipAgeDays: cfg.maxSlipAgeDays });
+          if (parsed && parsed.valid && parsed.transRef) {
+            result.transRef = parsed.transRef;
+            result.bankCode = parsed.bankCode || '';
           }
         }
       } finally {
         URL.revokeObjectURL(imgUrl);
       }
-    } catch (_) {}
+    } catch (_) {
+      if (requireBankQr) {
+        return { ...result, blocked: true, code: 'IMAGE_DECODE_FAILED', reason: 'ไม่สามารถอ่านภาพสลิปได้ กรุณาใช้ไฟล์ภาพต้นฉบับ (JPG/PNG/WEBP) จากแอปธนาคาร' };
+      }
+    }
+
+    if (requireBankQr) {
+      if (!result.qrRaw) {
+        return {
+          ...result,
+          blocked: true,
+          code: 'NO_QR_FOUND',
+          reason: _t(
+            'ไม่พบ QR Code ของสลิปโอนเงินธนาคารบนภาพนี้ กรุณาอัปโหลดภาพสลิปโอนเงินต้นฉบับจากแอปธนาคารที่มี QR Code ชัดเจน (ห้ามใช้รูปอื่นหรือครอป QR ออก)',
+            'No Thai bank slip QR code found in this image. Please upload the original transfer slip with a clear QR code from your banking app.',
+            '此图片中未检测到泰国银行转账凭证二维码，请上传银行应用生成的清晰原图水单（请勿裁剪二维码或上传其他图片）。'
+          )
+        };
+      }
+      if (!parsed || !parsed.valid || !result.transRef) {
+        const errCode = (parsed && parsed.isPaymentQr) ? 'PAYMENT_QR_NOT_SLIP' : ((parsed && parsed.crcFailed) ? 'INVALID_QR_CRC' : 'INVALID_SLIP_QR');
+        return {
+          ...result,
+          blocked: true,
+          code: errCode,
+          reason: (parsed && parsed.reason) || _t(
+            'QR Code บนภาพนี้ไม่ใช่สลิปยืนยันการโอนเงินของธนาคารไทย กรุณาอัปโหลดสลิปโอนเงินจริงจากแอปธนาคาร',
+            'The QR code in this image is not a valid Thai bank transfer slip. Please upload a genuine bank transfer slip.',
+            '图片中的二维码不是有效的泰国银行转账凭证，请上传真实银行转账水单。'
+          )
+        };
+      }
+    } else if (cfg.strictCrc16 !== false && parsed && parsed.crcFailed) {
+      return {
+        ...result,
+        blocked: true,
+        code: 'INVALID_QR_CRC',
+        reason: parsed.reason || 'QR Code บนสลิปไม่ถูกต้อง (CRC-16 ไม่ผ่าน กรุณาตรวจสอบสลิปจริง)'
+      };
+    }
+
+    if (checkAge && parsed && parsed.slipAge && parsed.slipAge.checked && parsed.slipAge.isExpired) {
+      return {
+        ...result,
+        blocked: true,
+        code: 'SLIP_EXPIRED',
+        reason: _t(
+          `สลิปโอนเงินนี้เก่าเกินกำหนด (วันที่ ${parsed.slipAge.dateIso} ผ่านมาแล้ว ${parsed.slipAge.ageDays} วัน เกินกำหนด ${parsed.slipAge.limitDays} วัน) กรุณาใช้สลิปการโอนเงินล่าสุด`,
+          `This transfer slip is too old (${parsed.slipAge.dateIso}, ${parsed.slipAge.ageDays} days old, limit ${parsed.slipAge.limitDays} days). Please upload a recent transfer slip.`,
+          `此转账凭证已超过有效期（日期 ${parsed.slipAge.dateIso}，已过 ${parsed.slipAge.ageDays} 天，限期 ${parsed.slipAge.limitDays} 天），请上传最新转账凭证。`
+        )
+      };
+    }
 
     if (sb) {
-      try {
+      if (studentId && typeof sb.rpc === 'function') {
+        const { data: rpcRes, error: rpcErr } = await sb.rpc('verify_and_reserve_slip_fingerprint', {
+          p_student_id: studentId,
+          p_trans_ref: result.transRef,
+          p_sha256: result.sha256,
+          p_dhash: result.dhash,
+          p_amount: amount,
+          p_reserve: reserve
+        });
+        if (rpcErr) {
+          console.error('[OcaSlipGuard] server RPC error:', rpcErr);
+          return {
+            ...result,
+            blocked: true,
+            code: 'VERIFY_RPC_ERROR',
+            reason: _t(
+              'ไม่สามารถตรวจสอบความถูกต้องของสลิปกับเซิร์ฟเวอร์ได้ชั่วคราว กรุณาลองส่งใหม่อีกครั้ง',
+              'Unable to verify this transfer slip with the server right now. Please try again.',
+              '暂时无法向服务器核验此转账凭证，请稍后重试。'
+            )
+          };
+        }
+        if (rpcRes && rpcRes.blocked) {
+          return {
+            ...result,
+            blocked: true,
+            code: rpcRes.code || 'DUPLICATE_SLIP',
+            reason: rpcRes.reason || _t(
+              'สลิปนี้ถูกใช้งานในระบบแล้ว กรุณาใช้สลิปการโอนเงินใหม่ (1 นักศึกษา ต่อ 1 สลิป)',
+              'This transfer slip has already been used. Please upload a new transfer slip (1 student per 1 slip).',
+              '此转账凭证已被使用，请上传新的转账凭证（每位学员限用一张独立凭证）。'
+            )
+          };
+        }
+        result.reserved = Boolean(rpcRes && rpcRes.reserved);
+      } else {
         const lockInfo = normalizeSlipLockKeys(result.transRef, result.sha256, result.dhash);
         const lockKeys = (lockInfo && Array.isArray(lockInfo.allLookupKeys)) ? lockInfo.allLookupKeys : [];
         if (lockKeys.length > 0) {
           const { data: lockRows, error: lockErr } = await sb.from('fee_settings').select('key, name, mode').in('key', lockKeys).limit(3);
-          if (!lockErr && Array.isArray(lockRows) && lockRows.length > 0) {
+          if (lockErr) {
+            return { ...result, blocked: true, code: 'VERIFY_QUERY_ERROR', reason: 'ไม่สามารถตรวจสอบสลิปซ้ำกับฐานข้อมูลได้ชั่วคราว กรุณาลองใหม่อีกครั้ง' };
+          }
+          if (Array.isArray(lockRows) && lockRows.length > 0) {
             const blHit = lockRows.find((r) => String(r.key || '').startsWith('blacklist_slip:') || String(r.mode || '').toUpperCase().includes('BLACKLIST'));
-            if (blHit || cfg.enableStrictDuplicate !== false) {
-              return { ...result, blocked: true, reason: blHit ? 'สลิปนี้ถูกระงับการใช้งานในระบบ (Blacklist)' : 'สลิปนี้ถูกใช้งานในระบบแล้ว กรุณาใช้สลิปการโอนเงินใหม่' };
-            }
+            return { ...result, blocked: true, code: blHit ? 'BLACKLISTED' : 'DUPLICATE_SLIP', reason: blHit ? 'สลิปนี้ถูกระงับการใช้งานในระบบ (Blacklist)' : 'สลิปนี้ถูกใช้งานในระบบแล้ว กรุณาใช้สลิปการโอนเงินใหม่' };
           }
         }
-      } catch (_) {}
+      }
     }
     return result;
   }
@@ -786,6 +1035,12 @@
     loadConfig: loadSlipGuardConfig,
     saveConfig: saveSlipGuardConfig,
     verifySlipBeforeUpload,
+    releasePendingSlipReservation,
+    checkSlipDuplicateForStaff,
+    assertStaffApproveSlipAllowed,
+    buildStaffDuplicateAlertHtml,
+    isValidThaiBankSlipRef,
+    scanSlipQrMultiPass,
     computeEmvCoCrc16,
     verifyEmvCoCrc16,
     parseThaiBankSlipQrStrict,
