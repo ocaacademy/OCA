@@ -76,23 +76,23 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=683"></script>
-  <script src="js/oca-shared-utils.js?v=683"></script>
+  <script src="js/oca-pricing-engine.js?v=684"></script>
+  <script src="js/oca-shared-utils.js?v=684"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=683"></script>
-<script src="js/oca-student-notify.js?v=683"></script>
+<script src="js/oca-hover-popover.js?v=684"></script>
+<script src="js/oca-student-notify.js?v=684"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=683" defer></script>
-  <script src="js/oca-new-students-report.js?v=683" defer></script>
+  <script src="js/oca-staff-leave.js?v=684" defer></script>
+  <script src="js/oca-new-students-report.js?v=684" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=683"></script>
-  <script src="js/oca-offline-queue.js?v=683"></script>
-  <script src="js/oca-rls-guard.js?v=683"></script>
-  <script src="js/oca-backup-ops.js?v=683"></script>
-  <script src="js/oca-i18n-inner.js?v=683"></script>
-  <script src="js/oca-role-enhancements.js?v=683"></script>
-  <script src="js/oca-system-manual.js?v=683"></script>
-  <script src="js/oca-camera-capture.js?v=683"></script>
+  <script src="js/oca-watchdog.js?v=684"></script>
+  <script src="js/oca-offline-queue.js?v=684"></script>
+  <script src="js/oca-rls-guard.js?v=684"></script>
+  <script src="js/oca-backup-ops.js?v=684"></script>
+  <script src="js/oca-i18n-inner.js?v=684"></script>
+  <script src="js/oca-role-enhancements.js?v=684"></script>
+  <script src="js/oca-system-manual.js?v=684"></script>
+  <script src="js/oca-camera-capture.js?v=684"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1119,8 +1119,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=683">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=683">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=684">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=684">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4301,8 +4301,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=683">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=683">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=684">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=684">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8905,7 +8905,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '683';
+      var LATEST_VERSION = '684';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -84376,7 +84376,7 @@ function openPublicRegisterView() {
             item.slipRef = rawName;
           }
         } else {
-          item.slipRef = rawName;
+          item.slipRef = '';
           if (!item.course) item.course = rawName;
           if (!item.expectedFee && mainRow && mainRow.amount) item.expectedFee = Number(mainRow.amount) || 0;
         }
@@ -84476,6 +84476,7 @@ function openPublicRegisterView() {
           item.varianceShortfall = Math.max(0, Number(varRow.amount || 0));
         }
       }
+      item.unverifiedQr = !(typeof window !== 'undefined' && window.OcaSlipGuard && typeof window.OcaSlipGuard.isValidThaiBankSlipRef === 'function' ? window.OcaSlipGuard.isValidThaiBankSlipRef(item.slipRef, item.course) : Boolean(item.slipRef));
       return item;
     }
     async function loadPendingSlipsQueue() {
@@ -84928,7 +84929,9 @@ function openPublicRegisterView() {
         const dObj = typeof resolveCourseDiscount === 'function' ? resolveCourseDiscount(cMatch || info.course, info.schedule) : null;
         expectedFee = resolveApprovedSlipFallbackAmounts(info, cMatch, appReg, dObj).appGrandTotal;
       }
-      window._activeVerifySlipCtx = { studentId, info, expectedFee };
+      const dupCheckModal = (window.OcaSlipGuard && typeof window.OcaSlipGuard.checkSlipDuplicateForStaff === 'function') ? await window.OcaSlipGuard.checkSlipDuplicateForStaff(_supabase, info, studentId) : null;
+      const dupBlockedModal = Boolean(dupCheckModal && (dupCheckModal.is_duplicate || dupCheckModal.is_blacklisted || !dupCheckModal.checked));
+      window._activeVerifySlipCtx = { studentId, info, expectedFee, dupCheck: dupCheckModal, dupBlocked: dupBlockedModal };
       let modal = document.getElementById('modalVerifySlipVariance');
       if (!modal) {
         modal = document.createElement('div');
@@ -84974,6 +84977,7 @@ function openPublicRegisterView() {
                 <div><span style="color:var(--text-muted);">รอบเวลาเรียน:</span> <span style="color:var(--text-main);">${safeSched}</span></div>
                 <div><span style="color:var(--text-muted);">Ref สลิป:</span> <span style="font-family:monospace; color:var(--text-main);">${safeRef}</span></div>
               </div>
+              ${(window.OcaSlipGuard && typeof window.OcaSlipGuard.buildStaffDuplicateAlertHtml === 'function') ? window.OcaSlipGuard.buildStaffDuplicateAlertHtml(dupCheckModal, info) : ''}
               ${(window.OcaSlipGuard && typeof window.OcaSlipGuard.buildReceivingBankComparisonHtml === 'function') ? window.OcaSlipGuard.buildReceivingBankComparisonHtml(info) : ''}
             </div>
 
@@ -84992,7 +84996,7 @@ function openPublicRegisterView() {
               <div id="boxVerifySlipVarianceBanner" style="border-radius:10px; border:1.5px solid #10B981; background:#DCFCE7; color:#166534; padding:10px 14px; font-size:13.5px; font-weight:800; display:flex; align-items:center; gap:8px;"></div>
               <div id="panelVerifySlipExact" style="display:none; background:var(--bg-subcard); border:1px solid var(--border-soft); border-radius:12px; padding:14px;">
                 <div style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">ยอดโอนตรงกับยอดค่าเล่าเรียนสุทธิ สามารถอนุมัติและออกใบเสร็จรับเงินได้ทันที</div>
-                <button type="button" id="btnSubmitVerifyExact" onclick="submitVerifySlipVariance('exact')" style="width:100%; background:#047857; color:#FFFFFF; border:none; border-radius:10px; padding:11px 16px; font-size:14px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
+                <button type="button" id="btnSubmitVerifyExact" ${dupBlockedModal ? 'disabled style="width:100%; background:#94A3B8; color:#FFFFFF; border:none; border-radius:10px; padding:11px 16px; font-size:14px; font-weight:800; cursor:not-allowed; display:inline-flex; align-items:center; justify-content:center; gap:8px;"' : 'style="width:100%; background:#047857; color:#FFFFFF; border:none; border-radius:10px; padding:11px 16px; font-size:14px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px;"'} onclick="submitVerifySlipVariance('exact')">
                   <i class="fa-solid fa-check-circle"></i> ยืนยันยอดตรง & ออกใบเสร็จ
                 </button>
               </div>
@@ -85070,6 +85074,7 @@ function openPublicRegisterView() {
     async function submitVerifySlipVariance(actionMode) {
       const ctx = window._activeVerifySlipCtx;
       if (!ctx || !ctx.studentId) return;
+      if (actionMode !== 'reject' && actionMode !== 'wait_line' && ctx.dupBlocked) { if (typeof showToast === 'function') showToast('บล็อกการอนุมัติ', 'ตรวจพบสลิปซ้ำหรือบัญชีดำ (นโยบาย 1 นักศึกษา ต่อ 1 สลิป ต่อ 1 ใบเสร็จ)', 'error', 4000); return; }
       const studentId = ctx.studentId;
       const actualTransfer = Math.max(0, Number(document.getElementById('inpVerifySlipActualAmount')?.value || 0) || 0);
       const expectedFee = Math.max(0, Number(ctx.expectedFee || 0));
@@ -85294,14 +85299,12 @@ function openPublicRegisterView() {
     }
     async function approvePendingSlip(studentId, varianceOpts = null) {
       if (!studentId) return;
-      // In-Flight Memory Set Lock to prevent duplicate concurrent approval & email dispatch
       window._approvingSlips = window._approvingSlips || new Set();
       if (window._approvingSlips.has(studentId)) {
         console.warn('[Approval Guard] Approval already in progress for student:', studentId);
         return;
       }
       window._approvingSlips.add(studentId);
-      // Immediately disable the approve button only (never lock Reject button)
       const approveBtn = document.querySelector(`button.btn-approve-slip[data-sid="${studentId}"], button[data-action="approve"][data-sid="${studentId}"]`) || (typeof event !== 'undefined' && event && event.target ? event.target.closest('button[data-action="approve"]') : null);
       const origApproveHtml = approveBtn ? approveBtn.innerHTML : '';
       let approveSucceeded = false;
@@ -85334,7 +85337,7 @@ function openPublicRegisterView() {
           if (typeof showToast === 'function') showToast('รายการนี้ถูกอนุมัติแล้ว', 'เจ้าหน้าที่เครื่องอื่นกำลังอนุมัติหรืออนุมัติไปแล้ว', 'info', 3500);
           return;
         }
-        let info = parsePendingSlipRows(studentId, fRow, allSidRows);
+        let info = parsePendingSlipRows(studentId, fRow, allSidRows); const _sg = window.OcaSlipGuard; if (_sg?.assertStaffApproveSlipAllowed) await _sg.assertStaffApproveSlipAllowed(_supabase, info, studentId);
         if (stRow) {
           info.fullName = info.fullName || (typeof formatStudentNameWithPrefix === 'function' ? formatStudentNameWithPrefix(stRow.prefix, stRow.full_name) : stRow.full_name) || '';
           info.phone = info.phone || stRow.phone_number || '';
@@ -85343,14 +85346,12 @@ function openPublicRegisterView() {
           info.schedule = info.schedule || stRow.current_schedule || '';
           info.address = info.address || stRow.address || '';
         }
-        // 1. Derive YearBE and Term (prefer explicit slip year/term -> active academic term -> student record fallback)
         const resolvedFallback = typeof resolveCurrentAcademicTerm === 'function' ? resolveCurrentAcademicTerm() : null;
         const derivedYearBE = Number(info.yearBE) || (resolvedFallback && resolvedFallback.yearBE) || Number(stRow && stRow.year_be) || 2569;
         const derivedTerm = Number(info.term) || (resolvedFallback && resolvedFallback.term) || Number(stRow && stRow.term) || 5;
         const yearBE = derivedYearBE;
         const term = derivedTerm;
         info.slipUrl = await resolvePrivateSlipUrl(info.slipUrl || (urlRow && urlRow.name) || '');
-        // 2. Issue Receipt via saveReceipt FIRST (before mutating students.status so failed receipts never leave student in 'พร้อมเรียน')
         const effectiveCashier = typeof getEffectivePayeeName === 'function' ? getEffectivePayeeName() : 'เจ้าหน้าที่การเงิน OCA';
         const isCorp = !!(info.isCorporate || info.companyName);
         const corpBuyerName = isCorp ? `${info.companyName}${info.companyBranch ? ' ' + info.companyBranch : ''}${info.companyTaxId ? ' (เลขผู้เสียภาษี: ' + info.companyTaxId + ')' : ''} (${info.fullName || '-'})` : (info.fullName || '');
@@ -85388,7 +85389,7 @@ function openPublicRegisterView() {
           materialType: 'รับเอกสารที่โรงเรียน', deliveryMethod: info.deliveryMethod || 'รับเอง', learningMode: info.learningMode || 'Onsite',
           baseAmount: appBaseFee !== undefined ? appBaseFee : (info.expectedFee !== undefined && info.expectedFee !== null ? Number(info.expectedFee) : 0),
           regFee: appRegFee, cardFee: 0, otherRegFee: appLatePenalty + Math.max(0, Number(info.otherRegFee || 0)), transferFee: 0, shippingFee: Math.max(0, Number(info.shippingFee || 0)), discountNormal: info.normalDiscount != null ? Math.max(0, Number(info.normalDiscount) || 0) : appDiscFee, discountOther: Math.max(0, Number(info.otherDiscount || info.discountOther || 0)),
-          grandTotal: rTotal, paymentMethod: sv.paymentMethod, paymentRef: info.slipRef || 'ONLINE_SLIP_VERIFIED',
+          grandTotal: rTotal, paymentMethod: sv.paymentMethod, paymentRef: (_sg?.isValidThaiBankSlipRef ? _sg.isValidThaiBankSlipRef(info.slipRef, info.course) : Boolean(info.slipRef)) ? info.slipRef : 'UNVERIFIED_QR',
           ...(sv.editNotes ? { editNotes: sv.editNotes } : {})
         };
         const rcPayloadFinal = applySlipGroupTeacherRoom(mergeSlipBooks(rcPayload, info, sv, appBaseFee, canonicalCourseCode), info, canonicalCourseCode, term, yearBE, varianceOpts?.selectedGroup || null);
@@ -85678,7 +85679,7 @@ function openPublicRegisterView() {
             const { error: unlockErr } = await _supabase
               .from('fee_settings')
               .delete()
-              .eq('name', ('LOCKED:' + studentId).slice(0, 90));
+              .in('name', [('LOCKED:' + studentId).slice(0, 90), ('PENDING:' + studentId).slice(0, 90)]);
             if (unlockErr) console.warn('[confirmRejectPendingSlip] slip unlock warning:', unlockErr);
           }
           try {
@@ -85953,7 +85954,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=683';
+      const swPath = basePath + 'sw.js?v=684';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86113,7 +86114,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (683):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (684):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
