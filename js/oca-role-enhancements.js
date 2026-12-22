@@ -3193,6 +3193,73 @@
       return true;
     } catch (_) { return false; }
   }
+  // [v705] Option 2 Strict Course-Only Transfer Guard + Redirect to Individual Group Transfer
+  function _ocaExtractCanonicalCourseCode(rawCourse, rawCode) {
+    const r = String(rawCourse || '').trim();
+    const rc = String(rawCode || '').trim();
+    if (!r && !rc) return '';
+    try {
+      if (typeof ocaResolveCanonicalCourseMatch === 'function' && Array.isArray(global.cachedCoursesList)) {
+        const m = ocaResolveCanonicalCourseMatch(r, rc, global.cachedCoursesList);
+        if (m && (m.code || m.id)) return String(m.code || m.id).trim().toUpperCase();
+      }
+    } catch (_) {}
+    const mTok = (rc || r).match(/\b([A-Z]{1,3}\d{3,4}[A-Z]?)\b/i);
+    if (mTok) return mTok[1].toUpperCase();
+    return (rc || r).replace(/[\s\-_()（）]/g, '').toUpperCase();
+  }
+  function ocaIsSameCanonicalCourse(oldCourse, oldCourseCode, newCourse) {
+    const a = _ocaExtractCanonicalCourseCode(oldCourse, oldCourseCode);
+    const b = _ocaExtractCanonicalCourseCode(newCourse, '');
+    return Boolean(a && b && a === b);
+  }
+  function ocaOpenIndividualGroupTransferForStudent(studentId) {
+    const sid = String(studentId || '').trim();
+    if (!sid) return;
+    try { if (typeof global.closeTransferCourseModal === 'function') global.closeTransferCourseModal(); } catch (_) {}
+    try { if (typeof global.closeQuickEditRoomModal === 'function') global.closeQuickEditRoomModal(); } catch (_) {}
+    try { if (typeof global.closeClassroomCheckerModal === 'function') global.closeClassroomCheckerModal(); } catch (_) {}
+    if (typeof global.openGroupTransferModal === 'function') global.openGroupTransferModal();
+    if (typeof global.switchGroupTransferTab === 'function') global.switchGroupTransferTab('individual');
+    const inp = document.getElementById('inpIndividualTransferSearch');
+    if (inp) inp.value = sid;
+    setTimeout(() => {
+      if (typeof global.searchIndividualStudent === 'function') global.searchIndividualStudent();
+    }, 80);
+  }
+  function ocaSyncTransferSameCourseGuard(studentObj) {
+    const selCourse = document.getElementById('selTransferNewCourse');
+    const btnSubmit = document.getElementById('btnSubmitTransferCourse');
+    const boxDiff = document.getElementById('boxTransferPriceDiff');
+    const oldCourse = (studentObj && (studentObj.course || studentObj.current_course)) || '';
+    const oldCode = (studentObj && (studentObj.courseCode || studentObj.item_code)) || '';
+    const sid = (studentObj && (studentObj.studentId || studentObj.id)) || (document.getElementById('lblTransferStudentId')?.textContent || '').trim();
+    const newCourse = selCourse ? selCourse.value.trim() : '';
+    const isSame = Boolean(newCourse && ocaIsSameCanonicalCourse(oldCourse, oldCode, newCourse));
+    let guardBox = document.getElementById('ocaSameCourseTransferGuardBox');
+    if (!guardBox && selCourse && selCourse.parentNode) {
+      guardBox = document.createElement('div');
+      guardBox.id = 'ocaSameCourseTransferGuardBox';
+      guardBox.style.cssText = 'display:none;margin-top:8px;padding:10px 12px;border-radius:8px;background:#FEF2F2;border:1.5px solid #FCA5A5;color:#991B1B;font-size:12px;font-weight:600;line-height:1.45;';
+      if (boxDiff && boxDiff.parentNode) boxDiff.parentNode.insertBefore(guardBox, boxDiff);
+      else selCourse.parentNode.appendChild(guardBox);
+    }
+    if (isSame) {
+      if (btnSubmit) { btnSubmit.disabled = true; btnSubmit.style.opacity = '0.5'; }
+      if (guardBox) {
+        guardBox.style.display = 'block';
+        guardBox.innerHTML = `<div style="margin-bottom:8px;"><i class="fa-solid fa-ban" style="margin-right:6px;"></i><strong>คอร์สปลายทางตรงกับคอร์สเดิม</strong> — เมนูย้ายคอร์สใช้สำหรับเปลี่ยนคอร์สเรียนเท่านั้น หากต้องการย้ายกลุ่มเรียน/ห้อง/อาจารย์ กรุณาใช้เมนู <strong>โอนย้ายกลุ่มเรียน (รายบุคคล)</strong></div><button type="button" onclick="window.ocaOpenIndividualGroupTransferForStudent('${esc(sid)}')" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:7px;border:1px solid #D97706;background:#FEF3C7;color:#0F172A;font-size:12px;font-weight:800;cursor:pointer;"><i class="fa-solid fa-people-arrows"></i> ไปหน้าย้ายกลุ่มรายบุคคลทันที →</button>`;
+      }
+      if (boxDiff) boxDiff.style.display = 'none';
+    } else {
+      if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.style.opacity = ''; }
+      if (guardBox) { guardBox.style.display = 'none'; guardBox.innerHTML = ''; }
+    }
+    return isSame;
+  }
+  global.ocaIsSameCanonicalCourse = ocaIsSameCanonicalCourse;
+  global.ocaOpenIndividualGroupTransferForStudent = ocaOpenIndividualGroupTransferForStudent;
+  global.ocaSyncTransferSameCourseGuard = ocaSyncTransferSameCourseGuard;
   global.ocaSyncRelatedGroupReceipts = ocaSyncRelatedGroupReceipts;
   global.ocaHandleRosterInstructorChange = ocaHandleRosterInstructorChange;
   global.ocaSyncRosterGroupMetadata = ocaSyncRosterGroupMetadata;
