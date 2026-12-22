@@ -1,0 +1,348 @@
+/* OCA External HSK / YCT Guest Exam Registration Portal (v689) — Zero rows created in students table */
+(function (global) {
+  'use strict';
+
+  const DRAFT_KEY = 'oca_ext_hsk_draft_v1';
+  let _exams = [];
+  let _bankInfo = { bankName: 'ธนาคารกรุงไทย', accountName: 'โรงเรียนวิทยสถานแห่งวัฒนธรรมตะวันออก (OCA)', accountNo: '' };
+  let _idCardFile = null;
+  let _slipFile = null;
+  let _resubSlipFile = null;
+  let _draftCtrl = null;
+  let _isSubmitting = false;
+
+  function sb() { return global._supabase || null; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function toast(msg) {
+    const el = document.getElementById('stToast');
+    if (el) {
+      el.textContent = msg;
+      el.classList.remove('st-hidden');
+      clearTimeout(el._t);
+      el.classList.add('st-toast-show');
+      el._t = setTimeout(() => { el.classList.remove('st-toast-show'); el.classList.add('st-hidden'); }, 3800);
+    } else if (typeof global.showToast === 'function') {
+      global.showToast(msg);
+    }
+  }
+
+  function showErr(msg) {
+    const el = document.getElementById('lblExtHskErr');
+    if (!el) return;
+    if (!msg) { el.textContent = ''; el.classList.add('st-hidden'); return; }
+    el.textContent = msg;
+    el.classList.remove('st-hidden');
+  }
+
+  function validateThaiCid(raw) {
+    const clean = String(raw || '').replace(/\D/g, '');
+    if (clean.length !== 13) return false;
+    if (global.OcaSharedUtils && typeof global.OcaSharedUtils.validateThaiCitizenId === 'function') {
+      return global.OcaSharedUtils.validateThaiCitizenId(clean);
+    }
+    let sum = 0;
+    for (let i = 0; i < 12; i++) sum += Number(clean[i]) * (13 - i);
+    return ((11 - (sum % 11)) % 10) === Number(clean[12]);
+  }
+
+  async function callBridge(payload) {
+    const url = (global.SUPABASE_URL || 'https://bapsvgjgexjhqnykilse.supabase.co') + '/functions/v1/student-auth-bridge';
+    const key = global.SUPABASE_ANON_KEY || '';
+    const hdrs = { 'Content-Type': 'application/json' };
+    if (key) hdrs.apikey = key;
+    const res = await fetch(url, { method: 'POST', headers: hdrs, body: JSON.stringify(payload || {}) });
+    const data = await res.json().catch(() => null);
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  async function loadPublicExams() {
+    const box = document.getElementById('listExtHskExams');
+    const client = sb();
+    if (!client || !box) return;
+    try {
+      const { data, error } = await client.from('fee_settings').select('key, name, amount, mode').or('key.like.exam_cfg:%,key.eq.bank_account_info').order('key', { ascending: true });
+      if (error) throw error;
+      _exams = [];
+      (data || []).forEach((r) => {
+        if (r.key === 'bank_account_info' && r.name) {
+          const parts = String(r.name).split('|');
+          if (parts[0]) _bankInfo.accountNo = parts[0].trim();
+          if (parts[1]) _bankInfo.bankName = parts[1].trim();
+        } else if (String(r.key || '').startsWith('exam_cfg:')) {
+          _exams.push({ key: String(r.key), name: String(r.name || r.key), price: Number(r.amount || 0), mode: String(r.mode || 'Paper') });
+        }
+      });
+      const bankEl = document.getElementById('lblExtHskBankInfo');
+      if (bankEl) bankEl.textContent = `${_bankInfo.bankName} • ${_bankInfo.accountName}${_bankInfo.accountNo ? ' • ' + _bankInfo.accountNo : ''}`;
+      if (_exams.length === 0) {
+        box.innerHTML = '<div style="padding:12px; color:#64748B; font-size:13px;">ยังไม่มีรอบสอบ HSK / YCT เปิดรับสมัครในขณะนี้</div>';
+        return;
+      }
+      box.innerHTML = _exams.map((ex, i) => `
+        <label for="chkExtExam_${i}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border:1.5px solid #CBD5E1; border-radius:10px; cursor:pointer; background:#FFFFFF;">
+          <span style="display:flex; align-items:center; gap:9px; min-width:0;">
+            <input type="checkbox" id="chkExtExam_${i}" data-key="${esc(ex.key)}" data-price="${ex.price}" class="ext-hsk-exam-chk" onchange="OcaExternalExam.recalcTotal()" style="width:17px; height:17px; accent-color:#047857; flex-shrink:0;" />
+            <span style="font-size:13px; font-weight:700; color:#0F172A;">${esc(ex.name)}</span>
+          </span>
+          <span style="font-size:13.5px; font-weight:800; color:#047857; white-space:nowrap;">฿${ex.price.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+        </label>
+      `).join('');
+      recalcTotal();
+    } catch (err) {
+      box.innerHTML = `<div style="padding:12px; color:#991B1B; font-size:13px;">โหลดรอบสอบไม่สำเร็จ: ${esc(err && err.message ? err.message : err)}</div>`;
+    }
+  }
+
+  function recalcTotal() {
+    let total = 0;
+    document.querySelectorAll('.ext-hsk-exam-chk:checked').forEach((chk) => {
+      total += Number(chk.getAttribute('data-price') || 0);
+    });
+    const el = document.getElementById('lblExtHskTotal');
+    if (el) el.textContent = `฿${total.toLocaleString('th-TH', { minimumFractionDigits: 2 })}`;
+    return total;
+  }
+
+  function switchExtTab(tab) {
+    const isStatus = tab === 'status';
+    document.getElementById('panelExtHskRegister')?.classList.toggle('st-hidden', isStatus);
+    document.getElementById('panelExtHskStatus')?.classList.toggle('st-hidden', !isStatus);
+    const bReg = document.getElementById('btnExtTabReg');
+    const bStat = document.getElementById('btnExtTabStatus');
+    if (bReg) bReg.className = isStatus ? 'st-btn-slate' : 'st-btn-primary';
+    if (bStat) bStat.className = isStatus ? 'st-btn-primary' : 'st-btn-slate';
+  }
+
+  function openExternalHskView() {
+    ['viewStudentWelcome', 'viewStudentAuth', 'viewStudentRegister', 'viewStudentApp'].forEach((id) => {
+      document.getElementById(id)?.classList.add('st-hidden');
+    });
+    document.getElementById('viewExternalHsk')?.classList.remove('st-hidden');
+    switchExtTab('register');
+    loadPublicExams();
+    if (global.OcaIdCardDraft) {
+      _draftCtrl = global.OcaIdCardDraft.attachDraftPersistence({
+        storageKey: DRAFT_KEY,
+        formRootSelector: '#panelExtHskRegister',
+        mediaPrefix: 'ext_hsk_',
+        onRestoreBanner: () => {
+          document.getElementById('boxExtHskDraftBanner')?.classList.remove('st-hidden');
+        }
+      });
+      if (_draftCtrl) _draftCtrl.restoreDraft();
+      global.OcaIdCardDraft.loadMediaBlob('ext_hsk_idcard').then((rec) => {
+        if (rec && rec.blob) {
+          _idCardFile = rec.blob;
+          const prev = document.getElementById('imgExtIdCardPreview');
+          if (prev) { prev.src = URL.createObjectURL(rec.blob); prev.classList.remove('st-hidden'); }
+          const st = document.getElementById('lblExtIdCardStatus');
+          if (st) { st.textContent = 'กู้คืนสำเนาบัตรจากแบบร่างในเครื่องแล้ว'; st.style.color = '#15803D'; }
+        }
+      });
+      global.OcaIdCardDraft.loadMediaBlob('ext_hsk_slip').then((rec) => {
+        if (rec && rec.blob) {
+          _slipFile = rec.blob;
+          const st = document.getElementById('lblExtSlipStatus');
+          if (st) { st.textContent = 'กู้คืนสลิปโอนเงินจากแบบร่างในเครื่องแล้ว'; st.style.color = '#15803D'; }
+        }
+      });
+    }
+  }
+
+  function closeExternalHskView() {
+    document.getElementById('viewExternalHsk')?.classList.add('st-hidden');
+    document.getElementById('viewStudentAuth')?.classList.remove('st-hidden');
+  }
+
+  async function onIdCardSelected(inp) {
+    const f = inp && inp.files && inp.files[0];
+    if (!f) return;
+    _idCardFile = f;
+    const prev = document.getElementById('imgExtIdCardPreview');
+    if (prev) { prev.src = URL.createObjectURL(f); prev.classList.remove('st-hidden'); }
+    const st = document.getElementById('lblExtIdCardStatus');
+    if (st) { st.textContent = 'แนบไฟล์แล้ว: ' + (f.name || 'id-card.jpg'); st.style.color = '#15803D'; }
+    if (global.OcaIdCardDraft) await global.OcaIdCardDraft.saveMediaBlob('ext_hsk_idcard', f, { name: f.name || 'id-card.jpg' });
+  }
+
+  async function onSlipSelected(inp) {
+    const f = inp && inp.files && inp.files[0];
+    if (!f) return;
+    _slipFile = f;
+    const st = document.getElementById('lblExtSlipStatus');
+    if (st) { st.textContent = 'แนบสลิปแล้ว: ' + (f.name || 'slip.jpg'); st.style.color = '#15803D'; }
+    if (global.OcaIdCardDraft) await global.OcaIdCardDraft.saveMediaBlob('ext_hsk_slip', f, { name: f.name || 'slip.jpg' });
+  }
+
+  async function clearDraft() {
+    _idCardFile = null;
+    _slipFile = null;
+    if (_draftCtrl) await _draftCtrl.clearDraft();
+    document.getElementById('boxExtHskDraftBanner')?.classList.add('st-hidden');
+    document.getElementById('imgExtIdCardPreview')?.classList.add('st-hidden');
+    const st1 = document.getElementById('lblExtIdCardStatus');
+    if (st1) { st1.textContent = 'บังคับแนบสำเนาบัตรประชาชน/พาสปอร์ตก่อนส่งใบสมัคร'; st1.style.color = '#B45309'; }
+    const st2 = document.getElementById('lblExtSlipStatus');
+    if (st2) { st2.textContent = 'แนบสลิปโอนเงินต้นฉบับที่มี QR ธนาคารชัดเจน'; st2.style.color = '#475569'; }
+    toast('ล้างแบบร่างเรียบร้อยแล้ว');
+  }
+
+  async function submitExternalExam(ev) {
+    if (ev) ev.preventDefault();
+    if (_isSubmitting) return;
+    showErr('');
+    const client = sb();
+    if (!client) return;
+    const selectedKeys = [];
+    document.querySelectorAll('.ext-hsk-exam-chk:checked').forEach((chk) => {
+      selectedKeys.push({ key: chk.getAttribute('data-key') });
+    });
+    if (selectedKeys.length === 0) { showErr('กรุณาเลือกรอบสอบ HSK / YCT อย่างน้อย 1 รายการ'); return; }
+    const fullNameTh = String(document.getElementById('extHskNameTh')?.value || '').trim();
+    const fullNameEn = String(document.getElementById('extHskNameEn')?.value || '').trim();
+    const idType = String(document.getElementById('extHskIdType')?.value || 'citizen').trim();
+    const idValue = String(document.getElementById('extHskIdNo')?.value || '').trim();
+    const birthDate = String(document.getElementById('extHskDob')?.value || '').trim();
+    const nationality = String(document.getElementById('extHskNationality')?.value || '').trim();
+    const email = String(document.getElementById('extHskEmail')?.value || '').trim();
+    const lineId = String(document.getElementById('extHskLine')?.value || '').trim();
+    const phone = String(document.getElementById('extHskPhone')?.value || '').trim();
+    const duration = String(document.getElementById('extHskDuration')?.value || '').trim();
+    if (!fullNameTh || !fullNameEn) { showErr('กรุณากรอกชื่อ-นามสกุลทั้งภาษาไทยและภาษาอังกฤษ'); return; }
+    if (idType === 'citizen' && !validateThaiCid(idValue)) { showErr('เลขบัตรประชาชน 13 หลักไม่ถูกต้อง'); return; }
+    if (idType === 'passport' && idValue.replace(/[\s-]/g, '').length < 5) { showErr('กรุณากรอกเลขพาสปอร์ตให้ถูกต้อง'); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) { showErr('กรุณาระบุวันเดือนปีเกิดรูปแบบ YYYY-MM-DD (เช่น 2000-01-31)'); return; }
+    if (!nationality || !email || !lineId || phone.replace(/\D/g, '').length < 8 || !duration) { showErr('กรุณากรอกข้อมูลให้ครบทั้ง 7 หัวข้อ'); return; }
+    if (!_idCardFile) { showErr('กรุณาแนบสำเนาบัตรประชาชน / พาสปอร์ตก่อนยืนยันการสมัคร'); return; }
+    if (!_slipFile) { showErr('กรุณาแนบสลิปโอนเงินค่าสมัครสอบ'); return; }
+
+    _isSubmitting = true;
+    const btn = document.getElementById('btnExtHskSubmit');
+    if (btn) btn.disabled = true;
+    try {
+      let slipRef = '';
+      let slipSha256 = '';
+      if (global.OcaSlipGuard && typeof global.OcaSlipGuard.verifySlipBeforeUpload === 'function') {
+        const vr = await global.OcaSlipGuard.verifySlipBeforeUpload(_slipFile, client, { requireBankQr: true, checkAge: true, reserve: false, amount: recalcTotal() });
+        if (vr && vr.blocked) throw new Error(vr.reason || 'สลิปโอนเงินไม่ผ่านการตรวจสอบ');
+        slipRef = vr && vr.transRef ? vr.transRef : '';
+        slipSha256 = vr && vr.sha256 ? vr.sha256 : '';
+      }
+      const idRes = await global.OcaIdCardDraft.uploadIdCardCopy(client, _idCardFile, { mode: 'anon' });
+      const slipPath = `slips/slip_ext_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+      const { error: sUpErr } = await client.storage.from('payment-slips').upload(slipPath, _slipFile, { contentType: _slipFile.type || 'image/jpeg', upsert: true });
+      if (sUpErr) throw sUpErr;
+
+      const resp = await callBridge({
+        action: 'hsk_ext_submit',
+        payload: {
+          full_name_th: fullNameTh,
+          full_name_en: fullNameEn,
+          id_type: idType,
+          citizen_id: idType === 'citizen' ? idValue.replace(/\D/g, '') : '',
+          passport_no: idType === 'passport' ? idValue.replace(/[\s-]/g, '').toUpperCase() : '',
+          id_card_path: idRes.path,
+          birth_date: birthDate,
+          nationality,
+          email,
+          line_id: lineId,
+          phone_number: phone,
+          chinese_study_duration: duration,
+          exam_items: selectedKeys,
+          slip_url: slipPath,
+          slip_ref: slipRef,
+          slip_sha256: slipSha256
+        }
+      });
+      if (!resp.ok || !resp.data || !resp.data.success) {
+        throw new Error((resp.data && resp.data.message) || 'ส่งใบสมัครไม่สำเร็จ');
+      }
+      const refCode = resp.data.ref_code;
+      if (_draftCtrl) await _draftCtrl.clearDraft();
+      _idCardFile = null;
+      _slipFile = null;
+      const doneBox = document.getElementById('boxExtHskDone');
+      if (doneBox) {
+        doneBox.innerHTML = `<div style="padding:14px; border-radius:12px; background:#DCFCE7; border:1.5px solid #16A34A; color:#14532D; text-align:center;"><div style="font-size:15px; font-weight:800;">ส่งใบสมัครสอบ HSK / YCT เรียบร้อยแล้ว</div><div style="margin:6px 0; font-size:20px; font-family:monospace; font-weight:900;">${esc(refCode)}</div><div style="font-size:12.5px;">กรุณาบันทึกรหัสอ้างอิงนี้ไว้ใช้ตรวจสอบสถานะการอนุมัติสลิป</div></div>`;
+        doneBox.classList.remove('st-hidden');
+      }
+      document.getElementById('formExtHsk')?.classList.add('st-hidden');
+      toast(`ส่งใบสมัครสำเร็จ รหัสอ้างอิง ${refCode}`);
+    } catch (err) {
+      showErr(err && err.message ? err.message : String(err));
+    } finally {
+      _isSubmitting = false;
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function checkExternalStatus(ev) {
+    if (ev) ev.preventDefault();
+    const refCode = String(document.getElementById('inpExtStatusRef')?.value || '').trim().toUpperCase();
+    const verify = String(document.getElementById('inpExtStatusVerify')?.value || '').trim();
+    const out = document.getElementById('boxExtStatusResult');
+    if (!out) return;
+    out.innerHTML = '<div style="padding:10px; color:#64748B;">กำลังตรวจสอบ...</div>';
+    const resp = await callBridge({ action: 'hsk_ext_status', ref_code: refCode, verify });
+    if (!resp.ok || !resp.data || !resp.data.success) {
+      out.innerHTML = `<div style="padding:12px; border-radius:10px; background:#FEE2E2; color:#991B1B; font-size:13px;">${esc((resp.data && resp.data.message) || 'ไม่พบข้อมูลหรือรหัสยืนยันไม่ตรง')}</div>`;
+      return;
+    }
+    const d = resp.data;
+    const stColor = d.status === 'APPROVED' ? '#166534' : (d.status === 'REJECTED' ? '#991B1B' : '#92400E');
+    const stBg = d.status === 'APPROVED' ? '#DCFCE7' : (d.status === 'REJECTED' ? '#FEE2E2' : '#FEF3C7');
+    out.innerHTML = `<div style="padding:14px; border-radius:12px; background:${stBg}; border:1px solid ${stColor}; color:${stColor}; font-size:13px; line-height:1.6;">
+      <div><strong>รหัสอ้างอิง:</strong> <span style="font-family:monospace;">${esc(d.ref_code)}</span></div>
+      <div><strong>ผู้สมัคร:</strong> ${esc(d.full_name_th)}</div>
+      <div><strong>ยอดรวม:</strong> ฿${Number(d.total_amount || 0).toLocaleString()}</div>
+      <div><strong>สถานะ:</strong> ${esc(d.status)}${d.receipt_no ? ` (ใบเสร็จ #${esc(d.receipt_no)})` : ''}</div>
+      ${d.reject_reason ? `<div><strong>เหตุผลตีกลับ:</strong> ${esc(d.reject_reason)}</div>` : ''}
+      ${d.status === 'REJECTED' ? `<div style="margin-top:10px;"><input type="file" id="inpExtResubSlip" accept="image/jpeg,image/png,image/webp" onchange="OcaExternalExam.onResubSlipSelected(this)" class="st-input" /><button type="button" class="st-btn-primary" style="margin-top:6px; width:100%;" onclick="OcaExternalExam.submitResubSlip('${esc(d.ref_code)}')">ส่งสลิปใหม่</button></div>` : ''}
+    </div>`;
+  }
+
+  function onResubSlipSelected(inp) {
+    _resubSlipFile = inp && inp.files && inp.files[0] ? inp.files[0] : null;
+  }
+
+  async function submitResubSlip(refCode) {
+    const verify = String(document.getElementById('inpExtStatusVerify')?.value || '').trim();
+    const client = sb();
+    if (!_resubSlipFile || !client) { toast('กรุณาแนบสลิปโอนเงินใหม่'); return; }
+    try {
+      let slipRef = '';
+      let slipSha256 = '';
+      if (global.OcaSlipGuard && typeof global.OcaSlipGuard.verifySlipBeforeUpload === 'function') {
+        const vr = await global.OcaSlipGuard.verifySlipBeforeUpload(_resubSlipFile, client, { requireBankQr: true, checkAge: true, reserve: false });
+        if (vr && vr.blocked) throw new Error(vr.reason || 'สลิปไม่ผ่านการตรวจสอบ');
+        slipRef = vr && vr.transRef ? vr.transRef : '';
+        slipSha256 = vr && vr.sha256 ? vr.sha256 : '';
+      }
+      const slipPath = `slips/slip_ext_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+      const { error: upErr } = await client.storage.from('payment-slips').upload(slipPath, _resubSlipFile, { contentType: _resubSlipFile.type || 'image/jpeg', upsert: true });
+      if (upErr) throw upErr;
+      const resp = await callBridge({ action: 'hsk_ext_resubmit', ref_code: refCode, verify, slip_url: slipPath, slip_ref: slipRef, slip_sha256: slipSha256 });
+      if (!resp.ok || !resp.data || !resp.data.success) throw new Error((resp.data && resp.data.message) || 'ส่งสลิปใหม่ไม่สำเร็จ');
+      _resubSlipFile = null;
+      toast('ส่งสลิปใหม่เรียบร้อยแล้ว');
+      checkExternalStatus();
+    } catch (err) {
+      toast(err && err.message ? err.message : String(err));
+    }
+  }
+
+  global.OcaExternalExam = {
+    openExternalHskView,
+    closeExternalHskView,
+    switchExtTab,
+    loadPublicExams,
+    recalcTotal,
+    onIdCardSelected,
+    onSlipSelected,
+    clearDraft,
+    submitExternalExam,
+    checkExternalStatus,
+    onResubSlipSelected,
+    submitResubSlip
+  };
+})(window);
