@@ -201,7 +201,6 @@
       '<div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px;">',
       '<div><h2 style="margin:0; font-size:20px; font-weight:800; color:var(--text-main);"><i class="fa-solid fa-file-signature" style="color:#1D4ED8;"></i> ศูนย์สอบ HSK / YCT</h2><div style="font-size:12.5px; color:var(--text-muted);">แยกข้อมูลผู้สมัครสอบรายปี (น.ศ. OCA และบุคคลภายนอก) ออกจากเมนูคอร์สเรียน</div></div>',
       '<div style="display:flex; gap:8px; flex-wrap:wrap;">',
-      '<button type="button" class="oca-btn-primary" style="padding:7px 12px; font-size:12.5px;" onclick="window.OcaExternalExamStaff.loadHskCenterData()"><i class="fa-solid fa-rotate"></i> รีเฟรชข้อมูล</button>',
       '<button type="button" class="oca-btn-secondary" style="padding:7px 12px; font-size:12.5px;" onclick="window.OcaExternalExamStaff.exportHskCenterCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV (HSK)</button>',
       '</div></div>',
       '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">',
@@ -371,14 +370,20 @@
   async function loadHskCenterData() {
     if (typeof _supabase === 'undefined' || !_supabase) return;
     try {
-      const [{ data: extRows, error: extErr }, { data: rcRows, error: rcErr }, { data: pendRows, error: pErr }] = await Promise.all([
+      const [{ data: extRows, error: extErr }, { data: rcRows, error: rcErr }, { data: comboRows, error: cbErr }, { data: pendRows, error: pErr }] = await Promise.all([
         _supabase.from('hsk_external_registrations').select('*').order('created_at', { ascending: false }).limit(1000),
-        _supabase.from('receipts').select('receipt_no, student_id, buyer_name, item_name, grand_total, year_be, term, edit_notes').eq('receipt_type', 'exam').order('created_at', { ascending: false }).limit(1000),
+        _supabase.from('receipts').select('receipt_no, student_id, buyer_name, item_name, grand_total, receipt_type, year_be, term, edit_notes').eq('receipt_type', 'exam').order('created_at', { ascending: false }).limit(1000),
+        _supabase.from('receipts').select('receipt_no, student_id, buyer_name, item_name, grand_total, receipt_type, year_be, term, edit_notes').like('edit_notes', '%EXAM_ITEMS%').order('created_at', { ascending: false }).limit(1000),
         _supabase.from('fee_settings').select('key, name, amount, mode, updated_at').like('key', 'pending_slip:%').order('updated_at', { ascending: false }).limit(500)
       ]);
       if (extErr) console.warn('[OcaExternalExamStaff] ext err:', extErr.message);
       if (rcErr) console.warn('[OcaExternalExamStaff] rc err:', rcErr.message);
+      if (cbErr) console.warn('[OcaExternalExamStaff] combo err:', cbErr.message);
       if (pErr) console.warn('[OcaExternalExamStaff] pend err:', pErr.message);
+      const rcMap = new Map();
+      (Array.isArray(rcRows) ? rcRows : []).forEach((r) => { if (r && r.receipt_no) rcMap.set(r.receipt_no, r); });
+      (Array.isArray(comboRows) ? comboRows : []).forEach((r) => { if (r && r.receipt_no && !rcMap.has(r.receipt_no)) rcMap.set(r.receipt_no, r); });
+      const mergedRcRows = Array.from(rcMap.values());
       _extRowsCache = Array.isArray(extRows) ? extRows : [];
       const pendingExt = _extRowsCache.filter((r) => r.status === 'PENDING');
       const pendingOcaHsk = (Array.isArray(pendRows) ? pendRows : []).filter((r) => {
@@ -402,7 +407,7 @@
         });
         slipsBox.innerHTML = cards.length ? cards.join('') : '<div style="padding:18px; text-align:center; color:#64748B;">ไม่มีสลิปสมัครสอบ HSK/YCT รอตรวจสอบ (แยกออกจากคิวคอร์สเรียนทั่วไปแล้ว)</div>';
       }
-      const activeRc = (rcRows || []).filter((r) => !String(r.edit_notes || '').includes('VOID') && !String(r.edit_notes || '').includes('ยกเลิก'));
+      const activeRc = mergedRcRows.filter((r) => !String(r.edit_notes || '').includes('VOID') && !String(r.edit_notes || '').includes('ยกเลิก'));
       const ocaSids = Array.from(new Set(activeRc.map((r) => r.student_id).filter(Boolean)));
       if (ocaSids.length > 0) {
         const { data: stRows } = await _supabase.from('students').select('student_id, citizen_id, passport_no, birth_date, nationality, email, line_id, phone_number, notes').in('student_id', ocaSids.slice(0, 500));
@@ -415,14 +420,41 @@
         const st = _stMetaCache.get(String(r.student_id)) || {};
         const ext = decodeExtNotesMeta(st.notes || '');
         if (r.year_be) years.add(String(r.year_be));
-        items.push({
-          isExternal: false, applicantType: 'น.ศ. OCA', studentId: r.student_id,
-          studentName: r.buyer_name || '-', fullNameEn: ext.full_name_en || '',
-          idNo: st.passport_no || st.citizen_id || '-', dobIso: formatHskDobIso(st.birth_date || ''),
-          nationality: st.nationality || '-', email: st.email || '-', lineId: st.line_id || '-',
-          phone: st.phone_number || '-', chineseStudyDuration: ext.chinese_study_duration || '-',
-          level: r.item_name || 'HSK/YCT', price: Number(r.grand_total || 0), yearBE: r.year_be, term: r.term, receiptNo: r.receipt_no
-        });
+        const isPureExam = String(r.receipt_type || '').toLowerCase() === 'exam';
+        let parsedExams = [];
+        if (!isPureExam && r.edit_notes) {
+          const m = String(r.edit_notes).match(/\[EXAM_ITEMS:(\[[\s\S]*?\])\]/);
+          if (m) {
+            try {
+              const arr = JSON.parse(m[1]);
+              if (Array.isArray(arr)) parsedExams = arr;
+            } catch (_) {}
+          }
+        }
+        if (parsedExams.length > 0) {
+          parsedExams.forEach((ex) => {
+            const lbl = `${ex.level || ex.name || 'HSK/YCT'}${ex.format ? ' (' + ex.format + ')' : ''}`;
+            const qty = Math.max(1, Number(ex.qty || 1));
+            const price = Math.max(0, Number(ex.price || 0)) * qty;
+            items.push({
+              isExternal: false, applicantType: 'น.ศ. OCA (รวมคอร์ส)', studentId: r.student_id,
+              studentName: r.buyer_name || '-', fullNameEn: ext.full_name_en || '',
+              idNo: st.passport_no || st.citizen_id || '-', dobIso: formatHskDobIso(st.birth_date || ''),
+              nationality: st.nationality || '-', email: st.email || '-', lineId: st.line_id || '-',
+              phone: st.phone_number || '-', chineseStudyDuration: ext.chinese_study_duration || '-',
+              level: lbl, price, yearBE: r.year_be, term: r.term, receiptNo: r.receipt_no
+            });
+          });
+        } else {
+          items.push({
+            isExternal: false, applicantType: 'น.ศ. OCA', studentId: r.student_id,
+            studentName: r.buyer_name || '-', fullNameEn: ext.full_name_en || '',
+            idNo: st.passport_no || st.citizen_id || '-', dobIso: formatHskDobIso(st.birth_date || ''),
+            nationality: st.nationality || '-', email: st.email || '-', lineId: st.line_id || '-',
+            phone: st.phone_number || '-', chineseStudyDuration: ext.chinese_study_duration || '-',
+            level: r.item_name || 'HSK/YCT', price: Number(r.grand_total || 0), yearBE: r.year_be, term: r.term, receiptNo: r.receipt_no
+          });
+        }
       });
       _extRowsCache.forEach((row) => {
         if (row.year_be) years.add(String(row.year_be));
