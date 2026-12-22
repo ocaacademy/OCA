@@ -4985,6 +4985,8 @@
     _isSubmittingEnrollment = true;
     const btn = document.getElementById('btnSubmitCheckout');
     if (btn) btn.disabled = true;
+    let slipReserved = false;
+    let slipQueuedOk = false;
 
     try {
       const { data: livePendingRow, error: livePendingErr } = await _sb
@@ -5006,12 +5008,19 @@
       }
       if (!(await verifyImageMagicBytes(file))) { showToast(t('errMagicBytes')); return; }
       if (!_student || String(_student.student_id || '').trim() !== sid) return;
+      const delivPreCalc = document.getElementById('selCheckoutDelivery')?.value || 'รับเอง';
+      const schedPreCalc = (document.getElementById('selCheckoutSched')?.value || '').trim();
+      const totalPreCalc = computeCheckoutBreakdown(items, delivPreCalc, schedPreCalc).total;
       let slipGuardMeta = null;
       if (global.OcaSlipGuard && typeof global.OcaSlipGuard.verifySlipBeforeUpload === 'function') {
-        const gRes = await global.OcaSlipGuard.verifySlipBeforeUpload(file, _sb);
-        if (!_student || String(_student.student_id || '').trim() !== sid) return;
+        const gRes = await global.OcaSlipGuard.verifySlipBeforeUpload(file, _sb, { studentId: sid, amount: totalPreCalc, requireBankQr: true, checkAge: true, reserve: true });
+        if (!_student || String(_student.student_id || '').trim() !== sid) {
+          if (gRes && gRes.reserved && typeof global.OcaSlipGuard.releasePendingSlipReservation === 'function') await global.OcaSlipGuard.releasePendingSlipReservation(_sb, sid);
+          return;
+        }
         if (gRes && gRes.blocked) throw new Error(gRes.reason || t('errDupSlip'));
         slipGuardMeta = gRes || null;
+        slipReserved = Boolean(gRes && gRes.reserved);
       }
       const deliv = document.getElementById('selCheckoutDelivery')?.value || 'รับเอง';
       if (!isExamOnlyPre && isStudentShippingDelivery(deliv) && finalShipAddr && finalShipAddr !== String((_student && _student.address) || '').trim()) {
@@ -5154,6 +5163,7 @@
       }
       const { error: pErr } = await _sb.from('fee_settings').upsert(slipUpsertRows, { onConflict: 'key' });
       if (pErr) throw pErr;
+      slipQueuedOk = true;
       notifyStaffBackgroundPush('slip', 'มีสลิปใหม่รอตรวจสอบ', `${sid} • ${summaryName} (฿${Number(total || 0).toLocaleString('en-US')})`);
       broadcastToStaffSync('fee_settings', 'INSERT', { key: 'pending_slip:' + sid, name: summaryName, amount: Number(total || 0), mode: 'PENDING', updated_at: nowIso });
       if (!_student || String(_student.student_id || '').trim() !== sid) return;
@@ -5187,6 +5197,9 @@
         confirmText: t('dlgAck')
       });
     } catch (err) {
+      if (slipReserved && !slipQueuedOk && global.OcaSlipGuard && typeof global.OcaSlipGuard.releasePendingSlipReservation === 'function') {
+        await global.OcaSlipGuard.releasePendingSlipReservation(_sb, sid);
+      }
       if (_student && String(_student.student_id || '').trim() === sid) {
         showToast(`${t('slipSubmitFail')} ${err.message || err}`);
       }
@@ -5275,6 +5288,8 @@
     _isSubmittingTopup = true;
     const btn = document.getElementById('btnSubmitStudentTopup');
     if (btn) btn.disabled = true;
+    let topupReserved = false;
+    let topupQueuedOk = false;
     try {
       if (typeof validateImageFile === 'function') {
         const fileErr = validateImageFile(file);
@@ -5288,13 +5303,17 @@
       let topupGuardMeta = null;
       const slipGuard = global.OcaSlipGuard;
       if (slipGuard && typeof slipGuard.verifySlipBeforeUpload === 'function') {
-        const guardRes = await slipGuard.verifySlipBeforeUpload(file, _sb);
-        if (!_student || String(_student.student_id || '').trim() !== sid) return;
+        const guardRes = await slipGuard.verifySlipBeforeUpload(file, _sb, { studentId: sid, amount: sfAmt, requireBankQr: true, checkAge: true, reserve: true });
+        if (!_student || String(_student.student_id || '').trim() !== sid) {
+          if (guardRes && guardRes.reserved && typeof slipGuard.releasePendingSlipReservation === 'function') await slipGuard.releasePendingSlipReservation(_sb, sid);
+          return;
+        }
         if (guardRes && guardRes.blocked) {
           showToast(guardRes.reason || t('errDuplicateSlip') || 'สลิปนี้ถูกใช้งานในระบบแล้ว กรุณาใช้สลิปใหม่');
           return;
         }
         topupGuardMeta = guardRes || null;
+        topupReserved = Boolean(guardRes && guardRes.reserved);
       }
       const ext = (file.name && file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
       const safeExt = /^(jpg|jpeg|png|webp)$/.test(ext) ? ext : 'jpg';
@@ -5326,6 +5345,7 @@
       }
       const { error: fsErr } = await _sb.from('fee_settings').upsert(topupRows, { onConflict: 'key' });
       if (fsErr) throw fsErr;
+      topupQueuedOk = true;
       const { error: audErr } = await _sb.from('security_audit_logs').insert([{
         action: 'STUDENT_TOPUP_SLIP',
         username: sid,
@@ -5346,6 +5366,9 @@
       await loadStudentAppData(true);
     } catch (err) {
       console.error('[submitTopupSlip] error:', err);
+      if (topupReserved && !topupQueuedOk && global.OcaSlipGuard && typeof global.OcaSlipGuard.releasePendingSlipReservation === 'function') {
+        await global.OcaSlipGuard.releasePendingSlipReservation(_sb, sid);
+      }
       if (_student && String(_student.student_id || '').trim() === sid) {
         showToast((err && err.message) || t('errTopupSubmitFailed'));
       }
@@ -7917,7 +7940,7 @@
     th: [
       { n: 1, title: 'เข้าสู่ระบบครั้งแรก / ลืมรหัส น.ศ.', items: ['กรอกรหัสนักศึกษา 7 หลัก และวันเดือนปีเกิด 8 หลัก (เช่น 15052540)', 'นักศึกษาเก่าที่ยังไม่มีวันเกิดในระบบ ให้กรอก 123456 เพื่อเข้าแล้วไปตั้งวันเกิดจริงในหน้าประวัติส่วนตัว', 'หากจำรหัสนักศึกษาไม่ได้ ให้กดปุ่ม "ตรวจสอบรหัสนักศึกษา" บนหน้าเข้าสู่ระบบ'], tip: 'เพื่อความปลอดภัย ระบบจะออกจากระบบอัตโนมัติเมื่อไม่ได้ใช้งาน' },
       { n: 2, title: 'กรอกประวัติส่วนตัวและอัปโหลดรูปโปรไฟล์', items: ['ไปที่เมนู "ประวัติส่วนตัว & รูปโปรไฟล์"', 'ตรวจสอบชื่อ-สกุล เลขบัตรประชาชน 13 หลักจริง (รองรับบัตรพิเศษขึ้นต้นเลข 0) หรือพาสปอร์ต เบอร์โทรศัพท์ อีเมล ที่อยู่จัดส่ง และข้อมูลติดต่อฉุกเฉินให้ครบ', 'อัปโหลดรูปหน้าตรงพื้นหลังเรียบเพื่อใช้สำหรับออกบัตรนักศึกษาจริง (CR-80)'], tip: 'เลขบัตรประชาชน พาสปอร์ต และวันเกิดจะถูกล็อกหลังบันทึก และระบบตรวจสอบป้องกันเลขปลอม/เลขซ้ำอัตโนมัติ' },
-      { n: 3, title: 'เลือกคอร์สเรียน ต่อคอร์ส และแนบสลิปโอนเงิน', items: ['ไปที่เมนู "เลือกคอร์ส & แนบสลิป" หรือกดการ์ด "ก้าวถัดไปแนะนำ" บนหน้าหลัก (ลงทะเบียนคอร์สเรียนได้ครั้งละ 1 คอร์ส และเพิ่มตำราหรือสอบร่วมตะกร้าได้)', 'เลือกรอบเวลาเรียน กลุ่มเรียน/อาจารย์ผู้สอน/ห้องเรียน พร้อมดูสถานะที่นั่งคงเหลือของแต่ละห้อง (บังคับเลือกก่อนส่งสลิป) และวิธีรับตำราเรียน (รูปแบบการเรียนจะกำหนดตามรหัสคอร์สอัตโนมัติ)', 'หากเลือกจัดส่งพัสดุ ระบบจะแสดงและบังคับตรวจสอบที่อยู่จัดส่งก่อนส่งสลิป', 'สแกน QR ชำระเงินหรือกดคัดลอกเลขที่บัญชีธนาคารตามยอดสุทธิ แนบไฟล์สลิป และกดยืนยันส่งใบสมัคร'], tip: 'ห้ามใช้สลิปเดิมซ้ำ ระบบตรวจสอบป้องกันสลิปซ้ำอัตโนมัติ' },
+      { n: 3, title: 'เลือกคอร์สเรียน ต่อคอร์ส และแนบสลิปโอนเงิน', items: ['ไปที่เมนู "เลือกคอร์ส & แนบสลิป" หรือกดการ์ด "ก้าวถัดไปแนะนำ" บนหน้าหลัก (ลงทะเบียนคอร์สเรียนได้ครั้งละ 1 คอร์ส และเพิ่มตำราหรือสอบร่วมตะกร้าได้)', 'เลือกรอบเวลาเรียน กลุ่มเรียน/อาจารย์ผู้สอน/ห้องเรียน พร้อมดูสถานะที่นั่งคงเหลือของแต่ละห้อง (บังคับเลือกก่อนส่งสลิป) และวิธีรับตำราเรียน (รูปแบบการเรียนจะกำหนดตามรหัสคอร์สอัตโนมัติ)', 'หากเลือกจัดส่งพัสดุ ระบบจะแสดงและบังคับตรวจสอบที่อยู่จัดส่งก่อนส่งสลิป', 'สแกน QR ชำระเงินหรือกดคัดลอกเลขที่บัญชีธนาคารตามยอดสุทธิ แนบภาพสลิปโอนเงินต้นฉบับที่มี QR Code ชัดเจนจากแอปธนาคาร (นักศึกษา 1 คน ต่อ 1 สลิป ต่อ 1 ใบเสร็จ) แล้วกดยืนยันส่งใบสมัคร'], tip: 'ระบบปฏิเสธอัตโนมัติหากใช้รูปอื่นที่ไม่มี QR สลิปธนาคาร, ใช้รูป QR จ่ายเงินแทนสลิป, สลิปหมดอายุ หรือใช้สลิปซ้ำกับผู้อื่น' },
       { n: 4, title: 'กรณีสลิปถูกปฏิเสธ (ส่งสลิปใหม่)', items: ['สังเกตแถบแจ้งเตือนสีแดงบนหน้าหลักหรือกระดิ่งแจ้งเตือน อ่านเหตุผลจากเจ้าหน้าที่', 'กดปุ่มส่งสลิปใหม่ แนบสลิปที่ถูกต้องแล้วยืนยันส่งอีกครั้ง', 'สถานะจะเปลี่ยนกลับเป็น "รอตรวจสลิป" เพื่อรอเจ้าหน้าที่อนุมัติ'], tip: 'หากพบปัญหาการโอนเงิน ติดต่อ LINE @ocaacademy หรือโทร 02-216-2826' },
       { n: 5, title: 'บัตรนักศึกษาดิจิทัล & สถานะบัตรจริง', items: ['ไปที่เมนู "บัตรนักศึกษา" เพื่อดูหน้า-หลังบัตรและกดบันทึกรูป PNG', 'ตรวจสอบป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)'], tip: 'บัตรนักศึกษาจะไม่แสดงเลขบัตรประชาชน 13 หลักตามมาตรฐาน PDPA' },
       { n: 6, title: 'ดูตารางเรียน ใบเสร็จ (PNG / พิมพ์ A5) และพัสดุ', items: ['เมนู "ตารางเรียน" แสดงรอบเวลา ห้องเรียน และป้ายกลุ่มเรียนของคอร์สที่อนุมัติแล้ว (หากอยู่ในสถานะดรอปเรียน ระบบจะแสดงแถบแจ้งเตือนสีแดงชัดเจนบนหน้าหลักและตารางเรียน)', 'เมนู "การเงิน & พัสดุ" แสดงรายละเอียดรอบเวลา กลุ่ม อาจารย์ ห้องเรียน และวิธีรับตำราบนการ์ดสลิปที่รอตรวจ พร้อมเปิดดูใบเสร็จเพื่อบันทึกรูป PNG หรือกด "พิมพ์ใบเสร็จ (A5)" ได้ทันที', 'สแกน QR บนใบเสร็จที่สถาบันเพื่อรับตำราเรียนได้ 1 ครั้ง (One-Time Claim)'], tip: 'เมื่อเจ้าหน้าที่อัปเดตสถานะจัดส่งพัสดุ ระบบจะส่งแจ้งเตือนไปยังกระดิ่งทันที' },
@@ -7926,7 +7949,7 @@
     en: [
       { n: 1, title: 'First Login & Student ID Lookup', items: ['Enter your 7-digit Student ID and 8-digit birth date (DDMMYYYY in B.E., e.g. 15052540).', 'Legacy students without a birth date may enter 123456 once, then set their real birth date in Profile.', 'Use "Check Student ID" on the login screen if you forgot your ID.'], tip: 'For security, the portal signs out automatically after inactivity.' },
       { n: 2, title: 'Complete Profile & Upload Photo', items: ['Open "Profile & Photo" in the menu.', 'Verify your name, real 13-digit Thai Citizen ID (0-prefix special IDs supported) or Passport No., phone, email, shipping address, and emergency contact.', 'Upload a clear portrait photo for your physical CR-80 student ID card.'], tip: 'Citizen ID, Passport No., and birth date are validated automatically against fake/duplicate entries and locked once saved.' },
-      { n: 3, title: 'Select Courses, Renew & Upload Payment Slip', items: ['Go to "Courses & Slip" or tap the recommended next course card on Home (1 tuition course per checkout; books and exams can be added together).', 'Choose your schedule, class group with instructor, classroom, and live seat availability (required before submitting your slip), and textbook delivery method (learning mode is set by course code).', 'When choosing parcel delivery, verify or enter a complete shipping address before submitting.', 'Scan the QR code or copy the displayed bank account number, upload your transfer slip, and submit.'], tip: 'Duplicate slips are automatically rejected by the verification guard.' },
+      { n: 3, title: 'Select Courses, Renew & Upload Payment Slip', items: ['Go to "Courses & Slip" or tap the recommended next course card on Home (1 tuition course per checkout; books and exams can be added together).', 'Choose your schedule, class group with instructor, classroom, and live seat availability (required before submitting your slip), and textbook delivery method (learning mode is set by course code).', 'When choosing parcel delivery, verify or enter a complete shipping address before submitting.', 'Scan the QR code or copy the displayed bank account number, upload the original bank transfer slip with a clear QR code (strict 1 student : 1 slip : 1 receipt), and submit.'], tip: 'Non-slip photos, PromptPay receive QRs, expired slips, and duplicate slips are automatically blocked.' },
       { n: 4, title: 'Resubmitting a Rejected Slip', items: ['Read the rejection notice banner on Home or in the notification bell.', 'Re-upload a valid slip and submit again.', 'Your status automatically returns to "Pending Verification" for staff review.'], tip: 'For payment assistance, contact LINE @ocaacademy or call 02-216-2826.' },
       { n: 5, title: 'Digital ID Card & Physical Card Status', items: ['Open "Student Card" to view front/back or save as PNG.', 'Check your physical card badge (Preparing / Ready for Pickup / RFID Linked).'], tip: 'For PDPA privacy, citizen ID numbers are never printed on student cards.' },
       { n: 6, title: 'Schedule, Receipts (PNG / Print A5) & Shipping', items: ['View confirmed classes, schedules, rooms, and class group badges in "Schedule" (if paused/dropped, a clear red status banner appears on Home and Schedule).', 'In "Finance & Shipping", pending slip cards show your chosen schedule, group, instructor, room, and delivery method; open any receipt to save as PNG or click "Print Receipt (A5)".', 'Show the receipt QR code at OCA to claim textbooks (One-Time Claim).'], tip: 'You receive a bell notification whenever staff updates your shipping status.' },
@@ -7935,7 +7958,7 @@
     zh: [
       { n: 1, title: '首次登录与查询学号', items: ['输入 7 位学号及 8 位佛历出生日期（如 15052540）。', '尚未登记生日的老学员可先输入 123456 登录，随后在个人资料中补全真实生日。', '忘记学号时，请点击登录页的“查询学号”按钮。'], tip: '为保障账号安全，长时间未操作将自动退出登录。' },
       { n: 2, title: '完善个人资料与上传证件照', items: ['进入“个人资料与头像”菜单。', '核对姓名、真实13位身份证号（支持0开头特殊证件）或护照号、电话、邮箱、收件地址及紧急联系人。', '上传清晰的正面证件照用于制作实体学生证。'], tip: '系统自动拦截虚假或重复证件号，保存后身份证号、护照号与生日将被锁定。' },
-      { n: 3, title: '选课、续报并上传转账凭证', items: ['进入“选课与上传凭证”或点击首页的推荐续报卡片（每次限选 1 门课程，可同时加入教材或考试项目）。', '选择上课时间、班组（含授课教师、教室与实时剩余席位，提交凭证前必选）及教材领取方式（授课模式由课程代码自动匹配）。', '选择邮寄教材时，系统会展示并要求核对完整收件地址后再提交。', '扫码转账或复制页面显示的收款账号，上传清晰的水单并提交审核。'], tip: '系统会自动拦截重复使用的转账凭证。' },
+      { n: 3, title: '选课、续报并上传转账凭证', items: ['进入“选课与上传凭证”或点击首页的推荐续报卡片（每次限选 1 门课程，可同时加入教材或考试项目）。', '选择上课时间、班组（含授课教师、教室与实时剩余席位，提交凭证前必选）及教材领取方式（授课模式由课程代码自动匹配）。', '选择邮寄教材时，系统会展示并要求核对完整收件地址后再提交。', '扫码转账或复制页面显示的收款账号，上传银行应用生成的带清晰二维码原图转账水单（每位学员限用一张独立水单开具一张收据）并提交审核。'], tip: '系统自动拦截非水单图片、收款二维码、过期水单以及已被他人使用的重复水单。' },
       { n: 4, title: '凭证被退回时重新提交', items: ['查看首页红色提示横幅或通知铃铛中的退回原因。', '重新上传正确的转账凭证并再次提交。', '状态会自动恢复为“等待审核”，由财务人员重新核验。'], tip: '如有疑问请联系 LINE @ocaacademy 或致电 02-216-2826。' },
       { n: 5, title: '电子学生证与实体卡进度', items: ['进入“学生证”可正反面翻转查看并保存 PNG 图片。', '实时查看实体卡状态（制作中 / 待领取 / 已绑定 RFID）。'], tip: '依据 PDPA 法规，学生证绝不印制身份证号码。' },
       { n: 6, title: '课表、收据（PNG / A5 打印）与物流', items: ['在“课表”查看已确认的课程、时间、教室与班组标签（若处于休学状态，首页与课表会显示红色提示横幅）。', '在“财务与物流”中，待审核凭证卡片会显示所选时间、班组、教师、教室与领取方式；打开收据可保存图片或点击打印收据。', '凭收据上的二维码可在学院一次性领取教材。'], tip: '教务人员更新寄送状态后，系统会立即推送通知。' },
