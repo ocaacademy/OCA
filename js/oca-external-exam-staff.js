@@ -81,7 +81,277 @@
       : String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  function filterByYearAndAudience(items, yearBE, audience) {
+    const yStr = String(yearBE || 'ALL').trim().toUpperCase();
+    const audFiltered = filterByAudience(items, audience);
+    if (!yStr || yStr === 'ALL') return audFiltered;
+    return audFiltered.filter((it) => String(it.yearBE || '') === yStr);
+  }
+
+  function registerHskCenterPermission() {
+    const sysMenus = global.OCA_SYSTEM_MENUS;
+    if (Array.isArray(sysMenus) && !sysMenus.some((m) => m && m.key === 'hsk-center')) {
+      sysMenus.push({
+        key: 'hsk-center',
+        label: 'ศูนย์สอบ HSK / YCT',
+        icon: 'fa-solid fa-file-signature',
+        desc: 'จัดการผู้สมัครสอบ HSK/YCT รายปี คิวสลิปสอบ รอบสอบ และใบแจ้งห้องสอบ (Admin กำหนดสิทธิ์รายบุคคลได้)',
+        submenus: []
+      });
+    }
+  }
+
+  function ensureHskCenterSidebarButton() {
+    if (document.getElementById('btnNavHskCenter')) return;
+    const leaveBtn = document.getElementById('btnNavStaffLeave');
+    const leaveLi = leaveBtn ? leaveBtn.closest('li') : null;
+    if (!leaveLi || !leaveLi.parentNode) return;
+    const li = document.createElement('li');
+    li.style.display = 'none';
+    li.innerHTML = `<button type="button" class="oca-menu-item-btn oca-main-top-item" id="btnNavHskCenter" style="display:none;" onclick="window.OcaExternalExamStaff.openHskCenter()" title="ศูนย์สอบ HSK / YCT"><i class="fa-solid fa-file-signature oca-main-menu-fa" aria-hidden="true"></i><span id="lblMenuHskCenter">ศูนย์สอบ HSK / YCT</span><span id="badgeNavHskCenter" style="display:none; margin-left:auto; background:#f59e0b; color:#0f172a; font-weight:800; font-size:11px; padding:1px 7px; border-radius:999px; white-space:nowrap; flex-shrink:0;">0</span></button>`;
+    leaveLi.parentNode.insertBefore(li, leaveLi.nextSibling);
+  }
+
+  function applyHskCenterVisibility() {
+    registerHskCenterPermission();
+    ensureHskCenterSidebarButton();
+    const btn = document.getElementById('btnNavHskCenter');
+    if (!btn) return;
+    const allowed = typeof global.hasUserPermission === 'function' && global.hasUserPermission('hsk-center');
+    btn.style.display = allowed ? '' : 'none';
+    const li = btn.closest('li');
+    if (li) li.style.display = allowed ? '' : 'none';
+    if (!allowed) {
+      const panel = document.getElementById('tabHskCenter');
+      if (panel) panel.style.display = 'none';
+    }
+  }
+
+  function ensureHskCenterView() {
+    let sec = document.getElementById('tabHskCenter');
+    if (sec) return sec;
+    const host = document.getElementById('tabReport') || document.getElementById('tabFinancial');
+    const parent = host ? host.parentNode : null;
+    if (!parent) return null;
+    sec = document.createElement('section');
+    sec.id = 'tabHskCenter';
+    sec.className = 'oca-view-tab';
+    sec.style.cssText = 'display:none; padding:16px;';
+    sec.innerHTML = [
+      '<div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px;">',
+      '<div><h2 style="margin:0; font-size:20px; font-weight:800; color:var(--text-main);"><i class="fa-solid fa-file-signature" style="color:#1D4ED8;"></i> ศูนย์สอบ HSK / YCT</h2><div style="font-size:12.5px; color:var(--text-muted);">แยกข้อมูลผู้สมัครสอบรายปี (น.ศ. OCA และบุคคลภายนอก) ออกจากเมนูคอร์สเรียน</div></div>',
+      '<div style="display:flex; gap:8px; flex-wrap:wrap;">',
+      '<button type="button" class="oca-btn-primary" style="padding:7px 12px; font-size:12.5px;" onclick="window.OcaExternalExamStaff.loadHskCenterData()"><i class="fa-solid fa-rotate"></i> รีเฟรชข้อมูล</button>',
+      '<button type="button" class="oca-btn-secondary" style="padding:7px 12px; font-size:12.5px;" onclick="window.OcaExternalExamStaff.exportHskCenterCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV (HSK)</button>',
+      '</div></div>',
+      '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">',
+      '<button type="button" id="btnHskTabHistory" class="oca-btn-primary" style="padding:7px 14px; font-size:13px;" onclick="window.OcaExternalExamStaff.switchHskCenterTab(\'history\')">1. รายชื่อ &amp; ประวัติรายปี</button>',
+      '<button type="button" id="btnHskTabSlips" class="oca-btn-secondary" style="padding:7px 14px; font-size:13px;" onclick="window.OcaExternalExamStaff.switchHskCenterTab(\'slips\')">2. คิวสลิปสอบ HSK/YCT</button>',
+      '<button type="button" id="btnHskTabConfig" class="oca-btn-secondary" style="padding:7px 14px; font-size:13px;" onclick="window.OcaExternalExamStaff.switchHskCenterTab(\'config\')">3. รอบสอบ &amp; ราคา</button>',
+      '<button type="button" id="btnHskTabRooms" class="oca-btn-secondary" style="padding:7px 14px; font-size:13px;" onclick="window.OcaExternalExamStaff.switchHskCenterTab(\'rooms\')">4. ใบแจ้งห้องสอบ (R12)</button>',
+      '</div>',
+      '<div id="hskPanelHistory" style="background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;">',
+      '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">',
+      '<select id="selHskCenterYear" class="oca-input" style="min-width:160px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">ทุกปีการศึกษา</option><option value="2570">ปีการศึกษา 2570</option><option value="2571">ปีการศึกษา 2571</option><option value="2569">ปีการศึกษา 2569</option></select>',
+      '<select id="selHskCenterAudience" class="oca-input" style="min-width:210px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">รวมทั้งหมด (น.ศ. OCA + บุคคลภายนอก)</option><option value="OCA">เฉพาะนักศึกษาสถาบัน OCA</option><option value="EXT">เฉพาะบุคคลภายนอก</option></select>',
+      '<input id="inpHskCenterSearch" class="oca-input" type="text" placeholder="ค้นหาชื่อ / รหัส / เลขบัตร / เบอร์โทร..." style="flex:1; min-width:200px;" oninput="window.OcaExternalExamStaff.renderHskCenterHistory()" />',
+      '</div>',
+      '<div id="boxHskCenterKpis" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;"></div>',
+      '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:540px; overflow:auto;"><table style="width:100%; border-collapse:collapse; font-size:12.5px;"><thead><tr><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">#</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ปี/เทอม</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ประเภท / รหัส</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;">ข้อมูลผู้สมัคร (ครบ 7 หัวข้อ &amp; วันเกิด YYYY-MM-DD)</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ระดับสอบ</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;text-align:right;">ยอดเงิน</th></tr></thead><tbody id="tbodyHskCenterHistory"></tbody></table></div>',
+      '</div>',
+      '<div id="hskPanelSlips" style="display:none; background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;"><div id="boxHskCenterSlips"></div></div>',
+      '<div id="hskPanelConfig" style="display:none; background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;"><div id="boxHskCenterConfig"></div></div>',
+      '<div id="hskPanelRooms" style="display:none; background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;"><div style="font-size:14px; font-weight:700; margin-bottom:10px;">ใบแจ้งห้องสอบและจัดที่นั่ง HSK / YCT (รายงานที่ 12)</div><button type="button" class="oca-btn-primary" onclick="if(typeof switchNav===\'function\')switchNav(\'report\'); if(typeof navigateToReportSubTab===\'function\')setTimeout(()=>navigateToReportSubTab(\'exam-room\'),200);">เปิดรายงานที่ 12 (ใบแจ้งห้องสอบ)</button></div>'
+    ].join('');
+    parent.appendChild(sec);
+    return sec;
+  }
+
+  let _hskCenterAllItems = [];
+
+  function switchHskCenterTab(tab) {
+    const map = { history: 'hskPanelHistory', slips: 'hskPanelSlips', config: 'hskPanelConfig', rooms: 'hskPanelRooms' };
+    const btns = { history: 'btnHskTabHistory', slips: 'btnHskTabSlips', config: 'btnHskTabConfig', rooms: 'btnHskTabRooms' };
+    Object.keys(map).forEach((k) => {
+      const p = document.getElementById(map[k]);
+      const b = document.getElementById(btns[k]);
+      if (p) p.style.display = k === tab ? 'block' : 'none';
+      if (b) b.className = k === tab ? 'oca-btn-primary' : 'oca-btn-secondary';
+    });
+  }
+
+  function getHskCenterFilteredRows() {
+    const y = document.getElementById('selHskCenterYear')?.value || 'ALL';
+    const aud = document.getElementById('selHskCenterAudience')?.value || 'ALL';
+    const q = String(document.getElementById('inpHskCenterSearch')?.value || '').trim().toLowerCase();
+    return filterByYearAndAudience(_hskCenterAllItems, y, aud).filter((it) => {
+      if (!q) return true;
+      return `${it.studentId} ${it.studentName} ${it.idNo} ${it.phone} ${it.email} ${it.level}`.toLowerCase().includes(q);
+    });
+  }
+
+  function renderHskCenterHistory() {
+    const rows = getHskCenterFilteredRows();
+    const kpiBox = document.getElementById('boxHskCenterKpis');
+    const totalAmt = rows.reduce((s, r) => s + Number(r.price || 0), 0);
+    const uniqueCnt = countUniqueExamApplicants(rows);
+    const ocaCnt = countUniqueExamApplicants(rows.filter((r) => !r.isExternal));
+    const extCnt = countUniqueExamApplicants(rows.filter((r) => r.isExternal));
+    if (kpiBox) {
+      kpiBox.innerHTML = [
+        `<span style="padding:6px 12px; border-radius:10px; background:#EFF6FF; color:#1E3A8A; font-weight:800; font-size:12.5px;">ผู้สมัครรวม: ${uniqueCnt} คน</span>`,
+        `<span style="padding:6px 12px; border-radius:10px; background:#DCFCE7; color:#166534; font-weight:800; font-size:12.5px;">น.ศ. OCA: ${ocaCnt} คน</span>`,
+        `<span style="padding:6px 12px; border-radius:10px; background:#FEF3C7; color:#92400E; font-weight:800; font-size:12.5px;">บุคคลภายนอก: ${extCnt} คน</span>`,
+        `<span style="padding:6px 12px; border-radius:10px; background:#F1F5F9; color:#0F172A; font-weight:800; font-size:12.5px;">ยอดค่าสอบรวม: ฿${totalAmt.toLocaleString()}</span>`
+      ].join('');
+    }
+    const tbody = document.getElementById('tbodyHskCenterHistory');
+    if (!tbody) return;
+    tbody.innerHTML = rows.length ? rows.map((it, idx) => `
+      <tr style="border-bottom:1px solid #E2E8F0;">
+        <td style="padding:8px; text-align:center;">${idx + 1}</td>
+        <td style="padding:8px; font-family:monospace; white-space:nowrap;">${esc(it.yearBE || '-')}/${esc(it.term || '-')}</td>
+        <td style="padding:8px; white-space:nowrap;"><strong>${esc(it.studentId)}</strong><br><span style="font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:999px; background:${it.isExternal ? '#FEF3C7' : '#DCFCE7'}; color:${it.isExternal ? '#92400E' : '#166534'};">${esc(it.applicantType)}</span></td>
+        <td style="padding:8px;"><strong>${esc(it.studentName)}</strong><div style="font-size:11px; color:#64748B;">บัตร/พาสปอร์ต: ${esc(it.idNo)} • วันเกิด: ${esc(it.dobIso)} • สัญชาติ: ${esc(it.nationality)} ${it.studentId ? `<button type="button" style="margin-left:4px; font-size:10.5px; padding:1px 6px; border-radius:4px; border:1px solid #0284C7; background:#E0F2FE; color:#0369A1; cursor:pointer;" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(it.studentId)}')">ดูสำเนาบัตร</button>` : ''}</div><div style="font-size:11px; color:#64748B;">โทร: ${esc(it.phone)} • LINE: ${esc(it.lineId)} • Mail: ${esc(it.email)} • เรียนจีน: ${esc(it.chineseStudyDuration)}</div></td>
+        <td style="padding:8px; font-weight:700;">${esc(it.level)}</td>
+        <td style="padding:8px; text-align:right; font-weight:800; color:#047857;">฿${Number(it.price || 0).toLocaleString()}</td>
+      </tr>`).join('') : '<tr><td colspan="6" style="padding:20px; text-align:center; color:#64748B;">ยังไม่มีข้อมูลผู้สมัครสอบในช่วงที่เลือก</td></tr>';
+  }
+
+  function exportHskCenterCsv() {
+    const rows = getHskCenterFilteredRows();
+    const header = ['No', 'YearBE', 'Term', 'ApplicantType', 'RefOrStudentID', 'NameTH', 'NameEN', 'IDOrPassport', 'DOB_YYYY-MM-DD', 'Nationality', 'Email', 'LINE', 'Phone', 'ChineseStudyDuration', 'ExamLevel', 'Amount'];
+    const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const lines = [header.join(',')];
+    rows.forEach((it, idx) => {
+      lines.push([idx + 1, it.yearBE || '', it.term || '', it.applicantType, it.studentId, it.studentName, it.fullNameEn, it.idNo, it.dobIso, it.nationality, it.email, it.lineId, it.phone, it.chineseStudyDuration, it.level, it.price].map(csvEsc).join(','));
+    });
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `OCA_HSK_Center_${document.getElementById('selHskCenterYear')?.value || 'ALL'}_${document.getElementById('selHskCenterAudience')?.value || 'ALL'}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function loadHskCenterData() {
+    if (typeof _supabase === 'undefined' || !_supabase) return;
+    try {
+      const [{ data: extRows }, { data: rcRows }, { data: cfgRows }] = await Promise.all([
+        _supabase.from('hsk_external_registrations').select('*').order('created_at', { ascending: false }).limit(1000),
+        _supabase.from('receipts').select('receipt_no, student_id, buyer_name, item_name, grand_total, year_be, term, edit_notes').eq('receipt_type', 'exam').order('created_at', { ascending: false }).limit(1000),
+        _supabase.from('fee_settings').select('key, name, amount, mode').like('key', 'exam_cfg:%').order('key', { ascending: true })
+      ]);
+      _extRowsCache = Array.isArray(extRows) ? extRows : [];
+      const pendingExt = _extRowsCache.filter((r) => r.status === 'PENDING');
+      const badge = document.getElementById('badgeNavHskCenter');
+      if (badge) {
+        badge.textContent = String(pendingExt.length);
+        badge.style.display = pendingExt.length > 0 ? 'inline-flex' : 'none';
+      }
+      const slipsBox = document.getElementById('boxHskCenterSlips');
+      if (slipsBox) {
+        slipsBox.innerHTML = pendingExt.length
+          ? pendingExt.map((r) => `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 12px; border:1px solid #F59E0B; border-radius:10px; background:#FFFBEB; margin-bottom:8px;"><div><strong>${esc(r.ref_code)}</strong> • ${esc(r.full_name_th)} (${esc(r.full_name_en)}) • ฿${Number(r.total_amount || 0).toLocaleString()}</div><div style="display:flex; gap:6px;"><button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(r.ref_code)}')">ดูสำเนาบัตร</button><button type="button" class="oca-btn-primary" style="padding:4px 10px; font-size:12px;" onclick="if(typeof navigateToFinancialTab==='function')navigateToFinancialTab(1);">เปิดคิวอนุมัติสลิป</button></div></div>`).join('')
+          : '<div style="padding:18px; text-align:center; color:#64748B;">ไม่มีสลิปสมัครสอบ HSK/YCT บุคคลภายนอกรอตรวจสอบ</div>';
+      }
+      const cfgBox = document.getElementById('boxHskCenterConfig');
+      if (cfgBox) {
+        cfgBox.innerHTML = (cfgRows || []).length
+          ? (cfgRows || []).map((c) => `<div style="display:flex; justify-content:space-between; padding:8px 12px; border-bottom:1px solid #E2E8F0;"><span><strong>${esc(c.name)}</strong> (${esc(c.mode || 'Paper')})</span><span style="font-weight:800; color:#047857;">฿${Number(c.amount || 0).toLocaleString()}</span></div>`).join('') + '<div style="margin-top:10px;"><button type="button" class="oca-btn-primary" onclick="if(typeof switchNav===\'function\')switchNav(\'courses\');">เปิดจัดการรอบสอบในเมนูคอร์ส</button></div>'
+          : '<div style="padding:14px; color:#64748B;">ยังไม่มีรอบสอบที่ตั้งค่าไว้</div>';
+      }
+      const activeRc = (rcRows || []).filter((r) => !String(r.edit_notes || '').includes('VOID') && !String(r.edit_notes || '').includes('ยกเลิก'));
+      const ocaSids = Array.from(new Set(activeRc.map((r) => r.student_id).filter(Boolean)));
+      if (ocaSids.length > 0) {
+        const { data: stRows } = await _supabase.from('students').select('student_id, citizen_id, passport_no, birth_date, nationality, email, line_id, phone_number, notes').in('student_id', ocaSids.slice(0, 500));
+        _stMetaCache = new Map((stRows || []).map((r) => [String(r.student_id), r]));
+      }
+      const items = [];
+      const years = new Set(['2569', '2570', '2571']);
+      activeRc.forEach((r) => {
+        if (!r.student_id) return;
+        const st = _stMetaCache.get(String(r.student_id)) || {};
+        const ext = decodeExtNotesMeta(st.notes || '');
+        if (r.year_be) years.add(String(r.year_be));
+        items.push({
+          isExternal: false, applicantType: 'น.ศ. OCA', studentId: r.student_id,
+          studentName: r.buyer_name || '-', fullNameEn: ext.full_name_en || '',
+          idNo: st.passport_no || st.citizen_id || '-', dobIso: formatHskDobIso(st.birth_date || ''),
+          nationality: st.nationality || '-', email: st.email || '-', lineId: st.line_id || '-',
+          phone: st.phone_number || '-', chineseStudyDuration: ext.chinese_study_duration || '-',
+          level: r.item_name || 'HSK/YCT', price: Number(r.grand_total || 0), yearBE: r.year_be, term: r.term, receiptNo: r.receipt_no
+        });
+      });
+      _extRowsCache.forEach((row) => {
+        if (row.year_be) years.add(String(row.year_be));
+        const eList = Array.isArray(row.exam_items) ? row.exam_items : [];
+        eList.forEach((ex) => {
+          items.push({
+            isExternal: true, applicantType: 'บุคคลภายนอก', refCode: row.ref_code, studentId: row.ref_code,
+            studentName: `${row.full_name_th}${row.full_name_en ? ' (' + row.full_name_en + ')' : ''}`,
+            fullNameEn: row.full_name_en || '', idNo: row.passport_no || row.citizen_id || '-',
+            dobIso: formatHskDobIso(row.birth_date || ''), nationality: row.nationality || '-',
+            email: row.email || '-', lineId: row.line_id || '-', phone: row.phone_number || '-',
+            chineseStudyDuration: row.chinese_study_duration || '-', level: ex.name || 'HSK/YCT',
+            price: Number(ex.price || 0), yearBE: row.year_be, term: row.term, receiptNo: row.receipt_no || ''
+          });
+        });
+      });
+      _hskCenterAllItems = items;
+      const ySel = document.getElementById('selHskCenterYear');
+      if (ySel) {
+        const prev = ySel.value || 'ALL';
+        const sorted = Array.from(years).sort().reverse();
+        ySel.innerHTML = '<option value="ALL">ทุกปีการศึกษา</option>' + sorted.map((y) => `<option value="${y}">ปีการศึกษา ${y}</option>`).join('');
+        ySel.value = sorted.includes(prev) || prev === 'ALL' ? prev : 'ALL';
+      }
+      renderHskCenterHistory();
+    } catch (err) {
+      console.warn('[OcaExternalExamStaff] center load warn:', err && err.message ? err.message : err);
+    }
+  }
+
+  function openHskCenter() {
+    if (typeof global.hasUserPermission === 'function' && !global.hasUserPermission('hsk-center')) return;
+    if (typeof global.toggleSidebar === 'function' && global.innerWidth <= 1024) global.toggleSidebar(false);
+    document.querySelectorAll('.oca-view-tab').forEach((el) => { el.style.display = 'none'; });
+    document.querySelectorAll('.oca-menu-item-btn').forEach((el) => { el.classList.remove('active'); });
+    const view = ensureHskCenterView();
+    if (view) view.style.display = 'block';
+    document.getElementById('btnNavHskCenter')?.classList.add('active');
+    loadHskCenterData();
+  }
+
   function installReportAndSlipHooks() {
+    registerHskCenterPermission();
+    ensureHskCenterSidebarButton();
+    applyHskCenterVisibility();
+    const origApply = global.applyUserPermissionsToUI;
+    if (typeof origApply === 'function' && !origApply.__ocaHskWrapped) {
+      const wrappedApply = function () {
+        registerHskCenterPermission();
+        const r = origApply.apply(this, arguments);
+        applyHskCenterVisibility();
+        return r;
+      };
+      wrappedApply.__ocaHskWrapped = true;
+      global.applyUserPermissionsToUI = wrappedApply;
+    }
+    const origSwitch = global.switchNav;
+    if (typeof origSwitch === 'function' && !origSwitch.__ocaHskWrapped) {
+      const wrappedSwitch = function () {
+        const panel = document.getElementById('tabHskCenter');
+        if (panel) panel.style.display = 'none';
+        document.getElementById('btnNavHskCenter')?.classList.remove('active');
+        return origSwitch.apply(this, arguments);
+      };
+      wrappedSwitch.__ocaHskWrapped = true;
+      global.switchNav = wrappedSwitch;
+    }
     const origLoad = global.loadExamRegReport;
     if (typeof origLoad === 'function' && !origLoad.__ocaExtWrapped) {
       const wrappedLoad = async function () {
@@ -274,7 +544,15 @@
   global.OcaExternalExamStaff = {
     formatHskDobIso,
     filterByAudience,
+    filterByYearAndAudience,
     countUniqueExamApplicants,
+    registerHskCenterPermission,
+    applyHskCenterVisibility,
+    openHskCenter,
+    switchHskCenterTab,
+    loadHskCenterData,
+    renderHskCenterHistory,
+    exportHskCenterCsv,
     installReportAndSlipHooks
   };
 
