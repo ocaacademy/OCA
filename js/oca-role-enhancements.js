@@ -826,10 +826,13 @@
     try {
       for (const s of snap) {
         let q = _supabase.from('receipts').update({ class_group: s.class_group || null, room: s.room || '', teacher_name: s.teacher_name || null }).eq('id', s.id);
-        if (s.year_be) q = q.eq('year_be', s.year_be);
-        if (s.term) q = q.eq('term', s.term);
+        if (s.year_be) q = q.eq('year_be', Number(s.year_be));
+        if (s.term) q = q.eq('term', Number(s.term));
         const { error } = await q;
         if (error) throw error;
+        if (typeof ocaSyncRelatedGroupReceipts === 'function' && s.student_id && s.year_be && s.term) {
+          await ocaSyncRelatedGroupReceipts(_supabase, { studentIds: [s.student_id], itemCode: s.item_code || '', yearBE: s.year_be, term: s.term, classGroup: s.class_group || '', room: s.room || '', teacherName: s.teacher_name || '', excludeIds: [s.id] });
+        }
       }
       try {
         const officer = (typeof global.getAuditActor === 'function') ? global.getAuditActor() : { username: 'Staff', fullName: 'Staff' };
@@ -844,7 +847,12 @@
       global._ocaClassroomOccupancyState = null;
       _ensureUndoGroupTransferBtn();
       if (typeof global.broadcastOcaDataSync === 'function') global.broadcastOcaDataSync('receipts', 'UPDATE', {});
+      if (typeof ocaRefreshCachesAfterTransfer === 'function') ocaRefreshCachesAfterTransfer();
       if (typeof global.loadBatchTransferStudents === 'function') global.loadBatchTransferStudents();
+      if (typeof global.populateTeacherCourseGroupDropdown === 'function') { try { global.populateTeacherCourseGroupDropdown(); } catch (_) {} }
+      if (typeof global.loadTeacherClassroomStudents === 'function') { try { global.loadTeacherClassroomStudents(); } catch (_) {} }
+      if (typeof global.loadTeacherCourseContacts === 'function') { try { global.loadTeacherCourseContacts(true); } catch (_) {} }
+      if (typeof global.onRosterFilterChanged === 'function' && document.getElementById('tbodyRosterPreview')) { try { global.onRosterFilterChanged('transfer'); } catch (_) {} }
       if (typeof global.ocaRefreshClassroomOccupancyMap === 'function') global.ocaRefreshClassroomOccupancyMap(true);
       if (typeof global.showToast === 'function') global.showToast('ย้อนกลับสำเร็จ', `คืนค่ากลุ่มเดิมให้ ${snap.length} คนเรียบร้อยแล้ว`, 'success');
     } catch (err) {
@@ -886,7 +894,7 @@
     }
     const snapshot = filteredBoxes.map(b => {
       const row = cache.find(r => String(r.id) === String(b.dataset.id)) || {};
-      return { id: b.dataset.id, student_id: b.dataset.sid, class_group: row.class_group || '', room: row.room || '', teacher_name: row.teacher_name || '', year_be: y, term: t };
+      return { id: b.dataset.id, student_id: b.dataset.sid, item_code: row.item_code || '', class_group: row.class_group || '', room: row.room || '', teacher_name: row.teacher_name || '', year_be: y, term: t };
     });
     return { proceed: true, filteredBoxes, snapshot };
   }
@@ -910,7 +918,7 @@
     const warn = indWarnParts.length ? '\n\n' + indWarnParts.join('\n') : '';
     const msg = `ยืนยันการย้ายกลุ่มรายบุคคล?\n• นักศึกษา: ${rc.student_id} (${rc.buyer_name})\n• จาก: กลุ่ม ${curSec || '-'} | ห้อง ${rc.room || '-'} | อ.${rc.teacher_name || '-'}\n• ไปยัง: กลุ่ม ${targetSec} | ห้อง ${targetRoom || '-'} | อ.${targetTeacher || '-'}${warn}`;
     if (!(await global.showConfirmModal(msg))) return { proceed: false };
-    return { proceed: true, snapshot: [{ id: rc.id, student_id: rc.student_id, class_group: rc.class_group || '', room: rc.room || '', teacher_name: rc.teacher_name || '', year_be: rc.year_be, term: rc.term }] };
+    return { proceed: true, snapshot: [{ id: rc.id, student_id: rc.student_id, item_code: rc.item_code || '', class_group: rc.class_group || '', room: rc.room || '', teacher_name: rc.teacher_name || '', year_be: rc.year_be, term: rc.term }] };
   }
 
   // [v633] 3. Restore Dropped Student & Assign Group Modal
