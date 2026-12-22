@@ -142,7 +142,7 @@
             'Select student, receipt type (tuition/book/exam), course, schedule, and group (defaults to group A if omitted).',
             'Verify fees, discounts, and payment method; click Save to issue the receipt.',
             'Print using Dot-Matrix (5.5"x8") or click Print A5 (available on both issue banner and receipt history viewer).',
-            'In Financial Hub, hover over slip thumbnails to inspect clearly; approve to auto-issue receipt or reject with a reason. The system strictly enforces 1 student : 1 bank transfer slip : 1 receipt — duplicate slips, blacklisted slips, PromptPay receive QRs, and non-slip images are automatically blocked on both portals.',
+            'In Financial Hub, hover over slip thumbnails to inspect clearly; approve to auto-issue receipt or reject with a reason. If a student underpays (general courses or HSK/YCT), staff can click "+ Attach Extra Slip" to upload additional slip images (image-only, duplicate-checked automatically) for staff verification. After approval, every attached slip stays linked to the receipt and the slip count badge (e.g. Slip (2)) is shown in Receipt History, Search Status, and the Receipt Detail viewer.',
           ],
           tip: 'Rejecting a slip sends an instant banner/bell alert to the Student Portal and allows resubmission.',
           kw: 'receipt cashier dot-matrix a5 slip hover popover reject financial'
@@ -288,7 +288,7 @@
           steps: [
             '选择学员、费用类型、课程、时段与班组（未填班组默认归入 A 组）。',
             '保存后可选择“针式打印 5.5"x8"”或“A5 打印”（开票提示栏与历史弹窗均有按钮）。',
-            '在财务中心悬停缩略图放大水单，通过后自动开票，驳回需填写原因。系统严格执行每位学员一张独立银行水单开具一张收据的规则，自动拦截重复水单、黑名单水单、收款二维码及非水单图片。'
+            '在财务中心悬停缩略图放大水单，通过后自动开票，驳回需填写原因。若学员转账金额不足（常规课程或 HSK/YCT 报名），工作人员可点击“+ 补充水单”仅上传补差图片（自动防重校验），由工作人员人工核对后审批。开票后所有水单将永久关联至该收据，并在收据历史、学员状态查询及收据详情弹窗中显示水单张数（如 水单 (2)）。'
           ],
           tip: '驳回水单会实时通知学生端并允许重新提交。',
           kw: '收据 a5 针式 水单 财务'
@@ -434,7 +434,7 @@
           'เลือกนักศึกษา ประเภทรายการ (ค่าเล่าเรียน/ตำรา/สอบ) คอร์ส รอบเวลา และกลุ่มเรียน (ถ้าว่างระบบใส่กลุ่ม A ให้อัตโนมัติ)',
           'ตรวจยอดค่าเล่าเรียน ค่าธรรมเนียมอื่นๆ ส่วนลด และวิธีชำระเงิน แล้วกดบันทึกออกใบเสร็จ',
           'เลือกกด "พิมพ์ใบเสร็จ (หัวเข็ม 5.5"×8")" หรือ "พิมพ์ขนาด A5" ได้ทั้งแถบหลังบันทึกและหน้าต่างประวัติใบเสร็จ',
-          'ใน Financial Hub วางเมาส์บนรูปสลิปเพื่อขยายดู (Popover) กดอนุมัติเพื่อออกใบเสร็จอัตโนมัติ หรือปฏิเสธพร้อมระบุเหตุผล (ระบบบังคับเข้มงวด นักศึกษา 1 คน ต่อ 1 สลิป ต่อ 1 ใบเสร็จ บล็อกสลิปซ้ำ บัญชีดำ รูปไม่มี QR และรูป QR จ่ายเงินอัตโนมัติทั้ง 2 ระบบ)'
+          'ใน Financial Hub วางเมาส์บนรูปสลิปเพื่อขยายดู กดอนุมัติเพื่อออกใบเสร็จอัตโนมัติ หรือปฏิเสธพร้อมระบุเหตุผล กรณีโอนเงินขาด (ทั้งสมัครเรียนทั่วไปและ HSK/YCT) เจ้าหน้าที่สามารถกดปุ่ม "+ แนบสลิปเพิ่ม" เพื่ออัปโหลดรูปสลิปโอนเพิ่มได้หลายใบ (แนบรูปอย่างเดียว ระบบกันสลิปซ้ำอัตโนมัติ และให้เจ้าหน้าที่ตรวจสอบยอดเอง) หลังอนุมัติสลิปทุกใบจะถูกผูกกับใบเสร็จ แสดงป้ายจำนวนใบ (เช่น สลิป (2)) ในประวัติใบเสร็จ ค้นหาสถานะนักเรียน และเปิดดูครบทุกใบในหน้าต่างดูรายละเอียดใบเสร็จ'
         ],
         tip: 'เมื่อปฏิเสธสลิป ระบบจะส่งแจ้งเตือนไปยังหน้าแรกและกระดิ่งของนักศึกษาให้ส่งสลิปใหม่ได้ทันที (ค่าจัดส่งตำราคิดตามจำนวนเล่มหรืออัตราเหมาตามที่ตั้งค่าไว้)',
         kw: 'receipt ใบเสร็จ หัวเข็ม a5 ตรวจสลิป ปฏิเสธสลิป hover popover financial'
