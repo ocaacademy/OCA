@@ -485,7 +485,7 @@
         <td style="${tdStyle}">${renderCourseBadge(cRow.code, cRow.name)}</td>
         <td style="${tdStyle}text-align:right;font-family:monospace;font-weight:800;">${cRow.total}</td>
         <td style="${tdStyle}text-align:right;font-family:monospace;color:#166534;font-weight:700;">${cRow.paid}</td>
-        <td style="${tdStyle}text-align:right;font-family:monospace;font-weight:700;white-space:nowrap;">฿${formatMoney(cRow.revenue)}</td>
+        <td style="${tdStyle}text-align:right;font-family:monospace;font-weight:700;white-space:nowrap !important;word-break:normal !important;min-width:84px;">฿${formatMoney(cRow.revenue)}</td>
       </tr>
     `).join('') : `<tr><td colspan="4" style="${tdStyle}text-align:center;color:#475569;">${esc(_lt('ไม่มีข้อมูลคอร์สในช่วงที่เลือก', 'No courses for selected filter', '当前筛选暂无课程数据'))}</td></tr>`;
 
