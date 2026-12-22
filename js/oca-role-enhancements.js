@@ -536,8 +536,25 @@
       if (typeof ocaBindReceiptRoomCapacityListener === 'function') ocaBindReceiptRoomCapacityListener();
       if (typeof ocaPromoteTeacherMenuToTopLevel === 'function') ocaPromoteTeacherMenuToTopLevel();
       if (typeof ocaRenderTeacherGroupSwitcherBar === 'function') ocaRenderTeacherGroupSwitcherBar();
+      ocaHideDuplicateStaffButtons();
     } catch (_) {}
   }
+
+  function ocaHideDuplicateStaffButtons() {
+    [
+      '#btnFinShortcutExamReg',
+      '#btnFinShortcutTextbookSales',
+      '#btnOpenDailyShiftClosingFin',
+      '#modalTransferCourse button[onclick*="transferJumpToCashierReceipt"]',
+      'button[onclick*="applyDefaultTerm695ToCourseModal"]',
+      'button[onclick*="applyDefaultTerm695ToCourseGroupManager"]'
+    ].forEach((sel) => {
+      document.querySelectorAll(sel).forEach((el) => {
+        el.style.setProperty('display', 'none', 'important');
+      });
+    });
+  }
+  global.ocaHideDuplicateStaffButtons = ocaHideDuplicateStaffButtons;
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountRoleToolbars);
