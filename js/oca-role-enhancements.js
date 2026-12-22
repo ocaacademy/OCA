@@ -3134,6 +3134,15 @@
     if (uErr) throw uErr;
     return Array.isArray(upd) ? upd.length : 0;
   }
+  function ocaMatchesRosterInstructor(rowTeacher, selectedInstructor) {
+    const sel = String(selectedInstructor || '').trim();
+    if (!sel) return true;
+    const rt = String(rowTeacher || '').trim();
+    if (!rt) return false;
+    if (rt === sel || rt.includes(sel) || sel.includes(rt)) return true;
+    const matchFn = typeof global.isLecturerAssignedToTeacher === 'function' ? global.isLecturerAssignedToTeacher : null;
+    return matchFn ? Boolean(matchFn(rt, { fullName: sel, username: sel })) : false;
+  }
   function ocaHandleRosterInstructorChange(val) {
     const cleanVal = String(val || '').trim();
     const inp = document.getElementById('txtRosterInstructor');
@@ -3143,18 +3152,15 @@
       const [yStr, tStr] = selYT.split('_');
       const courseVal = document.getElementById('selModalRosterCourse')?.value || '';
       const schedVal = document.getElementById('selRosterSchedule')?.value || 'ALL';
-      if (cleanVal && courseVal && typeof global.getCourseGroupInstructorList === 'function') {
+      const inpGrp = document.getElementById('txtRosterGroup');
+      const inpRoom = document.getElementById('txtRosterRoom');
+      if (cleanVal && !courseVal) {
+        if (inpGrp) inpGrp.value = '';
+        if (inpRoom) inpRoom.value = '';
+      } else if (cleanVal && courseVal && typeof global.getCourseGroupInstructorList === 'function') {
         const gList = global.getCourseGroupInstructorList(courseVal, schedVal, Number(tStr) || 1, Number(yStr) || 2570) || [];
-        const matchFn = typeof global.isLecturerAssignedToTeacher === 'function' ? global.isLecturerAssignedToTeacher : null;
-        const matched = gList.find((g) => {
-          const lec = String((g && g.lecturerName) || '').trim();
-          if (!lec) return false;
-          if (lec === cleanVal || lec.includes(cleanVal) || cleanVal.includes(lec)) return true;
-          return matchFn ? matchFn(lec, { fullName: cleanVal, username: cleanVal }) : false;
-        });
+        const matched = gList.find((g) => ocaMatchesRosterInstructor(g && g.lecturerName, cleanVal));
         if (matched) {
-          const inpGrp = document.getElementById('txtRosterGroup');
-          const inpRoom = document.getElementById('txtRosterRoom');
           if (inpGrp && matched.section) inpGrp.value = String(matched.section).trim();
           if (inpRoom && matched.room) inpRoom.value = String(matched.room).trim();
         }
@@ -3162,6 +3168,7 @@
     } catch (_) {}
     if (typeof global.onRosterFilterChanged === 'function') global.onRosterFilterChanged('instructor');
   }
+  global.ocaMatchesRosterInstructor = ocaMatchesRosterInstructor;
   function ocaSyncRosterGroupMetadata(courseVal, schedVal, termNo, yearBE, targetGrpFilter, triggerSource) {
     try {
       const gList = (courseVal && typeof global.getCourseGroupInstructorList === 'function')
