@@ -2577,6 +2577,30 @@
     if (!targetLabel || !normR) return false;
     return normR === targetLabel || normR.includes(targetLabel) || targetLabel.includes(normR);
   }
+  function ocaResolveCanonicalCourseMatch(coursesList, info) {
+    if (!Array.isArray(coursesList) || coursesList.length === 0 || !info) return null;
+    const norm = (s) => String(s || '').replace(/（/g, '(').replace(/）/g, ')').replace(/\s+/g, '').toLowerCase();
+    const rawCode = String(info.courseCode || info.course_code || info.code || '').trim().toUpperCase();
+    if (rawCode) {
+      const byCode = coursesList.find((c) => c && (String(c.code || '').trim().toUpperCase() === rawCode || String(c.id || '').trim().toUpperCase() === rawCode));
+      if (byCode) return byCode;
+    }
+    const rawCourse = String(info.course || info.courseName || '').trim();
+    if (!rawCourse) return null;
+    const exact = coursesList.find((c) => c && (c.name === rawCourse || c.code === rawCourse || c.id === rawCourse));
+    if (exact) return exact;
+    const normCourse = norm(rawCourse);
+    const byNorm = coursesList.find((c) => c && (norm(c.name) === normCourse || norm(c.code) === normCourse || norm(c.id) === normCourse));
+    if (byNorm) return byNorm;
+    const mCode = (rawCode || rawCourse).match(/\b([A-Z]{1,3}\d{3,4}[A-Z]?)\b/i);
+    if (mCode) {
+      const tok = mCode[1].toUpperCase();
+      const byTok = coursesList.find((c) => c && (String(c.code || '').trim().toUpperCase() === tok || String(c.id || '').trim().toUpperCase() === tok));
+      if (byTok) return byTok;
+    }
+    return null;
+  }
+  global.ocaResolveCanonicalCourseMatch = ocaResolveCanonicalCourseMatch;
   global.ocaMatchesScheduleFilter = ocaMatchesScheduleFilter;
   global.ocaEnsureCoursesAndSchedulesLoaded = ocaEnsureCoursesAndSchedulesLoaded;
   global.ocaTestStaffPhoneNotification = ocaTestStaffPhoneNotification;
