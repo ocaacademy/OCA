@@ -321,11 +321,24 @@
   function openHskCenter() {
     if (typeof global.hasUserPermission === 'function' && !global.hasUserPermission('hsk-center')) return;
     if (typeof global.toggleSidebar === 'function' && global.innerWidth <= 1024) global.toggleSidebar(false);
-    document.querySelectorAll('.oca-view-tab').forEach((el) => { el.style.display = 'none'; });
+    document.querySelectorAll('.oca-view-tab, .tab-content, #tabStaffLeave, #viewStaffLeave, #ocaStaffLeavePageView').forEach((el) => {
+      el.style.display = 'none';
+      el.classList.remove('active');
+    });
     document.querySelectorAll('.oca-menu-item-btn').forEach((el) => { el.classList.remove('active'); });
     const view = ensureHskCenterView();
+    if (view && view.parentNode) {
+      Array.from(view.parentNode.children).forEach((sib) => {
+        if (sib === view) return;
+        const id = String(sib.id || '');
+        if (/^(tab|view)/i.test(id) || /leave/i.test(id)) {
+          sib.style.display = 'none';
+        }
+      });
+    }
     if (view) view.style.display = 'block';
     document.getElementById('btnNavHskCenter')?.classList.add('active');
+    try { global.scrollTo({ top: 0, behavior: 'instant' }); } catch (_) { global.scrollTo(0, 0); }
     loadHskCenterData();
   }
 
@@ -354,6 +367,17 @@
       };
       wrappedSwitch.__ocaHskWrapped = true;
       global.switchNav = wrappedSwitch;
+    }
+    if (global.OcaStaffLeave && typeof global.OcaStaffLeave.openPageView === 'function' && !global.OcaStaffLeave.openPageView.__ocaHskWrapped) {
+      const origOpenLeave = global.OcaStaffLeave.openPageView;
+      const wrappedLeave = function () {
+        const panel = document.getElementById('tabHskCenter');
+        if (panel) panel.style.display = 'none';
+        document.getElementById('btnNavHskCenter')?.classList.remove('active');
+        return origOpenLeave.apply(this, arguments);
+      };
+      wrappedLeave.__ocaHskWrapped = true;
+      global.OcaStaffLeave.openPageView = wrappedLeave;
     }
     const origLoad = global.loadExamRegReport;
     if (typeof origLoad === 'function' && !origLoad.__ocaExtWrapped) {
