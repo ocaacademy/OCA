@@ -572,13 +572,15 @@
   }
   global.ocaHideDuplicateStaffButtons = ocaHideDuplicateStaffButtons;
 
-  // [v700] OcaAutoSync: Background delta watcher + Realtime broadcast + visibilitychange (replaces all manual Refresh buttons)
+  // [v700/v714] OcaAutoSync: Background delta watcher (10s on slip views, 20s elsewhere) + Realtime broadcast + visibilitychange + global slip badge sync
   const OcaAutoSync = (function () {
     const _lastSig = Object.create(null);
+    let _lastGlobalSlipSig = '';
     let _started = false;
     let _hiddenAt = 0;
     let _checking = false;
     let _debounceTimer = null;
+    let _tickCount = 0;
 
     function isVisible(id) {
       const el = document.getElementById(id);
@@ -599,11 +601,15 @@
 
     function refreshActiveView(viewKey, silent) {
       try {
-        if (viewKey === 'hsk' && global.OcaExternalExamStaff && typeof global.OcaExternalExamStaff.loadHskCenterData === 'function') {
-          global.OcaExternalExamStaff.loadHskCenterData();
+        if (viewKey === 'hsk') {
+          global._ocaFinSlipsCache = null;
+          if (global.OcaExternalExamStaff && typeof global.OcaExternalExamStaff.loadHskCenterData === 'function') {
+            global.OcaExternalExamStaff.loadHskCenterData();
+          }
         } else if (viewKey === 'financial') {
+          global._ocaFinSlipsCache = null;
           if (typeof global.loadPendingSlipsQueue === 'function') global.loadPendingSlipsQueue();
-          if (typeof global.renderFinancialEmbeddedSlipsQueue === 'function') global.renderFinancialEmbeddedSlipsQueue();
+          if (typeof global.renderFinancialEmbeddedSlipsQueue === 'function') global.renderFinancialEmbeddedSlipsQueue(false);
         } else if (viewKey === 'report') {
           if (isVisible('ocaNewStudentsReportView') && global.OcaNewStudentsReport && typeof global.OcaNewStudentsReport.reload === 'function') {
             global.OcaNewStudentsReport.reload();
@@ -630,23 +636,46 @@
           if (typeof global.loadKioskCategoryLocksFromDb === 'function') global.loadKioskCategoryLocksFromDb(true);
         }
         if (!silent && typeof global.showToast === 'function') {
-          global.showToast('อัปเดตข้อมูลล่าสุดอัตโนมัติแล้ว', '', '✓', 2200);
+          const msg = (viewKey === 'financial' || viewKey === 'hsk')
+            ? 'มีสลิปโอนเงินใหม่เข้ามา — อัปเดตคิวอัตโนมัติแล้ว'
+            : 'อัปเดตข้อมูลล่าสุดอัตโนมัติแล้ว';
+          global.showToast(msg, '', '✓', 2600);
         }
       } catch (err) {
         console.warn('[OcaAutoSync] refresh err:', err && err.message ? err.message : err);
       }
     }
 
-    async function checkNow() {
+    async function checkNow(forceTick) {
       if (_checking || document.visibilityState !== 'visible') return;
       const sb = getSb();
       if (!sb) return;
       const user = typeof global.getSavedCurrentUser === 'function' ? global.getSavedCurrentUser() : null;
       if (!user) return;
       const viewKey = detectActiveViewKey();
-      if (viewKey === 'other') return;
+      _tickCount = (_tickCount + 1) % 2;
+      if (!forceTick && viewKey !== 'financial' && viewKey !== 'hsk' && _tickCount !== 0) return;
       _checking = true;
       try {
+        if (viewKey === 'other') {
+          const [{ data: pRow }, { data: eRow }] = await Promise.all([
+            sb.from('fee_settings').select('updated_at').like('key', 'pending_slip%').order('updated_at', { ascending: false }).limit(1),
+            sb.from('hsk_external_registrations').select('updated_at').order('updated_at', { ascending: false }).limit(1)
+          ]);
+          const gSig = `${(pRow && pRow[0] && pRow[0].updated_at) || ''}|${(eRow && eRow[0] && eRow[0].updated_at) || ''}`;
+          if (_lastGlobalSlipSig && gSig !== '|' && gSig !== _lastGlobalSlipSig) {
+            global._ocaFinSlipsCache = null;
+            if (typeof global.loadPendingSlipsQueue === 'function') global.loadPendingSlipsQueue();
+            if (global.OcaExternalExamStaff && typeof global.OcaExternalExamStaff.loadHskCenterData === 'function') {
+              global.OcaExternalExamStaff.loadHskCenterData();
+            }
+            if (typeof global.showToast === 'function') {
+              global.showToast('มีสลิปโอนเงินใหม่เข้ามา', 'อัปเดตตัวเลขแจ้งเตือนที่เมนูซ้ายแล้ว', 'info', 3000);
+            }
+          }
+          _lastGlobalSlipSig = gSig;
+          return;
+        }
         const parts = [];
         if (viewKey === 'financial') {
           const [{ data: pRow }, { data: rRow }] = await Promise.all([
@@ -655,11 +684,12 @@
           ]);
           parts.push((pRow && pRow[0] && pRow[0].updated_at) || '', (rRow && rRow[0] && rRow[0].created_at) || '');
         } else if (viewKey === 'hsk') {
-          const [{ data: eRow }, { data: rRow }] = await Promise.all([
+          const [{ data: eRow }, { data: pRow }, { data: rRow }] = await Promise.all([
             sb.from('hsk_external_registrations').select('updated_at').order('updated_at', { ascending: false }).limit(1),
+            sb.from('fee_settings').select('updated_at').like('key', 'pending_slip%').order('updated_at', { ascending: false }).limit(1),
             sb.from('receipts').select('created_at').eq('receipt_type', 'exam').order('created_at', { ascending: false }).limit(1)
           ]);
-          parts.push((eRow && eRow[0] && eRow[0].updated_at) || '', (rRow && rRow[0] && rRow[0].created_at) || '');
+          parts.push((eRow && eRow[0] && eRow[0].updated_at) || '', (pRow && pRow[0] && pRow[0].updated_at) || '', (rRow && rRow[0] && rRow[0].created_at) || '');
         } else if (viewKey === 'report') {
           const [{ data: rRow }, { data: sRow }] = await Promise.all([
             sb.from('receipts').select('created_at').order('created_at', { ascending: false }).limit(1),
@@ -687,8 +717,17 @@
       if (_debounceTimer) clearTimeout(_debounceTimer);
       _debounceTimer = setTimeout(() => {
         const viewKey = detectActiveViewKey();
-        if (viewKey === 'other') return;
         const t = String(tableName || '').toLowerCase();
+        if (t === 'fee_settings' || t === 'receipts' || t === 'hsk_external_registrations') {
+          global._ocaFinSlipsCache = null;
+        }
+        if (viewKey === 'other') {
+          if (t === 'fee_settings' && typeof global.loadPendingSlipsQueue === 'function') global.loadPendingSlipsQueue();
+          if ((t === 'fee_settings' || t === 'hsk_external_registrations') && global.OcaExternalExamStaff && typeof global.OcaExternalExamStaff.loadHskCenterData === 'function') {
+            global.OcaExternalExamStaff.loadHskCenterData();
+          }
+          return;
+        }
         if (['students', 'receipts', 'fee_settings', 'hsk_external_registrations', 'textbooks', 'courses'].includes(t)) {
           refreshActiveView(viewKey, true);
         }
@@ -699,12 +738,12 @@
       if (_started) return;
       _started = true;
       if (global._ocaAutoSyncTimer) clearInterval(global._ocaAutoSyncTimer);
-      global._ocaAutoSyncTimer = setInterval(checkNow, 20000);
+      global._ocaAutoSyncTimer = setInterval(() => checkNow(false), 10000);
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
           _hiddenAt = Date.now();
         } else if (document.visibilityState === 'visible' && _hiddenAt && Date.now() - _hiddenAt > 10000) {
-          checkNow();
+          checkNow(true);
         }
       });
       if (typeof global.handleRealtimeBroadcast === 'function' && !global.handleRealtimeBroadcast.__ocaAutoSyncWrapped) {
