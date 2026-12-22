@@ -195,6 +195,9 @@
   let _checkoutCourse = null;
   let _pendingAiPhoto = null;
   let _pendingRegPhoto = null;
+  let _pendingRegIdCard = null;
+  let _hasIdCardCopy = false;
+  let _stRegDraftCtrl = null;
   let _camStream = null;
   let _camMode = '';
   let _camFacing = 'user';
@@ -2325,11 +2328,111 @@
     try { sessionStorage.removeItem(PREAUTH_VIEW_KEY); } catch (_) {}
     showOnlyView('viewStudentWelcome');
   }
+  function _idCardLabel() {
+    const lang = String(_currentLang || 'th').toLowerCase();
+    if (lang === 'en') return 'National ID / Passport Copy';
+    if (lang === 'zh') return '身份证/护照复印件';
+    return 'สำเนาบัตรประชาชน / พาสปอร์ต';
+  }
+  function _renderRegIdCardPreview(blob, msg) {
+    const prevEl = document.getElementById('imgRegIdCardPreview');
+    const stEl = document.getElementById('lblRegIdCardStatus');
+    if (prevEl && blob) {
+      prevEl.src = URL.createObjectURL(blob);
+      prevEl.classList.remove('st-hidden');
+    }
+    if (stEl) {
+      stEl.textContent = msg || (_currentLang === 'en' ? 'ID card copy attached.' : (_currentLang === 'zh' ? '已附加身份证/护照复印件' : 'แนบสำเนาบัตรประชาชนเรียบร้อยแล้ว'));
+      stEl.style.color = '#15803D';
+    }
+  }
+  async function onRegIdCardSelected(inp) {
+    const f = inp && inp.files && inp.files[0];
+    if (!f) return;
+    const typeErr = validateImageFile(f);
+    if (typeErr) { showToast(typeErr); inp.value = ''; return; }
+    _pendingRegIdCard = f;
+    _renderRegIdCardPreview(f);
+    if (global.OcaIdCardDraft) await global.OcaIdCardDraft.saveMediaBlob('st_reg_idcard', f, { name: f.name || 'idcard.jpg' });
+  }
+  async function clearRegDraft() {
+    _pendingRegIdCard = null;
+    if (_stRegDraftCtrl) await _stRegDraftCtrl.clearDraft();
+    document.getElementById('boxRegDraftBanner')?.classList.add('st-hidden');
+    const prevEl = document.getElementById('imgRegIdCardPreview');
+    if (prevEl) { prevEl.src = ''; prevEl.classList.add('st-hidden'); }
+    const inp = document.getElementById('inpRegIdCardCopy');
+    if (inp) inp.value = '';
+    const stEl = document.getElementById('lblRegIdCardStatus');
+    if (stEl) {
+      stEl.textContent = _currentLang === 'en' ? 'Please attach your ID card copy before submitting.' : (_currentLang === 'zh' ? '请在提交前上传身份证或护照照片' : 'กรุณาแนบภาพสำเนาบัตรประชาชนเพื่อยืนยันตัวตนก่อนกดยืนยันการสมัคร');
+      stEl.style.color = '#B45309';
+    }
+    showToast(_currentLang === 'en' ? 'Draft cleared.' : (_currentLang === 'zh' ? '已清除草稿' : 'ล้างแบบร่างในเครื่องแล้ว'));
+  }
+  async function refreshIdCardCopyStatus() {
+    if (!_sb || !_student || !global.OcaIdCardDraft) return;
+    const sid = String(_student.student_id || '').trim();
+    if (!sid) return;
+    _hasIdCardCopy = await global.OcaIdCardDraft.hasIdCardCopy(_sb, sid);
+    const badge = document.getElementById('badgeProfIdCardStatus');
+    const viewBtn = document.getElementById('btnViewProfIdCard');
+    if (badge) {
+      badge.textContent = _hasIdCardCopy
+        ? (_currentLang === 'en' ? 'Uploaded' : (_currentLang === 'zh' ? '已上传' : 'แนบแล้ว'))
+        : (_currentLang === 'en' ? 'Missing' : (_currentLang === 'zh' ? '未上传' : 'ยังไม่ได้แนบ'));
+      badge.style.background = _hasIdCardCopy ? '#DCFCE7' : '#FEE2E2';
+      badge.style.color = _hasIdCardCopy ? '#166534' : '#991B1B';
+    }
+    if (viewBtn) viewBtn.classList.toggle('st-hidden', !_hasIdCardCopy);
+    if (typeof renderHeaderAndProfile === 'function') renderHeaderAndProfile();
+  }
+  async function onProfIdCardSelected(inp) {
+    const f = inp && inp.files && inp.files[0];
+    if (!f || !_sb || !_student || !global.OcaIdCardDraft) return;
+    const typeErr = validateImageFile(f);
+    if (typeErr) { showToast(typeErr); inp.value = ''; return; }
+    const sid = String(_student.student_id || '').trim();
+    try {
+      showToast(_currentLang === 'en' ? 'Uploading ID card copy...' : (_currentLang === 'zh' ? '正在上传身份证复印件...' : 'กำลังอัปโหลดสำเนาบัตรประชาชน...'));
+      const res = await global.OcaIdCardDraft.uploadIdCardCopy(_sb, f, { studentId: sid, mode: 'auth' });
+      await global.OcaIdCardDraft.saveIdCardMetaKey(_sb, sid, res.path);
+      _hasIdCardCopy = true;
+      await refreshIdCardCopyStatus();
+      showToast(_currentLang === 'en' ? 'ID card copy saved.' : (_currentLang === 'zh' ? '身份证复印件已保存' : 'บันทึกสำเนาบัตรประชาชนเรียบร้อยแล้ว'));
+    } catch (err) {
+      showToast(err && err.message ? err.message : String(err));
+    } finally {
+      inp.value = '';
+    }
+  }
+  async function viewOwnIdCardCopy() {
+    if (!_sb || !_student || !global.OcaIdCardDraft) return;
+    await global.OcaIdCardDraft.openIdCardSignedPreview(_sb, String(_student.student_id || '').trim());
+  }
   function openRegisterView() {
     pushStudentHistoryGuard('register');
     try { sessionStorage.setItem(PREAUTH_VIEW_KEY, 'register'); } catch (_) {}
     showOnlyView('viewStudentRegister');
     initThaiAddressDropdowns('reg');
+    if (global.OcaIdCardDraft) {
+      _stRegDraftCtrl = global.OcaIdCardDraft.attachDraftPersistence({
+        storageKey: 'oca_student_reg_draft_v1',
+        formRootSelector: '#viewStudentRegister',
+        mediaPrefix: 'st_reg_',
+        onRestoreBanner: () => {
+          document.getElementById('boxRegDraftBanner')?.classList.remove('st-hidden');
+        }
+      });
+      if (_stRegDraftCtrl) _stRegDraftCtrl.restoreDraft();
+      global.OcaIdCardDraft.loadMediaBlob('st_reg_idcard').then((rec) => {
+        if (rec && rec.blob) {
+          _pendingRegIdCard = rec.blob;
+          _renderRegIdCardPreview(rec.blob);
+          document.getElementById('boxRegDraftBanner')?.classList.remove('st-hidden');
+        }
+      });
+    }
   }
   function backToLogin() {
     try { sessionStorage.setItem(PREAUTH_VIEW_KEY, 'auth'); } catch (_) {}
@@ -2598,6 +2701,16 @@
     if (errEl) errEl.classList.add('st-hidden');
     if (!_sb) return;
 
+    if (!_pendingRegIdCard) {
+      if (errEl) {
+        errEl.textContent = _currentLang === 'en'
+          ? 'Please attach a copy of your National ID / Passport before submitting.'
+          : (_currentLang === 'zh' ? '提交申请前请先上传身份证或护照照片。' : 'กรุณาแนบสำเนาบัตรประชาชน / พาสปอร์ตก่อนยืนยันการลงทะเบียน');
+        errEl.classList.remove('st-hidden');
+      }
+      document.getElementById('inpRegIdCardCopy')?.focus();
+      return;
+    }
     const pdpaEl = document.getElementById('chkRegPdpaConsent');
     if (pdpaEl && !pdpaEl.checked) {
       if (errEl) { errEl.textContent = t('errPdpaRequired'); errEl.classList.remove('st-hidden'); }
@@ -2770,6 +2883,17 @@
         }
         _pendingRegPhoto = null;
       }
+      if (_pendingRegIdCard && global.OcaIdCardDraft) {
+        try {
+          const idRes = await global.OcaIdCardDraft.uploadIdCardCopy(_sb, _pendingRegIdCard, { studentId: newSid, mode: 'auth' });
+          await global.OcaIdCardDraft.saveIdCardMetaKey(_sb, newSid, idRes.path);
+          _hasIdCardCopy = true;
+        } catch (idEx) {
+          console.warn('[reg idcard]', idEx && idEx.message ? idEx.message : idEx);
+        }
+        _pendingRegIdCard = null;
+      }
+      if (_stRegDraftCtrl) await _stRegDraftCtrl.clearDraft();
       stopCamera();
       _needsDobSetup = false;
       sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: false }));
@@ -2807,6 +2931,7 @@
       });
     }
     loadNoticeBoard().catch(() => {});
+    refreshIdCardCopyStatus().catch(() => {});
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && !sessionStorage.getItem('oca_st_push_synced_' + sid)) {
       sessionStorage.setItem('oca_st_push_synced_' + sid, '1');
       enableNotifications(true).catch(() => {});
@@ -3024,6 +3149,7 @@
     const missing = [];
     if (!String(_student.birth_date || '').trim()) missing.push(t('fldDob').replace(' *', ''));
     if (!hasIdVal) missing.push(t('fldCitizen'));
+    if (!_hasIdCardCopy) missing.push(_idCardLabel());
     if (!String(_student.ethnicity || '').trim()) missing.push(t('fldEthnicity'));
     if (!String(_student.nationality || '').trim()) missing.push(t('fldNationality'));
     if (!String(_student.email || '').trim()) missing.push(t('fldEmail'));
@@ -7939,7 +8065,7 @@
   const STUDENT_MANUAL_STEPS = {
     th: [
       { n: 1, title: 'เข้าสู่ระบบครั้งแรก / ลืมรหัส น.ศ.', items: ['กรอกรหัสนักศึกษา 7 หลัก และวันเดือนปีเกิด 8 หลัก (เช่น 15052540)', 'นักศึกษาเก่าที่ยังไม่มีวันเกิดในระบบ ให้กรอก 123456 เพื่อเข้าแล้วไปตั้งวันเกิดจริงในหน้าประวัติส่วนตัว', 'หากจำรหัสนักศึกษาไม่ได้ ให้กดปุ่ม "ตรวจสอบรหัสนักศึกษา" บนหน้าเข้าสู่ระบบ'], tip: 'เพื่อความปลอดภัย ระบบจะออกจากระบบอัตโนมัติเมื่อไม่ได้ใช้งาน' },
-      { n: 2, title: 'กรอกประวัติส่วนตัวและอัปโหลดรูปโปรไฟล์', items: ['ไปที่เมนู "ประวัติส่วนตัว & รูปโปรไฟล์"', 'ตรวจสอบชื่อ-สกุล เลขบัตรประชาชน 13 หลักจริง (รองรับบัตรพิเศษขึ้นต้นเลข 0) หรือพาสปอร์ต เบอร์โทรศัพท์ อีเมล ที่อยู่จัดส่ง และข้อมูลติดต่อฉุกเฉินให้ครบ', 'อัปโหลดรูปหน้าตรงพื้นหลังเรียบเพื่อใช้สำหรับออกบัตรนักศึกษาจริง (CR-80)'], tip: 'เลขบัตรประชาชน พาสปอร์ต และวันเกิดจะถูกล็อกหลังบันทึก และระบบตรวจสอบป้องกันเลขปลอม/เลขซ้ำอัตโนมัติ' },
+      { n: 2, title: 'กรอกประวัติส่วนตัวและอัปโหลดรูปโปรไฟล์', items: ['ไปที่เมนู "ประวัติส่วนตัว & รูปโปรไฟล์"', 'ตรวจสอบชื่อ-สกุล เลขบัตรประชาชน 13 หลักจริง (รองรับบัตรพิเศษขึ้นต้นเลข 0) หรือพาสปอร์ต เบอร์โทรศัพท์ อีเมล ที่อยู่จัดส่ง และข้อมูลติดต่อฉุกเฉินให้ครบ', 'แนบสำเนาบัตรประชาชน / พาสปอร์ต (บังคับสำหรับนักศึกษาใหม่ ส่วนนักศึกษาเก่าที่ยังไม่มีระบบจะแจ้งเตือนให้แนบเพิ่มให้ครบ) และอัปโหลดรูปหน้าตรงพื้นหลังเรียบเพื่อออกบัตรจริง (CR-80)'], tip: 'ระบบบันทึกแบบร่างในเครื่องให้อัตโนมัติเมื่อสลับแอปไปถ่ายรูปหรือสแกนโอนเงิน และจะล้างออกทันทีหลังยืนยันสมัครสำเร็จ' },
       { n: 3, title: 'เลือกคอร์สเรียน ต่อคอร์ส และแนบสลิปโอนเงิน', items: ['ไปที่เมนู "เลือกคอร์ส & แนบสลิป" หรือกดการ์ด "ก้าวถัดไปแนะนำ" บนหน้าหลัก (ลงทะเบียนคอร์สเรียนได้ครั้งละ 1 คอร์ส และเพิ่มตำราหรือสอบร่วมตะกร้าได้)', 'เลือกรอบเวลาเรียน กลุ่มเรียน/อาจารย์ผู้สอน/ห้องเรียน พร้อมดูสถานะที่นั่งคงเหลือของแต่ละห้อง (บังคับเลือกก่อนส่งสลิป) และวิธีรับตำราเรียน (รูปแบบการเรียนจะกำหนดตามรหัสคอร์สอัตโนมัติ)', 'หากเลือกจัดส่งพัสดุ ระบบจะแสดงและบังคับตรวจสอบที่อยู่จัดส่งก่อนส่งสลิป', 'สแกน QR ชำระเงินหรือกดคัดลอกเลขที่บัญชีธนาคารตามยอดสุทธิ แนบภาพสลิปโอนเงินต้นฉบับที่มี QR Code ชัดเจนจากแอปธนาคาร (นักศึกษา 1 คน ต่อ 1 สลิป ต่อ 1 ใบเสร็จ) แล้วกดยืนยันส่งใบสมัคร'], tip: 'ระบบปฏิเสธอัตโนมัติหากใช้รูปอื่นที่ไม่มี QR สลิปธนาคาร, ใช้รูป QR จ่ายเงินแทนสลิป, สลิปหมดอายุ หรือใช้สลิปซ้ำกับผู้อื่น' },
       { n: 4, title: 'กรณีสลิปถูกปฏิเสธ (ส่งสลิปใหม่)', items: ['สังเกตแถบแจ้งเตือนสีแดงบนหน้าหลักหรือกระดิ่งแจ้งเตือน อ่านเหตุผลจากเจ้าหน้าที่', 'กดปุ่มส่งสลิปใหม่ แนบสลิปที่ถูกต้องแล้วยืนยันส่งอีกครั้ง', 'สถานะจะเปลี่ยนกลับเป็น "รอตรวจสลิป" เพื่อรอเจ้าหน้าที่อนุมัติ'], tip: 'หากพบปัญหาการโอนเงิน ติดต่อ LINE @ocaacademy หรือโทร 02-216-2826' },
       { n: 5, title: 'บัตรนักศึกษาดิจิทัล & สถานะบัตรจริง', items: ['ไปที่เมนู "บัตรนักศึกษา" เพื่อดูหน้า-หลังบัตรและกดบันทึกรูป PNG', 'ตรวจสอบป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)'], tip: 'บัตรนักศึกษาจะไม่แสดงเลขบัตรประชาชน 13 หลักตามมาตรฐาน PDPA' },
@@ -7948,7 +8074,7 @@
     ],
     en: [
       { n: 1, title: 'First Login & Student ID Lookup', items: ['Enter your 7-digit Student ID and 8-digit birth date (DDMMYYYY in B.E., e.g. 15052540).', 'Legacy students without a birth date may enter 123456 once, then set their real birth date in Profile.', 'Use "Check Student ID" on the login screen if you forgot your ID.'], tip: 'For security, the portal signs out automatically after inactivity.' },
-      { n: 2, title: 'Complete Profile & Upload Photo', items: ['Open "Profile & Photo" in the menu.', 'Verify your name, real 13-digit Thai Citizen ID (0-prefix special IDs supported) or Passport No., phone, email, shipping address, and emergency contact.', 'Upload a clear portrait photo for your physical CR-80 student ID card.'], tip: 'Citizen ID, Passport No., and birth date are validated automatically against fake/duplicate entries and locked once saved.' },
+      { n: 2, title: 'Complete Profile & Upload Photo', items: ['Open "Profile & Photo" in the menu.', 'Verify your name, real 13-digit Thai Citizen ID (0-prefix special IDs supported) or Passport No., phone, email, shipping address, and emergency contact.', 'Attach a copy of your National ID / Passport (mandatory for new students; returning students see a reminder to upload it) and a clear portrait photo for your physical CR-80 student ID card.'], tip: 'Your form draft and attached photos stay saved on your device when switching apps to scan/pay or take photos, and clear automatically after submitting.' },
       { n: 3, title: 'Select Courses, Renew & Upload Payment Slip', items: ['Go to "Courses & Slip" or tap the recommended next course card on Home (1 tuition course per checkout; books and exams can be added together).', 'Choose your schedule, class group with instructor, classroom, and live seat availability (required before submitting your slip), and textbook delivery method (learning mode is set by course code).', 'When choosing parcel delivery, verify or enter a complete shipping address before submitting.', 'Scan the QR code or copy the displayed bank account number, upload the original bank transfer slip with a clear QR code (strict 1 student : 1 slip : 1 receipt), and submit.'], tip: 'Non-slip photos, PromptPay receive QRs, expired slips, and duplicate slips are automatically blocked.' },
       { n: 4, title: 'Resubmitting a Rejected Slip', items: ['Read the rejection notice banner on Home or in the notification bell.', 'Re-upload a valid slip and submit again.', 'Your status automatically returns to "Pending Verification" for staff review.'], tip: 'For payment assistance, contact LINE @ocaacademy or call 02-216-2826.' },
       { n: 5, title: 'Digital ID Card & Physical Card Status', items: ['Open "Student Card" to view front/back or save as PNG.', 'Check your physical card badge (Preparing / Ready for Pickup / RFID Linked).'], tip: 'For PDPA privacy, citizen ID numbers are never printed on student cards.' },
@@ -7957,7 +8083,7 @@
     ],
     zh: [
       { n: 1, title: '首次登录与查询学号', items: ['输入 7 位学号及 8 位佛历出生日期（如 15052540）。', '尚未登记生日的老学员可先输入 123456 登录，随后在个人资料中补全真实生日。', '忘记学号时，请点击登录页的“查询学号”按钮。'], tip: '为保障账号安全，长时间未操作将自动退出登录。' },
-      { n: 2, title: '完善个人资料与上传证件照', items: ['进入“个人资料与头像”菜单。', '核对姓名、真实13位身份证号（支持0开头特殊证件）或护照号、电话、邮箱、收件地址及紧急联系人。', '上传清晰的正面证件照用于制作实体学生证。'], tip: '系统自动拦截虚假或重复证件号，保存后身份证号、护照号与生日将被锁定。' },
+      { n: 2, title: '完善个人资料与上传证件照', items: ['进入“个人资料与头像”菜单。', '核对姓名、真实13位身份证号（支持0开头特殊证件）或护照号、电话、邮箱、收件地址及紧急联系人。', '上传身份证或护照复印件照片（新生必填，老生如未上传将提示补齐）以及清晰的正面证件照用于制作实体学生证。'], tip: '切换应用扫码支付或拍照时，本机自动保存填写草稿与已选图片，确认提交后自动清除。' },
       { n: 3, title: '选课、续报并上传转账凭证', items: ['进入“选课与上传凭证”或点击首页的推荐续报卡片（每次限选 1 门课程，可同时加入教材或考试项目）。', '选择上课时间、班组（含授课教师、教室与实时剩余席位，提交凭证前必选）及教材领取方式（授课模式由课程代码自动匹配）。', '选择邮寄教材时，系统会展示并要求核对完整收件地址后再提交。', '扫码转账或复制页面显示的收款账号，上传银行应用生成的带清晰二维码原图转账水单（每位学员限用一张独立水单开具一张收据）并提交审核。'], tip: '系统自动拦截非水单图片、收款二维码、过期水单以及已被他人使用的重复水单。' },
       { n: 4, title: '凭证被退回时重新提交', items: ['查看首页红色提示横幅或通知铃铛中的退回原因。', '重新上传正确的转账凭证并再次提交。', '状态会自动恢复为“等待审核”，由财务人员重新核验。'], tip: '如有疑问请联系 LINE @ocaacademy 或致电 02-216-2826。' },
       { n: 5, title: '电子学生证与实体卡进度', items: ['进入“学生证”可正反面翻转查看并保存 PNG 图片。', '实时查看实体卡状态（制作中 / 待领取 / 已绑定 RFID）。'], tip: '依据 PDPA 法规，学生证绝不印制身份证号码。' },
@@ -8192,6 +8318,10 @@
     submitEnrollment,
     onProfilePhotoSelected,
     onRegPhotoSelected,
+    onRegIdCardSelected,
+    clearRegDraft,
+    onProfIdCardSelected,
+    viewOwnIdCardCopy,
     startCamera,
     snapCamera,
     flipCamera,
