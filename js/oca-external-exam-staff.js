@@ -122,13 +122,13 @@
     if (!rail) return;
     [
       ['btnSubCoursesExams', '3. ตั้งค่ารอบสอบ & ราคา'],
-      ['btnSubReportExamReg', '4. รายงานสมัครสอบ HSK / YCT (R11)'],
-      ['btnSubReportExamRooms', '5. ใบแจ้งห้องสอบ HSK / YCT (R12)']
+      ['btnSubReportExamReg', '4. รายงานสมัครสอบ (R11)'],
+      ['btnSubReportExamRooms', '5. ใบแจ้งห้องสอบ (R12)']
     ].forEach(([id, label]) => {
       const btn = document.getElementById(id);
       if (!btn || rail.contains(btn)) return;
-      btn.classList.remove('oca-sub-item-btn');
-      btn.classList.add('oca-menu-item-btn');
+      btn.classList.remove('oca-menu-item-btn');
+      btn.classList.add('oca-sub-item-btn');
       const sp = btn.querySelector('span');
       if (sp) sp.textContent = label;
       rail.appendChild(btn);
@@ -154,6 +154,8 @@
     li.id = 'liNavHskCenterGroup';
     li.className = 'oca-sidebar-group';
     li.style.display = 'none';
+    const svgHist = '<svg width="14" height="14" viewBox="0 0 24 24" style="margin-right:2px; flex-shrink:0;"><rect width="24" height="24" rx="5" fill="#022c22"/><circle cx="9" cy="9" r="3" fill="#E5D3B3"/><path d="M4 18c0-2.8 2.2-5 5-5s5 2.2 5 5" fill="none" stroke="#E5D3B3" stroke-width="1.8" stroke-linecap="round"/><circle cx="16.5" cy="10" r="2.2" fill="#D4B996"/><path d="M14.5 18c0-2 1.2-3.5 3-3.5s2.5 1.2 2.5 3.5" fill="none" stroke="#D4B996" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    const svgSlips = '<svg width="14" height="14" viewBox="0 0 24 24" style="margin-right:2px; flex-shrink:0;"><rect width="24" height="24" rx="5" fill="#022c22"/><rect x="6" y="4" width="12" height="16" rx="2" fill="#D4B996"/><line x1="9" y1="9" x2="15" y2="9" stroke="#022c22" stroke-width="1.6" stroke-linecap="round"/><line x1="9" y1="13" x2="13" y2="13" stroke="#022c22" stroke-width="1.6" stroke-linecap="round"/><polyline points="12.5,16.2 14,17.7 16.5,15" fill="none" stroke="#022c22" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     li.innerHTML = [
       `<button type="button" class="oca-sidebar-cat-btn" id="btnNavHskCenter" aria-expanded="false" onclick="if(typeof toggleSidebarCategory==='function')toggleSidebarCategory('subcatHskCenter'); window.OcaExternalExamStaff.openHskCenter('history');" title="ศูนย์สอบ HSK / YCT">`,
       `<i class="fa-solid fa-file-signature" aria-hidden="true"></i>`,
@@ -162,8 +164,8 @@
       `<i class="fa-solid fa-chevron-down oca-cat-chevron"></i>`,
       `</button>`,
       `<div class="oca-cat-submenu" id="subcatHskCenter"><div class="oca-tree-rail">`,
-      `<button type="button" class="oca-menu-item-btn" id="btnSubHskHistory" onclick="window.OcaExternalExamStaff.openHskCenter('history')"><i class="fa-solid fa-users" style="width:16px;text-align:center;"></i><span>1. รายชื่อ &amp; ประวัติรายปี</span></button>`,
-      `<button type="button" class="oca-menu-item-btn" id="btnSubHskSlips" onclick="window.OcaExternalExamStaff.openHskCenter('slips')"><i class="fa-solid fa-receipt" style="width:16px;text-align:center;"></i><span>2. ตรวจสลิปสอบ HSK / YCT</span><span id="badgeSubHskSlips" class="oca-cat-badge" style="display:none; margin-left:auto; background:#f59e0b; color:#0f172a; font-weight:800; font-size:11px; padding:1px 6px; border-radius:999px;">0</span></button>`,
+      `<button type="button" class="oca-sub-item-btn" id="btnSubHskHistory" onclick="window.OcaExternalExamStaff.openHskCenter('history')">${svgHist}<span>1. รายชื่อ &amp; ประวัติรายปี</span></button>`,
+      `<button type="button" class="oca-sub-item-btn" id="btnSubHskSlips" onclick="window.OcaExternalExamStaff.openHskCenter('slips')">${svgSlips}<span>2. ตรวจสลิปสอบ HSK/YCT</span><span id="badgeSubHskSlips" class="oca-cat-badge" style="display:none; margin-left:auto; background:#f59e0b; color:#0f172a; font-weight:800; font-size:11px; padding:1px 6px; border-radius:999px;">0</span></button>`,
       `</div></div>`
     ].join('');
     leaveLi.parentNode.insertBefore(li, leaveLi.nextSibling);
@@ -239,16 +241,71 @@
 
   async function decideExternalHskSlip(refCode, decision) {
     if (typeof _supabase === 'undefined' || !_supabase || !refCode) return;
+    const cleanRef = String(refCode).trim().toUpperCase();
     const isApprove = decision === 'APPROVE';
     const nextStatus = isApprove ? 'APPROVED' : 'REJECTED';
     try {
+      let issuedReceiptNo = null;
+      if (isApprove) {
+        let row = _extRowsCache.find((r) => String(r && r.ref_code || '').trim().toUpperCase() === cleanRef) || null;
+        if (!row) {
+          const { data: fetched, error: fErr } = await _supabase.from('hsk_external_registrations').select('*').eq('ref_code', cleanRef).maybeSingle();
+          if (fErr) throw fErr;
+          row = fetched || null;
+        }
+        if (!row) throw new Error('ไม่พบข้อมูลใบสมัครสอบภายนอก ' + cleanRef);
+        issuedReceiptNo = row.receipt_no || null;
+        if (!issuedReceiptNo && typeof global.callGasApi === 'function') {
+          const eList = Array.isArray(row.exam_items) ? row.exam_items : [];
+          const examLabel = eList.length > 0
+            ? 'ค่าสมัครสอบ HSK/YCT (' + eList.map((ex) => String(ex && (ex.name || ex.level) || 'HSK/YCT').trim()).join(', ') + ')'
+            : 'ค่าสมัครสอบ HSK/YCT (บุคคลภายนอก)';
+          const amt = Number(row.total_amount || 0);
+          const rcRes = await global.callGasApi('saveReceipt', {
+            type: 'exam',
+            receipt_type: 'exam',
+            studentId: cleanRef,
+            buyerId: cleanRef,
+            buyerName: row.full_name_th || row.full_name_en || cleanRef,
+            fullName: row.full_name_th || row.full_name_en || cleanRef,
+            citizenId: row.citizen_id || row.passport_no || '',
+            phone: row.phone_number || '',
+            email: row.email || '',
+            yearBE: Number(row.year_be) || 2570,
+            term: Number(row.term) || 1,
+            itemCode: 'EXAM-HSK',
+            itemName: examLabel.slice(0, 180),
+            baseAmount: amt,
+            grandTotal: amt,
+            paymentMethod: 'โอนเงิน',
+            materialType: 'ไม่มี',
+            deliveryMethod: 'รับเอง',
+            learningMode: '-',
+            extHsk: true,
+            sendEmail: false
+          }, 'POST');
+          issuedReceiptNo = (rcRes && (rcRes.receiptNo || rcRes.receipt_no || (rcRes.data && rcRes.data.receipt_no))) || null;
+          if (!issuedReceiptNo) throw new Error((rcRes && rcRes.message) || 'ไม่สามารถออกเลขใบเสร็จรับเงิน HSK ได้');
+        }
+      }
+      const updPayload = { status: nextStatus, updated_at: new Date().toISOString() };
+      if (issuedReceiptNo) updPayload.receipt_no = issuedReceiptNo;
       const { error } = await _supabase
         .from('hsk_external_registrations')
-        .update({ status: nextStatus, updated_at: new Date().toISOString() })
-        .eq('ref_code', String(refCode).trim().toUpperCase());
+        .update(updPayload)
+        .eq('ref_code', cleanRef);
       if (error) throw error;
-      if (typeof global.showToast === 'function') global.showToast(isApprove ? 'อนุมัติสลิป HSK แล้ว' : 'ปฏิเสธสลิป HSK แล้ว', refCode, isApprove ? '✓' : '!');
+      if (typeof global.showToast === 'function') {
+        global.showToast(
+          isApprove ? (issuedReceiptNo ? `อนุมัติ & ออกใบเสร็จ ${issuedReceiptNo} แล้ว` : 'อนุมัติสลิป HSK แล้ว') : 'ปฏิเสธสลิป HSK แล้ว',
+          cleanRef,
+          isApprove ? '✓' : '!'
+        );
+      }
       await loadHskCenterData();
+      if (isApprove && issuedReceiptNo && typeof global.openReceiptDetailViewer === 'function') {
+        global.openReceiptDetailViewer(issuedReceiptNo, 'receipt');
+      }
     } catch (err) {
       if (typeof global.showToast === 'function') global.showToast('ดำเนินการไม่สำเร็จ', (err && err.message) || String(err), 'error');
     }
@@ -288,7 +345,7 @@
         <td style="padding:8px; white-space:nowrap;"><strong>${esc(it.studentId)}</strong><br><span style="font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:999px; background:${it.isExternal ? '#FEF3C7' : '#DCFCE7'}; color:${it.isExternal ? '#92400E' : '#166534'};">${esc(it.applicantType)}</span></td>
         <td style="padding:8px;"><strong>${esc(it.studentName)}</strong><div style="font-size:11px; color:#64748B;">บัตร/พาสปอร์ต: ${esc(it.idNo)} • วันเกิด: ${esc(it.dobIso)} • สัญชาติ: ${esc(it.nationality)} ${it.studentId ? `<button type="button" style="margin-left:4px; font-size:10.5px; padding:1px 6px; border-radius:4px; border:1px solid #0284C7; background:#E0F2FE; color:#0369A1; cursor:pointer;" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(it.studentId)}')">ดูสำเนาบัตร</button>` : ''}</div><div style="font-size:11px; color:#64748B;">โทร: ${esc(it.phone)} • LINE: ${esc(it.lineId)} • Mail: ${esc(it.email)} • เรียนจีน: ${esc(it.chineseStudyDuration)}</div></td>
         <td style="padding:8px; font-weight:700;">${esc(it.level)}</td>
-        <td style="padding:8px; text-align:right; font-weight:800; color:#047857;">฿${Number(it.price || 0).toLocaleString()}</td>
+        <td style="padding:8px; text-align:right; font-weight:800; color:#047857; white-space:nowrap;">฿${Number(it.price || 0).toLocaleString()}${it.receiptNo ? `<br><button type="button" style="margin-top:4px; font-size:11px; padding:2px 8px; border-radius:6px; border:1px solid #047857; background:#ECFDF5; color:#065F46; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="window.openReceiptDetailViewer && window.openReceiptDetailViewer('${esc(it.receiptNo)}','receipt')"><i class="fa-solid fa-print"></i> ใบเสร็จ ${esc(it.receiptNo)}</button>` : ''}</td>
       </tr>`).join('') : '<tr><td colspan="6" style="padding:20px; text-align:center; color:#64748B;">ยังไม่มีข้อมูลผู้สมัครสอบในช่วงที่เลือก</td></tr>';
   }
 
