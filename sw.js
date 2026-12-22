@@ -1,4 +1,4 @@
-const CACHE_NAME = 'v687';
+const CACHE_NAME = 'v688';
 const IMMUTABLE_MEDIA_CACHE = 'oca-static-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
@@ -16,6 +16,7 @@ const ASSETS_TO_CACHE = [
   './js/oca-pricing-engine.js',
   './js/oca-shared-utils.js',
   './js/oca-slip-guard.js',
+  './js/oca-idcard-draft.js',
   './js/oca-hover-popover.js',
   './js/oca-student-ai-photo.js',
   './js/oca-student-portal.js',
@@ -175,29 +176,30 @@ self.addEventListener('fetch', (event) => {
 
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetchWithSwTimeout(event.request, { cache: 'no-cache' }, 10000)
-        .then((response) => {
-          if (!response || response.status >= 500) {
-            throw new Error('HTTP ' + (response ? response.status : 'NET'));
-          }
-          if (response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        })
-        .catch(async () => {
-          const isStudentNav = event.request.url.toLowerCase().includes('student.html');
-          const cached = await caches.match(event.request) || await caches.match(event.request, { ignoreSearch: true });
-          if (cached) return cached;
-          const fallback = isStudentNav
-            ? (await caches.match('./student.html', { ignoreSearch: true }) || await caches.match('./index.html'))
-            : (await caches.match('./index.html') || await caches.match('./'));
+      (async () => {
+        const isStudentNav = event.request.url.toLowerCase().includes('student.html');
+        const cached = await caches.match(event.request) || await caches.match(event.request, { ignoreSearch: true }) || (isStudentNav ? await caches.match('./student.html', { ignoreSearch: true }) : (await caches.match('./index.html') || await caches.match('./')));
+        const netPromise = fetchWithSwTimeout(event.request, { cache: 'no-cache' }, 8000)
+          .then((response) => {
+            if (!response || response.status >= 500) {
+              throw new Error('HTTP ' + (response ? response.status : 'NET'));
+            }
+            if (response.status === 200) {
+              const clone = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            }
+            return response;
+          })
+          .catch(() => null);
+        if (cached) {
+          event.waitUntil(netPromise);
+          return cached;
+        }
+        const netRes = await netPromise;
+        if (netRes && netRes.status < 500) return netRes;
 const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OCA Offline</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#01231C;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:24px;text-align:center}.card{max-width:380px;background:#022C22;border:1.5px solid #D4AF37;border-radius:18px;padding:28px 22px;box-shadow:0 20px 50px rgba(0,0,0,.45)}h1{margin:0 0 10px;font-size:20px;color:#FDE68A}p{margin:0 0 20px;font-size:14px;line-height:1.6;color:#CBD5E1}button{background:linear-gradient(135deg,#FDE68A,#F59E0B);color:#0F172A;border:none;border-radius:10px;padding:11px 22px;font-size:14px;font-weight:700;cursor:pointer}</style></head><body><div class="card"><h1>東方文化書院 · OCA</h1><p>ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาตรวจสอบสัญญาณแล้วลองใหม่อีกครั้ง<br>You are offline. Please check your connection.</p><button type="button" onclick="location.reload()">ลองเชื่อมต่อใหม่ / Retry</button></div></body></html>';
-
-          if (fallback) return fallback;
-          return new Response(OFFLINE_FALLBACK_HTML, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
-        })
+        return new Response(OFFLINE_FALLBACK_HTML, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      })()
     );
     return;
   }
