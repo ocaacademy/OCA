@@ -334,6 +334,16 @@
         desc.textContent = (desc.textContent || '').replace(/1[23](?=\s|大)/, String(count));
       }
     };
+    const _origApplyI18nFn = window.applySystemLanguage;
+    if (typeof _origApplyI18nFn === 'function' && !_origApplyI18nFn.__ocaModSyncWrapped) {
+      const _wrappedLang = function () {
+        const r = _origApplyI18nFn.apply(this, arguments);
+        if (typeof window.syncReportHubModuleCount === 'function') window.syncReportHubModuleCount();
+        return r;
+      };
+      _wrappedLang.__ocaModSyncWrapped = true;
+      window.applySystemLanguage = _wrappedLang;
+    }
 
     window.syncAuditActionFilterOptions = function () {
       const sel = document.getElementById('selAuditActionFilter');
