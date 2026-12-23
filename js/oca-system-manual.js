@@ -170,7 +170,7 @@
             'Tick orders, verify address/phone, print labels (max 50/batch), and mark as Shipped to notify students.',
             'In Exam Settings, configure open/close dates, ticket pickup date, and exam date — use Apply All for bulk levels.'
           ],
-          tip: 'HSK/YCT dates configured in Exam Settings appear directly on exam receipts. All 14 standard levels (HSK Paper 1–6: H1–H6, HSK Computer 3–6: I3–I6, YCT Paper 1–4: Y1–Y4) assign monthly exam registration codes resetting to 0001 each month (YYYY-MM). Revenue Summary provides 21+ flat checkboxes ordered by click sequence (#1, #2, ...) including Card Replacement Fee (default ฿100, opt-in in Cashier & Student Portal, printed under Other Fees on paper receipts) and auto-registered custom fees. Charts include high-contrast dark tooltips and All-Courses / All-14-Levels Popovers with CSV export.',
+          tip: 'HSK/YCT dates configured in Exam Settings appear directly on exam receipts. All 14 standard levels (HSK Paper 1–6: H1–H6, HSK Computer 3–6: I3–I6, YCT Paper 1–4: Y1–Y4) assign monthly exam registration codes resetting to 0001 each month (YYYY-MM). Revenue Summary provides 21+ flat checkboxes ordered by click sequence (#1, #2, ...) including Card Replacement Fee (default ฿100, opt-in in Cashier & Student Portal, printed under Other Fees on paper receipts) and auto-registered custom fees. Pending slips are isolated by academic term with a carry-over alert banner for older unverified slips, and the Institution Dashboard automatically follows the staff-configured active year rather than the real calendar year.',
           kw: 'shipping parcel label hsk yct exam window apply all'
         },
         {
@@ -315,7 +315,7 @@
             '在物流页选择年份，批量打印面单（最多 50 单/批）并标记已寄出。',
             '在考试设置中设定报名起止、准考证领取日与考试日，可一键应用到全部等级。'
           ],
-          tip: '考试日期会自动印制在考试收据上。全部 14 个标准级别按月生成并重置为 0001 的报名编号（YYYY-MM）。财务汇总提供 21+ 扁平复选框按勾选顺序（#1, #2...）排列 CSV 列，支持补办学生证费用（默认 ฿100，收据打印归入“其他”，系统内单独核算）以及新增自定义费用自动生成复选框；图表配备深色高对比提示框及全部课程/14 级别弹窗汇总与 CSV 导出。',
+          tip: '考试日期会自动印制在考试收据上。全部 14 个标准级别按月生成并重置为 0001 的报名编号（YYYY-MM）。财务汇总提供 21+ 扁平复选框按勾选顺序（#1, #2...）排列 CSV 列，支持补办学生证费用（默认 ฿100，收据打印归入“其他”，系统内单独核算）以及新增自定义费用自动生成复选框；待审核水单按学期严格隔离并提示往期未审核水单，学校总览看板自动跟随管理员设置的当前学年而非系统日历年份。',
           kw: '物流 包裹 hsk yct 考试'
         },
         {
@@ -462,7 +462,7 @@
           'ติ๊กเลือกรายการ ตรวจที่อยู่/เบอร์โทร พิมพ์ใบปะหน้า (สูงสุด 50 รายการ/ครั้ง) หรือส่งออกข้อมูลเป็นไฟล์ Excel / CSV แล้วกดยืนยันจัดส่งเพื่อแจ้งเตือน น.ศ.',
           'ในเมนูศูนย์สอบ HSK / YCT สามารถดูรายชื่อรายปี ตรวจสลิปสอบ HSK/YCT แยกเฉพาะ ตั้งค่ารอบสอบและอัตราค่าจัดส่งผลสอบ (เหมาจ่ายต่อใบเสร็จ) พิมพ์ใบปะหน้าจัดส่งผลสอบ (A4 8 ใบ/แผ่น) ในเมนูย่อย "6. จัดส่งผลสอบ HSK/YCT" ซึ่งเปลี่ยนสถานะเป็น "พิมพ์ใบปะหน้าแล้ว" อัตโนมัติหลังสั่งพิมพ์เพื่อป้องกันพิมพ์ซ้ำ เอาเมาส์ชี้ปุ่ม "ดูสำเนาบัตร" เพื่อเปิดตัวอย่างได้ทันที และเมื่ออนุมัติสลิปบุคคลภายนอกระบบจะออกใบเสร็จกระดาษต่อเนื่อง (Dot-Matrix) พร้อมปุ่มพิมพ์ให้อัตโนมัติ (หน้าศูนย์การเงินการ์ดค่าสมัครสอบ HSK/YCT แยกยอด น.ศ. OCA และบุคคลภายนอกให้แล้ว)'
         ],
-        tip: 'ระบบสอบมีครบ 14 ระดับมาตรฐาน (H1–H6, I3–I6, Y1–Y4) รันเลขรายเดือนรีเซ็ต 0001 ทุกเดือน (YYYY-MM) หน้ารายงานสรุปรายรับมี Checkbox 21+ หัวข้อแบบเรียบเรียงตามลำดับที่คลิกติ๊ก (#1, #2, ...) รองรับค่าทำบัตรชำรุด/สูญหาย (เริ่มต้น ฿100 แยกในระบบเจ้าหน้าที่และพิมพ์ลงช่อง "อื่นๆ" บนใบเสร็จกระดาษ) และเพิ่มหัวข้อค่าใช้จ่ายใหม่เพื่อให้ขึ้นเป็น Checkbox อัตโนมัติได้ กราฟมี Popover ดูครบทุกคอร์ส/14 ระดับพร้อม Tooltip พื้นเข้มคมชัดและปุ่มส่งออก CSV',
+        tip: 'ระบบสอบมีครบ 14 ระดับมาตรฐาน (H1–H6, I3–I6, Y1–Y4) รันเลขรายเดือนรีเซ็ต 0001 ทุกเดือน (YYYY-MM) หน้ารายงานสรุปรายรับมี Checkbox 21+ หัวข้อแบบเรียบเรียงตามลำดับที่คลิกติ๊ก (#1, #2, ...) รองรับค่าทำบัตรชำรุด/สูญหาย (เริ่มต้น ฿100) และหัวข้อค่าใช้จ่ายใหม่แบบ Auto-Checkbox คิวรอตรวจสลิปแยกตามเทอมชัดเจนพร้อมป้ายแจ้งเตือนสลิปค้างตรวจเทอมเก่า และหน้าภาพรวมสถาบัน (Dashboard) เปลี่ยนตามปีการศึกษาที่เจ้าหน้าที่ตั้งค่าอัตโนมัติโดยไม่ยึดตามปีปฏิทินจริง',
         kw: 'shipping พัสดุ ใบปะหน้า hsk yct สอบ วันเปิดปิด apply all'
       },
       {
