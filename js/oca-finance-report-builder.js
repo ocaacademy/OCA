@@ -1183,7 +1183,7 @@
     card.id = 'cardOcaCardAndCustomFeesPanel';
     card.style.cssText = 'margin:16px 0; padding:14px 16px; border:1.5px solid #D97706; border-radius:12px; background:#FFFBEB;';
     card.innerHTML = [
-      '<div style="font-size:14.5px; font-weight:800; color:#92400E; margin-bottom:10px;"><i class="fa-solid fa-id-card" style="margin-right:6px;"></i>ค่าทำบัตร (ชำรุด/สูญหาย) &amp; หัวข้อค่าใช้จ่ายเพิ่มเติม (Auto-Checkbox)</div>',
+      '<div style="font-size:14.5px; font-weight:800; color:#92400E; margin-bottom:10px;"><i class="fa-solid fa-id-card" style="margin-right:6px;"></i>ค่าทำบัตรประจำตัว, ราคาสมุด &amp; ค่าจัดส่งผลสอบ HSK/YCT</div>',
       '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px; background:#FFFFFF; border:1px solid #FDE68A; border-radius:10px; margin-bottom:12px;">',
       '<label style="font-size:12.5px; font-weight:700; color:#0F172A;">ค่าทำบัตรประจำตัวนักศึกษา (ชำรุด/สูญหาย): <input type="number" id="inpCfgCardReplaceFee" class="oca-input" min="0" step="1" value="' + _cardReplaceFeeAmt + '" style="width:105px; height:34px; font-weight:800; margin:0 4px;" /> บาท</label>',
       '<button type="button" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#047857;" onclick="window.OcaFinanceReportBuilder.saveCardReplaceFee()"><i class="fa-solid fa-floppy-disk"></i> บันทึกค่าทำบัตร</button>',
@@ -1194,17 +1194,12 @@
       '<label style="font-size:12.5px; font-weight:700; color:#0F172A;">สมุดช่องเล็ก <input type="number" id="inpCfgNbSmallPrice" class="oca-input" min="0" step="1" value="' + _nbSmallPrice + '" style="width:82px; height:34px; font-weight:800; margin:0 4px;" /> บาท/เล่ม</label>',
       '<button type="button" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#15803D;" onclick="window.OcaFinanceReportBuilder.saveNotebookPrices()"><i class="fa-solid fa-floppy-disk"></i> บันทึกราคาสมุด</button>',
       '<span style="font-size:11.5px; color:#64748B;">(ซิงก์ตรงกับคลังตำราเรียนอัตโนมัติ)</span></div>',
-      '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px; background:#FFFFFF; border:1px solid #DDD6FE; border-radius:10px; margin-bottom:12px;">',
+      '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px; background:#FFFFFF; border:1px solid #DDD6FE; border-radius:10px;">',
       '<span style="font-size:12.5px; font-weight:800; color:#5B21B6;"><i class="fa-solid fa-truck-fast" style="margin-right:5px;"></i>ค่าจัดส่งผลสอบ HSK / YCT (เหมาจ่ายต่อใบเสร็จ):</span>',
       '<label style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px; font-weight:700; color:#0F172A; cursor:pointer;"><input type="checkbox" id="chkCfgHskShippingEnabled" ' + (_hskShippingFeeEnabled ? 'checked' : '') + ' style="width:15px; height:15px; accent-color:#6D28D9;" /> เปิดให้เลือกจัดส่ง</label>',
       '<label style="font-size:12.5px; font-weight:700; color:#0F172A;"><input type="number" id="inpCfgHskShippingFee" class="oca-input" min="0" step="1" value="' + _hskShippingFeeAmt + '" style="width:90px; height:34px; font-weight:800; margin:0 4px;" /> บาท</label>',
       '<button type="button" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#6D28D9;" onclick="window.OcaFinanceReportBuilder.saveHskShippingFee()"><i class="fa-solid fa-floppy-disk"></i> บันทึกค่าส่งผลสอบ</button>',
-      '<span style="font-size:11.5px; color:#64748B;">(ซิงก์ 2 ทางกับศูนย์สอบ HSK/YCT)</span></div>',
-      '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px;">',
-      '<input type="text" id="inpNewCustomFeeName" class="oca-input" placeholder="เพิ่มหัวข้อค่าใช้จ่ายใหม่ เช่น ค่าออกใบรับรอง..." style="flex:1; min-width:200px; height:34px;" />',
-      '<input type="number" id="inpNewCustomFeeAmt" class="oca-input" min="0" step="1" placeholder="ราคา (บาท)" style="width:130px; height:34px;" />',
-      '<button type="button" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#0369A1;" onclick="window.OcaFinanceReportBuilder.addCustomFee()"><i class="fa-solid fa-plus"></i> เพิ่มหัวข้อใหม่</button></div>',
-      '<div style="border:1px solid #CBD5E1; border-radius:8px; overflow:hidden; background:#FFFFFF;"><table style="width:100%; border-collapse:collapse; font-size:12.5px;"><thead><tr style="background:#F1F5F9; color:#0F172A;"><th style="padding:7px 10px; text-align:left;">ชื่อหัวข้อค่าใช้จ่าย</th><th style="padding:7px 10px; text-align:right;">ราคาเริ่มต้น</th><th style="padding:7px 10px; text-align:center; width:80px;">จัดการ</th></tr></thead><tbody id="tbodyCustomFeesList"></tbody></table></div>'
+      '<span style="font-size:11.5px; color:#64748B;">(ซิงก์ 2 ทางกับศูนย์สอบ HSK/YCT)</span></div>'
     ].join('');
     view.insertBefore(card, view.firstChild);
     renderCustomFeesTable();
@@ -1537,6 +1532,22 @@
       '#boxLatePenaltyCustomRules',
       '#listLatePenaltyCustomRules'
     ];
+    // v739: Permanently clear & hide legacy late-penalty custom rules UI/cache
+    try { localStorage.removeItem('oca_late_penalty_rules_v1'); } catch (_) {}
+    global._ocaLatePenaltyRulesMap = {};
+    if (!document.getElementById('ocaHideLegacyLatePenaltyStyle')) {
+      const st = document.createElement('style');
+      st.id = 'ocaHideLegacyLatePenaltyStyle';
+      st.textContent = '#boxLatePenaltyCustomRules, #listLatePenaltyCustomRules, button[onclick*="openLatePenaltyRuleModal"] { display: none !important; }';
+      document.head.appendChild(st);
+    }
+    const legacyPenBox = document.getElementById('boxLatePenaltyCustomRules');
+    if (legacyPenBox) { legacyPenBox.innerHTML = ''; legacyPenBox.style.setProperty('display', 'none', 'important'); }
+    global.renderLatePenaltyCustomRules = function () {
+      const b = document.getElementById('boxLatePenaltyCustomRules');
+      if (b) { b.innerHTML = ''; b.style.setProperty('display', 'none', 'important'); }
+    };
+
     hideSelectors.forEach((sel) => {
       document.querySelectorAll(sel).forEach((btn) => { btn.style.setProperty('display', 'none', 'important'); });
     });
