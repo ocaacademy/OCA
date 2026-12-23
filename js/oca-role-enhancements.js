@@ -688,11 +688,12 @@
       const user = typeof global.getSavedCurrentUser === 'function' ? global.getSavedCurrentUser() : null;
       if (!user) return;
       const viewKey = detectActiveViewKey();
-      _tickCount = (_tickCount + 1) % 2;
-      if (!forceTick && viewKey !== 'financial' && viewKey !== 'hsk' && _tickCount !== 0) return;
+      _tickCount = (_tickCount + 1) % 10;
+      if (!forceTick && viewKey !== 'financial' && viewKey !== 'hsk' && (_tickCount % 5 !== 0)) return;
+      if (!forceTick && (viewKey === 'financial' || viewKey === 'hsk') && (_tickCount % 2 !== 0)) return;
       _checking = true;
       try {
-        if (viewKey === 'other') {
+        if (viewKey === 'other' || viewKey === 'report' || viewKey === 'textbooks' || viewKey === 'teacher' || viewKey === 'courses') {
           const [{ data: pRow }, { data: eRow }] = await Promise.all([
             sb.from('fee_settings').select('updated_at').like('key', 'pending_slip%').order('updated_at', { ascending: false }).limit(1),
             sb.from('hsk_external_registrations').select('updated_at').order('updated_at', { ascending: false }).limit(1)
@@ -725,15 +726,6 @@
             sb.from('receipts').select('created_at').eq('receipt_type', 'exam').order('created_at', { ascending: false }).limit(1)
           ]);
           parts.push((eRow && eRow[0] && eRow[0].updated_at) || '', (pRow && pRow[0] && pRow[0].updated_at) || '', (rRow && rRow[0] && rRow[0].created_at) || '');
-        } else if (viewKey === 'report') {
-          const [{ data: rRow }, { data: sRow }] = await Promise.all([
-            sb.from('receipts').select('created_at').order('created_at', { ascending: false }).limit(1),
-            sb.from('students').select('created_at').order('created_at', { ascending: false }).limit(1)
-          ]);
-          parts.push((rRow && rRow[0] && rRow[0].created_at) || '', (sRow && sRow[0] && sRow[0].created_at) || '');
-        } else {
-          const { data: rRow } = await sb.from('receipts').select('created_at').order('created_at', { ascending: false }).limit(1);
-          parts.push((rRow && rRow[0] && rRow[0].created_at) || '');
         }
         const sig = parts.join('|');
         const prev = _lastSig[viewKey];
