@@ -33,10 +33,7 @@
 
   function toLocalIsoDate(nowDate) {
     const d = nowDate instanceof Date ? nowDate : new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
+    return new Date(d.getTime() + 7 * 3600000).toISOString().slice(0, 10);
   }
 
   function isShippingDelivery(method) {
