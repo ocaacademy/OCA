@@ -1397,6 +1397,24 @@
     }
   }
 
+  // [v744] Standard 2-step delete confirmation for HSK/YCT Exam Config (Warning Popup -> Security PIN)
+  function installHskDeleteTwoStepGuard() {
+    if (typeof global.deleteExamConfigItem !== 'function' || global.deleteExamConfigItem.__ocaTwoStepPinWrapped) return;
+    const origDel = global.deleteExamConfigItem;
+    const wrappedDel = async function (id) {
+      if (!id) return;
+      const item = (Array.isArray(global._ocaExamConfigs) ? global._ocaExamConfigs : []).find((x) => x && String(x.id) === String(id));
+      const label = item ? `${item.name || item.title || item.code || id}` : `ID: ${id}`;
+      if (typeof global.showConfirmModal === 'function') {
+        const ok = await global.showConfirmModal(`ยืนยันการลบรอบสอบ "${label}" ใช่หรือไม่? การลบไม่สามารถย้อนกลับได้ (ขั้นตอนถัดไปจะต้องกรอกรหัส PIN ความปลอดภัย)`);
+        if (!ok) return;
+      }
+      return origDel.apply(this, arguments);
+    };
+    wrappedDel.__ocaTwoStepPinWrapped = true;
+    global.deleteExamConfigItem = wrappedDel;
+  }
+
   global.OcaExternalExamStaff = {
     formatHskDobIso,
     parseExamCodeSpec,
@@ -1429,13 +1447,16 @@
     renderHskResultShippingTable,
     toggleAllHskShipCheckboxes,
     printHskShippingLabels,
-    markHskShippingDispatched
+    markHskShippingDispatched,
+    installHskDeleteTwoStepGuard
   };
 
   if (typeof document !== 'undefined') {
     const _initHsk = () => {
       try { installReportAndSlipHooks(); } catch (_) {}
       try { mountHskResultShippingConfigCard(); } catch (_) {}
+      try { installHskDeleteTwoStepGuard(); } catch (_) {}
+      setTimeout(() => { try { installHskDeleteTwoStepGuard(); } catch (_) {} }, 1200);
     };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => { setTimeout(_initHsk, 300); });
