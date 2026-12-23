@@ -8,6 +8,50 @@
 (function (global) {
   'use strict';
 
+  // [v745] One-time 60s Update Handoff: keep Staff logged in across PWA Service Worker reloads
+  // (Consumed & deleted from localStorage immediately on boot — zero persistent credentials left behind)
+  const STAFF_HANDOFF_KEY = 'oca_sw_update_handoff_staff';
+  try {
+    const rawHandoff = localStorage.getItem(STAFF_HANDOFF_KEY);
+    if (rawHandoff) {
+      localStorage.removeItem(STAFF_HANDOFF_KEY);
+      const h = JSON.parse(rawHandoff);
+      if (h && h.ts && (Date.now() - Number(h.ts)) <= 60000) {
+        if (h.user && !sessionStorage.getItem('oca_current_user')) sessionStorage.setItem('oca_current_user', h.user);
+        if (h.sbAuth && !sessionStorage.getItem('oca_staff_sb_auth')) sessionStorage.setItem('oca_staff_sb_auth', h.sbAuth);
+        if (h.alive && !sessionStorage.getItem('oca_session_alive')) sessionStorage.setItem('oca_session_alive', h.alive);
+      }
+    }
+  } catch (_) {}
+
+  function saveStaffUpdateHandoff() {
+    try {
+      const user = sessionStorage.getItem('oca_current_user');
+      if (!user) return false;
+      localStorage.setItem(STAFF_HANDOFF_KEY, JSON.stringify({
+        ts: Date.now(),
+        user,
+        sbAuth: sessionStorage.getItem('oca_staff_sb_auth') || '',
+        alive: sessionStorage.getItem('oca_session_alive') || '1'
+      }));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+  try {
+    global.addEventListener('beforeunload', () => {
+      try {
+        if (sessionStorage.getItem('oca_staff_just_updated') || sessionStorage.getItem('oca_sw_last_reload_ts')) {
+          const ts = Number(sessionStorage.getItem('oca_sw_last_reload_ts') || 0);
+          if (sessionStorage.getItem('oca_staff_just_updated') || (ts && (Date.now() - ts) < 15000)) {
+            saveStaffUpdateHandoff();
+          }
+        }
+      } catch (_) {}
+    });
+  } catch (_) {}
+
   function _t(th, en, zh) {
     const lang = String(global._currentSystemLang || 'th').toLowerCase();
     if (lang === 'en') return en || th;
@@ -498,6 +542,7 @@
     installRuntimeErrorTelemetry,
     installStaffRpcCache,
     clearCloudMetricsCache,
+    saveStaffUpdateHandoff,
     getRuntimeErrors,
     clearRuntimeErrors,
     openRuntimeErrorModal
