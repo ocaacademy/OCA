@@ -495,6 +495,61 @@
     };
   }
 
+  function formatExcelCsvCell(val, forceText) {
+    let s = val == null ? '' : String(val);
+    const trimmed = s.trim();
+    const isLeadingZeroId = /^0\d{7,14}$/.test(trimmed);
+    const isCitizenOrLongId = /^\d{12,17}$/.test(trimmed);
+    if (forceText || isLeadingZeroId || isCitizenOrLongId) {
+      return `"=""${trimmed.replace(/"/g, '""')}"""`;
+    }
+    if (/^[=+\-@\t\r]/.test(s)) {
+      s = "'" + s;
+    }
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+
+  function downloadExcelCsv(filename, headers, rows, options) {
+    const opts = options || {};
+    const textCols = new Set(Array.isArray(opts.textColumns) ? opts.textColumns : []);
+    const lines = [];
+    lines.push((headers || []).map((h) => `"${String(h == null ? '' : h).replace(/"/g, '""')}"`).join(','));
+    (rows || []).forEach((row) => {
+      lines.push(row.map((cell, idx) => formatExcelCsvCell(cell, textCols.has(idx))).join(','));
+    });
+    if (Array.isArray(opts.totalRow) && opts.totalRow.length > 0) {
+      lines.push(opts.totalRow.map((cell) => formatExcelCsvCell(cell, false)).join(','));
+    }
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || 'OCA_Report.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1200);
+  }
+
+  function exportHtmlTableToExcelCsv(tableOrSelector, filename, options) {
+    const el = typeof tableOrSelector === 'string' ? document.querySelector(tableOrSelector) : tableOrSelector;
+    if (!el) return false;
+    const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+    const headerRow = el.querySelector('thead tr');
+    const headers = headerRow ? Array.from(headerRow.querySelectorAll('th,td')).map((c) => clean(c.textContent)) : [];
+    const rows = [];
+    el.querySelectorAll('tbody tr').forEach((tr) => {
+      if (tr.style && tr.style.display === 'none') return;
+      const tds = Array.from(tr.querySelectorAll('td,th'));
+      if (tds.length === 1 && tds[0].colSpan > 1) return;
+      rows.push(tds.map((c) => clean(c.textContent)));
+    });
+    const footRow = el.querySelector('tfoot tr');
+    const totalRow = footRow ? Array.from(footRow.querySelectorAll('td,th')).map((c) => clean(c.textContent)) : null;
+    downloadExcelCsv(filename, headers, rows, { ...(options || {}), totalRow: totalRow || (options && options.totalRow) || null });
+    return true;
+  }
+
   return {
     CONFIG,
     buildTrackingUrl,
@@ -506,6 +561,9 @@
     escapeHtml,
     sanitizeCsvCell,
     downloadCsv,
+    formatExcelCsvCell,
+    downloadExcelCsv,
+    exportHtmlTableToExcelCsv,
     fetchWithTimeout,
     resolvePrivateStorageUrl,
     resolvePrivateSlipUrl
