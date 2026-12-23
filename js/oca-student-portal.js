@@ -5740,10 +5740,14 @@
           shipPillHtml = `<span class="oca-ship-pill-wait" style="margin-left:6px;"><i class="fa-solid fa-clock"></i> ${esc(t('shipStatusPending'))}</span>`;
         }
       }
+      const mHskCode = String(r.edit_notes || '').match(/\[HSK_CODE:([^\]]+)\]/i);
+      const hskCodeBadge = mHskCode
+        ? `<div style="margin-top:4px;">${mHskCode[1].split(',').map(c => c.trim()).filter(Boolean).map(c => `<span style="display:inline-block;padding:1px 7px;border-radius:6px;background:#E0F2FE;color:#0369A1;border:1px solid #38BDF8;font-family:monospace;font-size:11px;font-weight:800;margin-right:4px;">HSK/YCT: ${esc(c)}</span>`).join('')}</div>`
+        : '';
       return `
       <div class="st-receipt-item" onmouseenter="OcaStudentPortal.hoverReceipt('${esc(r.receipt_no)}', this)" onmouseleave="OcaStudentPortal.scheduleHideHoverPopover()">
         <div>
-          <div data-i18n-locked="true" style="font-size:14px;font-weight:800;">#${esc(r.receipt_no)} • ${esc(r.item_name || r.item_code || '-')}</div>
+          <div data-i18n-locked="true" style="font-size:14px;font-weight:800;">#${esc(r.receipt_no)} • ${esc(r.item_name || r.item_code || '-')}</div>${hskCodeBadge}
           <div class="st-muted-text" style="font-size:12px;margin-top:2px;">
             ฿${Number(r.grand_total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} • ${esc(formatDeliveryMethodLabel(r.delivery_method))}${shipPillHtml}
             ${trk ? ` • <strong class="st-link-accent">${esc(t('lblTrackingPrefix'))}${esc(trk)}</strong> <button type="button" onclick="OcaStudentPortal.copyTrackingNumber('${esc(trk)}')" style="display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding:2px 8px;border-radius:999px;background:#F1F5F9;color:#0F172A;font-weight:700;font-size:11px;border:1px solid #CBD5E1;cursor:pointer;"><i class="fa-regular fa-copy"></i> ${esc(t('btnCopyTracking'))}</button> <a href="${esc(trkUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding:2px 8px;border-radius:999px;background:#E0F2FE;color:#0369A1;font-weight:700;font-size:11px;text-decoration:none;border:1px solid #BAE6FD;"><i class="fa-solid fa-truck-fast"></i> ${esc(t('btnTrackParcel'))}</a>` : ''}
