@@ -840,16 +840,23 @@
     registerHskCenterPermission();
     ensureHskCenterSidebarButton();
     applyHskCenterVisibility();
-    const origApply = global.applyUserPermissionsToUI;
+    const origApply = global.applyUserPermissions;
     if (typeof origApply === 'function' && !origApply.__ocaHskWrapped) {
-      const wrappedApply = function () {
+      const wrappedApply = function (u) {
         registerHskCenterPermission();
         const r = origApply.apply(this, arguments);
-        applyHskCenterVisibility();
+        if (!u) {
+          const grp = document.getElementById('liNavHskCenterGroup');
+          const btn = document.getElementById('btnNavHskCenter');
+          if (grp) grp.style.display = 'none';
+          if (btn) btn.style.display = 'none';
+        } else {
+          applyHskCenterVisibility();
+        }
         return r;
       };
       wrappedApply.__ocaHskWrapped = true;
-      global.applyUserPermissionsToUI = wrappedApply;
+      global.applyUserPermissions = wrappedApply;
     }
     const origSwitch = global.switchNav;
     if (typeof origSwitch === 'function' && !origSwitch.__ocaHskWrapped) {
@@ -1130,6 +1137,8 @@
       }], { onConflict: 'key' });
       if (error) throw error;
       if (typeof global.ocaInvalidateFeeSettingsCache === 'function') global.ocaInvalidateFeeSettingsCache();
+      const syncInp = document.getElementById('inpCfgHskShippingFee'); if (syncInp) syncInp.value = String(fee);
+      const syncChk = document.getElementById('chkCfgHskShippingEnabled'); if (syncChk) syncChk.checked = enabled;
       if (typeof global.logSecurityAuditAction === 'function') global.logSecurityAuditAction('HSK_SHIPPING_FEE_SAVED', `ตั้งค่าจัดส่งผลสอบ HSK/YCT: ฿${fee} (${enabled ? 'เปิด' : 'ปิด'})`, 1);
       if (typeof global.showToast === 'function') global.showToast('บันทึกค่าจัดส่งผลสอบเรียบร้อย', `฿${fee.toLocaleString()} (${enabled ? 'เปิดใช้งาน' : 'ปิดชั่วคราว'})`, 'success');
     } catch (err) {
