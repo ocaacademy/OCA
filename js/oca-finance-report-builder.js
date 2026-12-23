@@ -27,7 +27,12 @@
   ];
 
   const FIN16_PRESETS = {
-    all: FIN16_COLUMNS.slice(0, 16).map((c) => c.key),
+    all: [
+      'receipt_no', 'student_id', 'hsk_code', 'grand_total', 'payment_method',
+      'tuition', 'reg_fee', 'other_reg_fee', 'discount_normal', 'discount_other',
+      'books', 'exams', 'hsk_shipping', 'book_shipping', 'card_fee',
+      'exam_applicants', 'course', 'course_count'
+    ],
     all20: FIN16_COLUMNS.map((c) => c.key),
     accounting: ['receipt_no', 'receipt_date', 'student_id', 'buyer_name', 'grand_total', 'payment_method', 'tuition', 'reg_fee', 'card_fee', 'other_reg_fee', 'discount_normal', 'discount_other', 'books', 'exams', 'hsk_shipping', 'book_shipping', 'payment_ref'],
     hsk: ['receipt_no', 'receipt_date', 'student_id', 'buyer_name', 'hsk_code', 'grand_total', 'payment_method', 'exams', 'hsk_shipping', 'exam_applicants'],
