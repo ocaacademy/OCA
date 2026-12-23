@@ -44,6 +44,8 @@
   let _nbSmallPrice = 15;
   let _nbBigMode = '200';
   let _nbSmallMode = '200';
+  let _hskShippingFeeAmt = 50;
+  let _hskShippingFeeEnabled = true;
   let _lastSortedCourses = [];
   let _lastHskEntries = [];
 
@@ -1000,12 +1002,15 @@
   async function loadDynamicCustomFees() {
     if (typeof _supabase === 'undefined' || !_supabase) return;
     try {
-      const { data, error } = await _supabase.from('fee_settings').select('key, name, amount, mode').or('key.eq.cardFee,key.eq.tb:NB-BIG,key.eq.tb:NB-SMALL,key.like.custom_fee:%').order('key', { ascending: true });
+      const { data, error } = await _supabase.from('fee_settings').select('key, name, amount, mode').or('key.eq.cardFee,key.eq.hsk_result_shipping_fee,key.eq.tb:NB-BIG,key.eq.tb:NB-SMALL,key.like.custom_fee:%').order('key', { ascending: true });
       if (error) throw error;
       _customFeeConfigs = [];
       (data || []).forEach((r) => {
         if (r.key === 'cardFee') {
           _cardReplaceFeeAmt = Math.max(0, Number(r.amount || 0));
+        } else if (r.key === 'hsk_result_shipping_fee') {
+          _hskShippingFeeAmt = Math.max(0, Number(r.amount || 0));
+          _hskShippingFeeEnabled = String(r.mode || 'always').toLowerCase() !== 'disabled';
         } else if (r.key === 'tb:NB-BIG') {
           _nbBigPrice = Math.max(0, Number(r.amount || 15));
           _nbBigMode = String(r.mode || '200');
@@ -1046,6 +1051,34 @@
     if (nbBigInp && document.activeElement !== nbBigInp) nbBigInp.value = String(_nbBigPrice);
     const nbSmallInp = document.getElementById('inpCfgNbSmallPrice');
     if (nbSmallInp && document.activeElement !== nbSmallInp) nbSmallInp.value = String(_nbSmallPrice);
+    const hskShipInp = document.getElementById('inpCfgHskShippingFee');
+    if (hskShipInp && document.activeElement !== hskShipInp) hskShipInp.value = String(_hskShippingFeeAmt);
+    const hskShipChk = document.getElementById('chkCfgHskShippingEnabled');
+    if (hskShipChk) hskShipChk.checked = _hskShippingFeeEnabled;
+  }
+
+  async function saveHskShippingFee() {
+    if (typeof _supabase === 'undefined' || !_supabase) return;
+    const fee = Math.max(0, Number(document.getElementById('inpCfgHskShippingFee')?.value || 0));
+    const enabled = Boolean(document.getElementById('chkCfgHskShippingEnabled')?.checked);
+    const { error } = await _supabase.from('fee_settings').upsert([{
+      key: 'hsk_result_shipping_fee',
+      name: 'ค่าจัดส่งผลสอบ HSK / YCT (เหมาจ่ายต่อใบเสร็จ)',
+      amount: fee,
+      mode: enabled ? 'always' : 'disabled',
+      updated_at: new Date().toISOString()
+    }], { onConflict: 'key' });
+    if (error) {
+      if (typeof global.showToast === 'function') global.showToast('บันทึกค่าส่งผลสอบไม่สำเร็จ', error.message, 'error');
+      return;
+    }
+    _hskShippingFeeAmt = fee;
+    _hskShippingFeeEnabled = enabled;
+    const hskCenterInp = document.getElementById('inpHskResultShippingFee'); if (hskCenterInp) hskCenterInp.value = String(fee);
+    const hskCenterChk = document.getElementById('chkHskResultShippingEnabled'); if (hskCenterChk) hskCenterChk.checked = enabled;
+    if (typeof global.ocaInvalidateFeeSettingsCache === 'function') global.ocaInvalidateFeeSettingsCache();
+    if (typeof global.logSecurityAuditAction === 'function') global.logSecurityAuditAction('HSK_SHIPPING_FEE_SAVED', `ตั้งค่าจัดส่งผลสอบ HSK/YCT (จากหน้าค่าธรรมเนียม): ฿${fee} (${enabled ? 'เปิด' : 'ปิด'})`, 1);
+    if (typeof global.showToast === 'function') global.showToast('บันทึกค่าจัดส่งผลสอบ HSK/YCT เรียบร้อย', `฿${fee.toLocaleString()} (ซิงก์กับศูนย์สอบ HSK แล้ว)`, 'success');
   }
 
   async function saveNotebookPrices() {
@@ -1143,7 +1176,14 @@
       '<span style="font-size:12.5px; font-weight:800; color:#166534;"><i class="fa-solid fa-book" style="margin-right:5px;"></i>ราคาสมุด (รวมในหมวด "ค่าสมุดและตำราเรียน"):</span>',
       '<label style="font-size:12.5px; font-weight:700; color:#0F172A;">สมุดช่องใหญ่ <input type="number" id="inpCfgNbBigPrice" class="oca-input" min="0" step="1" value="' + _nbBigPrice + '" style="width:82px; height:34px; font-weight:800; margin:0 4px;" /> บาท/เล่ม</label>',
       '<label style="font-size:12.5px; font-weight:700; color:#0F172A;">สมุดช่องเล็ก <input type="number" id="inpCfgNbSmallPrice" class="oca-input" min="0" step="1" value="' + _nbSmallPrice + '" style="width:82px; height:34px; font-weight:800; margin:0 4px;" /> บาท/เล่ม</label>',
-      '<button type="button" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#15803D;" onclick="window.OcaFinanceReportBuilder.saveNotebookPrices()"><i class="fa-solid fa-floppy-disk"></i> บันทึกราคาสมุด</button></div>',
+      '<button type="button" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#15803D;" onclick="window.OcaFinanceReportBuilder.saveNotebookPrices()"><i class="fa-solid fa-floppy-disk"></i> บันทึกราคาสมุด</button>',
+      '<span style="font-size:11.5px; color:#64748B;">(ซิงก์ตรงกับคลังตำราเรียนอัตโนมัติ)</span></div>',
+      '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px; background:#FFFFFF; border:1px solid #DDD6FE; border-radius:10px; margin-bottom:12px;">',
+      '<span style="font-size:12.5px; font-weight:800; color:#5B21B6;"><i class="fa-solid fa-truck-fast" style="margin-right:5px;"></i>ค่าจัดส่งผลสอบ HSK / YCT (เหมาจ่ายต่อใบเสร็จ):</span>',
+      '<label style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px; font-weight:700; color:#0F172A; cursor:pointer;"><input type="checkbox" id="chkCfgHskShippingEnabled" ' + (_hskShippingFeeEnabled ? 'checked' : '') + ' style="width:15px; height:15px; accent-color:#6D28D9;" /> เปิดให้เลือกจัดส่ง</label>',
+      '<label style="font-size:12.5px; font-weight:700; color:#0F172A;"><input type="number" id="inpCfgHskShippingFee" class="oca-input" min="0" step="1" value="' + _hskShippingFeeAmt + '" style="width:90px; height:34px; font-weight:800; margin:0 4px;" /> บาท</label>',
+      '<button type="button" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#6D28D9;" onclick="window.OcaFinanceReportBuilder.saveHskShippingFee()"><i class="fa-solid fa-floppy-disk"></i> บันทึกค่าส่งผลสอบ</button>',
+      '<span style="font-size:11.5px; color:#64748B;">(ซิงก์ 2 ทางกับศูนย์สอบ HSK/YCT)</span></div>',
       '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px;">',
       '<input type="text" id="inpNewCustomFeeName" class="oca-input" placeholder="เพิ่มหัวข้อค่าใช้จ่ายใหม่ เช่น ค่าออกใบรับรอง..." style="flex:1; min-width:200px; height:34px;" />',
       '<input type="number" id="inpNewCustomFeeAmt" class="oca-input" min="0" step="1" placeholder="ราคา (บาท)" style="width:130px; height:34px;" />',
@@ -1197,6 +1237,7 @@
     loadDynamicCustomFees,
     saveCardReplaceFee,
     saveNotebookPrices,
+    saveHskShippingFee,
     addCustomFee,
     deleteCustomFee,
     openChartPopover,
