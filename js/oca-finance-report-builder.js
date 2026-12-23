@@ -1353,7 +1353,7 @@
       const nextYy = String(Number(yy) + 1).padStart(2, '0');
       const adYear = Number(yStr) - 543;
       const [rcRes, extRes] = await Promise.all([
-        _supabase.from('receipts').select('receipt_no, item_code, item_name, claim_status, grand_total, exam_reg_codes, edit_notes').gte('receipt_no', yy + '00000').lt('receipt_no', nextYy + '00000').or('item_code.ilike.HSK%,item_code.ilike.YCT%,item_code.ilike.EXAM%').limit(2000),
+        _supabase.from('receipts').select('receipt_no, item_code, item_name, claim_status, grand_total, edit_notes').gte('receipt_no', yy + '00000').lt('receipt_no', nextYy + '00000').or('item_code.ilike.HSK%,item_code.ilike.YCT%,item_code.ilike.EXAM%').limit(2000),
         _supabase.from('hsk_external_registrations').select('ref_code, status, total_amount, exam_reg_codes, exam_items, created_at').gte('created_at', `${adYear}-01-01T00:00:00Z`).lt('created_at', `${adYear + 1}-01-01T00:00:00Z`).limit(2000)
       ]);
       const entries = [];
@@ -1548,6 +1548,12 @@
       if (b) { b.innerHTML = ''; b.style.setProperty('display', 'none', 'important'); }
     };
 
+    const sel = document.getElementById('inpFeeMatrixSearch');
+    if (sel) {
+      try { mountClassroomColumnPicker(); } catch (_) {}
+    } else {
+      try { mountClassroomColumnPicker(); } catch (_) {}
+    }
     hideSelectors.forEach((sel) => {
       document.querySelectorAll(sel).forEach((btn) => { btn.style.setProperty('display', 'none', 'important'); });
     });
@@ -1768,6 +1774,209 @@
     }
   }
 
+  // [v740] Classroom Notice & Roster Dynamic Checkbox Column Picker (NO Preset Buttons)
+  const CLASSROOM_COLS = [
+    { key: 'studentId', label: 'รหัสนักศึกษา', width: '92px', mono: true },
+    { key: 'fullName', label: 'ชื่อ-นามสกุล', width: '' },
+    { key: 'phone', label: 'เบอร์โทรหลัก', width: '115px', mono: true },
+    { key: 'emergencyPhone', label: 'เบอร์ฉุกเฉิน', width: '115px', mono: true },
+    { key: 'lineId', label: 'Line ID', width: '110px', mono: true },
+    { key: 'enrolledAt', label: 'วันที่สมัครเรียน', width: '92px' },
+    { key: 'citizenId', label: 'เลขบัตร ปชช./Passport', width: '135px', mono: true },
+    { key: 'nationality', label: 'สัญชาติ', width: '72px' },
+    { key: 'email', label: 'อีเมล', width: '145px' }
+  ];
+  const CLASSROOM_DEFAULT_COLS = ['studentId', 'fullName'];
+
+  function getSelectedClassroomCols() {
+    if (!Array.isArray(global._ocaClassroomSelectedCols) || global._ocaClassroomSelectedCols.length === 0) {
+      global._ocaClassroomSelectedCols = CLASSROOM_DEFAULT_COLS.slice();
+    }
+    return global._ocaClassroomSelectedCols;
+  }
+
+  function renderClassroomColumnPicker() {
+    const box = document.getElementById('boxClassroomColPicker');
+    if (!box) return;
+    const selected = getSelectedClassroomCols();
+    const grid = CLASSROOM_COLS.map((c) => {
+      const order = selected.indexOf(c.key);
+      const on = order >= 0;
+      const bg = on ? '#EFF6FF' : '#F8FAFC';
+      const bd = on ? '#2563EB' : '#CBD5E1';
+      const badge = on
+        ? `<span style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#1D4ED8;color:#FFFFFF;font-size:11px;font-weight:800;">${order + 1}</span>`
+        : '';
+      return `<label data-cls-col="${c.key}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;border:1.5px solid ${bd};background:${bg};color:#0F172A;cursor:pointer;user-select:none;font-size:12.5px;font-weight:700;">
+        <span style="display:inline-flex;align-items:center;gap:7px;">
+          <input type="checkbox" data-cls-chk="${c.key}" ${on ? 'checked' : ''} style="width:15px;height:15px;accent-color:#1D4ED8;cursor:pointer;" />
+          <span>${c.label}</span>
+        </span>
+        ${badge}
+      </label>`;
+    }).join('');
+    box.innerHTML = `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+        <div>
+          <span style="font-size:13px;font-weight:800;color:#0F172A;"><i class="fa-solid fa-table-columns" style="color:#1D4ED8;margin-right:6px;"></i>เลือกคอลัมน์รายชื่อสำหรับพิมพ์ A4 &amp; ส่งออก CSV</span>
+          <span style="font-size:11.5px;color:#475569;margin-left:8px;">(เลือกแล้ว ${selected.length}/${CLASSROOM_COLS.length} • เรียงคอลัมน์ตามลำดับที่ติ๊ก)</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button type="button" id="btnClsSelectAllCols" style="padding:4px 10px;border-radius:7px;border:1px solid #94A3B8;background:#FFFFFF;color:#0F172A;font-size:12px;font-weight:700;cursor:pointer;">เลือกทั้งหมด</button>
+          <button type="button" id="btnClsResetCols" style="padding:4px 10px;border-radius:7px;border:1px solid #94A3B8;background:#FFFFFF;color:#0F172A;font-size:12px;font-weight:700;cursor:pointer;">รีเซ็ต (รหัส+ชื่อ)</button>
+          <button type="button" id="btnExportClassroomRosterCsv" style="padding:5px 12px;border-radius:7px;border:none;background:#047857;color:#FFFFFF;font-size:12px;font-weight:800;cursor:pointer;"><i class="fa-solid fa-file-csv" style="margin-right:5px;"></i>ส่งออก CSV</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:7px;">${grid}</div>`;
+    box.querySelectorAll('input[data-cls-chk]').forEach((inp) => {
+      inp.addEventListener('change', () => {
+        const key = inp.getAttribute('data-cls-chk');
+        const arr = getSelectedClassroomCols().slice();
+        const idx = arr.indexOf(key);
+        if (inp.checked && idx < 0) arr.push(key);
+        else if (!inp.checked && idx >= 0) {
+          if (arr.length <= 1) { inp.checked = true; return; }
+          arr.splice(idx, 1);
+        }
+        global._ocaClassroomSelectedCols = arr;
+        renderClassroomColumnPicker();
+      });
+    });
+    const bAll = document.getElementById('btnClsSelectAllCols');
+    if (bAll) bAll.onclick = () => { global._ocaClassroomSelectedCols = CLASSROOM_COLS.map((c) => c.key); renderClassroomColumnPicker(); };
+    const bRst = document.getElementById('btnClsResetCols');
+    if (bRst) bRst.onclick = () => { global._ocaClassroomSelectedCols = CLASSROOM_DEFAULT_COLS.slice(); renderClassroomColumnPicker(); };
+    const bCsv = document.getElementById('btnExportClassroomRosterCsv');
+    if (bCsv) bCsv.onclick = () => { exportClassroomRosterCsv(); };
+  }
+
+  async function hydrateRosterMeta(roster) {
+    if (!Array.isArray(roster) || roster.length === 0) return;
+    if (typeof _supabase === 'undefined' || !_supabase) return;
+    const ids = roster.map((s) => s.studentId).filter(Boolean);
+    if (ids.length === 0) return;
+    try {
+      const { data: metaRows, error: metaErr } = await _supabase
+        .from('students')
+        .select('student_id, phone_number, emergency_phone, line_id, email, created_at, citizen_id, passport_no, nationality')
+        .in('student_id', ids);
+      if (!metaErr && Array.isArray(metaRows)) {
+        const metaMap = new Map(metaRows.map((r) => [String(r.student_id), r]));
+        roster.forEach((s) => {
+          const m = metaMap.get(String(s.studentId));
+          if (!m) return;
+          if (!s.phone && m.phone_number) s.phone = m.phone_number;
+          if (!s.emergencyPhone && m.emergency_phone) s.emergencyPhone = m.emergency_phone;
+          if (!s.lineId && m.line_id) s.lineId = m.line_id;
+          if (!s.email && m.email) s.email = m.email;
+          if (!s.enrolledAt && m.created_at) s.enrolledAt = m.created_at;
+          if (m.passport_no && String(m.passport_no).trim().length > String(s.citizenId || '').trim().length) s.citizenId = m.passport_no;
+          else if (!s.citizenId && (m.citizen_id || m.passport_no)) s.citizenId = m.citizen_id || m.passport_no;
+          if (!s.nationality && m.nationality) s.nationality = m.nationality;
+        });
+      }
+    } catch (_) {}
+  }
+
+  function formatRosterCellValue(s, key) {
+    if (!s) return '-';
+    if (key === 'studentId') return String(s.studentId || '-');
+    if (key === 'fullName') return String(s.fullName || '-');
+    if (key === 'phone') return String(s.phone || '-');
+    if (key === 'emergencyPhone') return String(s.emergencyPhone || '-');
+    if (key === 'lineId') return String(s.lineId || '-');
+    if (key === 'email') return String(s.email || '-');
+    if (key === 'citizenId') return String(s.citizenId || '-');
+    if (key === 'nationality') return String(s.nationality || '-');
+    if (key === 'enrolledAt') {
+      if (!s.enrolledAt) return '-';
+      const d = new Date(s.enrolledAt);
+      if (isNaN(d.getTime())) return String(s.enrolledAt).slice(0, 10);
+      return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear() + 543}`;
+    }
+    return '-';
+  }
+
+  async function exportClassroomRosterCsv() {
+    const roster = (typeof currentRosterStudents !== 'undefined' && Array.isArray(currentRosterStudents)) ? currentRosterStudents : [];
+    if (roster.length === 0) {
+      if (typeof global.showToast === 'function') global.showToast('ไม่มีรายชื่อ', 'กรุณาเลือกคอร์สที่มีนักศึกษาก่อนส่งออก CSV', 'warning');
+      return;
+    }
+    await hydrateRosterMeta(roster);
+    const cols = getSelectedClassroomCols().map((k) => CLASSROOM_COLS.find((c) => c.key === k)).filter(Boolean);
+    const csvCell = (v) => {
+      const s = String(v == null ? '' : v);
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const lines = [cols.map((c) => csvCell(c.label)).join(',')];
+    roster.forEach((s) => {
+      lines.push(cols.map((c) => csvCell(formatRosterCellValue(s, c.key))).join(','));
+    });
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `OCA_Classroom_Roster_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function mountClassroomColumnPicker() {
+    if (typeof document === 'undefined') return;
+    const oldSel = document.getElementById('selClassroomPrintFormat');
+    if (oldSel) oldSel.style.setProperty('display', 'none', 'important');
+    const view = document.getElementById('subviewReportClassroom');
+    if (!view) return;
+    if (!document.getElementById('boxClassroomColPicker')) {
+      const box = document.createElement('div');
+      box.id = 'boxClassroomColPicker';
+      box.className = 'no-print';
+      box.style.cssText = 'margin:0 0 16px 0;padding:12px 14px;border:1.5px solid #93C5FD;border-radius:12px;background:#FFFFFF;color:#0F172A;';
+      const hdr = view.querySelector('.oca-table-header-row');
+      if (hdr && hdr.nextSibling) view.insertBefore(box, hdr.nextSibling);
+      else view.insertBefore(box, view.firstChild);
+    }
+    renderClassroomColumnPicker();
+    if (typeof global.printClassroomNoticeNow === 'function' && !global.printClassroomNoticeNow.__ocaDynamicColsWrapped) {
+      const origPrintFn = global.printClassroomNoticeNow;
+      const wrappedPrintFn = async function () {
+        const roster = (typeof currentRosterStudents !== 'undefined' && Array.isArray(currentRosterStudents)) ? currentRosterStudents : [];
+        await hydrateRosterMeta(roster);
+        const realWinPrint = global.print ? global.print.bind(global) : null;
+        if (realWinPrint) {
+          global.print = function () {
+            try {
+              const container = document.getElementById('printClassroomRosterContainer');
+              const tbl = container ? container.querySelector('table') : null;
+              if (tbl) {
+                const cols = getSelectedClassroomCols().map((k) => CLASSROOM_COLS.find((c) => c.key === k)).filter(Boolean);
+                const th = cols.map((c) => `<th style="padding:4px 6px;${c.width ? 'width:' + c.width + ';' : ''}white-space:nowrap;font-weight:700;font-size:12px;text-align:left;border-bottom:1px solid #000000;">${esc(c.label)}</th>`).join('');
+                const trs = roster.length === 0
+                  ? `<tr><td colspan="${cols.length}" style="text-align:center;padding:24px;color:#555555;font-style:italic;">ยังไม่มีนักศึกษาลงทะเบียนในคอร์สนี้</td></tr>`
+                  : roster.map((s) => `<tr style="height:24px;line-height:22px;page-break-inside:avoid;break-inside:avoid;">${cols.map((c) => `<td style="padding:2px 6px;font-size:11.5px;${c.mono ? 'font-family:monospace;' : ''}vertical-align:middle;word-break:break-word;">${esc(formatRosterCellValue(s, c.key))}</td>`).join('')}</tr>`).join('');
+                const thead = tbl.querySelector('thead');
+                const tbody = tbl.querySelector('tbody');
+                if (thead) thead.innerHTML = `<tr style="text-align:left;border-bottom:1px solid #000000;">${th}</tr>`;
+                if (tbody) tbody.innerHTML = trs;
+              }
+            } catch (_) {}
+            return realWinPrint();
+          };
+        }
+        try {
+          return await origPrintFn.apply(this, arguments);
+        } finally {
+          if (realWinPrint) global.print = realWinPrint;
+        }
+      };
+      wrappedPrintFn.__ocaDynamicColsWrapped = true;
+      global.printClassroomNoticeNow = wrappedPrintFn;
+    }
+  }
+
   function bindFeeMatrixSearchEnhancer() {
     const inp = document.getElementById('inpFeeMatrixSearch');
     if (!inp) return;
@@ -1797,6 +2006,8 @@
     syncAllActiveCoursesToFeeMatrix,
     showAutoSaveSlideToast: ocaShowAutoSaveSlideToast,
     mountDashboardHskCard,
+    mountClassroomColumnPicker,
+    exportClassroomRosterCsv,
     loadDashboardHskChart,
     setDashHskMode,
     toggleLegacyFinanceStats,
