@@ -169,23 +169,38 @@
 
   function ensureAudienceFilterControl() {
     const host = document.getElementById('subviewReportExamReg');
-    if (!host || document.getElementById('selReportExamRegAudience')) return;
+    if (!host) return;
     const anchor = document.getElementById('selReportExamRegTerm') || document.getElementById('selReportExamRegMode');
     if (!anchor || !anchor.parentNode) return;
-    const sel = document.createElement('select');
-    sel.id = 'selReportExamRegAudience';
-    sel.className = anchor.className || 'oca-input';
-    sel.style.cssText = 'min-width:190px; font-weight:700;';
-    sel.setAttribute('aria-label', 'กลุ่มผู้สมัครสอบ HSK/YCT');
-    sel.innerHTML = [
-      '<option value="ALL">รวมทั้งหมด (น.ศ. OCA + บุคคลภายนอก)</option>',
-      '<option value="OCA">เฉพาะนักศึกษาสถาบัน OCA</option>',
-      '<option value="EXT">เฉพาะบุคคลภายนอก</option>'
-    ].join('');
-    sel.addEventListener('change', () => {
-      if (typeof global.renderExamRegReport === 'function') global.renderExamRegReport();
-    });
-    anchor.parentNode.insertBefore(sel, anchor.nextSibling);
+    if (!document.getElementById('selReportExamRegAudience')) {
+      const sel = document.createElement('select');
+      sel.id = 'selReportExamRegAudience';
+      sel.className = anchor.className || 'oca-input';
+      sel.style.cssText = 'width:auto; min-width:190px; font-weight:700;';
+      sel.setAttribute('aria-label', 'กลุ่มผู้สมัครสอบ HSK/YCT');
+      sel.innerHTML = [
+        '<option value="ALL">รวมทั้งหมด (น.ศ. OCA + บุคคลภายนอก)</option>',
+        '<option value="OCA">เฉพาะนักศึกษาสถาบัน OCA</option>',
+        '<option value="EXT">เฉพาะบุคคลภายนอก</option>'
+      ].join('');
+      sel.addEventListener('change', () => {
+        if (typeof global.renderExamRegReport === 'function') global.renderExamRegReport();
+      });
+      anchor.parentNode.insertBefore(sel, anchor.nextSibling);
+    }
+    if (!document.getElementById('selReportExamRegMonth')) {
+      const audEl = document.getElementById('selReportExamRegAudience') || anchor;
+      const mSel = document.createElement('select');
+      mSel.id = 'selReportExamRegMonth';
+      mSel.className = anchor.className || 'oca-input';
+      mSel.style.cssText = 'width:auto; min-width:130px; font-weight:700;';
+      mSel.setAttribute('aria-label', 'รอบเดือนสอบ HSK/YCT');
+      mSel.innerHTML = '<option value="ALL">ทุกเดือน</option>';
+      mSel.addEventListener('change', () => {
+        if (typeof global.renderExamRegReport === 'function') global.renderExamRegReport();
+      });
+      audEl.parentNode.insertBefore(mSel, audEl.nextSibling);
+    }
   }
 
   function esc(s) {
@@ -613,16 +628,19 @@
   function exportHskCenterCsv() {
     const rows = getHskCenterFilteredRows();
     const header = ['No', 'YearBE', 'Term', 'ExamMonth', 'ExamRegCode', 'ApplicantType', 'RefOrStudentID', 'NameTH', 'NameEN', 'IDOrPassport', 'DOB_YYYY-MM-DD', 'Nationality', 'Email', 'LINE', 'Phone', 'ChineseStudyDuration', 'ExamLevel', 'Amount'];
+    const dataRows = rows.map((it, idx) => [idx + 1, it.yearBE || '', it.term || '', it.examMonth || '', it.examRegCode || '', it.applicantType, it.studentId, it.studentName, it.fullNameEn, it.idNo, it.dobIso, it.nationality, it.email, it.lineId, it.phone, it.chineseStudyDuration, it.level, it.price]);
+    const fname = `OCA_HSK_Center_${document.getElementById('selHskCenterYear')?.value || 'ALL'}_${document.getElementById('selHskCenterMonth')?.value || 'ALL'}_${document.getElementById('selHskCenterAudience')?.value || 'ALL'}.csv`;
+    if (global.OcaSharedUtils && typeof global.OcaSharedUtils.downloadExcelCsv === 'function') {
+      global.OcaSharedUtils.downloadExcelCsv(fname, header, dataRows, { textColumns: [6, 9, 14] });
+      return;
+    }
     const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-    const lines = [header.join(',')];
-    rows.forEach((it, idx) => {
-      lines.push([idx + 1, it.yearBE || '', it.term || '', it.examMonth || '', it.examRegCode || '', it.applicantType, it.studentId, it.studentName, it.fullNameEn, it.idNo, it.dobIso, it.nationality, it.email, it.lineId, it.phone, it.chineseStudyDuration, it.level, it.price].map(csvEsc).join(','));
-    });
-    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const lines = [header.join(','), ...dataRows.map((r) => r.map(csvEsc).join(','))];
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `OCA_HSK_Center_${document.getElementById('selHskCenterYear')?.value || 'ALL'}_${document.getElementById('selHskCenterAudience')?.value || 'ALL'}.csv`;
+    a.download = fname;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -694,7 +712,7 @@
           const fullName = meta.full_name ? `${meta.prefix || ''}${meta.full_name}` : '';
           const slipCnt = (meta.slipUrl ? 1 : 0) + (extraSlipCountMap.get(sid.toUpperCase()) || 0);
           const cntBadge = slipCnt > 0 ? `<span style="font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:6px;background:#E0F2FE;color:#0369A1;border:1px solid #38BDF8;margin-left:6px;"><i class="fa-solid fa-paperclip"></i> ${slipCnt} สลิป</span>` : '';
-          cards.push(`<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; padding:12px 14px; border:1px solid #3B82F6; border-radius:10px; background:#EFF6FF; margin-bottom:8px;"><div style="min-width:220px;flex:1;"><div><span style="font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:999px;background:#DBEAFE;color:#1E3A8A;margin-right:6px;">น.ศ. OCA</span><strong>${esc(sid)}</strong>${fullName ? ' ' + esc(fullName) : ''} • ${esc(p.name || 'HSK/YCT')} • <strong>฿${Number(p.amount || 0).toLocaleString()}</strong>${cntBadge}</div>${buildSlipContactRowHtml(meta.phone_number, meta.line_id, meta.email)}</div><div style="display:flex; gap:6px; flex-wrap:wrap;">${meta.slipUrl ? `<button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="window.OcaExternalExamStaff.previewExternalHskSlip('${esc(meta.slipUrl)}','${esc(sid)}')">ดูรูปสลิป (${slipCnt})</button>` : ''}<button type="button" style="padding:4px 10px; font-size:12px; font-weight:800; border-radius:6px; background:#FBBF24; color:#0F172A; border:1px solid #D97706; cursor:pointer;" onclick="window.ocaOpenAttachExtraSlipModal && window.ocaOpenAttachExtraSlipModal('${esc(sid)}','hsk_oca')"><i class="fa-solid fa-plus"></i> แนบสลิปเพิ่ม</button><button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px;" data-oca-hover="idcard" data-idcard-sid="${esc(sid)}" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(sid)}')">ดูสำเนาบัตร</button><button type="button" class="oca-btn-primary" style="padding:4px 10px; font-size:12px;" onclick="if(typeof approvePendingSlip==='function')approvePendingSlip('${esc(sid)}')">อนุมัติสลิป</button><button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px; color:#B91C1C; border-color:#FCA5A5;" onclick="if(typeof rejectPendingSlip==='function')rejectPendingSlip('${esc(sid)}')">ปฏิเสธ</button></div></div>`);
+          cards.push(`<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; padding:12px 14px; border:1px solid #3B82F6; border-radius:10px; background:#EFF6FF; margin-bottom:8px;"><div style="min-width:220px;flex:1;"><div><span style="font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:999px;background:#DBEAFE;color:#1E3A8A;margin-right:6px;">น.ศ. OCA</span><strong>${esc(sid)}</strong>${fullName ? ' ' + esc(fullName) : ''} • ${esc(p.name || 'HSK/YCT')} • <strong>฿${Number(p.amount || 0).toLocaleString()}</strong>${cntBadge}</div>${buildSlipContactRowHtml(meta.phone_number, meta.line_id, meta.email)}</div><div style="display:flex; gap:6px; flex-wrap:wrap;">${meta.slipUrl ? `<button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="window.OcaExternalExamStaff.previewExternalHskSlip('${esc(meta.slipUrl)}','${esc(sid)}')">ดูรูปสลิป (${slipCnt})</button>` : ''}<button type="button" style="padding:4px 10px; font-size:12px; font-weight:800; border-radius:6px; background:#FBBF24; color:#0F172A; border:1px solid #D97706; cursor:pointer;" onclick="window.ocaOpenAttachExtraSlipModal && window.ocaOpenAttachExtraSlipModal('${esc(sid)}','hsk_oca')"><i class="fa-solid fa-plus"></i> แนบสลิปเพิ่ม</button><button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px;" data-oca-hover="idcard" data-idcard-sid="${esc(sid)}" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(sid)}')">ดูสำเนาบัตร</button><button type="button" class="oca-btn-primary" style="padding:4px 10px; font-size:12px;" onclick="if(typeof approvePendingSlip==='function')Promise.resolve(approvePendingSlip('${esc(sid)}')).finally(()=>window.OcaExternalExamStaff.loadHskCenterData())">อนุมัติสลิป</button><button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px; color:#B91C1C; border-color:#FCA5A5;" onclick="if(typeof rejectPendingSlip==='function')Promise.resolve(rejectPendingSlip('${esc(sid)}')).finally(()=>window.OcaExternalExamStaff.loadHskCenterData())">ปฏิเสธ</button></div></div>`);
         });
         slipsBox.innerHTML = cards.length ? cards.join('') : '<div style="padding:18px; text-align:center; color:#64748B;">ไม่มีสลิปสมัครสอบ HSK/YCT รอตรวจสอบ (แยกออกจากคิวคอร์สเรียนทั่วไปแล้ว)</div>';
       }
@@ -885,10 +903,14 @@
         const base = (origGet.apply(this, arguments) || []).map((it) => {
           const st = _stMetaCache.get(String(it.studentId || '')) || {};
           const ext = decodeExtNotesMeta(st.notes || '');
+          const codes = extractHskCodesFromNotes(it.editNotes || it.edit_notes || '');
+          const mKey = deriveExamMonthKey(it.createdAt || it.created_at || it.date || '');
           return {
             ...it,
             isExternal: false,
             applicantType: 'น.ศ. OCA',
+            examRegCode: it.examRegCode || codes.join(', '),
+            examMonth: it.examMonth || mKey,
             fullNameEn: ext.full_name_en || '',
             idNo: st.passport_no || st.citizen_id || '-',
             dobIso: formatHskDobIso(st.birth_date || ''),
@@ -923,6 +945,7 @@
               refCode: row.ref_code,
               studentId: row.ref_code,
               examRegCode: extCodes[exIdx] || extCodes[0] || '',
+              examMonth: row.exam_month || deriveExamMonthKey(row.created_at || ''),
               studentName: `${row.full_name_th}${row.full_name_en ? ' (' + row.full_name_en + ')' : ''}`,
               fullNameEn: row.full_name_en || '',
               idNo: row.passport_no || row.citizen_id || '-',
@@ -941,7 +964,16 @@
             });
           });
         });
-        return filterByAudience(base.concat(extItems), audience);
+        const merged = filterByAudience(base.concat(extItems), audience);
+        const mSel = document.getElementById('selReportExamRegMonth');
+        if (mSel) {
+          const prevM = mSel.value || 'ALL';
+          const months = Array.from(new Set(merged.map((x) => x.examMonth).filter(Boolean))).sort().reverse();
+          mSel.innerHTML = '<option value="ALL">ทุกเดือน</option>' + months.map((mk) => `<option value="${mk}">รอบเดือน ${mk}</option>`).join('');
+          mSel.value = months.includes(prevM) || prevM === 'ALL' ? prevM : 'ALL';
+          if (mSel.value && mSel.value !== 'ALL') return merged.filter((x) => String(x.examMonth || '') === mSel.value);
+        }
+        return merged;
       };
       wrappedGet.__ocaExtWrapped = true;
       global.getFilteredExamRegItems = wrappedGet;
@@ -1002,18 +1034,22 @@
     if (typeof origExport === 'function' && !origExport.__ocaExtWrapped) {
       const wrappedExport = function () {
         const rows = global.getFilteredExamRegItems();
-        const header = ['No', 'ApplicantType', 'ExamRegCode', 'RefOrStudentID', 'NameTH', 'NameEN', 'IDOrPassport', 'DOB_YYYY-MM-DD', 'Nationality', 'Email', 'LINE', 'Phone', 'ChineseStudyDuration', 'ExamLevel', 'Format', 'Amount'];
+        const header = ['No', 'ApplicantType', 'ExamMonth', 'ExamRegCode', 'RefOrStudentID', 'NameTH', 'NameEN', 'IDOrPassport', 'DOB_YYYY-MM-DD', 'Nationality', 'Email', 'LINE', 'Phone', 'ChineseStudyDuration', 'ExamLevel', 'Format', 'Amount'];
+        const dataRows = rows.map((it, idx) => [idx + 1, it.applicantType, it.examMonth || '', it.examRegCode || '', it.studentId, it.studentName, it.fullNameEn, it.idNo, it.dobIso, it.nationality, it.email, it.lineId, it.phone, it.chineseStudyDuration, it.level, it.format, it.price]);
+        const aud = document.getElementById('selReportExamRegAudience')?.value || 'ALL';
+        const mVal = document.getElementById('selReportExamRegMonth')?.value || 'ALL';
+        const fname = `OCA_HSK_YCT_${aud}_${mVal}_${new Date().toISOString().slice(0, 10)}.csv`;
+        if (global.OcaSharedUtils && typeof global.OcaSharedUtils.downloadExcelCsv === 'function') {
+          global.OcaSharedUtils.downloadExcelCsv(fname, header, dataRows, { textColumns: [4, 7, 12] });
+          return;
+        }
         const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-        const lines = [header.join(',')];
-        rows.forEach((it, idx) => {
-          lines.push([idx + 1, it.applicantType, it.examRegCode || '', it.studentId, it.studentName, it.fullNameEn, it.idNo, it.dobIso, it.nationality, it.email, it.lineId, it.phone, it.chineseStudyDuration, it.level, it.format, it.price].map(csvEsc).join(','));
-        });
-        const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const lines = [header.join(','), ...dataRows.map((r) => r.map(csvEsc).join(','))];
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        const aud = document.getElementById('selReportExamRegAudience')?.value || 'ALL';
-        a.download = `OCA_HSK_YCT_${aud}_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.download = fname;
         document.body.appendChild(a);
         a.click();
         a.remove();
