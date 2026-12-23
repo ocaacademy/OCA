@@ -199,9 +199,11 @@
       examEntries.push({ level: b.level, type: b.type, count: 1, amount: exams, isExt });
     }
 
+    const mExtRef = notes.match(/\b(EX\d{2}-\d{4})\b/i);
+    const displaySid = r.student_id ? String(r.student_id) : (mExtRef ? mExtRef[1].toUpperCase() : 'บุคคลภายนอก');
     return {
       receipt_no: String(r.receipt_no || '-'),
-      student_id: String(r.student_id || 'บุคคลภายนอก'),
+      student_id: displaySid,
       hsk_code: hskCode || '-',
       grand_total: grandTotal,
       payment_method: formatPayMethod(r.payment_method),
@@ -631,7 +633,21 @@
     const fname = `OCA_Finance_SUM_Report_${sDate}_to_${eDate}.csv`;
     if (global.OcaSharedUtils && typeof global.OcaSharedUtils.downloadExcelCsv === 'function') {
       global.OcaSharedUtils.downloadExcelCsv(fname, headers, rows, { textColumns: textCols, totalRow });
+      return;
     }
+    const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const lines = [headers.map(csvEsc).join(',')];
+    rows.forEach((row) => lines.push(row.map(csvEsc).join(',')));
+    if (totalRow && totalRow.length) lines.push(totalRow.map(csvEsc).join(','));
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1200);
   }
 
   function printA4() {
@@ -664,7 +680,6 @@
     const targets = [
       { id: 'subviewReportClassroom', btnId: 'btnCsvFirstClassroom', file: 'OCA_Classroom_List.csv' },
       { id: 'subviewReportAttTrack', btnId: 'btnCsvFirstAttTrack', file: 'OCA_Attendance_Tracking.csv' },
-      { id: 'subviewReportMinistry', btnId: 'btnCsvFirstMinistry', file: 'OCA_Ministry_R4_Report.csv' },
       { id: 'subviewReportDeferral', btnId: 'btnCsvFirstDeferral', file: 'OCA_Deferral_Credit_Report.csv' },
       { id: 'subviewReportExamRooms', btnId: 'btnCsvFirstExamRooms', file: 'OCA_HSK_Exam_Rooms.csv' }
     ];
@@ -782,6 +797,7 @@
       const sv = document.getElementById('subviewReportFinance');
       if (sv && typeof MutationObserver !== 'undefined') {
         const mo = new MutationObserver(() => {
+          hideRedundantFinanceBlocks();
           if (sv.offsetParent !== null && !_hasLoadedOnce && !_loading) {
             mount();
             loadData();
@@ -792,6 +808,7 @@
       const finTab = document.getElementById('tabFinancial');
       if (finTab && typeof MutationObserver !== 'undefined') {
         const mo2 = new MutationObserver(() => {
+          hideRedundantFinanceBlocks();
           const s = document.getElementById('subviewReportFinance');
           if (s && s.offsetParent !== null && !_hasLoadedOnce && !_loading) {
             mount();
