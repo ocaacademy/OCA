@@ -421,10 +421,20 @@
     }
   }
 
-  // v741: In-flight + 60s TTL cache for rpc('get_safe_staff_users') to stop concurrent 504 bursts
+  // v741/v742: In-flight + TTL cache for rpc('get_safe_staff_users') (60s) & rpc('get_oca_cloud_storage_metrics') (30m)
   let _staffRpcCacheVal = null;
   let _staffRpcCacheAt = 0;
   let _staffRpcInflight = null;
+  let _cloudRpcCacheVal = null;
+  let _cloudRpcCacheAt = 0;
+  let _cloudRpcInflight = null;
+  const CLOUD_CACHE_KEY = 'oca_cloud_metrics_cache_v1';
+  const CLOUD_CACHE_TTL_MS = 30 * 60 * 1000;
+  function clearCloudMetricsCache() {
+    _cloudRpcCacheVal = null;
+    _cloudRpcCacheAt = 0;
+    try { sessionStorage.removeItem(CLOUD_CACHE_KEY); } catch (_) {}
+  }
   function installStaffRpcCache(sb) {
     if (!sb || typeof sb.rpc !== 'function' || sb.__ocaStaffRpcCached) return false;
     sb.__ocaStaffRpcCached = true;
@@ -449,6 +459,34 @@
         });
         return _staffRpcInflight;
       }
+      if (fnName === 'get_oca_cloud_storage_metrics' && (!params || Object.keys(params).length === 0)) {
+        const now = Date.now();
+        if (_cloudRpcCacheVal && (now - _cloudRpcCacheAt) < CLOUD_CACHE_TTL_MS) {
+          return Promise.resolve(_cloudRpcCacheVal);
+        }
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(CLOUD_CACHE_KEY) || 'null');
+          if (saved && saved.ts && saved.res && (now - saved.ts) < CLOUD_CACHE_TTL_MS) {
+            _cloudRpcCacheVal = saved.res;
+            _cloudRpcCacheAt = saved.ts;
+            return Promise.resolve(saved.res);
+          }
+        } catch (_) {}
+        if (_cloudRpcInflight) return _cloudRpcInflight;
+        _cloudRpcInflight = Promise.resolve(origRpc(fnName, params, opts)).then((res) => {
+          if (res && !res.error) {
+            _cloudRpcCacheVal = res;
+            _cloudRpcCacheAt = Date.now();
+            try { sessionStorage.setItem(CLOUD_CACHE_KEY, JSON.stringify({ ts: _cloudRpcCacheAt, res })); } catch (_) {}
+          }
+          _cloudRpcInflight = null;
+          return res;
+        }, (err) => {
+          _cloudRpcInflight = null;
+          throw err;
+        });
+        return _cloudRpcInflight;
+      }
       return origRpc(fnName, params, opts);
     };
     return true;
@@ -459,6 +497,7 @@
     isPrivilegedFinanceRole,
     installRuntimeErrorTelemetry,
     installStaffRpcCache,
+    clearCloudMetricsCache,
     getRuntimeErrors,
     clearRuntimeErrors,
     openRuntimeErrorModal
