@@ -1527,6 +1527,7 @@
       'button[onclick="saveTermOpeningDatesFromUI()"]',
       'button[onclick="saveRoundOpenDatesFromUI()"]',
       'button[onclick="saveOnlineEnrollScheduleFromUI()"]',
+      '#btnCloneCourseOffering',
       'button[onclick*="openLatePenaltyRuleModal"]',
       '#boxLatePenaltyCustomRules',
       '#listLatePenaltyCustomRules'
@@ -1556,6 +1557,8 @@
     hideSelectors.forEach((sel) => {
       document.querySelectorAll(sel).forEach((btn) => { btn.style.setProperty('display', 'none', 'important'); });
     });
+    const cloneBtn = document.getElementById('btnCloneCourseOffering');
+    if (cloneBtn && cloneBtn.parentNode) cloneBtn.parentNode.style.setProperty('display', 'none', 'important');
     const addPill = (hostSel, id) => {
       const host = document.querySelector(hostSel);
       if (!host || document.getElementById(id)) return;
@@ -2439,7 +2442,7 @@
     if (cCode) {
       const termMap = (typeof global.getScheduleCoursesMapForTerm === 'function' && term && year)
         ? global.getScheduleCoursesMapForTerm(term, year)
-        : ((global._ocaScheduleCoursesByTerm && global._ocaScheduleCoursesByTerm[`${year}_${term}`]) || global._ocaScheduleCoursesMap || {});
+        : ((global._ocaScheduleCoursesByTermMap && global._ocaScheduleCoursesByTermMap[`${year}_${term}`]) || global._ocaScheduleCoursesMap || {});
       if (termMap && typeof termMap === 'object') {
         Object.keys(termMap).forEach((schKey) => {
           const arr = termMap[schKey];
@@ -2478,6 +2481,117 @@
     } else {
       selS.value = '';
     }
+    if (typeof global.syncReceiptGroupTeacherRoom === 'function') {
+      try { global.syncReceiptGroupTeacherRoom(); } catch (_) {}
+    }
+  }
+
+  // [v744] Filter Transfer Modal Schedule & Group by selected destination course
+  let _transferMasterScheduleOpts = null;
+  function _getMatchedScheduleIdsForCourse(cCode, term, year) {
+    const matchedIds = new Set();
+    if (!cCode) return matchedIds;
+    const termMap = (typeof global.getScheduleCoursesMapForTerm === 'function' && term && year)
+      ? global.getScheduleCoursesMapForTerm(term, year)
+      : ((global._ocaScheduleCoursesByTermMap && global._ocaScheduleCoursesByTermMap[`${year}_${term}`]) || global._ocaScheduleCoursesMap || {});
+    if (termMap && typeof termMap === 'object') {
+      Object.keys(termMap).forEach((schKey) => {
+        const arr = termMap[schKey];
+        if (Array.isArray(arr) && arr.some((item) => String(item || '').trim().toUpperCase() === cCode)) {
+          matchedIds.add(String(schKey).toUpperCase().trim());
+        }
+      });
+    }
+    if (typeof global.getCourseGroupInstructorList === 'function') {
+      try {
+        const gl = global.getCourseGroupInstructorList(cCode, 'ALL', term, year);
+        if (Array.isArray(gl)) gl.forEach((g) => { if (g && g.scheduleId) matchedIds.add(String(g.scheduleId).toUpperCase().trim()); });
+      } catch (_) {}
+    }
+    return matchedIds;
+  }
+
+  function filterTransferSchedulesAndGroups() {
+    if (typeof document === 'undefined') return;
+    const selC = document.getElementById('selTransferNewCourse');
+    const selS = document.getElementById('selTransferNewSchedule');
+    const selG = document.getElementById('selTransferNewGroup');
+    if (!selS) return;
+    if ((!_transferMasterScheduleOpts || _transferMasterScheduleOpts.length <= 2) && selS.options.length > 2) {
+      _transferMasterScheduleOpts = Array.from(selS.options).map((o) => ({
+        value: o.value, text: o.textContent, scheduleId: _resolveSchedIdFromOption(o)
+      }));
+    }
+    if (!_transferMasterScheduleOpts || _transferMasterScheduleOpts.length === 0) return;
+    const prevVal = selS.value;
+    const cCode = String((selC && selC.value) || '').trim().toUpperCase();
+    const year = String(document.getElementById('inpTransferNewYearBE')?.value || (global._ocaActiveAcademicTerm && global._ocaActiveAcademicTerm.yearBE) || '').trim();
+    const term = String(document.getElementById('selTransferNewTerm')?.value || (global._ocaActiveAcademicTerm && global._ocaActiveAcademicTerm.term) || '').trim();
+    const matchedIds = _getMatchedScheduleIdsForCourse(cCode, term, year);
+    const useList = (cCode && matchedIds.size > 0)
+      ? _transferMasterScheduleOpts.filter((o) => !o.value || o.value === 'ALL' || (o.scheduleId && matchedIds.has(o.scheduleId)))
+      : _transferMasterScheduleOpts;
+    const finalOpts = useList.length > 1 ? useList : _transferMasterScheduleOpts;
+    selS.innerHTML = '';
+    finalOpts.forEach((o) => {
+      const opt = document.createElement('option');
+      opt.value = o.value;
+      opt.textContent = o.text;
+      if (o.scheduleId) opt.dataset.scheduleId = o.scheduleId;
+      selS.appendChild(opt);
+    });
+    const nonEmpty = finalOpts.filter((o) => o.value && o.value !== 'ALL');
+    if (prevVal && nonEmpty.some((o) => o.value === prevVal)) selS.value = prevVal;
+    else if (cCode && matchedIds.size > 0 && nonEmpty.length === 1) selS.value = nonEmpty[0].value;
+    else selS.value = finalOpts[0] ? finalOpts[0].value : '';
+    if (selG && selG.tagName === 'SELECT' && cCode && typeof global.getCourseGroupInstructorList === 'function') {
+      try {
+        const sId = _resolveSchedIdFromOption(selS.options[selS.selectedIndex]) || selS.value || 'ALL';
+        const gl = global.getCourseGroupInstructorList(cCode, sId, term, year);
+        if (Array.isArray(gl) && gl.length > 0) {
+          const prevG = selG.value;
+          const sections = Array.from(new Set(gl.map((g) => String((g && g.section) || '').trim()).filter(Boolean)));
+          if (sections.length > 0) {
+            selG.innerHTML = sections.map((sec) => `<option value="${esc(sec)}">กลุ่ม ${esc(sec)}</option>`).join('');
+            selG.value = sections.includes(prevG) ? prevG : sections[0];
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
+  // [v744] Filter Classroom Notice Schedule Dropdown (#selRosterSchedule) by selected course
+  let _rosterMasterScheduleOpts = null;
+  function filterRosterSchedulesForCourse() {
+    if (typeof document === 'undefined') return;
+    const selC = document.getElementById('selModalRosterCourse');
+    const selS = document.getElementById('selRosterSchedule');
+    if (!selS) return;
+    if ((!_rosterMasterScheduleOpts || _rosterMasterScheduleOpts.length <= 2) && selS.options.length > 2) {
+      _rosterMasterScheduleOpts = Array.from(selS.options).map((o) => ({
+        value: o.value, text: o.textContent, scheduleId: _resolveSchedIdFromOption(o)
+      }));
+    }
+    if (!_rosterMasterScheduleOpts || _rosterMasterScheduleOpts.length === 0) return;
+    const prevVal = selS.value;
+    const cCode = String((selC && selC.value) || '').trim().toUpperCase();
+    const selYT = String(document.getElementById('selRosterYearTerm')?.value || '');
+    const [year, term] = selYT.split('_');
+    const matchedIds = _getMatchedScheduleIdsForCourse(cCode, term, year);
+    const useList = (cCode && matchedIds.size > 0)
+      ? _rosterMasterScheduleOpts.filter((o) => !o.value || o.value === 'ALL' || (o.scheduleId && matchedIds.has(o.scheduleId)))
+      : _rosterMasterScheduleOpts;
+    const finalOpts = useList.length > 1 ? useList : _rosterMasterScheduleOpts;
+    selS.innerHTML = '';
+    finalOpts.forEach((o) => {
+      const opt = document.createElement('option');
+      opt.value = o.value;
+      opt.textContent = o.text;
+      if (o.scheduleId) opt.dataset.scheduleId = o.scheduleId;
+      selS.appendChild(opt);
+    });
+    if (prevVal && finalOpts.some((o) => o.value === prevVal)) selS.value = prevVal;
+    else selS.value = finalOpts[0] ? finalOpts[0].value : '';
   }
 
   function mountCashierLatePenaltyAndAutoTick() {
@@ -2501,6 +2615,30 @@
       }
     });
     filterReceiptSchedulesForSelectedCourse();
+    ['selTransferNewCourse', 'inpTransferNewYearBE', 'selTransferNewTerm'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && !el.__ocaTrSchedFilterBound) {
+        el.__ocaTrSchedFilterBound = true;
+        el.addEventListener('change', () => setTimeout(filterTransferSchedulesAndGroups, 40));
+      }
+    });
+    if (typeof global.onTransferDestinationChange === 'function' && !global.onTransferDestinationChange.__ocaTrSchedWrapped) {
+      const origTr = global.onTransferDestinationChange;
+      const wrappedTr = function () {
+        try { filterTransferSchedulesAndGroups(); } catch (_) {}
+        return origTr.apply(this, arguments);
+      };
+      wrappedTr.__ocaTrSchedWrapped = true;
+      global.onTransferDestinationChange = wrappedTr;
+    }
+    ['selModalRosterCourse', 'selRosterYearTerm'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && !el.__ocaRosSchedFilterBound) {
+        el.__ocaRosSchedFilterBound = true;
+        el.addEventListener('change', () => setTimeout(filterRosterSchedulesForCourse, 80));
+      }
+    });
+    filterRosterSchedulesForCourse();
     const tile5 = document.getElementById('tileRcptDiscountNormal');
     if (tile5 && tile5.parentNode && !document.getElementById('cardRcptLatePenaltyStatus')) {
       const card = document.createElement('div');
@@ -2587,6 +2725,8 @@
     installPrintLogoDataUrlPatch,
     preloadOcaLogoDataUrl,
     filterReceiptSchedulesForSelectedCourse,
+    filterTransferSchedulesAndGroups,
+    filterRosterSchedulesForCourse,
     loadDashboardHskChart,
     setDashHskMode,
     toggleLegacyFinanceStats,
