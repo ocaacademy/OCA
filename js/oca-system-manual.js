@@ -97,7 +97,7 @@
           where: 'Menu: Student Search | All authorized roles',
           desc: 'Instant search by ID, name, phone, or RFID tap. Manage drops and returning students cleanly.',
           steps: [
-            'Search student by name, ID, phone, or tap their MIFARE RFID card on the USB reader. Use the Student Type filter and badges (New / Returning) to distinguish first-time students from returning students keeping their lifelong ID. A line under the count shows how many listed students have a tuition receipt for the selected year (matches the Dashboard) and how many do not yet.',
+            'Search student by name, ID, phone, or tap their MIFARE RFID card on the USB reader. Use the Student Type filter and badges (New / Returning) to distinguish first-time students from returning students keeping their lifelong ID. A line under the count shows how many listed students have a tuition receipt for the selected year (matches the Dashboard) and how many do not yet. Student detail cards show a persistent ID/passport copy preview with hover zoom and quick upload/replace; the HSK/YCT Finance card also splits OCA students vs External applicants (including combo receipts).',
             'Open profile to edit contact details, check receipts, or view student avatar hover preview.',
             'To drop a student, use Drop Student (optionally set a keep-until deadline); the student ID badge changes to Dropped automatically. When transferring to a higher-priced course, the tuition price difference is auto-filled for receipt issuance.',
             'When a dropped student returns in a new term, use Restore: the original enrolled course is locked automatically while staff can pick the new schedule, class group, and classroom.'
@@ -247,7 +247,7 @@
           desc: '支持学号、姓名、电话或刷 RFID 卡秒搜，并安全管理休学与复学。',
           steps: [
             '输入关键词或将 MIFARE 卡轻触读卡器即可调出档案，并可使用学员类型筛选与新生/续报标签区分首次入学与老生续报。人数下方会说明有本年学费收据的人数（与首页一致）和尚无收据的人数。',
-            '悬停头像可快速放大预览，查看收据与历史记录。',
+            '悬停头像可快速放大预览，查看收据与历史记录。学员详情卡持续显示身份证/护照复印件缩略图，支持悬停放大与快捷上传/更换；财务中心 HSK/YCT 考试费卡片亦区分显示“OCA 学员”与“校外考生”金额（含联报收据）。',
             '办理休学时可设置保留期限，学号旁标签会自动切换为休学；转班至更高学费课程时系统会自动填入差价并勾选开具收据；学生复学时系统自动锁定原报读课程，教务可自由选择新的时段、班组与教室。'
           ],
           tip: '休学学员会自动从教师点名表中隐藏，直至办理复学。',
@@ -460,7 +460,7 @@
         steps: [
           'ในเมนูจัดส่ง เลือกปีการศึกษาที่ต้องการ (พัสดุที่ยังไม่จัดส่งจากปีก่อนจะแสดงค้างไว้เสมอเพื่อไม่ให้ตกหล่น)',
           'ติ๊กเลือกรายการ ตรวจที่อยู่/เบอร์โทร พิมพ์ใบปะหน้า (สูงสุด 50 รายการ/ครั้ง) หรือส่งออกข้อมูลเป็นไฟล์ Excel / CSV แล้วกดยืนยันจัดส่งเพื่อแจ้งเตือน น.ศ.',
-          'ในเมนูศูนย์สอบ HSK / YCT (รวม 5 เมนูย่อยไว้ที่เดียว) สามารถดูรายชื่อรายปี ตรวจสลิปสอบ HSK/YCT แยกเฉพาะจากคอร์สเรียนทั่วไป ตั้งค่ารอบสอบ พิมพ์รายงาน/ใบแจ้งห้องสอบ และเมื่ออนุมัติสลิปบุคคลภายนอกระบบจะออกใบเสร็จกระดาษต่อเนื่อง (Dot-Matrix) พร้อมปุ่มพิมพ์ให้อัตโนมัติ'
+          'ในเมนูศูนย์สอบ HSK / YCT (รวม 5 เมนูย่อยไว้ที่เดียว) สามารถดูรายชื่อรายปี ตรวจสลิปสอบ HSK/YCT แยกเฉพาะจากคอร์สเรียนทั่วไป ตั้งค่ารอบสอบ พิมพ์รายงาน/ใบแจ้งห้องสอบ เอาเมาส์ชี้ปุ่ม "ดูสำเนาบัตร" เพื่อเปิดตัวอย่างได้ทันที และเมื่ออนุมัติสลิปบุคคลภายนอกระบบจะออกใบเสร็จกระดาษต่อเนื่อง (Dot-Matrix) พร้อมปุ่มพิมพ์ให้อัตโนมัติ (หน้าศูนย์การเงินการ์ดค่าสมัครสอบ HSK/YCT แยกยอด น.ศ. OCA และบุคคลภายนอกให้แล้ว)'
         ],
         tip: 'วันที่ตั้งค่าในระบบสอบจะไปแสดงอัตโนมัติในใบเสร็จค่าสอบ HSK/YCT',
         kw: 'shipping พัสดุ ใบปะหน้า hsk yct สอบ วันเปิดปิด apply all'
