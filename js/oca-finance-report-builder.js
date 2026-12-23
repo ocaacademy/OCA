@@ -698,7 +698,7 @@
   function hideRedundantFinanceBlocks() {
     ['boxFinance4CategoryBreakdown', 'boxFinancePrintToolbar', 'btnRoleChannelCsv'].forEach((id) => {
       const el = document.getElementById(id);
-      if (el) el.style.display = 'none';
+      if (el) el.style.setProperty('display', 'none', 'important');
     });
   }
 
