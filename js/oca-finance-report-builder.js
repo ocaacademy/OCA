@@ -82,6 +82,16 @@
     return m[1].split(',').map((s) => s.trim().toUpperCase()).filter(Boolean).join(', ');
   }
 
+  function formatPayMethod(raw) {
+    const s = String(raw || '-').trim();
+    const u = s.toUpperCase();
+    if (u === 'TRANSFER' || u === 'BANK_TRANSFER' || s.includes('โอน')) return 'โอนเงิน';
+    if (u === 'CASH' || s.includes('เงินสด')) return 'เงินสด';
+    if (u === 'CREDIT' || u === 'CARD' || s.includes('บัตร')) return 'บัตรเครดิต';
+    if (u === 'QR' || u === 'PROMPTPAY') return 'QR / พร้อมเพย์';
+    return s || '-';
+  }
+
   function parseReceiptRow(r) {
     const notes = String(r.edit_notes || '');
     const rType = String(r.receipt_type || 'tuition').toLowerCase();
@@ -131,7 +141,7 @@
       student_id: String(r.student_id || 'บุคคลภายนอก'),
       hsk_code: hskCode || '-',
       grand_total: grandTotal,
-      payment_method: String(r.payment_method || '-'),
+      payment_method: formatPayMethod(r.payment_method),
       tuition,
       reg_fee: regFee,
       other_reg_fee: otherRegFee,
@@ -228,7 +238,7 @@
     }
 
     if (thead) {
-      thead.innerHTML = '<tr>' + visCols.map((c) => `<th style="position:sticky;top:0;background:#F1F5F9;color:#0F172A;padding:9px 10px;white-space:nowrap;text-align:${c.align};border-bottom:2px solid #CBD5E1;z-index:2;">${esc(c.short)}</th>`).join('') + '</tr>';
+      thead.innerHTML = '<tr>' + visCols.map((c) => `<th style="position:sticky;top:0;background:#F1F5F9;color:#0F172A;padding:9px 12px;white-space:nowrap !important;text-align:${c.align};border-bottom:2px solid #CBD5E1;z-index:2;">${esc(c.short)}</th>`).join('') + '</tr>';
     }
 
     if (tbody) {
@@ -241,21 +251,21 @@
           const cells = visCols.map((c) => {
             const val = row[c.key];
             if (c.type === 'money') {
-              return `<td style="padding:8px 10px;text-align:right;font-family:monospace;white-space:nowrap;${c.key === 'grand_total' ? 'font-weight:800;color:#047857;' : ''}">${fmtMoney(val)}</td>`;
+              return `<td style="padding:8px 12px;text-align:right;font-family:monospace;white-space:nowrap !important;${c.key === 'grand_total' ? 'font-weight:800;color:#047857;' : ''}">${fmtMoney(val)}</td>`;
             }
             if (c.type === 'code') {
-              return `<td style="padding:8px 10px;white-space:nowrap;">${val && val !== '-' ? `<span style="background:#E0F2FE;color:#0369A1;border:1px solid #7DD3FC;padding:1px 6px;border-radius:6px;font-family:monospace;font-size:11px;font-weight:800;">${esc(val)}</span>` : '<span style="color:#94A3B8;">-</span>'}</td>`;
+              return `<td style="padding:8px 12px;white-space:nowrap !important;">${val && val !== '-' ? `<span style="background:#E0F2FE;color:#0369A1;border:1px solid #7DD3FC;padding:1px 6px;border-radius:6px;font-family:monospace;font-size:11px;font-weight:800;">${esc(val)}</span>` : '<span style="color:#94A3B8;">-</span>'}</td>`;
             }
             if (c.type === 'count') {
-              return `<td style="padding:8px 10px;text-align:center;font-weight:700;">${val > 0 ? val : '-'}</td>`;
+              return `<td style="padding:8px 12px;text-align:center;font-weight:700;white-space:nowrap !important;">${val > 0 ? val : '-'}</td>`;
             }
             if (c.type === 'course_count') {
-              return `<td style="padding:8px 10px;text-align:center;font-family:monospace;font-weight:700;">${val > 0 ? val + ' คน' : '-'}</td>`;
+              return `<td style="padding:8px 12px;text-align:center;font-family:monospace;font-weight:700;white-space:nowrap !important;">${val > 0 ? val + ' คน' : '-'}</td>`;
             }
             if (c.key === 'receipt_no') {
-              return `<td style="padding:8px 10px;font-family:monospace;font-weight:800;white-space:nowrap;color:#0F172A;">${esc(val)}</td>`;
+              return `<td style="padding:8px 12px;font-family:monospace;font-weight:800;white-space:nowrap !important;color:#0F172A;">${esc(val)}</td>`;
             }
-            return `<td style="padding:8px 10px;text-align:${c.align};white-space:nowrap;">${esc(val)}</td>`;
+            return `<td style="padding:8px 12px;text-align:${c.align};white-space:nowrap !important;">${esc(val)}</td>`;
           }).join('');
           return `<tr style="border-bottom:1px solid #E2E8F0;">${cells}</tr>`;
         }).join('');
@@ -420,7 +430,7 @@
       '<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; padding:10px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px;">',
       '<label style="font-size:12px; font-weight:700; color:#334155;">ตั้งแต่วันที่ <input type="date" id="inpFin16StartDate" class="oca-input" value="' + firstOfMonth + '" style="height:34px; margin-left:4px;" /></label>',
       '<label style="font-size:12px; font-weight:700; color:#334155;">ถึงวันที่ <input type="date" id="inpFin16EndDate" class="oca-input" value="' + today + '" style="height:34px; margin-left:4px;" /></label>',
-      '<select id="selFin16PayMethod" class="oca-input" style="height:34px; font-weight:700;" onchange="window.OcaFinanceReportBuilder.recomputeAndRender()"><option value="ALL">ทุกประเภทการจ่ายเงิน</option><option value="โอน">โอนเงิน</option><option value="เงินสด">เงินสด</option><option value="บัตร">บัตรเครดิต</option><option value="QR">QR</option></select>',
+      '<select id="selFin16PayMethod" class="oca-input" style="height:34px; width:auto; min-width:165px; max-width:210px; font-weight:700;" onchange="window.OcaFinanceReportBuilder.recomputeAndRender()"><option value="ALL">ทุกประเภทการจ่ายเงิน</option><option value="โอน">โอนเงิน</option><option value="เงินสด">เงินสด</option><option value="บัตร">บัตรเครดิต</option><option value="QR">QR</option></select>',
       '<input type="text" id="inpFin16Search" class="oca-input" placeholder="ค้นหาเลขใบเสร็จ / รหัส น.ศ. / HSK / คอร์ส..." style="height:34px; flex:1; min-width:190px;" oninput="window.OcaFinanceReportBuilder.recomputeAndRender()" />',
       '<button type="button" id="btnFin16Load" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#047857;" onclick="window.OcaFinanceReportBuilder.loadData()"><i class="fa-solid fa-magnifying-glass"></i> โหลดข้อมูล</button>',
       '<div style="width:100%; display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding-top:4px;">',
@@ -438,7 +448,7 @@
       '<div id="boxFin16ColPills" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;"></div>',
       '<div id="boxFin16Kpis" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; margin-bottom:12px;"></div>',
       '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:520px; overflow:auto !important; border:1px solid #CBD5E1; border-radius:10px;">',
-      '<table style="width:100%; border-collapse:collapse; font-size:12px;"><thead id="theadFin16"></thead><tbody id="tbodyFin16"></tbody><tfoot id="tfootFin16"></tfoot></table>',
+      '<table style="width:100%; min-width:max-content; table-layout:auto; border-collapse:collapse; font-size:12px;"><thead id="theadFin16"></thead><tbody id="tbodyFin16"></tbody><tfoot id="tfootFin16"></tfoot></table>',
       '</div>'
     ].join('');
     anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
