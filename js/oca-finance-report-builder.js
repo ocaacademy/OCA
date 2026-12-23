@@ -22,13 +22,14 @@
     { key: 'receipt_date', label: '17. วันที่ออกใบเสร็จ', short: 'วันที่ใบเสร็จ', type: 'text', align: 'center' },
     { key: 'buyer_name', label: '18. ชื่อ-สกุลผู้ชำระ', short: 'ชื่อผู้ชำระ', type: 'text', align: 'left' },
     { key: 'discount_other', label: '19. ส่วนลดอื่นๆ', short: 'ส่วนลดอื่นๆ', type: 'money', align: 'right' },
-    { key: 'payment_ref', label: '20. เลขอ้างอิงสลิป', short: 'อ้างอิงสลิป', type: 'text', align: 'left' }
+    { key: 'payment_ref', label: '20. เลขอ้างอิงสลิป', short: 'อ้างอิงสลิป', type: 'text', align: 'left' },
+    { key: 'card_fee', label: '21. ค่าทำบัตร (ชำรุด/สูญหาย)', short: 'ค่าทำบัตร', type: 'money', align: 'right' }
   ];
 
   const FIN16_PRESETS = {
     all: FIN16_COLUMNS.slice(0, 16).map((c) => c.key),
     all20: FIN16_COLUMNS.map((c) => c.key),
-    accounting: ['receipt_no', 'receipt_date', 'student_id', 'buyer_name', 'grand_total', 'payment_method', 'tuition', 'reg_fee', 'other_reg_fee', 'discount_normal', 'discount_other', 'books', 'exams', 'hsk_shipping', 'book_shipping', 'payment_ref'],
+    accounting: ['receipt_no', 'receipt_date', 'student_id', 'buyer_name', 'grand_total', 'payment_method', 'tuition', 'reg_fee', 'card_fee', 'other_reg_fee', 'discount_normal', 'discount_other', 'books', 'exams', 'hsk_shipping', 'book_shipping', 'payment_ref'],
     hsk: ['receipt_no', 'receipt_date', 'student_id', 'buyer_name', 'hsk_code', 'grand_total', 'payment_method', 'exams', 'hsk_shipping', 'exam_applicants'],
     courses: ['receipt_no', 'student_id', 'course', 'course_count', 'tuition', 'discount_normal', 'books', 'book_shipping', 'grand_total'],
     clear: ['receipt_no']
@@ -36,6 +37,10 @@
 
   let _selectedColOrder = FIN16_PRESETS.all.slice();
   const FIN16_COL_MAP = new Map(FIN16_COLUMNS.map((c) => [c.key, c]));
+  let _customFeeConfigs = []; // [{ key, slug, name, amount, mode }]
+  let _cardReplaceFeeAmt = 100;
+  let _lastSortedCourses = [];
+  let _lastHskEntries = [];
 
   function getVisibleColumns() {
     return _selectedColOrder.map((k) => FIN16_COL_MAP.get(k)).filter(Boolean);
@@ -160,7 +165,16 @@
     const isHskShip = deliv === 'จัดส่งผลสอบ' || Boolean(mHskShip);
     const hskShipping = isHskShip ? (rawShip > 0 ? rawShip : (mHskShip ? Number(mHskShip[1]) : 0)) : 0;
     const bookShipping = !isHskShip ? rawShip : 0;
-    const otherRegFee = Math.max(0, rawOtherReg - rawShip - rawTransfer) + cardFee + rawTransfer;
+    // Separate card_fee cleanly so it is NEVER double-counted in other_reg_fee
+    const otherRegFee = Math.max(0, rawOtherReg - rawShip - rawTransfer) + rawTransfer;
+    const customFeeArr = parseJsonTag(notes, 'CUSTOM_FEES');
+    const customFeeMap = {};
+    customFeeArr.forEach((cf) => {
+      if (cf && cf.slug) {
+        const k = 'cf_' + String(cf.slug).replace(/[^a-zA-Z0-9_]/g, '');
+        customFeeMap[k] = (customFeeMap[k] || 0) + Math.max(0, Number(cf.amount || 0));
+      }
+    });
 
     const examItems = parseJsonTag(notes, 'EXAM_ITEMS');
     const bookItems = parseJsonTag(notes, 'BOOK_ITEMS');
@@ -201,7 +215,7 @@
 
     const mExtRef = notes.match(/\b(EX\d{2}-\d{4})\b/i);
     const displaySid = r.student_id ? String(r.student_id) : (mExtRef ? mExtRef[1].toUpperCase() : 'บุคคลภายนอก');
-    return {
+    const rowObj = {
       receipt_no: String(r.receipt_no || '-'),
       student_id: displaySid,
       hsk_code: hskCode || '-',
@@ -209,6 +223,7 @@
       payment_method: formatPayMethod(r.payment_method),
       tuition,
       reg_fee: regFee,
+      card_fee: cardFee,
       other_reg_fee: otherRegFee,
       discount_normal: discNormal,
       discount_other: Math.max(0, Number(r.discount_other || 0)),
@@ -227,8 +242,11 @@
       _createdAt: String(r.created_at || ''),
       _type: rType,
       _isExt: isExt,
-      _examEntries: examEntries
+      _examEntries: examEntries,
+      _customFeeMap: customFeeMap
     };
+    Object.keys(customFeeMap).forEach((k) => { rowObj[k] = customFeeMap[k]; });
+    return rowObj;
   }
 
   function recomputeAndRender() {
@@ -261,7 +279,7 @@
 
   function computeTotals(rows) {
     const t = {
-      grand_total: 0, tuition: 0, reg_fee: 0, other_reg_fee: 0,
+      grand_total: 0, tuition: 0, reg_fee: 0, card_fee: 0, other_reg_fee: 0,
       discount_normal: 0, discount_other: 0, books: 0, exams: 0, hsk_shipping: 0,
       book_shipping: 0, exam_applicants: 0
     };
@@ -271,9 +289,13 @@
       t.grand_total += r.grand_total;
       t.tuition += r.tuition;
       t.reg_fee += r.reg_fee;
+      t.card_fee += r.card_fee || 0;
       t.other_reg_fee += r.other_reg_fee;
       t.discount_normal += r.discount_normal;
       t.discount_other += r.discount_other || 0;
+      if (r._customFeeMap) {
+        Object.keys(r._customFeeMap).forEach((k) => { t[k] = (t[k] || 0) + (r._customFeeMap[k] || 0); });
+      }
       t.books += r.books;
       t.exams += r.exams;
       t.hsk_shipping += r.hsk_shipping;
@@ -324,6 +346,7 @@
         { lbl: 'SUM จำนวนเงิน (สุทธิ)', val: fmtMoneyZero(totals.grand_total), bg: '#ECFDF5', bd: '#10B981', cl: '#065F46' },
         { lbl: 'SUM ค่าเรียน', val: fmtMoneyZero(totals.tuition), bg: '#EFF6FF', bd: '#3B82F6', cl: '#1E3A8A' },
         { lbl: 'SUM ค่าลงทะเบียน', val: fmtMoneyZero(totals.reg_fee), bg: '#F0F9FF', bd: '#0284C7', cl: '#0369A1' },
+        { lbl: 'SUM ค่าทำบัตร', val: fmtMoneyZero(totals.card_fee), bg: '#FEF3C7', bd: '#D97706', cl: '#92400E' },
         { lbl: 'SUM ค่าลงทะเบียนอื่นๆ', val: fmtMoneyZero(totals.other_reg_fee), bg: '#F8FAFC', bd: '#94A3B8', cl: '#334155' },
         { lbl: 'SUM ส่วนลดปกติ', val: fmtMoneyZero(totals.discount_normal), bg: '#FEF2F2', bd: '#F87171', cl: '#991B1B' },
         { lbl: 'SUM ส่วนลดอื่นๆ', val: fmtMoneyZero(totals.discount_other), bg: '#FEF2F2', bd: '#FCA5A5', cl: '#991B1B' },
@@ -335,6 +358,10 @@
         { lbl: 'รวมจำนวนคอร์ส', val: `${totals.distinct_courses} คอร์ส`, bg: '#EFF6FF', bd: '#60A5FA', cl: '#1E3A8A' },
         { lbl: 'รวมใบเสร็จทั้งหมด', val: `${_computedRows.length} ใบ`, bg: '#F1F5F9', bd: '#64748B', cl: '#0F172A' }
       ];
+      _customFeeConfigs.forEach((cf) => {
+        const k = 'cf_' + cf.slug;
+        items.push({ lbl: `SUM ${cf.name}`, val: fmtMoneyZero(totals[k] || 0), bg: '#F0F9FF', bd: '#38BDF8', cl: '#0369A1' });
+      });
       sumBox.innerHTML = items.map((it) => `<div style="background:${it.bg};border:1px solid ${it.bd};border-radius:9px;padding:7px 10px;"><div style="font-size:10.5px;font-weight:700;color:${it.cl};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.lbl)}</div><div style="font-size:15px;font-weight:800;color:#0F172A;font-family:monospace;white-space:nowrap;">${esc(it.val)}</div></div>`).join('');
     }
     if (payBox) {
@@ -379,10 +406,13 @@
       }
     });
     const sortedCourses = Array.from(courseMap.entries()).sort((a, b) => b[1].count - a[1].count);
-    const topCourses = sortedCourses.slice(0, 12);
-    if (sortedCourses.length > 12) {
-      const rest = sortedCourses.slice(12).reduce((acc, [, v]) => ({ count: acc.count + v.count, amount: acc.amount + v.amount }), { count: 0, amount: 0 });
-      topCourses.push(['อื่นๆ', rest]);
+    _lastSortedCourses = sortedCourses;
+    const popCourseBtn = document.getElementById('btnFin16AllCoursesPop');
+    if (popCourseBtn) popCourseBtn.textContent = `ดูครบทุกคอร์ส (${sortedCourses.length})`;
+    const topCourses = sortedCourses.slice(0, 10);
+    if (sortedCourses.length > 10) {
+      const rest = sortedCourses.slice(10).reduce((acc, [, v]) => ({ count: acc.count + v.count, amount: acc.amount + v.amount }), { count: 0, amount: 0 });
+      topCourses.push(['อื่นๆ (คลิกดูเพิ่ม)', rest]);
     }
     if (_courseChartInst) { try { _courseChartInst.destroy(); } catch (_) {} _courseChartInst = null; }
     if (cEmpty) cEmpty.style.display = topCourses.length ? 'none' : 'flex';
@@ -403,9 +433,20 @@
           indexAxis: 'y',
           responsive: true,
           maintainAspectRatio: false,
+          onClick: (_ev, els) => {
+            if (els && els.length > 0 && topCourses[els[0].index] && topCourses[els[0].index][0].startsWith('อื่นๆ')) {
+              openChartPopover('courses');
+            }
+          },
           plugins: {
             legend: { display: false },
             tooltip: {
+              backgroundColor: '#0F172A',
+              titleColor: '#F8FAFC',
+              bodyColor: '#FFFFFF',
+              borderColor: '#334155',
+              borderWidth: 1,
+              padding: 10,
               callbacks: {
                 label: (ctx) => {
                   const rec = topCourses[ctx.dataIndex][1];
@@ -415,7 +456,8 @@
             }
           },
           scales: {
-            x: { beginAtZero: true, ticks: { precision: 0 } }
+            x: { beginAtZero: true, ticks: { precision: 0, color: '#334155' } },
+            y: { ticks: { autoSkip: false, color: '#0F172A', font: { size: 11, weight: '600' } } }
           }
         }
       });
@@ -426,8 +468,10 @@
     const orderKeys = _hskChartMode === 'type'
       ? ['HSK Paper', 'HSK Computer', 'YCT Paper']
       : ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'I3', 'I4', 'I5', 'I6', 'Y1', 'Y2', 'Y3', 'Y4'];
+    _lastHskEntries = [];
     _computedRows.forEach((r) => {
       (r._examEntries || []).forEach((ex) => {
+        _lastHskEntries.push(ex);
         const key = _hskChartMode === 'type' ? ex.type : ex.level;
         const prev = bucketMap.get(key) || { ocaCnt: 0, extCnt: 0, ocaAmt: 0, extAmt: 0 };
         if (ex.isExt) { prev.extCnt += ex.count; prev.extAmt += ex.amount; }
@@ -455,6 +499,12 @@
           plugins: {
             legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
             tooltip: {
+              backgroundColor: '#0F172A',
+              titleColor: '#F8FAFC',
+              bodyColor: '#FFFFFF',
+              borderColor: '#334155',
+              borderWidth: 1,
+              padding: 10,
               callbacks: {
                 label: (ctx) => {
                   const rec = bucketMap.get(labels[ctx.dataIndex]);
@@ -466,8 +516,8 @@
             }
           },
           scales: {
-            x: { stacked: true },
-            y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+            x: { stacked: true, ticks: { autoSkip: false, color: '#0F172A' } },
+            y: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: '#334155' } }
           }
         }
       });
@@ -762,8 +812,8 @@
       '<div id="boxFin16SumMatrix" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:8px; margin-bottom:8px;"></div>',
       '<div id="boxFin16PayBreakdown" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:12px;"></div>',
       '<div id="boxFin16ChartsGrid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; margin-bottom:14px;">',
-      '<div style="border:1px solid #CBD5E1; border-radius:10px; padding:12px; background:#FFFFFF;"><div style="font-size:13px; font-weight:800; color:#0F172A; margin-bottom:8px;"><i class="fa-solid fa-chart-bar" style="color:#0284C7; margin-right:6px;"></i>ผู้สมัครเรียนทั่วไป แยกตามคอร์ส (คน)</div><div style="position:relative; height:240px;"><canvas id="canvasFin16CourseChart"></canvas><div id="lblFin16CourseEmpty" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#64748B;font-size:12.5px;">ยังไม่มีข้อมูลคอร์สในช่วงวันที่ที่เลือก</div></div></div>',
-      '<div style="border:1px solid #CBD5E1; border-radius:10px; padding:12px; background:#FFFFFF;"><div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:8px;"><div style="font-size:13px; font-weight:800; color:#0F172A;"><i class="fa-solid fa-layer-group" style="color:#6D28D9; margin-right:6px;"></i>ผู้สมัครสอบ HSK / YCT (OCA vs ภายนอก)</div><div style="display:flex; gap:4px;"><button type="button" id="btnFin16HskModeLevel" onclick="window.OcaFinanceReportBuilder.setHskChartMode(\'level\')" style="padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #CBD5E1; background:#0369A1; color:#FFFFFF; cursor:pointer;">แยกตามระดับ</button><button type="button" id="btnFin16HskModeType" onclick="window.OcaFinanceReportBuilder.setHskChartMode(\'type\')" style="padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #CBD5E1; background:#FFFFFF; color:#334155; cursor:pointer;">แยกประเภท</button></div></div><div style="position:relative; height:240px;"><canvas id="canvasFin16HskChart"></canvas><div id="lblFin16HskEmpty" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#64748B;font-size:12.5px;">ยังไม่มีผู้สมัครสอบ HSK / YCT ในช่วงวันที่ที่เลือก</div></div></div>',
+      '<div style="border:1px solid #CBD5E1; border-radius:10px; padding:12px; background:#FFFFFF;"><div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:8px;"><div style="font-size:13px; font-weight:800; color:#0F172A;"><i class="fa-solid fa-chart-bar" style="color:#0284C7; margin-right:6px;"></i>ผู้สมัครเรียนทั่วไป แยกตามคอร์ส (คน)</div><button type="button" id="btnFin16AllCoursesPop" onclick="window.OcaFinanceReportBuilder.openChartPopover(\'courses\')" style="padding:3px 9px; border-radius:6px; font-size:11.5px; font-weight:700; border:1px solid #0284C7; background:#E0F2FE; color:#0369A1; cursor:pointer; white-space:nowrap;">ดูครบทุกคอร์ส (0)</button></div><div style="position:relative; height:260px;"><canvas id="canvasFin16CourseChart"></canvas><div id="lblFin16CourseEmpty" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#64748B;font-size:12.5px;">ยังไม่มีข้อมูลคอร์สในช่วงวันที่ที่เลือก</div></div></div>',
+      '<div style="border:1px solid #CBD5E1; border-radius:10px; padding:12px; background:#FFFFFF;"><div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:8px;"><div style="font-size:13px; font-weight:800; color:#0F172A;"><i class="fa-solid fa-layer-group" style="color:#6D28D9; margin-right:6px;"></i>ผู้สมัครสอบ HSK / YCT (OCA vs ภายนอก)</div><div style="display:flex; gap:4px; flex-wrap:wrap;"><button type="button" id="btnFin16HskModeLevel" onclick="window.OcaFinanceReportBuilder.setHskChartMode(\'level\')" style="padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #CBD5E1; background:#0369A1; color:#FFFFFF; cursor:pointer;">แยกตามระดับ</button><button type="button" id="btnFin16HskModeType" onclick="window.OcaFinanceReportBuilder.setHskChartMode(\'type\')" style="padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #CBD5E1; background:#FFFFFF; color:#334155; cursor:pointer;">แยกประเภท</button><button type="button" id="btnFin16AllHskPop" onclick="window.OcaFinanceReportBuilder.openChartPopover(\'hsk\')" style="padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #7C3AED; background:#EDE9FE; color:#5B21B6; cursor:pointer;">ดูครบ 14 ระดับ</button></div></div><div style="position:relative; height:260px;"><canvas id="canvasFin16HskChart"></canvas><div id="lblFin16HskEmpty" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#64748B;font-size:12.5px;">ยังไม่มีผู้สมัครสอบ HSK / YCT ในช่วงวันที่ที่เลือก</div></div></div>',
       '</div>',
       '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:520px; overflow:auto !important; border:1px solid #CBD5E1; border-radius:10px;">',
       '<table style="width:100%; min-width:max-content; table-layout:auto; border-collapse:collapse; font-size:12px;"><thead id="theadFin16"></thead><tbody id="tbodyFin16"></tbody><tfoot id="tfootFin16"></tfoot></table>',
@@ -774,11 +824,226 @@
     renderTable();
   }
 
+  // [v725] All-Courses & All-14-HSK-Levels Popover + Dynamic Card/Custom Fees Auto-Checkbox
+  function openChartPopover(kind) {
+    let modal = document.getElementById('modalFin16ChartPopover');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modalFin16ChartPopover';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:100020;background:rgba(2,6,23,0.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+      modal.addEventListener('click', (ev) => { if (ev.target === modal) modal.style.display = 'none'; });
+      document.body.appendChild(modal);
+    }
+    const isHsk = kind === 'hsk';
+    const title = isHsk ? 'สรุปผู้สมัครสอบ HSK / YCT ครบทั้ง 14 ระดับ' : `สรุปผู้สมัครเรียนทั่วไป ครบทุกคอร์ส (${_lastSortedCourses.length} คอร์ส)`;
+    const renderBody = (filterTxt) => {
+      const q = String(filterTxt || '').trim().toLowerCase();
+      if (isHsk) {
+        const order = ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'I3', 'I4', 'I5', 'I6', 'Y1', 'Y2', 'Y3', 'Y4'];
+        const map = new Map();
+        order.forEach((k) => map.set(k, { ocaCnt: 0, extCnt: 0, totalAmt: 0 }));
+        _lastHskEntries.forEach((ex) => {
+          const rec = map.get(ex.level) || { ocaCnt: 0, extCnt: 0, totalAmt: 0 };
+          if (ex.isExt) rec.extCnt += ex.count;
+          else rec.ocaCnt += ex.count;
+          rec.totalAmt += ex.amount || 0;
+          map.set(ex.level, rec);
+        });
+        const rows = order.filter((k) => !q || k.toLowerCase().includes(q));
+        return `<table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#F1F5F9;color:#0F172A;"><th style="padding:8px;text-align:left;">ระดับ</th><th style="padding:8px;text-align:center;">น.ศ. OCA</th><th style="padding:8px;text-align:center;">บุคคลภายนอก</th><th style="padding:8px;text-align:center;">รวม (คน)</th><th style="padding:8px;text-align:right;">ยอดเงิน</th></tr></thead><tbody>` +
+          rows.map((k) => { const r = map.get(k); const sum = r.ocaCnt + r.extCnt; return `<tr style="border-bottom:1px solid #E2E8F0;"><td style="padding:7px 8px;font-family:monospace;font-weight:800;color:#0369A1;">${k}</td><td style="padding:7px 8px;text-align:center;">${r.ocaCnt}</td><td style="padding:7px 8px;text-align:center;">${r.extCnt}</td><td style="padding:7px 8px;text-align:center;font-weight:800;">${sum}</td><td style="padding:7px 8px;text-align:right;font-family:monospace;">${fmtMoneyZero(r.totalAmt)}</td></tr>`; }).join('') +
+          '</tbody></table>';
+      }
+      const maxCnt = Math.max(1, ..._lastSortedCourses.map(([, v]) => v.count));
+      const rows = _lastSortedCourses.filter(([k]) => !q || k.toLowerCase().includes(q));
+      if (!rows.length) return '<div style="padding:20px;text-align:center;color:#64748B;">ไม่พบคอร์สที่ค้นหา</div>';
+      return `<table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#F1F5F9;color:#0F172A;"><th style="padding:8px;text-align:left;">คอร์สเรียน</th><th style="padding:8px;">สัดส่วน</th><th style="padding:8px;text-align:center;">จำนวน (คน)</th><th style="padding:8px;text-align:right;">ค่าเรียนรวม</th></tr></thead><tbody>` +
+        rows.map(([k, v]) => { const pct = Math.round((v.count / maxCnt) * 100); return `<tr style="border-bottom:1px solid #E2E8F0;"><td style="padding:7px 8px;font-weight:800;color:#0F172A;white-space:nowrap;">${esc(k)}</td><td style="padding:7px 8px;width:40%;"><div style="background:#E2E8F0;height:10px;border-radius:999px;overflow:hidden;"><div style="width:${pct}%;background:#0284C7;height:100%;"></div></div></td><td style="padding:7px 8px;text-align:center;font-weight:800;">${v.count}</td><td style="padding:7px 8px;text-align:right;font-family:monospace;color:#047857;font-weight:700;">${fmtMoneyZero(v.amount)}</td></tr>`; }).join('') +
+        '</tbody></table>';
+    };
+    modal.innerHTML = `<div style="background:#FFFFFF;color:#0F172A;border-radius:14px;max-width:680px;width:100%;max-height:82vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.45);overflow:hidden;">` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #CBD5E1;background:#F8FAFC;"><strong style="font-size:14.5px;">${esc(title)}</strong><div style="display:flex;gap:8px;align-items:center;"><button type="button" onclick="window.OcaFinanceReportBuilder.exportChartSummaryCsv('${isHsk ? 'hsk' : 'courses'}')" style="padding:5px 10px;border-radius:7px;border:none;background:#047857;color:#FFFFFF;font-size:12px;font-weight:700;cursor:pointer;"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV</button><button type="button" onclick="document.getElementById('modalFin16ChartPopover').style.display='none'" style="background:none;border:none;font-size:18px;cursor:pointer;color:#475569;">✕</button></div></div>` +
+      `<div style="padding:10px 16px;border-bottom:1px solid #E2E8F0;"><input type="text" id="inpFin16PopSearch" placeholder="${isHsk ? 'ค้นหาระดับ เช่น H1, I3, Y1...' : 'ค้นหารหัสคอร์ส เช่น C1002...'}" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #CBD5E1;border-radius:8px;font-size:13px;" /></div>` +
+      `<div id="boxFin16PopBody" style="padding:10px 16px;overflow:auto;flex:1;">${renderBody('')}</div></div>`;
+    modal.style.display = 'flex';
+    const inp = document.getElementById('inpFin16PopSearch');
+    if (inp) inp.addEventListener('input', () => { const b = document.getElementById('boxFin16PopBody'); if (b) b.innerHTML = renderBody(inp.value); });
+  }
+
+  function exportChartSummaryCsv(kind) {
+    const stamp = todayBkkIso();
+    if (kind === 'hsk') {
+      const order = ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'I3', 'I4', 'I5', 'I6', 'Y1', 'Y2', 'Y3', 'Y4'];
+      const map = new Map();
+      order.forEach((k) => map.set(k, { ocaCnt: 0, extCnt: 0, totalAmt: 0 }));
+      _lastHskEntries.forEach((ex) => { const r = map.get(ex.level) || { ocaCnt: 0, extCnt: 0, totalAmt: 0 }; if (ex.isExt) r.extCnt += ex.count; else r.ocaCnt += ex.count; r.totalAmt += ex.amount || 0; map.set(ex.level, r); });
+      const rows = order.map((k) => { const r = map.get(k); return [k, r.ocaCnt, r.extCnt, r.ocaCnt + r.extCnt, r.totalAmt]; });
+      if (global.OcaSharedUtils && global.OcaSharedUtils.downloadExcelCsv) global.OcaSharedUtils.downloadExcelCsv(`OCA_HSK_Summary_14Levels_${stamp}.csv`, ['ระดับสอบ', 'น.ศ. OCA', 'บุคคลภายนอก', 'รวม (คน)', 'ยอดเงิน'], rows);
+      return;
+    }
+    const rows = _lastSortedCourses.map(([k, v]) => [k, v.count, v.amount]);
+    if (global.OcaSharedUtils && global.OcaSharedUtils.downloadExcelCsv) global.OcaSharedUtils.downloadExcelCsv(`OCA_Course_Summary_All_${stamp}.csv`, ['คอร์สเรียน', 'จำนวนผู้สมัคร (คน)', 'ค่าเรียนรวม'], rows);
+  }
+
+  async function loadDynamicCustomFees() {
+    if (typeof _supabase === 'undefined' || !_supabase) return;
+    try {
+      const { data, error } = await _supabase.from('fee_settings').select('key, name, amount, mode').or('key.eq.cardFee,key.like.custom_fee:%').order('key', { ascending: true });
+      if (error) throw error;
+      _customFeeConfigs = [];
+      (data || []).forEach((r) => {
+        if (r.key === 'cardFee') {
+          _cardReplaceFeeAmt = Math.max(0, Number(r.amount || 0));
+        } else if (String(r.key || '').startsWith('custom_fee:') && String(r.mode || 'always').toLowerCase() !== 'disabled') {
+          const slug = String(r.key).replace(/^custom_fee:/, '').replace(/[^a-zA-Z0-9_]/g, '');
+          if (!slug) return;
+          const cf = { key: String(r.key), slug, name: String(r.name || slug), amount: Math.max(0, Number(r.amount || 0)), mode: String(r.mode || 'always') };
+          _customFeeConfigs.push(cf);
+          const colKey = 'cf_' + slug;
+          if (!FIN16_COL_MAP.has(colKey)) {
+            const colObj = { key: colKey, label: `ค่าใช้จ่าย: ${cf.name}`, short: cf.name.slice(0, 18), type: 'money', align: 'right' };
+            FIN16_COLUMNS.push(colObj);
+            FIN16_COL_MAP.set(colKey, colObj);
+          }
+        }
+      });
+      renderPills();
+      renderCustomFeesTable();
+      mountCashierCardAndCustomFeeBox();
+    } catch (err) {
+      console.warn('[loadDynamicCustomFees] warn:', err && err.message ? err.message : err);
+    }
+  }
+
+  function renderCustomFeesTable() {
+    const tbody = document.getElementById('tbodyCustomFeesList');
+    if (tbody) {
+      tbody.innerHTML = _customFeeConfigs.length
+        ? _customFeeConfigs.map((cf) => `<tr style="border-bottom:1px solid #E2E8F0;"><td style="padding:7px 10px;font-weight:700;">${esc(cf.name)}</td><td style="padding:7px 10px;text-align:right;font-family:monospace;font-weight:800;color:#047857;">${fmtMoneyZero(cf.amount)}</td><td style="padding:7px 10px;text-align:center;"><button type="button" onclick="window.OcaFinanceReportBuilder.deleteCustomFee('${esc(cf.key)}')" style="padding:2px 8px;border-radius:6px;border:1px solid #FCA5A5;background:#FEE2E2;color:#991B1B;font-size:11.5px;font-weight:700;cursor:pointer;">ลบ</button></td></tr>`).join('')
+        : '<tr><td colspan="3" style="padding:12px;text-align:center;color:#64748B;">ยังไม่มีหัวข้อค่าใช้จ่ายเพิ่มเติม — เพิ่มด้านบนเพื่อให้ขึ้นเป็น Checkbox อัตโนมัติในหน้าสรุปรายรับการเงิน</td></tr>';
+    }
+    const cardInp = document.getElementById('inpCfgCardReplaceFee');
+    if (cardInp && document.activeElement !== cardInp) cardInp.value = String(_cardReplaceFeeAmt);
+  }
+
+  async function saveCardReplaceFee() {
+    if (typeof _supabase === 'undefined' || !_supabase) return;
+    const amt = Math.max(0, Number(document.getElementById('inpCfgCardReplaceFee')?.value || 0));
+    const { error } = await _supabase.from('fee_settings').upsert([{
+      key: 'cardFee',
+      name: 'ค่าทำบัตรประจำตัวนักศึกษา (ชำรุด/สูญหาย)',
+      amount: amt,
+      mode: 'always',
+      updated_at: new Date().toISOString()
+    }], { onConflict: 'key' });
+    if (error) {
+      if (typeof global.showToast === 'function') global.showToast('บันทึกไม่สำเร็จ', error.message, 'error');
+      return;
+    }
+    _cardReplaceFeeAmt = amt;
+    if (typeof global.ocaInvalidateFeeSettingsCache === 'function') global.ocaInvalidateFeeSettingsCache();
+    if (typeof global.logSecurityAuditAction === 'function') global.logSecurityAuditAction('FEE_SETTINGS_CARD_REPLACE_SAVED', `ตั้งค่าทำบัตรชำรุด/สูญหาย: ฿${amt}`, 1);
+    if (typeof global.showToast === 'function') global.showToast('บันทึกค่าทำบัตรเรียบร้อย', `฿${amt.toLocaleString()}`, 'success');
+    mountCashierCardAndCustomFeeBox(true);
+  }
+
+  async function addCustomFee() {
+    if (typeof _supabase === 'undefined' || !_supabase) return;
+    const name = String(document.getElementById('inpNewCustomFeeName')?.value || '').trim().slice(0, 85);
+    const amt = Math.max(0, Number(document.getElementById('inpNewCustomFeeAmt')?.value || 0));
+    if (!name) {
+      if (typeof global.showToast === 'function') global.showToast('กรุณาระบุชื่อหัวข้อค่าใช้จ่าย', '', 'warning');
+      return;
+    }
+    const slug = 'f_' + Date.now().toString(36);
+    const { error } = await _supabase.from('fee_settings').upsert([{
+      key: `custom_fee:${slug}`,
+      name,
+      amount: amt,
+      mode: 'always',
+      updated_at: new Date().toISOString()
+    }], { onConflict: 'key' });
+    if (error) {
+      if (typeof global.showToast === 'function') global.showToast('เพิ่มหัวข้อไม่สำเร็จ', error.message, 'error');
+      return;
+    }
+    const nEl = document.getElementById('inpNewCustomFeeName'); if (nEl) nEl.value = '';
+    const aEl = document.getElementById('inpNewCustomFeeAmt'); if (aEl) aEl.value = '';
+    await loadDynamicCustomFees();
+    if (typeof global.showToast === 'function') global.showToast('เพิ่มหัวข้อใหม่แล้ว', `${name} (ขึ้นใน Checkbox อัตโนมัติ)`, 'success');
+  }
+
+  async function deleteCustomFee(key) {
+    if (typeof _supabase === 'undefined' || !_supabase || !key) return;
+    const { error } = await _supabase.from('fee_settings').delete().eq('key', key);
+    if (error) {
+      if (typeof global.showToast === 'function') global.showToast('ลบไม่สำเร็จ', error.message, 'error');
+      return;
+    }
+    await loadDynamicCustomFees();
+    if (typeof global.showToast === 'function') global.showToast('ลบหัวข้อค่าใช้จ่ายแล้ว', '', 'trash');
+  }
+
+  function mountCardAndCustomFeeManager() {
+    const view = document.getElementById('subviewCourseFees');
+    if (!view || document.getElementById('cardOcaCardAndCustomFeesPanel')) return;
+    const card = document.createElement('div');
+    card.id = 'cardOcaCardAndCustomFeesPanel';
+    card.style.cssText = 'margin:16px 0; padding:14px 16px; border:1.5px solid #D97706; border-radius:12px; background:#FFFBEB;';
+    card.innerHTML = [
+      '<div style="font-size:14.5px; font-weight:800; color:#92400E; margin-bottom:10px;"><i class="fa-solid fa-id-card" style="margin-right:6px;"></i>ค่าทำบัตร (ชำรุด/สูญหาย) &amp; หัวข้อค่าใช้จ่ายเพิ่มเติม (Auto-Checkbox)</div>',
+      '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px; background:#FFFFFF; border:1px solid #FDE68A; border-radius:10px; margin-bottom:12px;">',
+      '<label style="font-size:12.5px; font-weight:700; color:#0F172A;">ค่าทำบัตรประจำตัวนักศึกษา (ชำรุด/สูญหาย): <input type="number" id="inpCfgCardReplaceFee" class="oca-input" min="0" step="1" value="' + _cardReplaceFeeAmt + '" style="width:105px; height:34px; font-weight:800; margin:0 4px;" /> บาท</label>',
+      '<button type="button" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#047857;" onclick="window.OcaFinanceReportBuilder.saveCardReplaceFee()"><i class="fa-solid fa-floppy-disk"></i> บันทึกค่าทำบัตร</button>',
+      '<span style="font-size:11.5px; color:#64748B;">(พิมพ์ลงช่อง "อื่นๆ" บนใบเสร็จกระดาษ แต่แยกหัวข้อชัดเจนในรายงานเจ้าหน้าที่ &amp; CSV)</span></div>',
+      '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px;">',
+      '<input type="text" id="inpNewCustomFeeName" class="oca-input" placeholder="เพิ่มหัวข้อค่าใช้จ่ายใหม่ เช่น ค่าออกใบรับรอง..." style="flex:1; min-width:200px; height:34px;" />',
+      '<input type="number" id="inpNewCustomFeeAmt" class="oca-input" min="0" step="1" placeholder="ราคา (บาท)" style="width:130px; height:34px;" />',
+      '<button type="button" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#0369A1;" onclick="window.OcaFinanceReportBuilder.addCustomFee()"><i class="fa-solid fa-plus"></i> เพิ่มหัวข้อใหม่</button></div>',
+      '<div style="border:1px solid #CBD5E1; border-radius:8px; overflow:hidden; background:#FFFFFF;"><table style="width:100%; border-collapse:collapse; font-size:12.5px;"><thead><tr style="background:#F1F5F9; color:#0F172A;"><th style="padding:7px 10px; text-align:left;">ชื่อหัวข้อค่าใช้จ่าย</th><th style="padding:7px 10px; text-align:right;">ราคาเริ่มต้น</th><th style="padding:7px 10px; text-align:center; width:80px;">จัดการ</th></tr></thead><tbody id="tbodyCustomFeesList"></tbody></table></div>'
+    ].join('');
+    view.insertBefore(card, view.firstChild);
+    renderCustomFeesTable();
+  }
+
+  function mountCashierCardAndCustomFeeBox(forceRefresh) {
+    const anchor = document.getElementById('boxRcptStudentCreditBanner');
+    if (!anchor || !anchor.parentNode) return;
+    let box = document.getElementById('boxCashierCardReplaceOptIn');
+    if (box && !forceRefresh) return;
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'boxCashierCardReplaceOptIn';
+      box.style.cssText = 'margin-bottom:8px; padding:8px 12px; border:1px dashed #D97706; border-radius:8px; background:#FFFBEB; color:#78350F;';
+      anchor.parentNode.insertBefore(box, anchor);
+    }
+    const cfHtml = _customFeeConfigs.map((cf) => `<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#0F172A;cursor:pointer;margin-right:12px;"><input type="checkbox" class="chk-cashier-custom-fee" data-slug="${esc(cf.slug)}" data-name="${esc(cf.name)}" data-amt="${cf.amount}" onchange="window.OcaFinanceReportBuilder.syncCashierOptInFees()" style="width:15px;height:15px;accent-color:#0369A1;" /> ${esc(cf.name)} (฿${cf.amount.toLocaleString()})</label>`).join('');
+    box.innerHTML = `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;"><label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;color:#92400E;cursor:pointer;"><input type="checkbox" id="chkCashierCardReplace" onchange="window.OcaFinanceReportBuilder.syncCashierOptInFees()" style="width:16px;height:16px;accent-color:#D97706;" /> <i class="fa-solid fa-id-card"></i> ค่าทำบัตรประจำตัวนักศึกษา ชำรุด/สูญหาย (฿${_cardReplaceFeeAmt.toLocaleString()})</label><span style="font-size:11px;color:#64748B;">พิมพ์ลงช่อง "อื่นๆ" บนใบเสร็จกระดาษ</span>${cfHtml ? `<div style="width:100%;padding-top:4px;border-top:1px dashed #FDE68A;">${cfHtml}</div>` : ''}</div>`;
+  }
+
+  function syncCashierOptInFees() {
+    const chk = document.getElementById('chkCashierCardReplace');
+    const hiddenChk = document.getElementById('chkRcptApplyCardFee');
+    const hiddenInp = document.getElementById('inpRcptCardFee');
+    if (hiddenChk) hiddenChk.checked = Boolean(chk && chk.checked);
+    if (hiddenInp) hiddenInp.value = (chk && chk.checked) ? String(_cardReplaceFeeAmt) : '0';
+    if (typeof global.calcReceiptTotals === 'function') global.calcReceiptTotals();
+  }
+
   global.OcaFinanceReportBuilder = {
     FIN16_COLUMNS,
     FIN16_PRESETS,
     mount,
     mountCsvFirstButtonsOnOtherReports,
+    mountCardAndCustomFeeManager,
+    mountCashierCardAndCustomFeeBox,
+    syncCashierOptInFees,
+    loadDynamicCustomFees,
+    saveCardReplaceFee,
+    addCustomFee,
+    deleteCustomFee,
+    openChartPopover,
+    exportChartSummaryCsv,
     loadData,
     recomputeAndRender,
     toggleColumn,
@@ -794,6 +1059,9 @@
     const _initFin16 = () => {
       try { mount(); } catch (_) {}
       try { mountCsvFirstButtonsOnOtherReports(); } catch (_) {}
+      try { mountCardAndCustomFeeManager(); } catch (_) {}
+      try { mountCashierCardAndCustomFeeBox(); } catch (_) {}
+      try { loadDynamicCustomFees(); } catch (_) {}
       const sv = document.getElementById('subviewReportFinance');
       if (sv && typeof MutationObserver !== 'undefined') {
         const mo = new MutationObserver(() => {
