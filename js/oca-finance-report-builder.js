@@ -1662,6 +1662,34 @@
       svLock.__ocaAutoSaveBound = true;
       svLock.addEventListener('change', () => { ocaShowAutoSaveSlideToast('saved', 'บันทึกสถานะหมวดสมัครออนไลน์แล้ว'); });
     }
+
+    // G. Wrap Clear-Date Buttons so clearing dates triggers immediate Auto-Save
+    if (typeof global.clearLateRegPenaltyDates === 'function' && !global.clearLateRegPenaltyDates.__ocaAutoSaveWrapped) {
+      const origClearLate = global.clearLateRegPenaltyDates;
+      const wrappedClearLate = function () {
+        const r = origClearLate.apply(this, arguments);
+        scheduleAutoSave('fee_lateRegPenalty', () => deltaSaveGeneralFeeKey('lateRegPenalty'), 120);
+        return r;
+      };
+      wrappedClearLate.__ocaAutoSaveWrapped = true;
+      global.clearLateRegPenaltyDates = wrappedClearLate;
+    }
+    if (typeof global.clearOnlineEnrollScheduleDates === 'function' && !global.clearOnlineEnrollScheduleDates.__ocaAutoSaveWrapped) {
+      const origClearOnline = global.clearOnlineEnrollScheduleDates;
+      const wrappedClearOnline = function () {
+        const r = origClearOnline.apply(this, arguments);
+        scheduleAutoSave('online_sched', async () => {
+          if (typeof global.saveOnlineEnrollScheduleFromUI === 'function') {
+            ocaShowAutoSaveSlideToast('saving', 'กำลังล้างและบันทึกกำหนดการ...');
+            await global.saveOnlineEnrollScheduleFromUI();
+            ocaShowAutoSaveSlideToast('saved', 'ล้างช่วงเวลาและบันทึกอัตโนมัติแล้ว');
+          }
+        }, 120);
+        return r;
+      };
+      wrappedClearOnline.__ocaAutoSaveWrapped = true;
+      global.clearOnlineEnrollScheduleDates = wrappedClearOnline;
+    }
   }
 
   // [v735] Full Active-Course Sync + Enhanced #inpFeeMatrixSearch (code, name, level, kids/adult)
