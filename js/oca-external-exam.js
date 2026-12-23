@@ -59,10 +59,10 @@
   }
 
   function formatExamDisplayLabel(rawName) {
-    const s = String(rawName || '').trim();
+    const s = String(rawName || '').replace(/\+HSKK[0-9A-Za-z]*/gi, '').trim();
     if (!s.includes('|')) return s;
     const parts = s.split('|').map((p) => p.trim()).filter(Boolean);
-    const level = parts[1] || parts[0] || s;
+    const level = String(parts[1] || parts[0] || s).replace(/\+HSKK[0-9A-Za-z]*/gi, '').trim();
     const fmt = parts[2] ? ` (${parts[2]})` : '';
     const time = parts[3] ? ` • เวลา ${parts[3]}` : '';
     return `${level}${fmt}${time}`;
@@ -329,7 +329,7 @@
     const st1 = document.getElementById('lblExtIdCardStatus');
     if (st1) { st1.textContent = 'บังคับแนบสำเนาบัตรประชาชน/พาสปอร์ตก่อนส่งใบสมัคร'; st1.style.color = '#B45309'; }
     const stP = document.getElementById('lblExtPhotoStatus');
-    if (stP) { stP.textContent = 'บังคับแนบรูปถ่ายหน้าตรง (1–2 นิ้ว พื้นหลังเรียบ/สีขาว) สำหรับทำบัตรเข้าห้องสอบ'; stP.style.color = '#0369A1'; }
+    if (stP) { stP.textContent = 'บังคับแนบรูปถ่ายหน้าตรง (พื้นหลังเรียบ / สีขาว / สีฟ้า) ก่อนส่งใบสมัคร'; stP.style.color = '#0369A1'; }
     const st2 = document.getElementById('lblExtSlipStatus');
     if (st2) { st2.textContent = 'แนบสลิปโอนเงินต้นฉบับที่มี QR ธนาคารชัดเจน'; st2.style.color = '#475569'; }
     toast('ล้างแบบร่างเรียบร้อยแล้ว');
@@ -347,7 +347,7 @@
     });
     if (selectedKeys.length === 0) { showErr('กรุณาเลือกรอบสอบ HSK / YCT อย่างน้อย 1 รายการ'); return; }
     const fullNameTh = String(document.getElementById('extHskNameTh')?.value || '').trim();
-    const fullNameEn = String(document.getElementById('extHskNameEn')?.value || '').trim();
+    const fullNameEn = String(document.getElementById('extHskNameEn')?.value || '').trim().toUpperCase();
     const idType = String(document.getElementById('extHskIdType')?.value || 'citizen').trim();
     const idValue = String(document.getElementById('extHskIdNo')?.value || '').trim();
     const birthDate = String(document.getElementById('extHskDob')?.value || '').trim();
