@@ -8412,7 +8412,70 @@
     buildTrackingUrl,
     copyTrackingNumber,
     toggleEditCheckoutAddress,
-    goProfileForShippingAddress
+    goProfileForShippingAddress,
+    openCardReplaceModal: function () {
+      const feeRule = _feeRules && _feeRules.cardFee;
+      const feeAmt = feeRule && Number(feeRule.amount) > 0 ? Number(feeRule.amount) : 100;
+      let modal = document.getElementById('modalStudentCardReplace');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'modalStudentCardReplace';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:100020;background:rgba(2,6,23,0.75);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+        modal.addEventListener('click', (ev) => { if (ev.target === modal) modal.style.display = 'none'; });
+        document.body.appendChild(modal);
+      }
+      modal.innerHTML = `<div style="background:#FFFFFF;color:#0F172A;border-radius:14px;max-width:440px;width:100%;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.45);">` +
+        `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><strong style="font-size:15px;"><i class="fa-solid fa-id-card" style="color:#D97706;margin-right:6px;"></i>ขอทำบัตรนักศึกษาใหม่ (ชำรุด / สูญหาย)</strong><button type="button" onclick="document.getElementById('modalStudentCardReplace').style.display='none'" style="background:none;border:none;font-size:18px;cursor:pointer;color:#475569;" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>` +
+        `<div style="font-size:12.5px;color:#475569;margin-bottom:10px;">ค่าธรรมเนียมทำบัตรใหม่: <strong style="color:#047857;font-size:16px;">฿${feeAmt.toLocaleString()}</strong></div>` +
+        `<label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">เหตุผลในการขอทำบัตรใหม่</label>` +
+        `<select id="selCardReplaceReason" class="st-input" style="margin-bottom:10px;"><option value="บัตรชำรุด">บัตรชำรุด</option><option value="บัตรสูญหาย">บัตรสูญหาย</option></select>` +
+        `<div style="text-align:center;padding:10px;border:1px solid #CBD5E1;border-radius:10px;background:#F8FAFC;margin-bottom:10px;"><img src="./oca_bank_payment_qr.png" alt="Bank QR" style="width:130px;height:130px;object-fit:contain;margin:0 auto 6px;display:block;border-radius:6px;" /><div style="font-size:11.5px;font-weight:700;color:#0F172A;">${esc(_bankAccountInfo || 'ธนาคารกรุงไทย')}</div></div>` +
+        `<label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">แนบสลิปโอนเงิน (฿${feeAmt.toLocaleString()}) *</label>` +
+        `<input type="file" id="inpCardReplaceSlip" accept="image/jpeg,image/png,image/webp" class="st-input" style="margin-bottom:12px;" />` +
+        `<button type="button" id="btnSubmitCardReplace" class="st-btn-primary" style="width:100%;" onclick="OcaStudentPortal.submitCardReplaceSlip()"><i class="fa-solid fa-paper-plane"></i> ส่งคำขอทำบัตรใหม่</button>` +
+        `</div>`;
+      modal.style.display = 'flex';
+    },
+    submitCardReplaceSlip: async function () {
+      const btn = document.getElementById('btnSubmitCardReplace');
+      const fileInp = document.getElementById('inpCardReplaceSlip');
+      const f = fileInp && fileInp.files && fileInp.files[0];
+      if (!f) { showToast('กรุณาแนบสลิปโอนเงินค่าทำบัตรใหม่'); return; }
+      if (!_student || !_student.student_id || !_sb) { showToast('กรุณาเข้าสู่ระบบก่อนส่งคำขอ'); return; }
+      const feeRule = _feeRules && _feeRules.cardFee;
+      const feeAmt = feeRule && Number(feeRule.amount) > 0 ? Number(feeRule.amount) : 100;
+      const reason = String(document.getElementById('selCardReplaceReason')?.value || 'บัตรชำรุด');
+      if (btn) btn.disabled = true;
+      try {
+        let slipRef = '';
+        if (global.OcaSlipGuard && typeof global.OcaSlipGuard.verifySlipBeforeUpload === 'function') {
+          const vr = await global.OcaSlipGuard.verifySlipBeforeUpload(f, _sb, { requireBankQr: true, checkAge: true, reserve: false, amount: feeAmt });
+          if (vr && vr.blocked) throw new Error(vr.reason || 'สลิปไม่ผ่านการตรวจสอบ');
+          slipRef = vr && vr.transRef ? vr.transRef : '';
+        }
+        const sid = String(_student.student_id).trim();
+        const path = `slips/slip_card_${sid}_${Date.now()}.jpg`;
+        const { error: upErr } = await _sb.storage.from('payment-slips').upload(path, f, { contentType: f.type || 'image/jpeg', upsert: true });
+        if (upErr) throw upErr;
+        const nowIso = new Date().toISOString();
+        const meta = JSON.stringify({ fullName: _student.full_name || sid, course: `ค่าทำบัตรประจำตัวนักศึกษา (${reason})`, cardFee: feeAmt, expectedFee: feeAmt, slipAmount: feeAmt, slipRef, reason, yearBE: (_activeYearTerm && _activeYearTerm.yearBE) || 2570, term: (_activeYearTerm && _activeYearTerm.term) || 1 });
+        const rows = [
+          { key: `pending_slip:${sid}`, name: `${_student.full_name || sid} | ทำบัตรใหม่ (${reason})`.slice(0, 95), amount: feeAmt, mode: slipRef || 'CARD_REPLACE', updated_at: nowIso },
+          { key: `pending_slip_url:${sid}`, name: path.slice(0, 95), amount: feeAmt, mode: 'SLIP_URL', updated_at: nowIso }
+        ];
+        for (let i = 0; i < meta.length; i += 85) {
+          rows.push({ key: `pending_slip_c${Math.floor(i / 85)}:${sid}`, name: meta.slice(i, i + 85), amount: Math.floor(i / 85), mode: 'META', updated_at: nowIso });
+        }
+        const { error: insErr } = await _sb.from('fee_settings').upsert(rows, { onConflict: 'key' });
+        if (insErr) throw insErr;
+        document.getElementById('modalStudentCardReplace').style.display = 'none';
+        showToast('ส่งคำขอทำบัตรใหม่เรียบร้อยแล้ว รอเจ้าหน้าที่ตรวจสอบสลิป');
+      } catch (err) {
+        showToast((err && err.message) || String(err));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
   };
   if (global.__ocaPendingEnterLogin) {
     global.__ocaPendingEnterLogin = false;
