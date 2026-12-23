@@ -76,26 +76,26 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=731"></script>
-  <script src="js/oca-shared-utils.js?v=731"></script>
+  <script src="js/oca-pricing-engine.js?v=732"></script>
+  <script src="js/oca-shared-utils.js?v=732"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=731"></script>
-<script src="js/oca-student-notify.js?v=731"></script>
+<script src="js/oca-hover-popover.js?v=732"></script>
+<script src="js/oca-student-notify.js?v=732"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=731" defer></script>
-  <script src="js/oca-new-students-report.js?v=731" defer></script>
-  <script src="js/oca-idcard-draft.js?v=731" defer></script>
-  <script src="js/oca-external-exam-staff.js?v=731" defer></script>
+  <script src="js/oca-staff-leave.js?v=732" defer></script>
+  <script src="js/oca-new-students-report.js?v=732" defer></script>
+  <script src="js/oca-idcard-draft.js?v=732" defer></script>
+  <script src="js/oca-external-exam-staff.js?v=732" defer></script>
   <script src="js/oca-finance-report-builder.js?v=719" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=731"></script>
-  <script src="js/oca-offline-queue.js?v=731"></script>
-  <script src="js/oca-rls-guard.js?v=731"></script>
-  <script src="js/oca-backup-ops.js?v=731"></script>
-  <script src="js/oca-i18n-inner.js?v=731"></script>
-  <script src="js/oca-role-enhancements.js?v=731"></script>
-  <script src="js/oca-system-manual.js?v=731"></script>
-  <script src="js/oca-camera-capture.js?v=731"></script>
+  <script src="js/oca-watchdog.js?v=732"></script>
+  <script src="js/oca-offline-queue.js?v=732"></script>
+  <script src="js/oca-rls-guard.js?v=732"></script>
+  <script src="js/oca-backup-ops.js?v=732"></script>
+  <script src="js/oca-i18n-inner.js?v=732"></script>
+  <script src="js/oca-role-enhancements.js?v=732"></script>
+  <script src="js/oca-system-manual.js?v=732"></script>
+  <script src="js/oca-camera-capture.js?v=732"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1122,8 +1122,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=731">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=731">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=732">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=732">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4304,8 +4304,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=731">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=731">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=732">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=732">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8908,7 +8908,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '731';
+      var LATEST_VERSION = '732';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -25705,9 +25705,8 @@ if (action === 'getDashboardStats') {
                   else if (normMode === 'Hybrid') rcHybridCount++;
                   else if (normMode === 'Onsite') rcOnsiteCount++;
                 }
-                const dm = String(r.delivery_method || '').trim();
-                if (dm.includes('รับเอง') || dm === 'Pickup') pickupCount++;
-                else if (isShippingDeliveryMethod(dm) || dm.includes('ส่ง')) shippingCount++;
+                const isBookOrTuition = isTuitionRcpt || rType === 'book' || rType === 'books' || rType === 'textbook';
+                if (isBookOrTuition) { const dm = String(r.delivery_method || '').trim(); if (dm.includes('รับเอง') || dm === 'Pickup') pickupCount++; else if (isShippingDeliveryMethod(dm) || dm.includes('ส่ง')) shippingCount++; }
                 if (cs === 'CLAIMED' || cs.includes('รับแล้ว')) claimedCount++;
                 else if (cs === 'PENDING' || cs.includes('รอรับ')) pendingCount++;
                 totalRevenue += (Number(r.grand_total) || 0);
@@ -38143,6 +38142,7 @@ if (action === 'getDashboardStats') {
           if (elDbPct) elDbPct.textContent = (typeof toArabicDigits === 'function' ? toArabicDigits(usedDbPercent) : usedDbPercent) + '%';
           if (elDbBar) elDbBar.style.width = Math.min(100, Math.max(1, parseFloat(usedDbPercent))) + '%';
           if (rpcMetrics) {
+            window._ocaRealCloudMetrics = { dbMB: usedDbMB, dbPct: usedDbPercent, fileMB: usedFileMB, filePct: usedFilePct };
             if (elFileStorage) elFileStorage.textContent = typeof toArabicDigits === 'function' ? toArabicDigits(usedFileMB) : usedFileMB;
             if (elFilePct) elFilePct.textContent = (typeof toArabicDigits === 'function' ? toArabicDigits(usedFilePct) : usedFilePct) + '%';
             if (elFileBar) elFileBar.style.width = Math.min(100, Math.max(0.5, parseFloat(usedFilePct))) + '%';
@@ -38412,10 +38412,11 @@ if (action === 'getDashboardStats') {
             const fileTotalMbVal = Number(mem.fileTotalMB) || 102400;
             const isPro = mem.isPro !== undefined ? mem.isPro : (totalMbVal >= 1024);
             const planTier = mem.planTier || (isPro ? 'PRO' : 'FREE');
-            const dbMb = mem.usedMB || '8.29';
-            const dbPctVal = mem.usedPercent || mem.percent || '1.7';
-            const fileMb = mem.fileUsedMB || '0.00';
-            const filePctVal = mem.filePercent || '0.0';
+            const _realCm = window._ocaRealCloudMetrics || null;
+            const dbMb = (_realCm && _realCm.dbMB) || mem.usedMB || '8.29';
+            const dbPctVal = (_realCm && _realCm.dbPct) || mem.usedPercent || mem.percent || '1.7';
+            const fileMb = (_realCm && _realCm.fileMB) || mem.fileUsedMB || '0.00';
+            const filePctVal = (_realCm && _realCm.filePct) || mem.filePercent || '0.0';
             const rowsVal = mem.totalRecords !== undefined ? mem.totalRecords : (mem.dbRows !== undefined ? mem.dbRows : 21);
             if (elDbStorage) elDbStorage.textContent = typeof toArabicDigits === 'function' ? toArabicDigits(dbMb) : dbMb;
             const elDbLimit = document.getElementById('dashKpiDbLimit');
@@ -85961,7 +85962,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=731';
+      const swPath = basePath + 'sw.js?v=732';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86121,7 +86122,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (731):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (732):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
