@@ -1143,11 +1143,23 @@
       '<label style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px; font-weight:700; color:var(--text-main); cursor:pointer;"><input type="checkbox" id="chkHskResultShippingEnabled" checked /> เปิดให้เลือกจัดส่งผลสอบ</label>',
       '<input type="number" id="inpHskResultShippingFee" class="oca-input" min="0" step="1" value="50" style="width:110px; height:34px; font-weight:800; font-size:13px;" aria-label="ค่าจัดส่งผลสอบบาท" />',
       '<span style="font-size:12.5px; font-weight:700; color:var(--text-muted);">บาท/ใบเสร็จ</span>',
-      '<button type="button" id="btnSaveHskResultShippingFee" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#0369A1;" onclick="window.OcaExternalExamStaff.saveHskResultShippingFee()"><i class="fa-solid fa-floppy-disk"></i> บันทึกค่าจัดส่งผลสอบ</button>',
+      '<button type="button" id="btnSaveHskResultShippingFee" class="oca-btn-primary" style="display:none !important; height:34px; padding:0 14px; font-size:12.5px; background:#0369A1;" onclick="window.OcaExternalExamStaff.saveHskResultShippingFee()"><i class="fa-solid fa-floppy-disk"></i> บันทึกค่าจัดส่งผลสอบ</button>',
+      '<span style="font-size:11.5px; font-weight:800; color:#065F46; background:#ECFDF5; border:1px solid #10B981; border-radius:999px; padding:3px 10px;"><i class="fa-solid fa-bolt"></i> บันทึกอัตโนมัติ</span>',
       '</div></div>'
     ].join('');
     if (tblWrap && tblWrap.parentNode) tblWrap.parentNode.insertBefore(card, tblWrap);
     else view.appendChild(card);
+    let _hskShipTimer = null;
+    const scheduleHskShipSave = () => {
+      if (_hskShipTimer) clearTimeout(_hskShipTimer);
+      _hskShipTimer = setTimeout(async () => {
+        if (typeof global.ocaShowAutoSaveSlideToast === 'function') global.ocaShowAutoSaveSlideToast('saving', 'กำลังบันทึกค่าจัดส่งผลสอบ...');
+        await saveHskResultShippingFee();
+        if (typeof global.ocaShowAutoSaveSlideToast === 'function') global.ocaShowAutoSaveSlideToast('saved');
+      }, 800);
+    };
+    document.getElementById('inpHskResultShippingFee')?.addEventListener('input', scheduleHskShipSave);
+    document.getElementById('chkHskResultShippingEnabled')?.addEventListener('change', scheduleHskShipSave);
     if (typeof _supabase !== 'undefined' && _supabase) {
       try {
         const { data } = await _supabase.from('fee_settings').select('amount, mode').eq('key', 'hsk_result_shipping_fee').maybeSingle();
