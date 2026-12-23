@@ -1425,7 +1425,8 @@
       tuitionFee: 'cfgGeneralTuitionFee', regFee: 'cfgGeneralRegFee', cardFee: 'cfgGeneralCardFee',
       otherRegFee: 'cfgGeneralOtherRegFee', transferFee: 'cfgGeneralTransferFee', shippingFee: 'cfgGeneralShippingFee',
       discountNormal: 'cfgGeneralDiscountNormal', discountOther: 'cfgGeneralDiscountOther', lateRegPenalty: 'cfgGeneralLateRegPenalty',
-      discountKids: 'cfgGeneralDiscountKids', disc_rule_adult5: 'inpDiscRuleAdult5', disc_rule_adult3: 'inpDiscRuleAdult3',
+      lateRegPenaltyKids: 'cfgGeneralLateRegPenaltyKids', discountKids: 'cfgGeneralDiscountKids',
+      disc_rule_adult5: 'inpDiscRuleAdult5', disc_rule_adult3: 'inpDiscRuleAdult3',
       disc_rule_kids: 'inpDiscRuleKids', disc_rule_art: 'inpDiscRuleArt', disc_rule_music: 'inpDiscRuleMusic'
     };
     const nameMap = {
@@ -1444,11 +1445,10 @@
         const { error } = await _supabase.from('fee_settings').upsert([{ key, name: 'วิธีคำนวณค่าจัดส่งตำรา', amount: 0, mode: calcMode, updated_at: nowIso }], { onConflict: 'key' });
         if (error) throw error;
       } else {
-        const inp = document.getElementById(inpMap[key]);
-        const modeEl = document.getElementById(`cfgMode_${key}`);
-        const sEl = document.getElementById(`cfgStart_${key}`);
-        const eEl = document.getElementById(`cfgEnd_${key}`);
-        const amt = Math.max(0, Number(inp?.value || 0));
+        const modeHostKey = key === 'lateRegPenaltyKids' ? 'lateRegPenalty' : ((key === 'discountKids' || key.startsWith('disc_rule_')) ? 'discountNormal' : key);
+        const modeEl = document.getElementById(`cfgMode_${modeHostKey}`);
+        const sEl = document.getElementById(`cfgStart_${modeHostKey}`);
+        const eEl = document.getElementById(`cfgEnd_${modeHostKey}`);
         const mode = (modeEl && modeEl.value) ? modeEl.value : 'always';
         const startDate = (sEl && sEl.value) ? sEl.value : null;
         const endDate = (eEl && eEl.value) ? eEl.value : null;
@@ -1456,10 +1456,28 @@
           ocaShowAutoSaveSlideToast('error', 'วันสิ้นสุดต้องไม่น้อยกว่าวันเริ่มต้น');
           return;
         }
-        const row = { key, name: (nameMap[key] || key).slice(0, 90), amount: amt, mode, start_date: startDate, end_date: endDate, updated_at: nowIso };
-        const { error } = await _supabase.from('fee_settings').upsert([row], { onConflict: 'key' });
+        const batchKeys = (modeHostKey === 'lateRegPenalty')
+          ? ['lateRegPenalty', 'lateRegPenaltyKids']
+          : ((modeHostKey === 'discountNormal')
+            ? ['discountNormal', 'discountKids', 'disc_rule_adult5', 'disc_rule_adult3', 'disc_rule_kids', 'disc_rule_art', 'disc_rule_music']
+            : [key]);
+        const rows = batchKeys.map((k) => {
+          const el = document.getElementById(inpMap[k]);
+          const amt = Math.max(0, Number(el?.value || 0));
+          return { key: k, name: (nameMap[k] || k).slice(0, 90), amount: amt, mode, start_date: startDate, end_date: endDate, updated_at: nowIso };
+        });
+        const { error } = await _supabase.from('fee_settings').upsert(rows, { onConflict: 'key' });
         if (error) throw error;
-        if (typeof global.broadcastOcaDataSync === 'function') global.broadcastOcaDataSync('fee_settings', 'UPDATE', row);
+        const fp = (typeof globalFeePresets === 'object' && globalFeePresets) || global.globalFeePresets;
+        if (fp) {
+          fp.items = fp.items || {};
+          rows.forEach((r) => {
+            fp[r.key] = r.amount;
+            fp.items[r.key] = { amount: r.amount, mode: r.mode, startDate: r.start_date || '', endDate: r.end_date || '', name: r.name };
+            if (typeof global.broadcastOcaDataSync === 'function') global.broadcastOcaDataSync('fee_settings', 'UPDATE', r);
+          });
+          try { localStorage.setItem('oca_general_fee_settings', JSON.stringify(fp)); } catch (_) {}
+        }
       }
       if (typeof global.ocaInvalidateFeeSettingsCache === 'function') global.ocaInvalidateFeeSettingsCache();
       ocaShowAutoSaveSlideToast('saved');
@@ -1546,7 +1564,7 @@
           cfgGeneralTuitionFee: 'tuitionFee', cfgGeneralRegFee: 'regFee', cfgGeneralCardFee: 'cardFee',
           cfgGeneralOtherRegFee: 'otherRegFee', cfgGeneralTransferFee: 'transferFee', cfgGeneralShippingFee: 'shippingFee',
           cfgGeneralDiscountNormal: 'discountNormal', cfgGeneralDiscountOther: 'discountOther', cfgGeneralLateRegPenalty: 'lateRegPenalty',
-          cfgGeneralDiscountKids: 'discountKids', cfgShippingCalcMode: 'shippingFeeCalcMode',
+          cfgGeneralLateRegPenaltyKids: 'lateRegPenaltyKids', cfgGeneralDiscountKids: 'discountKids', cfgShippingCalcMode: 'shippingFeeCalcMode',
           inpDiscRuleAdult5: 'disc_rule_adult5', inpDiscRuleAdult3: 'disc_rule_adult3',
           inpDiscRuleKids: 'disc_rule_kids', inpDiscRuleArt: 'disc_rule_art', inpDiscRuleMusic: 'disc_rule_music'
         };
