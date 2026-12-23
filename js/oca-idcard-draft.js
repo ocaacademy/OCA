@@ -412,7 +412,7 @@
       if (!hostCard || !hostCard.parentNode) return;
       box = document.createElement('div');
       box.id = 'boxStaffDetailIdCard';
-      box.style.cssText = 'margin-top:10px; padding-top:10px; border-top:1px dashed var(--border-soft, #CBD5E1);';
+      box.style.cssText = 'margin-top:10px; padding-top:10px; border-top:1px dashed var(--border-soft, #CBD5E1); display:block;';
       hostCard.parentNode.insertBefore(box, hostCard.nextSibling);
     }
     const syncNow = () => {
