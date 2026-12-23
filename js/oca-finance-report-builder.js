@@ -38,6 +38,20 @@
   const OTHER_MERGE_KEYS = ['hsk_shipping', 'book_shipping', 'card_fee'];
   let _selectedColOrder = FIN16_PRESETS.all.slice();
   const FIN16_COL_MAP = new Map(FIN16_COLUMNS.map((c) => [c.key, c]));
+  const HSK_LEVEL_LABELS = {
+    H1: 'HSK1 Paper', H2: 'HSK2 Paper', H3: 'HSK3 Paper', H4: 'HSK4 Paper', H5: 'HSK5 Paper', H6: 'HSK6 Paper',
+    I3: 'HSK3 Com', I4: 'HSK4 Com', I5: 'HSK5 Com', I6: 'HSK6 Com',
+    Y1: 'YCT1 Paper', Y2: 'YCT2 Paper', Y3: 'YCT3 Paper', Y4: 'YCT4 Paper'
+  };
+  const HSK_TYPE_LABELS = {
+    'HSK Paper': 'HSK Paper (1-6)',
+    'HSK Computer': 'HSK Com (3-6)',
+    'YCT Paper': 'YCT Paper (1-4)'
+  };
+  let _dashHskChartMode = 'level';
+  let _dashHskChartInst = null;
+  let _dashHskLastYear = '';
+  let _dashHskEntries = [];
   let _customFeeConfigs = []; // [{ key, slug, name, amount, mode }]
   let _cardReplaceFeeAmt = 100;
   let _nbBigPrice = 15;
@@ -502,6 +516,7 @@
       });
     });
     const labels = orderKeys.filter((k) => bucketMap.has(k));
+    const displayLabels = labels.map((k) => HSK_LEVEL_LABELS[k] || HSK_TYPE_LABELS[k] || k);
     if (_hskChartInst) { try { _hskChartInst.destroy(); } catch (_) {} _hskChartInst = null; }
     if (hEmpty) hEmpty.style.display = labels.length ? 'none' : 'flex';
     if (hCanvas) hCanvas.style.display = labels.length ? 'block' : 'none';
@@ -509,7 +524,7 @@
       _hskChartInst = new ChartLib(hCanvas.getContext('2d'), {
         type: 'bar',
         data: {
-          labels,
+          labels: displayLabels,
           datasets: [
             { label: 'น.ศ. OCA', data: labels.map((k) => bucketMap.get(k).ocaCnt), backgroundColor: '#0369A1', borderRadius: 4 },
             { label: 'บุคคลภายนอก', data: labels.map((k) => bucketMap.get(k).extCnt), backgroundColor: '#D97706', borderRadius: 4 }
@@ -538,7 +553,7 @@
             }
           },
           scales: {
-            x: { stacked: true, ticks: { autoSkip: false, color: '#0F172A' } },
+            x: { stacked: true, ticks: { autoSkip: false, maxRotation: 35, color: '#0F172A', font: { size: 11 } } },
             y: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: '#334155' } }
           }
         }
@@ -964,9 +979,9 @@
           rec.totalAmt += ex.amount || 0;
           map.set(ex.level, rec);
         });
-        const rows = order.filter((k) => !q || k.toLowerCase().includes(q));
-        return `<table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#F1F5F9;color:#0F172A;"><th style="padding:8px;text-align:left;">ระดับ</th><th style="padding:8px;text-align:center;">น.ศ. OCA</th><th style="padding:8px;text-align:center;">บุคคลภายนอก</th><th style="padding:8px;text-align:center;">รวม (คน)</th><th style="padding:8px;text-align:right;">ยอดเงิน</th></tr></thead><tbody>` +
-          rows.map((k) => { const r = map.get(k); const sum = r.ocaCnt + r.extCnt; return `<tr style="border-bottom:1px solid #E2E8F0;"><td style="padding:7px 8px;font-family:monospace;font-weight:800;color:#0369A1;">${k}</td><td style="padding:7px 8px;text-align:center;">${r.ocaCnt}</td><td style="padding:7px 8px;text-align:center;">${r.extCnt}</td><td style="padding:7px 8px;text-align:center;font-weight:800;">${sum}</td><td style="padding:7px 8px;text-align:right;font-family:monospace;">${fmtMoneyZero(r.totalAmt)}</td></tr>`; }).join('') +
+        const rows = order.filter((k) => !q || k.toLowerCase().includes(q) || (HSK_LEVEL_LABELS[k] || '').toLowerCase().includes(q));
+        return `<table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#F1F5F9;color:#0F172A;"><th style="padding:8px;text-align:left;">ระดับ / รูปแบบ</th><th style="padding:8px;text-align:center;">น.ศ. OCA</th><th style="padding:8px;text-align:center;">บุคคลภายนอก</th><th style="padding:8px;text-align:center;">รวม (คน)</th><th style="padding:8px;text-align:right;">ยอดเงิน</th></tr></thead><tbody>` +
+          rows.map((k) => { const r = map.get(k); const sum = r.ocaCnt + r.extCnt; return `<tr style="border-bottom:1px solid #E2E8F0;"><td style="padding:7px 8px;font-weight:800;color:#0369A1;white-space:nowrap;">${esc(HSK_LEVEL_LABELS[k] || k)} <span style="font-family:monospace;font-size:11px;color:#64748B;">(${k})</span></td><td style="padding:7px 8px;text-align:center;">${r.ocaCnt}</td><td style="padding:7px 8px;text-align:center;">${r.extCnt}</td><td style="padding:7px 8px;text-align:center;font-weight:800;">${sum}</td><td style="padding:7px 8px;text-align:right;font-family:monospace;">${fmtMoneyZero(r.totalAmt)}</td></tr>`; }).join('') +
           '</tbody></table>';
       }
       const maxCnt = Math.max(1, ..._lastSortedCourses.map(([, v]) => v.count));
@@ -992,7 +1007,7 @@
       const map = new Map();
       order.forEach((k) => map.set(k, { ocaCnt: 0, extCnt: 0, totalAmt: 0 }));
       _lastHskEntries.forEach((ex) => { const r = map.get(ex.level) || { ocaCnt: 0, extCnt: 0, totalAmt: 0 }; if (ex.isExt) r.extCnt += ex.count; else r.ocaCnt += ex.count; r.totalAmt += ex.amount || 0; map.set(ex.level, r); });
-      const rows = order.map((k) => { const r = map.get(k); return [k, r.ocaCnt, r.extCnt, r.ocaCnt + r.extCnt, r.totalAmt]; });
+      const rows = order.map((k) => { const r = map.get(k); return [HSK_LEVEL_LABELS[k] || k, r.ocaCnt, r.extCnt, r.ocaCnt + r.extCnt, r.totalAmt]; });
       if (global.OcaSharedUtils && global.OcaSharedUtils.downloadExcelCsv) global.OcaSharedUtils.downloadExcelCsv(`OCA_HSK_Summary_14Levels_${stamp}.csv`, ['ระดับสอบ', 'น.ศ. OCA', 'บุคคลภายนอก', 'รวม (คน)', 'ยอดเงิน'], rows);
       return;
     }
@@ -1225,10 +1240,159 @@
     if (typeof global.calcReceiptTotals === 'function') global.calcReceiptTotals();
   }
 
+  function mountDashboardHskCard() {
+    const dashTab = document.getElementById('tabDashboard');
+    if (!dashTab || document.getElementById('cardDashHskChart')) return;
+    const card = document.createElement('div');
+    card.id = 'cardDashHskChart';
+    card.className = 'oca-chart-card';
+    card.style.cssText = 'margin-top:16px; padding:14px 16px; border:1px solid #CBD5E1; border-radius:12px; background:var(--bg-card,#FFFFFF);';
+    card.innerHTML = [
+      '<div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">',
+      '<div style="font-size:14.5px; font-weight:800; color:var(--text-main,#0F172A);"><i class="fa-solid fa-file-signature" style="color:#6D28D9; margin-right:6px;"></i>สถิติผู้สมัครสอบ HSK / YCT ประจำปี <span id="lblDashHskYear">-</span></div>',
+      '<div style="display:flex; gap:6px; flex-wrap:wrap;">',
+      '<button type="button" id="btnDashHskModeLevel" onclick="window.OcaFinanceReportBuilder.setDashHskMode(\'level\')" style="padding:4px 10px; border-radius:6px; font-size:11.5px; font-weight:700; border:1px solid #0369A1; background:#0369A1; color:#FFFFFF; cursor:pointer;">แยกตามระดับ (Paper/Com)</button>',
+      '<button type="button" id="btnDashHskModeType" onclick="window.OcaFinanceReportBuilder.setDashHskMode(\'type\')" style="padding:4px 10px; border-radius:6px; font-size:11.5px; font-weight:700; border:1px solid #CBD5E1; background:#FFFFFF; color:#334155; cursor:pointer;">แยกประเภท</button>',
+      '</div></div>',
+      '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; margin-bottom:10px;">',
+      '<div style="background:#F5F3FF; border:1px solid #C4B5FD; border-radius:9px; padding:8px 10px;"><div style="font-size:11px; font-weight:700; color:#5B21B6;">รวมผู้สมัครสอบ</div><div id="kpiDashHskTotal" style="font-size:18px; font-weight:800; color:#0F172A; font-family:monospace;">0 คน</div></div>',
+      '<div style="background:#EFF6FF; border:1px solid #93C5FD; border-radius:9px; padding:8px 10px;"><div style="font-size:11px; font-weight:700; color:#1E3A8A;">น.ศ. OCA</div><div id="kpiDashHskOca" style="font-size:18px; font-weight:800; color:#0369A1; font-family:monospace;">0 คน</div></div>',
+      '<div style="background:#FFFBEB; border:1px solid #FCD34D; border-radius:9px; padding:8px 10px;"><div style="font-size:11px; font-weight:700; color:#92400E;">บุคคลภายนอก</div><div id="kpiDashHskExt" style="font-size:18px; font-weight:800; color:#B45309; font-family:monospace;">0 คน</div></div>',
+      '</div>',
+      '<div style="position:relative; height:270px;"><canvas id="canvasDashHskChart"></canvas><div id="lblDashHskEmpty" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#64748B; font-size:12.5px;">ยังไม่มีผู้สมัครสอบ HSK / YCT ในปีที่เลือก</div></div>'
+    ].join('');
+    dashTab.appendChild(card);
+  }
+
+  function updateDashModalityUnitNote() {
+    try {
+      const online = Number(String(document.getElementById('kpiModeOnline')?.textContent || '0').replace(/,/g, '')) || 0;
+      const onsite = Number(String(document.getElementById('kpiModeOnsite')?.textContent || '0').replace(/,/g, '')) || 0;
+      const hybrid = Number(String(document.getElementById('kpiModeHybrid')?.textContent || '0').replace(/,/g, '')) || 0;
+      const totalSeats = online + onsite + hybrid;
+      const totalStudents = Number(String(document.getElementById('kpiTotal')?.textContent || '0').replace(/,/g, '')) || 0;
+      const modeCard = document.getElementById('kpiModeOnline')?.closest('.oca-kpi-card, .oca-chart-card, div[style*="border-radius"]');
+      let noteEl = document.getElementById('lblDashModalityUnitNote');
+      if (!noteEl && modeCard && modeCard.parentNode) {
+        noteEl = document.createElement('div');
+        noteEl.id = 'lblDashModalityUnitNote';
+        noteEl.style.cssText = 'font-size:11px; color:var(--text-muted,#475569); margin-top:4px; font-weight:600;';
+        modeCard.parentNode.appendChild(noteEl);
+      }
+      if (noteEl) {
+        noteEl.textContent = totalSeats > 0 ? `รวม ${totalSeats.toLocaleString()} ที่นั่ง (จาก ${totalStudents.toLocaleString()} คน)` : '';
+      }
+    } catch (_) {}
+  }
+
+  function renderDashboardHskChart() {
+    mountDashboardHskCard();
+    const canvas = document.getElementById('canvasDashHskChart');
+    const emptyEl = document.getElementById('lblDashHskEmpty');
+    const lvlBtn = document.getElementById('btnDashHskModeLevel');
+    const typBtn = document.getElementById('btnDashHskModeType');
+    if (lvlBtn) { lvlBtn.style.background = _dashHskChartMode === 'level' ? '#0369A1' : '#FFFFFF'; lvlBtn.style.color = _dashHskChartMode === 'level' ? '#FFFFFF' : '#334155'; }
+    if (typBtn) { typBtn.style.background = _dashHskChartMode === 'type' ? '#0369A1' : '#FFFFFF'; typBtn.style.color = _dashHskChartMode === 'type' ? '#FFFFFF' : '#334155'; }
+    const orderKeys = _dashHskChartMode === 'type'
+      ? ['HSK Paper', 'HSK Computer', 'YCT Paper']
+      : ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'I3', 'I4', 'I5', 'I6', 'Y1', 'Y2', 'Y3', 'Y4'];
+    const bucketMap = new Map();
+    orderKeys.forEach((k) => bucketMap.set(k, { ocaCnt: 0, extCnt: 0 }));
+    let ocaSum = 0; let extSum = 0;
+    _dashHskEntries.forEach((ex) => {
+      const k = _dashHskChartMode === 'type' ? ex.type : ex.level;
+      if (!bucketMap.has(k)) return;
+      const rec = bucketMap.get(k);
+      if (ex.isExt) { rec.extCnt += ex.count; extSum += ex.count; }
+      else { rec.ocaCnt += ex.count; ocaSum += ex.count; }
+    });
+    const tEl = document.getElementById('kpiDashHskTotal'); if (tEl) tEl.textContent = `${(ocaSum + extSum).toLocaleString()} คน`;
+    const oEl = document.getElementById('kpiDashHskOca'); if (oEl) oEl.textContent = `${ocaSum.toLocaleString()} คน`;
+    const eEl = document.getElementById('kpiDashHskExt'); if (eEl) eEl.textContent = `${extSum.toLocaleString()} คน`;
+    if (_dashHskChartInst) { try { _dashHskChartInst.destroy(); } catch (_) {} _dashHskChartInst = null; }
+    const hasData = (ocaSum + extSum) > 0;
+    if (emptyEl) emptyEl.style.display = hasData ? 'none' : 'flex';
+    if (canvas) canvas.style.display = hasData ? 'block' : 'none';
+    const ChartLib = global.Chart;
+    if (!ChartLib || !canvas || !hasData) return;
+    const displayLabels = orderKeys.map((k) => HSK_LEVEL_LABELS[k] || HSK_TYPE_LABELS[k] || k);
+    _dashHskChartInst = new ChartLib(canvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: displayLabels,
+        datasets: [
+          { label: 'น.ศ. OCA', data: orderKeys.map((k) => bucketMap.get(k).ocaCnt), backgroundColor: '#0284C7', borderRadius: 4 },
+          { label: 'บุคคลภายนอก', data: orderKeys.map((k) => bucketMap.get(k).extCnt), backgroundColor: '#7C3AED', borderRadius: 4 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+          tooltip: { backgroundColor: '#0F172A', titleColor: '#F8FAFC', bodyColor: '#FFFFFF', borderColor: '#334155', borderWidth: 1, padding: 10 }
+        },
+        scales: {
+          x: { stacked: true, ticks: { autoSkip: false, maxRotation: 35, color: '#0F172A', font: { size: 11 } } },
+          y: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: '#334155' } }
+        }
+      }
+    });
+  }
+
+  function setDashHskMode(mode) {
+    _dashHskChartMode = mode === 'type' ? 'type' : 'level';
+    renderDashboardHskChart();
+  }
+
+  async function loadDashboardHskChart(yearBE) {
+    mountDashboardHskCard();
+    const sel = document.getElementById('dashYearSelect');
+    const actY = Number((global._ocaActiveAcademicTerm && global._ocaActiveAcademicTerm.yearBE) || (sel && sel.value) || (new Date().getFullYear() + 543));
+    const yStr = /^\d{4}$/.test(String(yearBE || '')) ? String(yearBE) : String(actY);
+    _dashHskLastYear = yStr;
+    const lbl = document.getElementById('lblDashHskYear'); if (lbl) lbl.textContent = yStr;
+    if (typeof _supabase === 'undefined' || !_supabase) return;
+    try {
+      const yy = yStr.slice(-2);
+      const nextYy = String(Number(yy) + 1).padStart(2, '0');
+      const adYear = Number(yStr) - 543;
+      const [rcRes, extRes] = await Promise.all([
+        _supabase.from('receipts').select('receipt_no, item_code, item_name, claim_status, grand_total, exam_reg_codes, edit_notes').gte('receipt_no', yy + '00000').lt('receipt_no', nextYy + '00000').or('item_code.ilike.HSK%,item_code.ilike.YCT%,item_code.ilike.EXAM%').limit(2000),
+        _supabase.from('hsk_external_registrations').select('ref_code, status, total_amount, exam_reg_codes, items_json, created_at').gte('created_at', `${adYear}-01-01T00:00:00Z`).lt('created_at', `${adYear + 1}-01-01T00:00:00Z`).limit(2000)
+      ]);
+      const entries = [];
+      ((rcRes && !rcRes.error && rcRes.data) || []).forEach((r) => {
+        if (String(r.claim_status || '').toUpperCase() === 'VOIDED' || String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) return;
+        const parsed = parseReceiptRow(r);
+        (parsed._examEntries || []).forEach((ex) => entries.push(ex));
+      });
+      ((extRes && !extRes.error && extRes.data) || []).forEach((er) => {
+        if (String(er.status || '').toUpperCase() === 'REJECTED') return;
+        const codes = Array.isArray(er.exam_reg_codes) ? er.exam_reg_codes : (typeof er.exam_reg_codes === 'string' && er.exam_reg_codes ? er.exam_reg_codes.split(',') : []);
+        codes.map((s) => String(s || '').trim()).filter(Boolean).forEach((code) => {
+          const ch = code.charAt(0).toUpperCase();
+          const lv = code.charAt(1);
+          const prefix = ch === 'I' ? 'I' : (ch === 'Y' ? 'Y' : 'H');
+          const type = ch === 'I' ? 'HSK Computer' : (ch === 'Y' ? 'YCT Paper' : 'HSK Paper');
+          entries.push({ level: `${prefix}${lv}`, type, isExt: true, count: 1, amount: 0 });
+        });
+      });
+      if (_dashHskLastYear === yStr) {
+        _dashHskEntries = entries;
+        renderDashboardHskChart();
+      }
+    } catch (_) {}
+  }
+
   global.OcaFinanceReportBuilder = {
     FIN16_COLUMNS,
     FIN16_PRESETS,
+    HSK_LEVEL_LABELS,
     mount,
+    mountDashboardHskCard,
+    loadDashboardHskChart,
+    setDashHskMode,
     toggleLegacyFinanceStats,
     filterErroneousFutureYearsFromTermTable,
     mountCsvFirstButtonsOnOtherReports,
@@ -1261,6 +1425,17 @@
       try { mountCardAndCustomFeeManager(); } catch (_) {}
       try { mountCashierCardAndCustomFeeBox(); } catch (_) {}
       try { loadDynamicCustomFees(); } catch (_) {}
+      try { mountDashboardHskCard(); loadDashboardHskChart(); } catch (_) {}
+      if (typeof global.loadDashData === 'function' && !global.loadDashData.__ocaDashHskWrapped) {
+        const origDash = global.loadDashData;
+        const wrappedDash = function (targetYear) {
+          const r = origDash.apply(this, arguments);
+          setTimeout(() => { updateDashModalityUnitNote(); loadDashboardHskChart(targetYear || document.getElementById('dashYearSelect')?.value); }, 350);
+          return r;
+        };
+        wrappedDash.__ocaDashHskWrapped = true;
+        global.loadDashData = wrappedDash;
+      }
       const sv = document.getElementById('subviewReportFinance');
       if (sv && typeof MutationObserver !== 'undefined') {
         const mo = new MutationObserver(() => {
