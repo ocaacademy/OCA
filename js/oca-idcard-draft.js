@@ -266,6 +266,49 @@
     return { path, bucket: BUCKET_ID_CARDS };
   }
 
+  const _signedUrlCache = new Map();
+
+  async function resolveIdCardStoragePath(sb, studentId) {
+    const sid = String(studentId || '').trim();
+    if (!sb || !sid) return '';
+    try {
+      const { data, error } = await sb.from('fee_settings').select('name').eq('key', 'student_id_card:' + sid).maybeSingle();
+      if (!error && data && data.name) return String(data.name).trim();
+    } catch (_) {}
+    if (/^HSK/i.test(sid) || !/^\d{7}$/.test(sid)) {
+      try {
+        const { data: extRow, error: extErr } = await sb
+          .from('hsk_external_registrations')
+          .select('id_card_path')
+          .eq('ref_code', sid.toUpperCase())
+          .maybeSingle();
+        if (!extErr && extRow && extRow.id_card_path) return String(extRow.id_card_path).trim();
+      } catch (_) {}
+    }
+    return '';
+  }
+
+  async function getIdCardSignedUrl(sb, studentId, forceRefresh) {
+    const sid = String(studentId || '').trim();
+    if (!sb || !sid) return '';
+    const cacheKey = sid.toUpperCase();
+    const cached = _signedUrlCache.get(cacheKey);
+    if (!forceRefresh && cached && (Date.now() - cached.ts) < 240000) return cached.url || '';
+    try {
+      const path = await resolveIdCardStoragePath(sb, sid);
+      if (!path) {
+        _signedUrlCache.set(cacheKey, { url: '', path: '', ts: Date.now() });
+        return '';
+      }
+      const { data: signed, error: sErr } = await sb.storage.from(BUCKET_ID_CARDS).createSignedUrl(path, 300);
+      if (sErr || !signed || !signed.signedUrl) return '';
+      _signedUrlCache.set(cacheKey, { url: signed.signedUrl, path, ts: Date.now() });
+      return signed.signedUrl;
+    } catch (_) {
+      return '';
+    }
+  }
+
   async function saveIdCardMetaKey(sb, studentId, storagePath) {
     const sid = String(studentId || '').trim();
     const path = String(storagePath || '').trim().slice(0, 95);
@@ -278,19 +321,13 @@
       updated_at: new Date().toISOString()
     }], { onConflict: 'key' });
     if (error) throw error;
+    _signedUrlCache.delete(sid.toUpperCase());
     return true;
   }
 
   async function hasIdCardCopy(sb, studentId) {
-    const sid = String(studentId || '').trim();
-    if (!sb || !sid) return false;
-    try {
-      const { data, error } = await sb.from('fee_settings').select('name').eq('key', 'student_id_card:' + sid).maybeSingle();
-      if (error) return false;
-      return Boolean(data && data.name);
-    } catch (_) {
-      return false;
-    }
+    const path = await resolveIdCardStoragePath(sb, studentId);
+    return Boolean(path);
   }
 
   async function openIdCardSignedPreview(sb, studentId) {
@@ -298,21 +335,97 @@
     const toast = typeof global.showToast === 'function' ? global.showToast : null;
     if (!sb || !sid) return false;
     try {
-      const { data, error } = await sb.from('fee_settings').select('name').eq('key', 'student_id_card:' + sid).maybeSingle();
-      if (error) throw error;
-      const path = data && data.name ? String(data.name).trim() : '';
-      if (!path) {
+      const url = await getIdCardSignedUrl(sb, sid, false);
+      if (!url) {
         if (toast) toast('ไม่พบสำเนาบัตรประชาชน', `รหัส ${sid} ยังไม่ได้แนบสำเนาบัตรประชาชนในระบบ`, 'warning');
         return false;
       }
-      const { data: signed, error: sErr } = await sb.storage.from(BUCKET_ID_CARDS).createSignedUrl(path, 300);
-      if (sErr || !signed || !signed.signedUrl) throw (sErr || new Error('Signed URL failed'));
-      const win = global.open(signed.signedUrl, '_blank', 'noopener,noreferrer');
+      const win = global.open(url, '_blank', 'noopener,noreferrer');
       if (!win && toast) toast('เบราว์เซอร์บล็อกป๊อปอัป', 'กรุณาอนุญาตป๊อปอัปเพื่อดูสำเนาบัตรประชาชน', 'warning');
       return true;
     } catch (err) {
       if (toast) toast('เปิดสำเนาบัตรไม่สำเร็จ', err && err.message ? err.message : String(err), 'error');
       return false;
+    }
+  }
+
+  async function renderInlineIdCardPreview(containerEl, sb, studentId, opts) {
+    if (!containerEl) return;
+    const cfg = opts || {};
+    const sid = String(studentId || '').trim();
+    if (!sb || !sid || sid === '-') {
+      containerEl.innerHTML = '';
+      return;
+    }
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const compact = Boolean(cfg.compact);
+    const canUpload = Boolean(cfg.canUpload);
+    const url = await getIdCardSignedUrl(sb, sid, Boolean(cfg.forceRefresh));
+    const maxW = compact ? '210px' : '260px';
+    const inpId = 'inpInlineIdCard_' + sid.replace(/[^0-9A-Za-z_-]/g, '');
+    const cardHtml = url
+      ? `<div style="display:flex; flex-direction:column; gap:6px; align-items:flex-start;">
+          <img src="${esc(url)}" alt="ID Card ${esc(sid)}" data-oca-hover="idcard" data-idcard-sid="${esc(sid)}" data-idcard-url="${esc(url)}" onclick="window.OcaIdCardDraft && window.OcaIdCardDraft.openIdCardSignedPreview(window._supabase || null, '${esc(sid)}')" style="width:100%; max-width:${maxW}; aspect-ratio:1.586/1; object-fit:contain; border-radius:10px; border:1.5px solid #059669; background:#F8FAFC; cursor:zoom-in; box-shadow:0 2px 8px rgba(15,23,42,0.12);" title="ชี้เมาส์เพื่อขยาย หรือคลิกเปิดภาพเต็มจอ" />
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <span style="font-size:11px; font-weight:800; color:#166534; background:#DCFCE7; border:1px solid #86EFAC; padding:1px 7px; border-radius:999px;">✓ แนบสำเนาบัตรแล้ว</span>
+            <button type="button" onclick="window.OcaIdCardDraft && window.OcaIdCardDraft.openIdCardSignedPreview(window._supabase || null, '${esc(sid)}')" style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:6px; border:1px solid #047857; background:#047857; color:#FFFFFF; cursor:pointer;"><i class="fa-solid fa-magnifying-glass-plus"></i> ขยายเต็มจอ</button>
+            ${canUpload ? `<label for="${inpId}" style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:6px; border:1px solid #D97706; background:#FEF3C7; color:#0F172A; cursor:pointer;"><i class="fa-solid fa-upload"></i> เปลี่ยนรูป</label><input id="${inpId}" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" />` : ''}
+          </div>
+        </div>`
+      : `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 10px; border-radius:10px; border:1.5px dashed #D97706; background:#FFFBEB; color:#78350F; font-size:11.5px; font-weight:700;">
+          <span><i class="fa-solid fa-id-card"></i> ยังไม่ได้แนบสำเนาบัตรประชาชน</span>
+          ${canUpload ? `<label for="${inpId}" style="font-size:11px; font-weight:800; padding:3px 9px; border-radius:6px; border:1px solid #D97706; background:#FBBF24; color:#0F172A; cursor:pointer;"><i class="fa-solid fa-upload"></i> แนบสำเนาบัตร</label><input id="${inpId}" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" />` : ''}
+        </div>`;
+    containerEl.innerHTML = cardHtml;
+    if (canUpload) {
+      const inp = containerEl.querySelector('#' + inpId);
+      if (inp) {
+        inp.addEventListener('change', async () => {
+          const f = inp.files && inp.files[0];
+          if (!f) return;
+          const toast = typeof global.showToast === 'function' ? global.showToast : null;
+          try {
+            if (toast) toast('กำลังอัปโหลดสำเนาบัตร...', sid, 'info');
+            const res = await uploadIdCardCopy(sb, f, { studentId: sid, mode: 'auth' });
+            await saveIdCardMetaKey(sb, sid, res.path);
+            await renderInlineIdCardPreview(containerEl, sb, sid, { ...cfg, forceRefresh: true });
+            if (toast) toast('บันทึกสำเนาบัตรเรียบร้อยแล้ว', sid, 'success');
+            if (typeof cfg.onUploaded === 'function') cfg.onUploaded(res.path);
+          } catch (err) {
+            if (toast) toast('อัปโหลดสำเนาบัตรไม่สำเร็จ', err && err.message ? err.message : String(err), 'error');
+          } finally {
+            inp.value = '';
+          }
+        });
+      }
+    }
+  }
+
+  let _lastStaffDetailSid = '';
+  function mountStaffStudentDetailIdCard() {
+    const badgeEl = document.getElementById('stCardBadgeId');
+    const citEl = document.getElementById('stCardCitizenId');
+    if (!badgeEl || !citEl) return;
+    let box = document.getElementById('boxStaffDetailIdCard');
+    if (!box) {
+      const hostCard = citEl.closest('div[style*="grid"], div[style*="border"], div') || citEl.parentNode;
+      if (!hostCard || !hostCard.parentNode) return;
+      box = document.createElement('div');
+      box.id = 'boxStaffDetailIdCard';
+      box.style.cssText = 'margin-top:10px; padding-top:10px; border-top:1px dashed var(--border-soft, #CBD5E1);';
+      hostCard.parentNode.insertBefore(box, hostCard.nextSibling);
+    }
+    const syncNow = () => {
+      const sid = String(badgeEl.textContent || '').trim();
+      if (!sid || sid === '-' || sid === _lastStaffDetailSid) return;
+      _lastStaffDetailSid = sid;
+      if (global._supabase) renderInlineIdCardPreview(box, global._supabase, sid, { canUpload: true, compact: true });
+    };
+    syncNow();
+    if (!badgeEl.__ocaIdCardObs && typeof MutationObserver !== 'undefined') {
+      const obs = new MutationObserver(syncNow);
+      obs.observe(badgeEl, { childList: true, characterData: true, subtree: true });
+      badgeEl.__ocaIdCardObs = obs;
     }
   }
 
@@ -415,7 +528,11 @@
     uploadIdCardCopy,
     saveIdCardMetaKey,
     hasIdCardCopy,
+    resolveIdCardStoragePath,
+    getIdCardSignedUrl,
     openIdCardSignedPreview,
+    renderInlineIdCardPreview,
+    mountStaffStudentDetailIdCard,
     resolveMultiGroupFallback,
     mountStaffEnrollIdCardAndDraft
   };
@@ -424,9 +541,11 @@
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => {
         try { mountStaffEnrollIdCardAndDraft(); } catch (_) {}
+        try { mountStaffStudentDetailIdCard(); } catch (_) {}
       });
     } else {
       try { mountStaffEnrollIdCardAndDraft(); } catch (_) {}
+      try { mountStaffStudentDetailIdCard(); } catch (_) {}
     }
   }
 })(window);
