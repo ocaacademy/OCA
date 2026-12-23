@@ -15,6 +15,30 @@
   const SUPABASE_ANON_KEY = (global.OcaSharedUtils && global.OcaSharedUtils.CONFIG && global.OcaSharedUtils.CONFIG.SUPABASE_ANON_KEY) || 'sb_publishable_LLxdgD2RTMYpl8ygAK3v9w_vRAbqpWQ';
   const SESSION_KEY = 'oca_student_session';
   const STUDENT_AUTH_KEY = 'oca_student_sb_auth';
+  const STUDENT_HANDOFF_KEY = 'oca_sw_update_handoff_student';
+  // [v745] One-time 60s Update Handoff: keep Student logged in across PWA updates
+  try {
+    const rawStH = localStorage.getItem(STUDENT_HANDOFF_KEY);
+    if (rawStH) {
+      localStorage.removeItem(STUDENT_HANDOFF_KEY);
+      const h = JSON.parse(rawStH);
+      if (h && h.ts && (Date.now() - Number(h.ts)) <= 60000) {
+        if (h.sess && !sessionStorage.getItem(SESSION_KEY)) sessionStorage.setItem(SESSION_KEY, h.sess);
+        if (h.auth && !sessionStorage.getItem(STUDENT_AUTH_KEY)) sessionStorage.setItem(STUDENT_AUTH_KEY, h.auth);
+      }
+    }
+  } catch (_) {}
+  function saveStudentUpdateHandoff() {
+    try {
+      const sess = sessionStorage.getItem(SESSION_KEY);
+      if (!sess) return;
+      localStorage.setItem(STUDENT_HANDOFF_KEY, JSON.stringify({
+        ts: Date.now(),
+        sess,
+        auth: sessionStorage.getItem(STUDENT_AUTH_KEY) || ''
+      }));
+    } catch (_) {}
+  }
   const LS_SWR_TTL_MS = 60 * 1000;
 
   function broadcastToStaffSync(table, action, payload) {
@@ -3621,7 +3645,7 @@
         localStorage.setItem(seenKey, String(ts));
         const regVisible = !document.getElementById('viewStudentRegister')?.classList.contains('st-hidden');
         if (regVisible || _camStream) return;
-        try { sessionStorage.setItem('oca_student_just_updated', '1'); } catch (_) {}
+        try { sessionStorage.setItem('oca_student_just_updated', '1'); saveStudentUpdateHandoff(); } catch (_) {}
         global.location.reload();
       }
     } catch (_) {}
@@ -3793,11 +3817,17 @@
       });
     }
     if (resExams && Array.isArray(resExams.data) && resExams.data.length > 0) {
-      const examMetaMap = {}; const examWinMap = {};
+      const examMetaMap = {}; const examWinMap = {}; const examSeatMap = {};
       resExams.data.forEach((r) => {
         if (r && r.key && r.key.startsWith('exam_meta:')) examMetaMap[r.key.replace('exam_meta:', '')] = String(r.name || '').trim();
         else if (r && r.key && r.key.startsWith('exam_window:')) examWinMap[r.key.replace('exam_window:', '')] = { regOpenDate: r.start_date || '', regCloseDate: r.end_date || '' };
+        else if (r && r.key && r.key.startsWith('exam_seat:')) examSeatMap[r.key.replace('exam_seat:', '').trim()] = { maxSeats: Math.max(0, Number(r.amount || 0)), locked: String(r.mode || '').toLowerCase() === 'locked' };
       });
+      let seatUsageMap = {};
+      try {
+        const useRes = await _sb.rpc('get_exam_seat_usage');
+        if (useRes && !useRes.error && useRes.data && typeof useRes.data === 'object') seatUsageMap = useRes.data;
+      } catch (_) {}
       const existingCodes = new Set(_courses.map(c => String(c.code || '').toUpperCase()));
       resExams.data.forEach((r) => {
         if (!r || !r.key || !r.key.startsWith('exam_cfg:')) return;
@@ -3805,12 +3835,15 @@
         const suffix = r.key.replace('exam_cfg:', '').trim();
         const parts = String(r.name || '').split('|').map(x => x.trim());
         const grp = parts[0] || 'สอบวัดระดับภาษาจีน';
-        const lvl = parts[1] || suffix;
+        const lvl = (parts[1] || suffix).replace(/\+HSKK[0-9A-Za-z]*/gi, '').trim();
         const fmt = parts[2] || '';
         const examTime = parts[3] || '';
         const examRoom = parts[4] || '';
         const examCode = ('EXAM-' + suffix).toUpperCase();
         if (existingCodes.has(examCode)) return;
+        const seatCfg = examSeatMap[suffix] || { maxSeats: 0, locked: false };
+        const booked = Number(seatUsageMap[suffix.toLowerCase()] || seatUsageMap[`${lvl.toLowerCase()}|${fmt.toLowerCase()}`] || 0);
+        const isFull = seatCfg.maxSeats > 0 && booked >= seatCfg.maxSeats;
         const title = [grp, lvl, fmt].filter(Boolean).join(' • ') + (r.start_date ? ` (${r.start_date})` : '');
         _courses.push({
           id: 'EXAM_' + suffix,
@@ -3820,13 +3853,20 @@
           level: 'EXAM',
           _isExamItem: true,
           _examMeta: {
+            group: grp,
+            level: lvl,
+            format: fmt,
             examDate: r.start_date || '',
             admitCardDate: r.end_date || '',
             regOpenDate: (examWinMap[suffix] && examWinMap[suffix].regOpenDate) || '',
             regCloseDate: (examWinMap[suffix] && examWinMap[suffix].regCloseDate) || '',
             time: examTime,
             room: examRoom,
-            note: examMetaMap[suffix] || ''
+            note: examMetaMap[suffix] || '',
+            maxSeats: seatCfg.maxSeats,
+            booked,
+            locked: seatCfg.locked,
+            isFull
           }
         });
       });
@@ -4576,6 +4616,50 @@
         : (isLearned
           ? `<span style="background:#022C22;color:#FFFFFF;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;"><i class="fa-solid fa-check"></i> ${esc(t('learnedBadge'))}</span>`
           : '');
+      if (c._isExamItem && c._examMeta) {
+        const em = c._examMeta;
+        const thMonths = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+        const fmtThD = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${Number(m[3])} ${thMonths[Number(m[2]) - 1] || ''} ${Number(m[1]) + 543}` : ''; };
+        const isClosed = Boolean(em.locked || em.isFull);
+        const seatPill = em.locked
+          ? '<span style="background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;">ปิดรับสมัครชั่วคราว</span>'
+          : (em.isFull
+            ? `<span style="background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;">ที่นั่งเต็มแล้ว (${em.booked}/${em.maxSeats})</span>`
+            : (em.maxSeats > 0
+              ? `<span style="background:#ECFDF5;color:#065F46;border:1px solid #10B981;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;">เหลือ ${Math.max(0, em.maxSeats - em.booked)}/${em.maxSeats} ที่นั่ง</span>`
+              : ''));
+        const dLine = fmtThD(em.examDate);
+        const aLine = fmtThD(em.admitCardDate);
+        return `
+        <div class="oca-course-card oca-cat-theme-EXAM" style="${isClosed ? 'opacity:0.72;' : ''}">
+          <div class="oca-course-hero">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:22px;flex-wrap:wrap;">
+              <span class="oca-cat-pill">${esc(em.group || 'HSK')} • ${esc(em.format || 'Paper')}</span>
+              ${seatPill}
+            </div>
+            <div class="oca-course-code-box">
+              <div data-i18n-locked="true" class="oca-course-code-txt">${esc(em.level || c.code)}</div>
+            </div>
+          </div>
+          <div style="padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;flex:1;">
+            <div style="font-size:12px;color:var(--text-muted);line-height:1.5;">
+              ${dLine ? `<div>วันสอบ: <strong style="color:var(--text-main);">${esc(dLine)}</strong>${em.time ? ` • เวลา: <strong style="color:var(--text-main);">${esc(em.time)}</strong>` : ''}</div>` : (em.time ? `<div>เวลาสอบ: <strong style="color:var(--text-main);">${esc(em.time)}</strong></div>` : '')}
+              ${aLine ? `<div>รับบัตรประจำตัวสอบ: <strong style="color:var(--text-main);">${esc(aLine)}</strong></div>` : ''}
+            </div>
+            <div class="oca-course-foot" style="gap:6px;flex-wrap:wrap;">
+              ${isClosed
+                ? `<button type="button" disabled style="padding:6px 12px;font-size:11.5px;border-radius:10px;border:none;background:#CBD5E1;color:#1E293B;font-weight:800;cursor:not-allowed;">${em.locked ? 'ปิดรับสมัคร' : 'ที่นั่งเต็มแล้ว'}</button>`
+                : `<div style="display:flex;gap:6px;align-items:center;">
+                    <button type="button" class="${inCart ? 'st-btn-gold' : 'st-btn-info'} oca-course-cart-btn" style="padding:6px 10px;font-size:11.5px;border-radius:10px;" onclick="OcaStudentPortal.toggleCartItem('${esc(cKey)}')" title="${esc(inCart ? t('btnInCart') : t('btnAddCart'))}">
+                      <i class="fa-solid ${inCart ? 'fa-check' : 'fa-cart-plus'}"></i><span class="oca-cart-btn-txt"> ${esc(inCart ? t('btnInCart') : t('btnAddCart'))}</span>
+                    </button>
+                    <button type="button" class="oca-course-enroll-btn" onclick="OcaStudentPortal.openCheckout('${esc(cKey)}')">${esc(t('enrollBtn'))}</button>
+                  </div>`}
+              <strong class="oca-course-price">฿${Number(c.price || 0).toLocaleString('en-US')}</strong>
+            </div>
+          </div>
+        </div>`;
+      }
       return `
         <div class="oca-course-card oca-cat-theme-${esc(cat)}" onmouseenter="OcaStudentPortal.hoverCourse('${esc(cKey)}', this)" onmouseleave="OcaStudentPortal.scheduleHideHoverPopover()">
           <div class="oca-course-hero">
