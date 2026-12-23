@@ -3745,6 +3745,237 @@
   global.ocaOpenAttachExtraSlipModal = ocaOpenAttachExtraSlipModal;
   global.ocaSubmitAttachExtraSlip = ocaSubmitAttachExtraSlip;
 
+  // [v727] Authoritative Staff-Configured Academic Year/Term Sync for Dashboard + Term-Isolated Pending Slips Queue
+  function ocaResolveAuthoritativeActiveTerm() {
+    try {
+      const w = global._ocaActiveAcademicTerm;
+      if (w && Number(w.yearBE) >= 2560 && Number(w.term) >= 1) {
+        return { yearBE: Number(w.yearBE), term: Number(w.term), key: `${Number(w.yearBE)}/${Number(w.term)}` };
+      }
+      const fp = (typeof globalFeePresets !== 'undefined' && globalFeePresets) || global.globalFeePresets;
+      const actRow = fp && (fp.active_academic_term || (fp.items && fp.items.active_academic_term));
+      if (actRow && actRow.name && String(actRow.name).includes(':')) {
+        const parts = String(actRow.name).split(':');
+        const y = Number(parts[0]);
+        const t = Number(parts[1]);
+        if (y >= 2560 && t >= 1) return { yearBE: y, term: t, key: `${y}/${t}` };
+      }
+      if (typeof global.resolveCurrentAcademicTerm === 'function') {
+        const res = global.resolveCurrentAcademicTerm();
+        if (res && Number(res.yearBE) >= 2560 && Number(res.term) >= 1) {
+          return { yearBE: Number(res.yearBE), term: Number(res.term), key: `${Number(res.yearBE)}/${Number(res.term)}` };
+        }
+      }
+    } catch (_) {}
+    const fbY = new Date().getFullYear() + 543;
+    return { yearBE: fbY, term: 1, key: `${fbY}/1` };
+  }
+
+  function ocaSyncDashboardToActiveAcademicYear(force) {
+    try {
+      const sel = document.getElementById('dashYearSelect');
+      if (!sel) return;
+      if (!sel.__ocaManualListenerBound) {
+        sel.__ocaManualListenerBound = true;
+        sel.addEventListener('change', () => { global._ocaUserManualDashYear = true; });
+      }
+      const act = ocaResolveAuthoritativeActiveTerm();
+      const targetStr = String(act.yearBE);
+      const lastSynced = global._ocaLastSyncedActiveYearStr || '';
+      if (lastSynced && lastSynced !== targetStr) {
+        global._ocaUserManualDashYear = false;
+      }
+      global._ocaLastSyncedActiveYearStr = targetStr;
+      if (!force && global._ocaUserManualDashYear) return;
+      if (!Array.from(sel.options).some((o) => String(o.value) === targetStr)) {
+        const opt = document.createElement('option');
+        opt.value = targetStr;
+        opt.textContent = targetStr;
+        sel.insertBefore(opt, sel.firstChild);
+      }
+      const changed = String(sel.value || '') !== targetStr;
+      sel.value = targetStr;
+      const elChartYear = document.getElementById('dashChartYear');
+      if (elChartYear) elChartYear.textContent = targetStr;
+      const elYearBadge = document.getElementById('dashKpiYearBadge');
+      if (elYearBadge) {
+        const lang = global._currentSystemLang || 'th';
+        const prefix = lang === 'zh' ? '学年 ' : (lang === 'en' ? 'Year ' : 'ปี ');
+        elYearBadge.textContent = prefix + targetStr;
+      }
+      if ((force || changed) && typeof global.loadDashData === 'function') {
+        const dashTab = document.getElementById('tabDashboard');
+        if (force || (dashTab && dashTab.classList.contains('active'))) {
+          global.loadDashData(targetStr);
+        }
+      }
+    } catch (_) {}
+  }
+
+  function ocaEnsureFinSlipTermFilterUi() {
+    const toolbar = document.getElementById('finSlipsToolbar');
+    if (toolbar && !document.getElementById('selFinSlipTermFilter')) {
+      const act = ocaResolveAuthoritativeActiveTerm();
+      const sel = document.createElement('select');
+      sel.id = 'selFinSlipTermFilter';
+      sel.className = 'oca-input';
+      sel.style.cssText = 'flex:1 1 165px; min-width:140px; height:38px; font-size:12.5px; font-weight:700; margin:0; box-sizing:border-box;';
+      sel.setAttribute('aria-label', 'กรองสลิปตามเทอม');
+      sel.innerHTML = `<option value="${act.key}">เทอม ${act.term}/${act.yearBE} (ปัจจุบัน)</option><option value="ALL">ทุกเทอม (รวมค้างเก่า)</option>`;
+      sel.value = act.key;
+      sel.addEventListener('change', () => {
+        global._ocaUserSelectedSlipTerm = sel.value;
+        ocaApplyFinSlipsTermFilter();
+      });
+      toolbar.insertBefore(sel, toolbar.firstChild);
+    }
+    const qBox = document.getElementById('boxFinancialEmbeddedSlipsQueue');
+    if (qBox && qBox.parentNode && !document.getElementById('bannerFinOldTermSlips')) {
+      const banner = document.createElement('div');
+      banner.id = 'bannerFinOldTermSlips';
+      banner.style.cssText = 'display:none; margin-bottom:10px; padding:10px 12px; border-radius:8px; background:#FFFBEB; border:1.5px solid #D97706; color:#78350F; font-size:12.5px; font-weight:700; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;';
+      qBox.parentNode.insertBefore(banner, qBox);
+    }
+  }
+
+  function ocaDetectSlipCardTermKey(cardEl, actKey) {
+    const txt = String(cardEl.textContent || '');
+    const m1 = txt.match(/(?:เทอม|ภาคเรียนที่)\s*([1-5])\s*[/\-]\s*(25\d{2})/);
+    if (m1) return `${m1[2]}/${m1[1]}`;
+    const m2 = txt.match(/\b([1-5])\/(25\d{2})\b/);
+    if (m2) return `${m2[2]}/${m2[1]}`;
+    const mSid = txt.match(/\b(\d{2})([1-5])\d{4}\b/);
+    if (mSid && Number(mSid[1]) >= 60 && Number(mSid[1]) <= 99) {
+      return `25${mSid[1]}/${mSid[2]}`;
+    }
+    return actKey;
+  }
+
+  let _ocaFilteringSlipsTerm = false;
+  function ocaApplyFinSlipsTermFilter() {
+    if (_ocaFilteringSlipsTerm) return;
+    _ocaFilteringSlipsTerm = true;
+    try {
+      ocaEnsureFinSlipTermFilterUi();
+      const qBox = document.getElementById('boxFinancialEmbeddedSlipsQueue');
+      const sel = document.getElementById('selFinSlipTermFilter');
+      const banner = document.getElementById('bannerFinOldTermSlips');
+      if (!qBox || !sel) return;
+      const act = ocaResolveAuthoritativeActiveTerm();
+      const actKey = act.key;
+      const cards = Array.from(qBox.children).filter((el) => {
+        if (!el || el.nodeType !== 1) return false;
+        const txt = String(el.textContent || '').trim();
+        if (!txt || txt.includes('กำลังโหลดคิวสลิป') || txt.includes('ไม่มีรายการสลิป')) return false;
+        return true;
+      });
+      const countsByTerm = {};
+      const pendingByTerm = {};
+      cards.forEach((card) => {
+        const tk = ocaDetectSlipCardTermKey(card, actKey);
+        card.dataset.ocaTermKey = tk;
+        countsByTerm[tk] = (countsByTerm[tk] || 0) + 1;
+        const isPending = /รอตรวจ|PENDING|โอนขาด|แนบสลิปโอนเพิ่ม/i.test(String(card.textContent || '')) && !/ตรวจแล้ว|VERIFIED|อนุมัติแล้ว/i.test(String(card.textContent || ''));
+        if (isPending) pendingByTerm[tk] = (pendingByTerm[tk] || 0) + 1;
+        if (!card.querySelector('.oca-slip-term-tag')) {
+          const [yy, tt] = tk.split('/');
+          const tag = document.createElement('span');
+          tag.className = 'oca-slip-term-tag';
+          tag.textContent = `เทอม ${tt}/${yy}`;
+          tag.style.cssText = tk === actKey
+            ? 'display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:#E0F2FE;color:#0369A1;border:1px solid #7DD3FC;vertical-align:middle;'
+            : 'display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;vertical-align:middle;';
+          const headerTarget = card.querySelector('strong, .oca-slip-title, div > span') || card;
+          if (headerTarget && headerTarget.parentNode && headerTarget !== card) {
+            headerTarget.parentNode.insertBefore(tag, headerTarget.nextSibling);
+          } else {
+            card.insertBefore(tag, card.firstChild);
+          }
+        }
+      });
+      const allKeys = Array.from(new Set([actKey, ...Object.keys(countsByTerm)])).sort().reverse();
+      const desiredVal = global._ocaUserSelectedSlipTerm || actKey;
+      const prevSig = Array.from(sel.options).map((o) => o.value + ':' + o.textContent).join('|');
+      const opts = allKeys.map((k) => {
+        const [yy, tt] = k.split('/');
+        const cnt = countsByTerm[k] || 0;
+        const lbl = k === actKey ? `เทอม ${tt}/${yy} (ปัจจุบัน · ${cnt})` : `เทอม ${tt}/${yy} (${cnt})`;
+        return { value: k, text: lbl };
+      });
+      opts.push({ value: 'ALL', text: `ทุกเทอม (รวม ${cards.length} รายการ)` });
+      const nextSig = opts.map((o) => o.value + ':' + o.text).join('|');
+      if (prevSig !== nextSig) {
+        sel.innerHTML = opts.map((o) => `<option value="${o.value}">${o.text}</option>`).join('');
+      }
+      sel.value = opts.some((o) => o.value === desiredVal) ? desiredVal : actKey;
+      const chosen = sel.value;
+      cards.forEach((card) => {
+        const show = chosen === 'ALL' || card.dataset.ocaTermKey === chosen;
+        card.style.display = show ? '' : 'none';
+      });
+      const oldTerms = allKeys.filter((k) => k !== actKey && (pendingByTerm[k] || 0) > 0);
+      if (banner) {
+        if (oldTerms.length > 0 && chosen === actKey) {
+          const pills = oldTerms.map((k) => {
+            const [yy, tt] = k.split('/');
+            return `<button type="button" onclick="window.OcaRoleSuite && (window._ocaUserSelectedSlipTerm='${k}', document.getElementById('selFinSlipTermFilter').value='${k}', window.ocaApplyFinSlipsTermFilter())" style="padding:3px 10px;border-radius:999px;border:1px solid #D97706;background:#FFFFFF;color:#92400E;font-size:11.5px;font-weight:800;cursor:pointer;">เทอม ${tt}/${yy} (${pendingByTerm[k]} ใบ) — คลิกดู</button>`;
+          }).join(' ');
+          banner.innerHTML = `<span><i class="fa-solid fa-triangle-exclamation" style="margin-right:6px;"></i>มีสลิปค้างตรวจจากเทอมเก่า (แยกไว้ไม่ปนกับเทอมปัจจุบัน):</span><span style="display:flex;gap:6px;flex-wrap:wrap;">${pills}</span>`;
+          banner.style.display = 'flex';
+        } else {
+          banner.style.display = 'none';
+        }
+      }
+    } catch (_) {
+    } finally {
+      _ocaFilteringSlipsTerm = false;
+    }
+  }
+
+  function ocaInitV727Hooks() {
+    ocaEnsureFinSlipTermFilterUi();
+    const qBox = document.getElementById('boxFinancialEmbeddedSlipsQueue');
+    if (qBox && !qBox.__ocaTermObsBound && typeof MutationObserver !== 'undefined') {
+      qBox.__ocaTermObsBound = true;
+      const mo = new MutationObserver(() => {
+        if (!_ocaFilteringSlipsTerm) ocaApplyFinSlipsTermFilter();
+      });
+      mo.observe(qBox, { childList: true });
+    }
+    if (typeof global.syncAllTermDropdownsWithOpenDates === 'function' && !global.syncAllTermDropdownsWithOpenDates.__ocaV727Wrapped) {
+      const origSync = global.syncAllTermDropdownsWithOpenDates;
+      const wrappedSync = function (forceSync) {
+        const res = origSync.apply(this, arguments);
+        if (forceSync) {
+          global._ocaUserManualDashYear = false;
+          const act = ocaResolveAuthoritativeActiveTerm();
+          global._ocaUserSelectedSlipTerm = act.key;
+        }
+        ocaSyncDashboardToActiveAcademicYear(Boolean(forceSync));
+        ocaApplyFinSlipsTermFilter();
+        return res;
+      };
+      wrappedSync.__ocaV727Wrapped = true;
+      global.syncAllTermDropdownsWithOpenDates = wrappedSync;
+    }
+    ocaSyncDashboardToActiveAcademicYear(false);
+    ocaApplyFinSlipsTermFilter();
+  }
+
+  global.ocaSyncDashboardToActiveAcademicYear = ocaSyncDashboardToActiveAcademicYear;
+  global.ocaApplyFinSlipsTermFilter = ocaApplyFinSlipsTermFilter;
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => {
+        setTimeout(ocaInitV727Hooks, 900);
+        setTimeout(() => ocaSyncDashboardToActiveAcademicYear(false), 2400);
+      });
+    } else {
+      setTimeout(ocaInitV727Hooks, 900);
+      setTimeout(() => ocaSyncDashboardToActiveAcademicYear(false), 2400);
+    }
+  }
+
   global.OcaRoleSuite = {
     openQuickCardQrLookup,
     exportDailyChannelReconciliation,
