@@ -328,6 +328,28 @@
       }
     }
 
+    // 12. ID card / Passport copy hover preview (inline thumbnail or "ดูสำเนาบัตร" button)
+    const idCardEl = targetEl.closest('[data-oca-hover="idcard"], button[onclick*="ocaViewStudentIdCard"]');
+    if (idCardEl) {
+      const directUrl = String(idCardEl.dataset?.idcardUrl || (idCardEl.tagName === 'IMG' ? idCardEl.getAttribute('src') : '') || '').trim();
+      if (directUrl && /^(https?:\/\/|data:image\/)/i.test(directUrl)) {
+        const body = '<div style="text-align:center;"><img src="' + esc(directUrl) + '" alt="ID Card Copy" style="max-width:440px; max-height:300px; width:100%; object-fit:contain; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc;"></div>';
+        return { trigger: idCardEl, html: buildShell('สำเนาบัตรประชาชน / พาสปอร์ต', 'คลิกเพื่อขยายเต็มจอ', body) };
+      }
+      const sidAttr = String(idCardEl.dataset?.idcardSid || '').trim();
+      if (sidAttr && global.OcaIdCardDraft && typeof global.OcaIdCardDraft.getIdCardSignedUrl === 'function') {
+        const sb = global._supabase || null;
+        if (sb) {
+          global.OcaIdCardDraft.getIdCardSignedUrl(sb, sidAttr, false).then((u) => {
+            if (!u || !idCardEl.matches(':hover')) return;
+            idCardEl.dataset.idcardUrl = u;
+            const body = '<div style="text-align:center;"><img src="' + esc(u) + '" alt="ID Card Copy" style="max-width:440px; max-height:300px; width:100%; object-fit:contain; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc;"></div>';
+            show(idCardEl, buildShell('สำเนาบัตรประชาชน / พาสปอร์ต', sidAttr, body));
+          }).catch(() => {});
+        }
+      }
+    }
+
     return null;
   }
 
