@@ -701,6 +701,12 @@
     loadData();
   }
 
+  function _fmtDateThShort(iso) {
+    const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return String(iso || '-');
+    return `${m[3]}/${m[2]}/${Number(m[1]) + 543}`;
+  }
+
   function exportCsv() {
     const visCols = getVisibleColumns();
     const totals = computeTotals(_computedRows);
@@ -718,18 +724,20 @@
       exportCols.push(c);
     });
     const headers = exportCols.map((c) => c.short);
-    const textCols = [];
-    exportCols.forEach((c, idx) => {
-      if (c.key === 'receipt_no' || c.key === 'student_id') textCols.push(idx);
-    });
-    const rows = _computedRows.map((r) => exportCols.map((c) => {
+    const dataRows = _computedRows.map((r) => exportCols.map((c) => {
       if (c.key === '__merged_other__') {
         return c.mergedKeys.reduce((acc, k) => acc + Number(r[k] || 0), 0);
       }
       return r[c.key];
     }));
+    const sDate = document.getElementById('inpFin16StartDate')?.value || '';
+    const eDate = document.getElementById('inpFin16EndDate')?.value || '';
+    const sDateTh = _fmtDateThShort(sDate);
+    const eDateTh = _fmtDateThShort(eDate);
+    const ROWS_PER_PAGE = 28;
+    const totalPages = Math.max(1, Math.ceil(dataRows.length / ROWS_PER_PAGE));
     const totalRow = exportCols.map((c, idx) => {
-      if (idx === 0) return `SUM รวมทั้งหมด (${_computedRows.length} ใบ)`;
+      if (idx === 0) return `รวมทั้งหมด (SUM) • ${dataRows.length} ใบ • รวม ${totalPages} หน้า`;
       if (c.key === '__merged_other__') {
         return c.mergedKeys.reduce((acc, k) => acc + Number(totals[k] || 0), 0);
       }
@@ -742,17 +750,27 @@
       const mNames = selectedOtherKeys.map((k) => (FIN16_COL_MAP.get(k)?.short || k)).join(' + ');
       global.showToast('รวมยอดคอลัมน์ "ค่าอื่นๆ"', `รวม ${mNames} เป็น 1 คอลัมน์ใน CSV แล้ว`, 'info');
     }
-    const sDate = document.getElementById('inpFin16StartDate')?.value || '';
-    const eDate = document.getElementById('inpFin16EndDate')?.value || '';
     const fname = `OCA_Finance_SUM_Report_${sDate}_to_${eDate}.csv`;
-    if (global.OcaSharedUtils && typeof global.OcaSharedUtils.downloadExcelCsv === 'function') {
-      global.OcaSharedUtils.downloadExcelCsv(fname, headers, rows, { textColumns: textCols, totalRow });
-      return;
+    const csvEsc = (v, isText) => {
+      const s = String(v == null ? '' : v);
+      const safe = (isText || /^[=+\-@\t\r]/.test(s)) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const isTextCol = (idx) => {
+      const col = exportCols[idx];
+      return col && (col.key === 'receipt_no' || col.key === 'student_id');
+    };
+    const lines = [];
+    for (let p = 0; p < totalPages; p++) {
+      if (p > 0) lines.push('');
+      lines.push(csvEsc(`รายงานสรุปรายรับการเงิน (OCA) | ช่วงวันที่: ${sDateTh} ถึง ${eDateTh} | หน้าที่ ${p + 1} / ${totalPages}`, false));
+      lines.push(headers.map((h) => csvEsc(h, false)).join(','));
+      const slice = dataRows.slice(p * ROWS_PER_PAGE, (p + 1) * ROWS_PER_PAGE);
+      slice.forEach((row) => lines.push(row.map((cell, ci) => csvEsc(cell, isTextCol(ci))).join(',')));
+      if (p === totalPages - 1) {
+        lines.push(totalRow.map((cell) => csvEsc(cell, false)).join(','));
+      }
     }
-    const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-    const lines = [headers.map(csvEsc).join(',')];
-    rows.forEach((row) => lines.push(row.map(csvEsc).join(',')));
-    if (totalRow && totalRow.length) lines.push(totalRow.map(csvEsc).join(','));
     const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -767,25 +785,40 @@
   function printA4() {
     const visCols = getVisibleColumns();
     const totals = computeTotals(_computedRows);
-    const sDate = document.getElementById('inpFin16StartDate')?.value || '-';
-    const eDate = document.getElementById('inpFin16EndDate')?.value || '-';
-    const orient = visCols.length >= 8 ? 'landscape' : 'portrait';
+    const sDate = _fmtDateThShort(document.getElementById('inpFin16StartDate')?.value || '-');
+    const eDate = _fmtDateThShort(document.getElementById('inpFin16EndDate')?.value || '-');
+    const ROWS_PER_PAGE = 28;
+    const totalPages = Math.max(1, Math.ceil(_computedRows.length / ROWS_PER_PAGE));
     const ths = visCols.map((c) => `<th style="text-align:${c.align};">${esc(c.short)}</th>`).join('');
-    const bodyRows = _computedRows.map((r) => '<tr>' + visCols.map((c) => {
-      const val = r[c.key];
-      const txt = c.type === 'money' ? fmtMoney(val) : (c.key === 'course_count' ? (val > 0 ? val + ' คน' : '-') : (c.key === 'exam_applicants' ? (val > 0 ? val : '-') : esc(val)));
-      return `<td style="text-align:${c.align};">${txt}</td>`;
-    }).join('') + '</tr>').join('');
     const footCells = visCols.map((c, idx) => {
-      if (idx === 0) return `<td>SUM รวม (${_computedRows.length} ใบ)</td>`;
+      if (idx === 0) return `<td>รวมทั้งหมด (SUM) • ${_computedRows.length} ใบ • ${totalPages} หน้า</td>`;
       if (c.type === 'money') return `<td style="text-align:right;">${fmtMoneyZero(totals[c.key] || 0)}</td>`;
       if (c.key === 'exam_applicants') return `<td style="text-align:center;">${totals.exam_applicants} คน</td>`;
       if (c.key === 'course_count') return `<td style="text-align:center;">${totals.distinct_courses} คอร์ส</td>`;
       return '<td></td>';
     }).join('');
+    const hdrHtml = (typeof global.buildOfficialOcaPrintHeaderHtml === 'function')
+      ? global.buildOfficialOcaPrintHeaderHtml('รายงานสรุปรายรับการเงิน', `ช่วงวันที่: ${sDate} ถึง ${eDate}`)
+      : `<h2>รายงานสรุปรายรับการเงิน (OCA)</h2><div>ช่วงวันที่: <strong>${esc(sDate)}</strong> ถึง <strong>${esc(eDate)}</strong></div>`;
+    let pagesHtml = '';
+    for (let p = 0; p < totalPages; p++) {
+      const slice = _computedRows.slice(p * ROWS_PER_PAGE, (p + 1) * ROWS_PER_PAGE);
+      const bodyRows = slice.map((r) => '<tr>' + visCols.map((c) => {
+        const val = r[c.key];
+        const txt = c.type === 'money' ? fmtMoney(val) : (c.key === 'course_count' ? (val > 0 ? val + ' คน' : '-') : (c.key === 'exam_applicants' ? (val > 0 ? val : '-') : esc(val)));
+        return `<td style="text-align:${c.align};">${txt}</td>`;
+      }).join('') + '</tr>').join('');
+      const isLast = p === totalPages - 1;
+      pagesHtml += `<div style="${isLast ? '' : 'page-break-after:always;break-after:page;'}">
+        ${hdrHtml}
+        <div style="display:flex;justify-content:space-between;font-size:10.5px;margin:4px 0;"><span>พิมพ์เมื่อ: ${new Date().toLocaleString('th-TH')}</span><strong>หน้าที่ ${p + 1} / ${totalPages}</strong></div>
+        <table><thead><tr>${ths}</tr></thead><tbody>${bodyRows}</tbody>${isLast ? `<tfoot><tr>${footCells}</tr></tfoot>` : ''}</table>
+        ${isLast ? '<div class="sigs"><div>ผู้จัดทำรายงาน (การเงิน)</div><div>ผู้ตรวจสอบ (หัวหน้างาน)</div><div>ผู้อนุมัติ (ผู้อำนวยการ)</div></div>' : ''}
+      </div>`;
+    }
     const win = global.open('', '_blank', 'width=1100,height=760');
     if (!win) return;
-    win.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>รายงานสรุปรายรับการเงิน OCA</title><style>@page{size:A4 ${orient};margin:8mm;}body{font-family:sans-serif;color:#0f172a;font-size:10.5px;}h2{margin:0 0 4px;font-size:15px;}table{width:100%;border-collapse:collapse;margin-top:8px;}th,td{border:1px solid #cbd5e1;padding:4px 5px;white-space:nowrap;}th{background:#f1f5f9;}tfoot td{background:#fef3c7;font-weight:800;}.sigs{display:flex;justify-content:space-between;margin-top:28px;font-size:11px;text-align:center;}.sigs div{width:28%;border-top:1px solid #475569;padding-top:4px;}</style></head><body><h2>รายงานสรุปรายรับการเงิน — สถาบันวิทยสถานแห่งวัฒนธรรมตะวันออก (OCA)</h2><div>ช่วงวันที่: <strong>${esc(sDate)}</strong> ถึง <strong>${esc(eDate)}</strong> • พิมพ์เมื่อ: ${new Date().toLocaleString('th-TH')}</div><table><thead><tr>${ths}</tr></thead><tbody>${bodyRows}</tbody><tfoot><tr>${footCells}</tr></tfoot></table><div class="sigs"><div>ผู้จัดทำรายงาน (การเงิน)</div><div>ผู้ตรวจสอบ (หัวหน้างาน)</div><div>ผู้อนุมัติ (ผู้อำนวยการ)</div></div><script>window.onload=function(){window.print();};</script></body></html>`);
+    win.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>รายงานสรุปรายรับการเงิน OCA</title><style>@page{size:A4 landscape;margin:8mm;}body{font-family:sans-serif;color:#0f172a;font-size:10px;margin:0;}table{width:100%;border-collapse:collapse;margin-top:4px;}th,td{border:1px solid #cbd5e1;padding:3px 5px;white-space:nowrap;}th{background:#f1f5f9;}tfoot td{background:#fef3c7;font-weight:800;}.sigs{display:flex;justify-content:space-between;margin-top:24px;font-size:11px;text-align:center;}.sigs div{width:28%;border-top:1px solid #475569;padding-top:4px;}</style></head><body>${pagesHtml}<script>window.onload=function(){window.print();};</script></body></html>`);
     win.document.close();
   }
 
@@ -1092,6 +1125,7 @@
     const hskCenterInp = document.getElementById('inpHskResultShippingFee'); if (hskCenterInp) hskCenterInp.value = String(fee);
     const hskCenterChk = document.getElementById('chkHskResultShippingEnabled'); if (hskCenterChk) hskCenterChk.checked = enabled;
     if (typeof global.ocaInvalidateFeeSettingsCache === 'function') global.ocaInvalidateFeeSettingsCache();
+    if (typeof global.broadcastOcaDataSync === 'function') global.broadcastOcaDataSync('fee_settings');
     if (typeof global.logSecurityAuditAction === 'function') global.logSecurityAuditAction('HSK_SHIPPING_FEE_SAVED', `ตั้งค่าจัดส่งผลสอบ HSK/YCT (จากหน้าค่าธรรมเนียม): ฿${fee} (${enabled ? 'เปิด' : 'ปิด'})`, 1);
     if (typeof global.showToast === 'function') global.showToast('บันทึกค่าจัดส่งผลสอบ HSK/YCT เรียบร้อย', `฿${fee.toLocaleString()} (ซิงก์กับศูนย์สอบ HSK แล้ว)`, 'success');
   }
@@ -1112,6 +1146,7 @@
     _nbBigPrice = bigAmt;
     _nbSmallPrice = smallAmt;
     if (typeof global.ocaInvalidateFeeSettingsCache === 'function') global.ocaInvalidateFeeSettingsCache();
+    if (typeof global.broadcastOcaDataSync === 'function') global.broadcastOcaDataSync('fee_settings');
     if (typeof global.logSecurityAuditAction === 'function') global.logSecurityAuditAction('FEE_SETTINGS_NOTEBOOK_PRICE_SAVED', `ตั้งราคาสมุดช่องใหญ่ ฿${bigAmt}, สมุดช่องเล็ก ฿${smallAmt}`, 2);
     if (typeof global.showToast === 'function') global.showToast('บันทึกราคาสมุดเรียบร้อย', `ช่องใหญ่ ฿${bigAmt} / ช่องเล็ก ฿${smallAmt}`, 'success');
     mountCashierCardAndCustomFeeBox(true);
@@ -1133,6 +1168,7 @@
     }
     _cardReplaceFeeAmt = amt;
     if (typeof global.ocaInvalidateFeeSettingsCache === 'function') global.ocaInvalidateFeeSettingsCache();
+    if (typeof global.broadcastOcaDataSync === 'function') global.broadcastOcaDataSync('fee_settings');
     if (typeof global.logSecurityAuditAction === 'function') global.logSecurityAuditAction('FEE_SETTINGS_CARD_REPLACE_SAVED', `ตั้งค่าทำบัตรชำรุด/สูญหาย: ฿${amt}`, 1);
     if (typeof global.showToast === 'function') global.showToast('บันทึกค่าทำบัตรเรียบร้อย', `฿${amt.toLocaleString()}`, 'success');
     mountCashierCardAndCustomFeeBox(true);
