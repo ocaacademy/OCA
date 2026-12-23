@@ -2947,7 +2947,8 @@
 
   function switchTab(tabName) {
     hideHoverPopoverNow();
-    const targetTab = (tabName && document.getElementById('tabPanel_' + tabName)) ? String(tabName) : 'home';
+    const normTab = tabName === 'courses' ? 'enroll' : tabName;
+    const targetTab = (normTab && document.getElementById('tabPanel_' + normTab)) ? String(normTab) : 'home';
     if (targetTab !== 'home') pushStudentHistoryGuard('tab:' + targetTab);
     try { sessionStorage.setItem(ACTIVE_TAB_KEY, targetTab); } catch (_) {}
     document.querySelectorAll('.st-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === targetTab));
