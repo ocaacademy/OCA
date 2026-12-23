@@ -133,6 +133,8 @@
       if (sp) sp.textContent = label;
       rail.appendChild(btn);
     });
+    const shipBtn = document.getElementById('btnSubHskShipping');
+    if (shipBtn && rail.contains(shipBtn)) rail.appendChild(shipBtn);
   }
 
   function ensureHskCenterSidebarButton() {
@@ -205,11 +207,6 @@
       '<div style="display:flex; gap:8px; flex-wrap:wrap;">',
       '<button type="button" class="oca-btn-secondary" style="padding:7px 12px; font-size:12.5px;" onclick="window.OcaExternalExamStaff.exportHskCenterCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV (HSK)</button>',
       '</div></div>',
-      '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">',
-      '<button type="button" id="btnHskTabHistory" class="oca-btn-primary" style="padding:7px 14px; font-size:13px;" onclick="window.OcaExternalExamStaff.switchHskCenterTab(\'history\')">1. รายชื่อ &amp; ประวัติรายปี</button>',
-      '<button type="button" id="btnHskTabSlips" class="oca-btn-secondary" style="padding:7px 14px; font-size:13px;" onclick="window.OcaExternalExamStaff.switchHskCenterTab(\'slips\')">2. ตรวจสลิปสอบ HSK / YCT (แยกเฉพาะ)</button>',
-      '<button type="button" id="btnHskTabShipping" class="oca-btn-secondary" style="padding:7px 14px; font-size:13px;" onclick="window.OcaExternalExamStaff.switchHskCenterTab(\'shipping\')">6. จัดส่งผลสอบ HSK / YCT</button>',
-      '</div>',
       '<div id="hskPanelHistory" style="background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;">',
       '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">',
       '<select id="selHskCenterYear" class="oca-input" style="min-width:160px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">ทุกปีการศึกษา</option><option value="2570">ปีการศึกษา 2570</option><option value="2571">ปีการศึกษา 2571</option><option value="2569">ปีการศึกษา 2569</option></select>',
@@ -243,12 +240,9 @@
   function switchHskCenterTab(tab) {
     const target = tab === 'slips' ? 'slips' : (tab === 'shipping' ? 'shipping' : 'history');
     const map = { history: 'hskPanelHistory', slips: 'hskPanelSlips', shipping: 'hskPanelShipping' };
-    const btns = { history: 'btnHskTabHistory', slips: 'btnHskTabSlips', shipping: 'btnHskTabShipping' };
     Object.keys(map).forEach((k) => {
       const p = document.getElementById(map[k]);
-      const b = document.getElementById(btns[k]);
       if (p) p.style.display = k === target ? 'block' : 'none';
-      if (b) b.className = k === target ? 'oca-btn-primary' : 'oca-btn-secondary';
     });
     document.getElementById('btnSubHskHistory')?.classList.toggle('active', target === 'history');
     document.getElementById('btnSubHskSlips')?.classList.toggle('active', target === 'slips');
