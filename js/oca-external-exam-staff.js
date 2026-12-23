@@ -325,14 +325,14 @@
       '<div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px;">',
       '<div><h2 style="margin:0; font-size:20px; font-weight:800; color:var(--text-main);"><i class="fa-solid fa-file-signature" style="color:#1D4ED8;"></i> ศูนย์สอบ HSK / YCT</h2><div style="font-size:12.5px; color:var(--text-muted);">แยกข้อมูลผู้สมัครสอบรายเดือน/รายปี (รหัส H/I/Y รีเซ็ต 0001 ทุกเดือน)</div></div>',
       '<div style="display:flex; gap:8px; flex-wrap:wrap;">',
-      '<button type="button" class="oca-btn-primary" style="padding:7px 14px; font-size:12.5px; background:#047857;" onclick="window.OcaExternalExamStaff.exportHskCenterCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV (Excel)</button>',
+      '<button type="button" id="btnHskHeaderCsv" class="oca-btn-primary" style="padding:7px 14px; font-size:12.5px; background:#047857;" onclick="window.OcaExternalExamStaff.exportHskCenterCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV (Excel)</button>',
       '</div></div>',
       '<div id="hskPanelHistory" style="background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;">',
       '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">',
-      '<select id="selHskCenterYear" class="oca-input" style="min-width:145px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">ทุกปีการศึกษา</option><option value="2570">ปีการศึกษา 2570</option><option value="2571">ปีการศึกษา 2571</option><option value="2569">ปีการศึกษา 2569</option></select>',
-      '<select id="selHskCenterMonth" class="oca-input" style="min-width:140px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">ทุกเดือน</option></select>',
-      '<select id="selHskCenterAudience" class="oca-input" style="min-width:210px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">รวมทั้งหมด (น.ศ. OCA + บุคคลภายนอก)</option><option value="OCA">เฉพาะนักศึกษาสถาบัน OCA</option><option value="EXT">เฉพาะบุคคลภายนอก</option></select>',
-      '<input id="inpHskCenterSearch" class="oca-input" type="text" placeholder="ค้นหาชื่อ / รหัส / เลขบัตร / เบอร์โทร..." style="flex:1; min-width:200px;" oninput="window.OcaExternalExamStaff.renderHskCenterHistory()" />',
+      '<select id="selHskCenterYear" class="oca-input" style="width:auto; min-width:145px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">ทุกปีการศึกษา</option><option value="2570">ปีการศึกษา 2570</option><option value="2571">ปีการศึกษา 2571</option><option value="2569">ปีการศึกษา 2569</option></select>',
+      '<select id="selHskCenterMonth" class="oca-input" style="width:auto; min-width:130px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">ทุกเดือน</option></select>',
+      '<select id="selHskCenterAudience" class="oca-input" style="width:auto; min-width:210px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">รวมทั้งหมด (น.ศ. OCA + บุคคลภายนอก)</option><option value="OCA">เฉพาะนักศึกษาสถาบัน OCA</option><option value="EXT">เฉพาะบุคคลภายนอก</option></select>',
+      '<input id="inpHskCenterSearch" class="oca-input" type="text" placeholder="ค้นหาชื่อ / รหัส / เลขบัตร / เบอร์โทร..." style="flex:1; width:auto; min-width:200px;" oninput="window.OcaExternalExamStaff.renderHskCenterHistory()" />',
       '</div>',
       '<div id="boxHskCenterKpis" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;"></div>',
       '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:540px; overflow:auto;"><table style="width:100%; border-collapse:collapse; font-size:12.5px;"><thead><tr><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">#</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ปี/เทอม</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ประเภท / รหัส</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;">ข้อมูลผู้สมัคร (ครบ 7 หัวข้อ &amp; วันเกิด YYYY-MM-DD)</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ระดับสอบ</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;text-align:right;">ยอดเงิน</th></tr></thead><tbody id="tbodyHskCenterHistory"></tbody></table></div>',
@@ -341,10 +341,10 @@
       '<div id="hskPanelShipping" style="display:none; background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;">',
       '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-bottom:12px;">',
       '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">',
-      '<select id="selHskShipYear" class="oca-input" style="min-width:130px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()"><option value="ALL">ทุกปีการศึกษา</option><option value="2570">ปีการศึกษา 2570</option><option value="2571">ปีการศึกษา 2571</option><option value="2569">ปีการศึกษา 2569</option></select>',
-      '<select id="selHskShipMonth" class="oca-input" style="min-width:130px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()"><option value="ALL">ทุกเดือน</option></select>',
-      '<select id="selHskShipStatus" class="oca-input" style="min-width:170px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()"><option value="PENDING_PRINT">รอพิมพ์ใบปะหน้า</option><option value="PRINTED">พิมพ์ใบปะหน้าแล้ว</option><option value="SHIPPED">จัดส่งแล้ว</option><option value="ALL">แสดงทั้งหมด</option></select>',
-      '<input id="inpHskShipSearch" class="oca-input" type="text" placeholder="ค้นหาเลขใบเสร็จ / ชื่อ / รหัส..." style="min-width:200px;" oninput="window.OcaExternalExamStaff.renderHskResultShippingTable()" />',
+      '<select id="selHskShipYear" class="oca-input" style="width:auto; min-width:135px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()"><option value="ALL">ทุกปีการศึกษา</option><option value="2570">ปีการศึกษา 2570</option><option value="2571">ปีการศึกษา 2571</option><option value="2569">ปีการศึกษา 2569</option></select>',
+      '<select id="selHskShipMonth" class="oca-input" style="width:auto; min-width:125px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()"><option value="ALL">ทุกเดือน</option></select>',
+      '<select id="selHskShipStatus" class="oca-input" style="width:auto; min-width:160px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()"><option value="PENDING_PRINT">รอพิมพ์ใบปะหน้า</option><option value="PRINTED">พิมพ์ใบปะหน้าแล้ว</option><option value="SHIPPED">จัดส่งแล้ว</option><option value="ALL">แสดงทั้งหมด</option></select>',
+      '<input id="inpHskShipSearch" class="oca-input" type="text" placeholder="ค้นหาเลขใบเสร็จ / ชื่อ / รหัส..." style="flex:1; width:auto; min-width:180px;" oninput="window.OcaExternalExamStaff.renderHskResultShippingTable()" />',
       '</div>',
       '<div style="display:flex; gap:8px; flex-wrap:wrap;">',
       '<button type="button" class="oca-btn-primary" style="padding:7px 14px; font-size:12.5px; background:#047857;" onclick="window.OcaExternalExamStaff.exportHskShippingCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV (Excel)</button>',
@@ -370,6 +370,8 @@
     document.getElementById('btnSubHskHistory')?.classList.toggle('active', target === 'history');
     document.getElementById('btnSubHskSlips')?.classList.toggle('active', target === 'slips');
     document.getElementById('btnSubHskShipping')?.classList.toggle('active', target === 'shipping');
+    const hdrCsv = document.getElementById('btnHskHeaderCsv');
+    if (hdrCsv) hdrCsv.style.display = target === 'history' ? '' : 'none';
     if (target === 'shipping') loadHskResultShippingData();
   }
 
