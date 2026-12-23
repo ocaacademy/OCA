@@ -242,62 +242,65 @@
   }
 
   // ── ROLE 3b: Term-to-Term Student Retention Analysis ───────────────────
-  async function openTermRetentionModal() {
+  async function openTermRetentionModal(customPrevKey, customCurKey) {
     const sb = getSb();
     if (!sb) return;
-    showRoleModal('วิเคราะห์อัตราการเรียนต่อระหว่างเทอม (Retention)', '<div style="padding:20px;text-align:center;">กำลังคำนวณข้อมูลจริงจากฐานใบเสร็จ...</div>', 680);
+    const act = ocaResolveAuthoritativeActiveTerm();
+    const parseTk = (k) => {
+      const m = String(k || '').match(/^(\d{4})[\/:](\d)$/);
+      return m ? { year: Number(m[1]), term: Number(m[2]) } : null;
+    };
+    const prevOf = (y, t) => (t > 1 ? { year: y, term: t - 1 } : { year: y - 1, term: 5 });
+    let cur = parseTk(customCurKey) || { year: Number(act.yearBE), term: Number(act.term) };
+    let prev = parseTk(customPrevKey) || prevOf(cur.year, cur.term);
+    const buildTermOpts = (selectedKey) => {
+      const topY = Math.max(Number(act.yearBE), cur.year, new Date().getFullYear() + 543) + 1;
+      const minY = Math.max(2565, topY - 4);
+      const list = [];
+      for (let y = topY; y >= minY; y--) {
+        for (let t = 5; t >= 1; t--) {
+          const k = `${y}/${t}`;
+          const tag = (y === Number(act.yearBE) && t === Number(act.term)) ? ' (เทอมปัจจุบัน)' : '';
+          list.push(`<option value="${k}" ${k === selectedKey ? 'selected' : ''}>เทอม ${t}/${y}${tag}</option>`);
+        }
+      }
+      return list.join('');
+    };
+    showRoleModal('วิเคราะห์อัตราการเรียนต่อระหว่างเทอม (Retention)', '<div style="padding:20px;text-align:center;">กำลังคำนวณข้อมูลจริงจากฐานใบเสร็จ...</div>', 700);
     try {
-      const maxValidBE = new Date().getFullYear() + 543 + 1;
-      const { data: curLatest, error: err1 } = await sb
-        .from('receipts')
-        .select('year_be, term')
-        .eq('receipt_type', 'tuition')
-        .or('claim_status.is.null,claim_status.neq.VOIDED')
-        .gte('year_be', 2536)
-        .lte('year_be', maxValidBE)
-        .in('term', [1, 2, 3, 4, 5])
-        .order('year_be', { ascending: false })
-        .order('term', { ascending: false })
-        .limit(1);
-      if (err1) throw err1;
-      const curRow = Array.isArray(curLatest) && curLatest[0] ? curLatest[0] : null;
-      const cur = curRow ? { year: Number(curRow.year_be), term: Number(curRow.term) } : null;
-      let prev = null;
-      if (cur && cur.year && cur.term) {
+      const fetchRetRows = (minNo, maxNo, cols) => (typeof global.fetchAllPaginatedSupabaseRows === 'function'
+        ? global.fetchAllPaginatedSupabaseRows(() => sb.from('receipts').select(cols).gte('receipt_no', minNo).lt('receipt_no', maxNo).or('claim_status.is.null,claim_status.neq.VOIDED').order('receipt_no', { ascending: true }), 1000, 15000)
+        : sb.from('receipts').select(cols).gte('receipt_no', minNo).lt('receipt_no', maxNo).or('claim_status.is.null,claim_status.neq.VOIDED').limit(1000).then(({ data, error }) => { if (error) throw error; return data || []; }));
+      const loadPair = (p, c) => {
+        const pPfx = String(p.year).slice(-2) + String(p.term);
+        const pNext = p.term < 5 ? (String(p.year).slice(-2) + String(p.term + 1)) : (String(p.year + 1).slice(-2) + '0');
+        const cPfx = String(c.year).slice(-2) + String(c.term);
+        const cNext = c.term < 5 ? (String(c.year).slice(-2) + String(c.term + 1)) : (String(c.year + 1).slice(-2) + '0');
+        return Promise.all([
+          fetchRetRows(pPfx + '0000', pNext + '0000', 'student_id, buyer_name, item_code, item_name, receipt_type, claim_status, edit_notes'),
+          fetchRetRows(cPfx + '0000', cNext + '0000', 'student_id, item_name, receipt_type, claim_status, edit_notes'),
+        ]);
+      };
+      let [prevData, curData] = await loadPair(prev, cur);
+      if ((!prevData || prevData.length === 0) && !customPrevKey) {
         const { data: prevLatest, error: err2 } = await sb
           .from('receipts')
           .select('year_be, term')
           .eq('receipt_type', 'tuition')
           .or('claim_status.is.null,claim_status.neq.VOIDED')
           .gte('year_be', 2536)
-          .lte('year_be', maxValidBE)
           .in('term', [1, 2, 3, 4, 5])
           .or(`year_be.lt.${cur.year},and(year_be.eq.${cur.year},term.lt.${cur.term})`)
           .order('year_be', { ascending: false })
           .order('term', { ascending: false })
           .limit(1);
-        if (err2) throw err2;
-        const prevRow = Array.isArray(prevLatest) && prevLatest[0] ? prevLatest[0] : null;
-        if (prevRow && prevRow.year_be && prevRow.term) {
-          prev = { year: Number(prevRow.year_be), term: Number(prevRow.term) };
+        if (!err2 && Array.isArray(prevLatest) && prevLatest[0] && prevLatest[0].year_be && prevLatest[0].term) {
+          prev = { year: Number(prevLatest[0].year_be), term: Number(prevLatest[0].term) };
+          [prevData, curData] = await loadPair(prev, cur);
         }
       }
-      if (!cur || !prev) {
-        const body = document.getElementById('ocaRoleSuiteModalBody');
-        if (body) body.innerHTML = '<div style="padding:16px;">ต้องมีข้อมูลอย่างน้อย 2 ภาคเรียนเพื่อเปรียบเทียบอัตราการเรียนต่อ</div>';
-        return;
-      }
-      const prevTPrefix = String(prev.year).slice(-2) + String(prev.term);
-      const prevNextPfx = prev.term < 5 ? (String(prev.year).slice(-2) + String(prev.term + 1)) : (String(prev.year + 1).slice(-2) + '0');
-      const curTPrefix = String(cur.year).slice(-2) + String(cur.term);
-      const curNextPfx = cur.term < 5 ? (String(cur.year).slice(-2) + String(cur.term + 1)) : (String(cur.year + 1).slice(-2) + '0');
-      const fetchRetRows = (minNo, maxNo, cols) => (typeof global.fetchAllPaginatedSupabaseRows === 'function'
-        ? global.fetchAllPaginatedSupabaseRows(() => sb.from('receipts').select(cols).gte('receipt_no', minNo).lt('receipt_no', maxNo).or('claim_status.is.null,claim_status.neq.VOIDED').order('receipt_no', { ascending: true }), 1000, 15000)
-        : sb.from('receipts').select(cols).gte('receipt_no', minNo).lt('receipt_no', maxNo).or('claim_status.is.null,claim_status.neq.VOIDED').limit(1000).then(({ data, error }) => { if (error) throw error; return data || []; }));
-      const [prevData, curData] = await Promise.all([
-        fetchRetRows(prevTPrefix + '0000', prevNextPfx + '0000', 'student_id, buyer_name, item_code, item_name, receipt_type, claim_status, edit_notes'),
-        fetchRetRows(curTPrefix + '0000', curNextPfx + '0000', 'student_id, item_name, receipt_type, claim_status, edit_notes'),
-      ]);
+      const prevKey = `${prev.year}/${prev.term}`;
+      const curKey = `${cur.year}/${cur.term}`;
       const isValidRetRc = (r) => {
         if (!r || String(r.claim_status || '').toUpperCase() === 'VOIDED' || String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ') || !r.student_id) return false;
         const rt = String(r.receipt_type || '').trim().toLowerCase();
@@ -318,6 +321,16 @@
       const body = document.getElementById('ocaRoleSuiteModalBody');
       if (!body) return;
       body.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px;padding:10px 12px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;">
+          <label style="font-size:12px;font-weight:700;color:#334155;">เทอมก่อน:
+            <select id="selRetPrevTerm" class="oca-input" style="height:32px;width:auto;min-width:140px;font-size:12.5px;font-weight:700;margin-left:4px;">${buildTermOpts(prevKey)}</select>
+          </label>
+          <span style="font-weight:800;color:#64748B;">→</span>
+          <label style="font-size:12px;font-weight:700;color:#065F46;">เทอมเป้าหมาย:
+            <select id="selRetCurTerm" class="oca-input" style="height:32px;width:auto;min-width:165px;font-size:12.5px;font-weight:700;margin-left:4px;">${buildTermOpts(curKey)}</select>
+          </label>
+          <button type="button" id="btnRecalcRetention" style="height:32px;padding:0 12px;border:none;border-radius:8px;background:#0369A1;color:#FFFFFF;font-size:12px;font-weight:700;cursor:pointer;">คำนวณใหม่</button>
+        </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px;">
           <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:12px;">
             <div style="font-size:12px;color:#475569;">เทอมก่อน (${esc(prev.term + '/' + prev.year)})</div>
@@ -338,10 +351,28 @@
           </button>
         </div>
       `;
+      const recalcBtn = document.getElementById('btnRecalcRetention');
+      const selPrevEl = document.getElementById('selRetPrevTerm');
+      const selCurEl = document.getElementById('selRetCurTerm');
+      const triggerRecalc = () => openTermRetentionModal(selPrevEl?.value, selCurEl?.value);
+      if (recalcBtn) recalcBtn.addEventListener('click', triggerRecalc);
+      if (selCurEl) {
+        selCurEl.addEventListener('change', () => {
+          const parsed = parseTk(selCurEl.value);
+          const autoPrev = parsed ? prevOf(parsed.year, parsed.term) : prev;
+          openTermRetentionModal(`${autoPrev.year}/${autoPrev.term}`, selCurEl.value);
+        });
+      }
+      if (selPrevEl) selPrevEl.addEventListener('change', triggerRecalc);
       const expBtn = document.getElementById('btnExportNonReturningCsv');
       if (expBtn) {
         expBtn.addEventListener('click', () => {
-          downloadUtf8Csv(`oca_non_returning_${prev.year}_${prev.term}.csv`, [['Student ID', 'Full Name', 'Previous Course'], ...droppedList]);
+          const fname = `oca_non_returning_${prev.year}_${prev.term}_to_${cur.year}_${cur.term}.csv`;
+          if (global.OcaSharedUtils && typeof global.OcaSharedUtils.downloadExcelCsv === 'function') {
+            global.OcaSharedUtils.downloadExcelCsv(fname, ['รหัสนักศึกษา', 'ชื่อ-สกุล', 'รหัสคอร์สเทอมก่อน'], droppedList, { textColumns: [0] });
+          } else {
+            downloadUtf8Csv(fname, [['Student ID', 'Full Name', 'Previous Course'], ...droppedList]);
+          }
         });
       }
     } catch (err) {
