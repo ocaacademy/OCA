@@ -1359,7 +1359,7 @@
       const adYear = Number(yStr) - 543;
       const [rcRes, extRes] = await Promise.all([
         _supabase.from('receipts').select('receipt_no, item_code, item_name, claim_status, grand_total, exam_reg_codes, edit_notes').gte('receipt_no', yy + '00000').lt('receipt_no', nextYy + '00000').or('item_code.ilike.HSK%,item_code.ilike.YCT%,item_code.ilike.EXAM%').limit(2000),
-        _supabase.from('hsk_external_registrations').select('ref_code, status, total_amount, exam_reg_codes, items_json, created_at').gte('created_at', `${adYear}-01-01T00:00:00Z`).lt('created_at', `${adYear + 1}-01-01T00:00:00Z`).limit(2000)
+        _supabase.from('hsk_external_registrations').select('ref_code, status, total_amount, exam_reg_codes, exam_items, created_at').gte('created_at', `${adYear}-01-01T00:00:00Z`).lt('created_at', `${adYear + 1}-01-01T00:00:00Z`).limit(2000)
       ]);
       const entries = [];
       ((rcRes && !rcRes.error && rcRes.data) || []).forEach((r) => {
