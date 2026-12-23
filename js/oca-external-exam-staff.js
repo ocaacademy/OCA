@@ -13,11 +13,14 @@
     let d = 0;
     const mIso = clean.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
     const mDmy = clean.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    const m8Ymd = clean.match(/^(\d{4})(\d{2})(\d{2})$/);
     const m8 = clean.match(/^(\d{2})(\d{2})(\d{4})$/);
     if (mIso) {
       y = Number(mIso[1]); m = Number(mIso[2]); d = Number(mIso[3]);
     } else if (mDmy) {
       d = Number(mDmy[1]); m = Number(mDmy[2]); y = Number(mDmy[3]);
+    } else if (m8Ymd && Number(m8Ymd[1]) >= 1900 && Number(m8Ymd[1]) <= 2600 && Number(m8Ymd[2]) >= 1 && Number(m8Ymd[2]) <= 12 && Number(m8Ymd[3]) >= 1 && Number(m8Ymd[3]) <= 31) {
+      y = Number(m8Ymd[1]); m = Number(m8Ymd[2]); d = Number(m8Ymd[3]);
     } else if (m8) {
       d = Number(m8[1]); m = Number(m8[2]); y = Number(m8[3]);
     } else {
@@ -641,10 +644,10 @@
   function exportHskCenterCsv() {
     const rows = getHskCenterFilteredRows();
     const header = ['No', 'YearBE', 'Term', 'ExamMonth', 'ExamRegCode', 'ApplicantType', 'RefOrStudentID', 'NameTH', 'NameEN', 'IDOrPassport', 'DOB_YYYY-MM-DD', 'Nationality', 'Email', 'LINE', 'Phone', 'ChineseStudyDuration', 'ExamLevel', 'Amount'];
-    const dataRows = rows.map((it, idx) => [idx + 1, it.yearBE || '', it.term || '', it.examMonth || '', it.examRegCode || '', it.applicantType, it.studentId, it.studentName, it.fullNameEn, it.idNo, it.dobIso, it.nationality, it.email, it.lineId, it.phone, it.chineseStudyDuration, it.level, it.price]);
+    const dataRows = rows.map((it, idx) => [idx + 1, it.yearBE || '', it.term || '', it.examMonth || '', it.examRegCode || '', it.applicantType, it.studentId, it.studentName, String(it.fullNameEn || '').trim().toUpperCase(), it.idNo, it.dobIso, it.nationality, it.email, it.lineId, it.phone, it.chineseStudyDuration, it.level, it.price]);
     const fname = `OCA_HSK_Center_${document.getElementById('selHskCenterYear')?.value || 'ALL'}_${document.getElementById('selHskCenterMonth')?.value || 'ALL'}_${document.getElementById('selHskCenterAudience')?.value || 'ALL'}.csv`;
     if (global.OcaSharedUtils && typeof global.OcaSharedUtils.downloadExcelCsv === 'function') {
-      global.OcaSharedUtils.downloadExcelCsv(fname, header, dataRows, { textColumns: [6, 9, 14] });
+      global.OcaSharedUtils.downloadExcelCsv(fname, header, dataRows, { textColumns: [6, 9, 10, 14] });
       return;
     }
     const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
@@ -1080,12 +1083,12 @@
       const wrappedExport = function () {
         const rows = global.getFilteredExamRegItems();
         const header = ['No', 'ApplicantType', 'ExamMonth', 'ExamRegCode', 'RefOrStudentID', 'NameTH', 'NameEN', 'IDOrPassport', 'DOB_YYYY-MM-DD', 'Nationality', 'Email', 'LINE', 'Phone', 'ChineseStudyDuration', 'ExamLevel', 'Format', 'Amount'];
-        const dataRows = rows.map((it, idx) => [idx + 1, it.applicantType, it.examMonth || '', it.examRegCode || '', it.studentId, it.studentName, it.fullNameEn, it.idNo, it.dobIso, it.nationality, it.email, it.lineId, it.phone, it.chineseStudyDuration, it.level, it.format, it.price]);
+        const dataRows = rows.map((it, idx) => [idx + 1, it.applicantType, it.examMonth || '', it.examRegCode || '', it.studentId, it.studentName, String(it.fullNameEn || '').trim().toUpperCase(), it.idNo, it.dobIso, it.nationality, it.email, it.lineId, it.phone, it.chineseStudyDuration, it.level, it.format, it.price]);
         const aud = document.getElementById('selReportExamRegAudience')?.value || 'ALL';
         const mVal = document.getElementById('selReportExamRegMonth')?.value || 'ALL';
         const fname = `OCA_HSK_YCT_${aud}_${mVal}_${new Date().toISOString().slice(0, 10)}.csv`;
         if (global.OcaSharedUtils && typeof global.OcaSharedUtils.downloadExcelCsv === 'function') {
-          global.OcaSharedUtils.downloadExcelCsv(fname, header, dataRows, { textColumns: [4, 7, 12] });
+          global.OcaSharedUtils.downloadExcelCsv(fname, header, dataRows, { textColumns: [4, 7, 8, 12] });
           return;
         }
         const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
