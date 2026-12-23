@@ -545,6 +545,7 @@
 
   function ocaHideDuplicateStaffButtons() {
     [
+      '#btnRoleChannelCsv',
       '#btnFinShortcutExamReg',
       '#btnFinShortcutTextbookSales',
       '#btnOpenDailyShiftClosingFin',
