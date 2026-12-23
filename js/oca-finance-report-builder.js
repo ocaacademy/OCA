@@ -818,7 +818,8 @@
 
   // [v726] Option A: Hide legacy Daily card, collapse legacy Annual + Term stats, filter out erroneous future years (2578/2579)
   function filterErroneousFutureYearsFromTermTable() {
-    const maxValidYearBE = new Date().getFullYear() + 543 + 1;
+    const actY = Number((global._ocaActiveAcademicTerm && global._ocaActiveAcademicTerm.yearBE) || (typeof global.resolveCurrentAcademicTerm === 'function' && global.resolveCurrentAcademicTerm()?.yearBE) || 0);
+    const maxValidYearBE = Math.max(new Date().getFullYear() + 543, actY) + 1;
     ['tbodyFinanceTerm', 'tbodyFinanceYearly'].forEach((id) => {
       const tb = document.getElementById(id);
       if (!tb) return;
