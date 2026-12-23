@@ -4307,7 +4307,22 @@
     if (idx >= 0) {
       _cart.splice(idx, 1);
     } else {
-      if (cat === 'EXAM' && !guardHskProfileOrRedirect()) return;
+      if (cat === 'EXAM') {
+        const emCheck = c._examMeta || {};
+        const todayChk = getBangkokTodayIso();
+        const isUpChk = Boolean(emCheck.regOpenDate && todayChk < emCheck.regOpenDate);
+        const isClChk = Boolean(emCheck.regCloseDate && todayChk > emCheck.regCloseDate);
+        if (emCheck.locked || emCheck.isFull || isUpChk || isClChk) {
+          const msg = isUpChk
+            ? (_currentLang === 'en' ? `Opens on ${emCheck.regOpenDate}` : (_currentLang === 'zh' ? `${emCheck.regOpenDate} 开放报名` : `เปิดรับสมัครวันที่ ${emCheck.regOpenDate}`))
+            : (isClChk
+              ? (_currentLang === 'en' ? 'Registration closed' : (_currentLang === 'zh' ? '报名已截止' : 'ปิดรับสมัครแล้ว'))
+              : (_currentLang === 'en' ? 'Exam round unavailable' : (_currentLang === 'zh' ? '当前不可报名' : 'รอบสอบนี้ปิดรับสมัครชั่วคราวหรือเต็มแล้ว')));
+          showToast(msg);
+          return;
+        }
+        if (!guardHskProfileOrRedirect()) return;
+      }
       const isTuition = cat !== 'BOOKS' && cat !== 'EXAM';
       if (isTuition && _cart.some((x) => { const xc = detectCategory(x); return xc !== 'BOOKS' && xc !== 'EXAM'; })) {
         showToast(t('errCartOneTuitionOnly'));
@@ -4757,14 +4772,29 @@
         const em = c._examMeta;
         const thMonths = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
         const fmtThD = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${Number(m[3])} ${thMonths[Number(m[2]) - 1] || ''} ${Number(m[1]) + 543}` : ''; };
-        const isClosed = Boolean(em.locked || em.isFull);
+        const todayBkkExam = getBangkokTodayIso();
+        const isUpcomingWin = Boolean(em.regOpenDate && todayBkkExam < em.regOpenDate);
+        const isClosedWin = Boolean(em.regCloseDate && todayBkkExam > em.regCloseDate);
+        const isClosed = Boolean(em.locked || em.isFull || isUpcomingWin || isClosedWin);
+        const openDateLbl = fmtThD(em.regOpenDate) || em.regOpenDate;
         const seatPill = em.locked
-          ? '<span style="background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;">ปิดรับสมัครชั่วคราว</span>'
-          : (em.isFull
-            ? `<span style="background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;">ที่นั่งเต็มแล้ว (${em.booked}/${em.maxSeats})</span>`
-            : (em.maxSeats > 0
-              ? `<span style="background:#ECFDF5;color:#065F46;border:1px solid #10B981;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;">เหลือ ${Math.max(0, em.maxSeats - em.booked)}/${em.maxSeats} ที่นั่ง</span>`
-              : ''));
+          ? `<span style="background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;">${esc(_currentLang === 'en' ? 'Temporarily Closed' : (_currentLang === 'zh' ? '暂停报名' : 'ปิดรับสมัครชั่วคราว'))}</span>`
+          : (isUpcomingWin
+            ? `<span style="background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;">${esc(_currentLang === 'en' ? `Opens ${openDateLbl}` : (_currentLang === 'zh' ? `${openDateLbl} 开放报名` : `เปิดรับสมัคร ${openDateLbl}`))}</span>`
+            : (isClosedWin
+              ? `<span style="background:#E2E8F0;color:#475569;border:1px solid #CBD5E1;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;">${esc(_currentLang === 'en' ? 'Closed' : (_currentLang === 'zh' ? '报名已截止' : 'ปิดรับสมัครแล้ว'))}</span>`
+              : (em.isFull
+                ? `<span style="background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;">${esc(_currentLang === 'en' ? `Full (${em.booked}/${em.maxSeats})` : (_currentLang === 'zh' ? `已满 (${em.booked}/${em.maxSeats})` : `ที่นั่งเต็มแล้ว (${em.booked}/${em.maxSeats})`))}</span>`
+                : (em.maxSeats > 0
+                  ? `<span style="background:#ECFDF5;color:#065F46;border:1px solid #10B981;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;">${esc(_currentLang === 'en' ? `${Math.max(0, em.maxSeats - em.booked)}/${em.maxSeats} seats` : (_currentLang === 'zh' ? `剩 ${Math.max(0, em.maxSeats - em.booked)}/${em.maxSeats} 位` : `เหลือ ${Math.max(0, em.maxSeats - em.booked)}/${em.maxSeats} ที่นั่ง`))}</span>`
+                  : ''))));
+        const closedBtnLbl = em.locked
+          ? (_currentLang === 'en' ? 'Closed' : (_currentLang === 'zh' ? '暂停报名' : 'ปิดรับสมัคร'))
+          : (isUpcomingWin
+            ? (_currentLang === 'en' ? 'Not Open Yet' : (_currentLang === 'zh' ? '尚未开放' : 'ยังไม่เปิดรับสมัคร'))
+            : (isClosedWin
+              ? (_currentLang === 'en' ? 'Closed' : (_currentLang === 'zh' ? '已截止' : 'ปิดรับสมัครแล้ว'))
+              : (_currentLang === 'en' ? 'Full' : (_currentLang === 'zh' ? '已满' : 'ที่นั่งเต็มแล้ว'))));
         const dLine = fmtThD(em.examDate);
         const aLine = fmtThD(em.admitCardDate);
         return `
@@ -4785,7 +4815,7 @@
             </div>
             <div class="oca-course-foot" style="gap:6px;flex-wrap:wrap;">
               ${isClosed
-                ? `<button type="button" disabled style="padding:6px 12px;font-size:11.5px;border-radius:10px;border:none;background:#CBD5E1;color:#1E293B;font-weight:800;cursor:not-allowed;">${em.locked ? 'ปิดรับสมัคร' : 'ที่นั่งเต็มแล้ว'}</button>`
+                ? `<button type="button" disabled style="padding:6px 12px;font-size:11.5px;border-radius:10px;border:none;background:#CBD5E1;color:#1E293B;font-weight:800;cursor:not-allowed;">${esc(closedBtnLbl)}</button>`
                 : `<div style="display:flex;gap:6px;align-items:center;">
                     <button type="button" class="${inCart ? 'st-btn-gold' : 'st-btn-info'} oca-course-cart-btn" style="padding:6px 10px;font-size:11.5px;border-radius:10px;" onclick="OcaStudentPortal.toggleCartItem('${esc(cKey)}')" title="${esc(inCart ? t('btnInCart') : t('btnAddCart'))}">
                       <i class="fa-solid ${inCart ? 'fa-check' : 'fa-cart-plus'}"></i><span class="oca-cart-btn-txt"> ${esc(inCart ? t('btnInCart') : t('btnAddCart'))}</span>
@@ -4889,7 +4919,19 @@
 
   function openCheckoutList(items) {
     if (!items || !items.length) return;
-    if (items.some((c) => detectCategory(c) === 'EXAM') && !guardHskProfileOrRedirect()) return;
+    if (items.some((c) => detectCategory(c) === 'EXAM')) {
+      const todayOpenChk = getBangkokTodayIso();
+      const blockedEx = items.find((c) => {
+        if (detectCategory(c) !== 'EXAM') return false;
+        const em = c._examMeta || {};
+        return Boolean(em.locked || em.isFull || (em.regOpenDate && todayOpenChk < em.regOpenDate) || (em.regCloseDate && todayOpenChk > em.regCloseDate));
+      });
+      if (blockedEx) {
+        showToast(_currentLang === 'en' ? 'One or more exam rounds are not open for registration.' : (_currentLang === 'zh' ? '所选考试场次暂未开放报名或已满。' : 'มีรอบสอบที่ยังไม่เปิดรับสมัคร ปิดรับสมัครแล้ว หรือที่นั่งเต็ม'));
+        return;
+      }
+      if (!guardHskProfileOrRedirect()) return;
+    }
     if (!isEnrollmentWindowOpen()) {
       showToast(t('errEnrollClosed'));
       return;
