@@ -792,7 +792,6 @@
   // [v721] CSV-First Enhancer for the 5 Staff reports that previously had Print A4 only (zero lines added to index.html)
   function mountCsvFirstButtonsOnOtherReports() {
     const targets = [
-      { id: 'subviewReportClassroom', btnId: 'btnCsvFirstClassroom', file: 'OCA_Classroom_List.csv' },
       { id: 'subviewReportAttTrack', btnId: 'btnCsvFirstAttTrack', file: 'OCA_Attendance_Tracking.csv' },
       { id: 'subviewReportDeferral', btnId: 'btnCsvFirstDeferral', file: 'OCA_Deferral_Credit_Report.csv' },
       { id: 'subviewReportExamRooms', btnId: 'btnCsvFirstExamRooms', file: 'OCA_HSK_Exam_Rooms.csv' }
@@ -1353,7 +1352,7 @@
       const nextYy = String(Number(yy) + 1).padStart(2, '0');
       const adYear = Number(yStr) - 543;
       const [rcRes, extRes] = await Promise.all([
-        _supabase.from('receipts').select('receipt_no, item_code, item_name, claim_status, grand_total, edit_notes').gte('receipt_no', yy + '00000').lt('receipt_no', nextYy + '00000').or('item_code.ilike.HSK%,item_code.ilike.YCT%,item_code.ilike.EXAM%').limit(2000),
+        _supabase.from('receipts').select('receipt_no, item_code, item_name, claim_status, grand_total, edit_notes').gte('receipt_no', yy + '00000').lt('receipt_no', nextYy + '00000').in('receipt_type', ['exam', 'hsk', 'yct']).limit(2000),
         _supabase.from('hsk_external_registrations').select('ref_code, status, total_amount, exam_reg_codes, exam_items, created_at').gte('created_at', `${adYear}-01-01T00:00:00Z`).lt('created_at', `${adYear + 1}-01-01T00:00:00Z`).limit(2000)
       ]);
       const entries = [];
@@ -1928,8 +1927,57 @@
     if (typeof document === 'undefined') return;
     const oldSel = document.getElementById('selClassroomPrintFormat');
     if (oldSel) oldSel.style.setProperty('display', 'none', 'important');
+    const oldSaveBtn = document.getElementById('btnSaveRosterConfig');
+    if (oldSaveBtn) oldSaveBtn.style.setProperty('display', 'none', 'important');
+    const dupCsvBtn = document.getElementById('btnCsvFirstClassroom');
+    if (dupCsvBtn && dupCsvBtn.parentNode) dupCsvBtn.remove();
     const view = document.getElementById('subviewReportClassroom');
     if (!view) return;
+    const selYT = document.getElementById('selRosterYearTerm');
+    if (selYT && !selYT.__ocaUserPickedBound) {
+      selYT.__ocaUserPickedBound = true;
+      selYT.addEventListener('change', (ev) => { if (ev && ev.isTrusted) selYT.__ocaUserPicked = true; });
+    }
+    if (selYT && !selYT.__ocaUserPicked && global._ocaActiveAcademicTerm && global._ocaActiveAcademicTerm.yearBE && global._ocaActiveAcademicTerm.term) {
+      const targetYT = `${global._ocaActiveAcademicTerm.yearBE}_${global._ocaActiveAcademicTerm.term}`;
+      if (selYT.value !== targetYT && Array.from(selYT.options).some((o) => o.value === targetYT)) {
+        selYT.value = targetYT;
+        if (typeof global.populateClassroomEnrolledCourses === 'function') {
+          try { global.populateClassroomEnrolledCourses(); } catch (_) {}
+        }
+      }
+    }
+    if (view && !view.__ocaStuckGuardBound && typeof MutationObserver !== 'undefined') {
+      view.__ocaStuckGuardBound = true;
+      const moCls = new MutationObserver(() => {
+        if (view.offsetParent === null) return;
+        const yt = document.getElementById('selRosterYearTerm');
+        if (yt && !yt.__ocaUserPicked && global._ocaActiveAcademicTerm && global._ocaActiveAcademicTerm.yearBE && global._ocaActiveAcademicTerm.term) {
+          const targetYT = `${global._ocaActiveAcademicTerm.yearBE}_${global._ocaActiveAcademicTerm.term}`;
+          if (yt.value !== targetYT && Array.from(yt.options).some((o) => o.value === targetYT)) {
+            yt.value = targetYT;
+            if (typeof global.populateClassroomEnrolledCourses === 'function') {
+              try { global.populateClassroomEnrolledCourses(); } catch (_) {}
+            }
+          }
+        }
+        const sc = document.getElementById('selModalRosterCourse');
+        if (sc && sc.options.length === 1 && String(sc.options[0].textContent || '').includes('กำลังค้นหาคอร์ส')) {
+          setTimeout(() => {
+            const sc2 = document.getElementById('selModalRosterCourse');
+            if (sc2 && sc2.options.length === 1 && String(sc2.options[0].textContent || '').includes('กำลังค้นหาคอร์ส')) {
+              if (!sc2.__ocaRetriedOnce && typeof global.populateClassroomEnrolledCourses === 'function') {
+                sc2.__ocaRetriedOnce = true;
+                try { global.populateClassroomEnrolledCourses(); } catch (_) {}
+              } else {
+                sc2.innerHTML = '<option value="">-- ไม่พบคอร์สที่มีการสมัครเรียนในภาคเรียนนี้ --</option>';
+              }
+            }
+          }, 10000);
+        }
+      });
+      moCls.observe(view, { attributes: true, attributeFilter: ['style', 'class'] });
+    }
     if (!document.getElementById('boxClassroomColPicker')) {
       const box = document.createElement('div');
       box.id = 'boxClassroomColPicker';
@@ -1977,6 +2025,149 @@
     }
   }
 
+  // [v741] Cashier Receipt Auto-Tick/Untick by Date Period + Late Penalty Status Card + Overlap Fix
+  function getCashierSelectedCourseObj() {
+    const selC = document.getElementById('selRcptCourse');
+    const cId = selC ? selC.value : '';
+    if (!cId) return null;
+    const list1 = (typeof receiptCoursesList !== 'undefined' && Array.isArray(receiptCoursesList)) ? receiptCoursesList : [];
+    const list2 = Array.isArray(global.cachedCoursesList) ? global.cachedCoursesList : [];
+    return list1.find((c) => c.id === cId || c.code === cId) || list2.find((c) => c.id === cId || c.code === cId) || null;
+  }
+
+  function renderLatePenaltyStatusCard() {
+    const card = document.getElementById('cardRcptLatePenaltyStatus');
+    if (!card) return;
+    const cObj = getCashierSelectedCourseObj();
+    const lp = (typeof global.resolveLateRegPenalty === 'function') ? global.resolveLateRegPenalty(cObj) : null;
+    const fpItems = (global.globalFeePresets && global.globalFeePresets.items) || {};
+    const rawPen = fpItems.lateRegPenalty || {};
+    const kidsAmt = Number((fpItems.lateRegPenaltyKids && fpItems.lateRegPenaltyKids.amount) || 100);
+    const adultAmt = Number(rawPen.amount || 200);
+    const chkOther = document.getElementById('chkRcptApplyOtherRegFee');
+    const isApplied = !!(chkOther && chkOther.checked && Number(document.getElementById('inpRcptOtherRegFee')?.value || 0) > 0);
+    let badgeBg = '#F1F5F9', badgeFg = '#334155', badgeBd = '#CBD5E1', statusText = 'ปิดใช้งาน';
+    if (lp && lp.active && Number(lp.amount) > 0) {
+      badgeBg = '#ECFDF5'; badgeFg = '#065F46'; badgeBd = '#10B981';
+      statusText = lp.mode === 'always' ? 'ใช้ตลอดไป' : (lp.endDate ? `กำลังใช้งาน (ถึง ${lp.endDate})` : 'กำลังใช้งาน');
+    } else if (rawPen.mode === 'period') {
+      badgeBg = '#FEF2F2'; badgeFg = '#991B1B'; badgeBd = '#FCA5A5';
+      statusText = rawPen.endDate ? `นอกช่วงเวลา (${rawPen.startDate || ''} - ${rawPen.endDate})` : 'นอกช่วงเวลา';
+    }
+    const curAmt = (lp && lp.active) ? Number(lp.amount || 0) : 0;
+    const appliedNote = isApplied
+      ? `<span style="color:#065F46;font-weight:800;">✓ ติ๊กเข้าข้อ 3 อัตโนมัติแล้ว (฿${curAmt.toLocaleString()})</span>`
+      : `<span style="color:#475569;font-weight:600;">ไม่ได้คิดค่าปรับในใบเสร็จนี้ (฿0)</span>`;
+    card.innerHTML = `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;">
+        <span style="font-size:12.5px;font-weight:800;color:#92400E;"><i class="fa-solid fa-clock-rotate-left" style="margin-right:5px;"></i>ค่าปรับลงทะเบียนเกินกำหนด (เด็ก ฿${kidsAmt.toLocaleString()} / ผู้ใหญ่ ฿${adultAmt.toLocaleString()})</span>
+        <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:${badgeBg};color:${badgeFg};border:1px solid ${badgeBd};">${esc(statusText)}</span>
+      </div>
+      <div style="font-size:11.5px;margin-top:4px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;">${appliedNote}<span style="color:#64748B;">เชื่อมกับข้อ 3. ค่าลงทะเบียนอื่นๆ</span></div>`;
+  }
+
+  function applyCashierPeriodAutoTick() {
+    if (!global._ocaRcptManualOverride) global._ocaRcptManualOverride = {};
+    const cObj = getCashierSelectedCourseObj();
+    const lp = (typeof global.resolveLateRegPenalty === 'function') ? global.resolveLateRegPenalty(cObj) : null;
+    const fpItems = (global.globalFeePresets && global.globalFeePresets.items) || {};
+    const baseOther = Number((fpItems.otherRegFee && fpItems.otherRegFee.amount) || 0);
+    // 1. Late Penalty -> tile 3 (otherRegFee)
+    if (!global._ocaRcptManualOverride.otherRegFee) {
+      const chkO = document.getElementById('chkRcptApplyOtherRegFee');
+      const inpO = document.getElementById('inpRcptOtherRegFee');
+      const bdgO = document.getElementById('badgeAmount_otherRegFee');
+      const tileO = document.getElementById('tileRcptOtherRegFee');
+      if (chkO && inpO) {
+        if (lp && lp.active && Number(lp.amount) > 0) {
+          chkO.checked = true;
+          inpO.value = String(lp.amount);
+          if (bdgO) bdgO.innerHTML = `${lp.amount} ฿ <i class="fa-solid fa-lock" style="font-size:9px;"></i>`;
+          if (tileO) tileO.classList.add('active');
+        } else if (baseOther === 0) {
+          chkO.checked = false;
+          inpO.value = '0';
+          if (tileO) tileO.classList.remove('active');
+        }
+      }
+    }
+    // 2. Normal Discount -> tile 5 (discountNormal)
+    if (!global._ocaRcptManualOverride.discountNormal && !global._rcptDiscountNormalUserEdited) {
+      const schedId = (typeof global.getSelectedScheduleId === 'function') ? global.getSelectedScheduleId('selRcptSchedule') : '';
+      const normDisc = (typeof global.resolveCourseDiscount === 'function') ? global.resolveCourseDiscount(cObj, schedId) : null;
+      const chkD = document.getElementById('chkRcptApplyDiscountNormal');
+      const inpD = document.getElementById('inpRcptDiscountNormal');
+      const tileD = document.getElementById('tileRcptDiscountNormal');
+      if (chkD && inpD && normDisc) {
+        if (normDisc.active && Number(normDisc.amount) > 0) {
+          chkD.checked = true;
+          inpD.value = String(normDisc.amount);
+          if (tileD) tileD.classList.add('active');
+        } else {
+          chkD.checked = false;
+          inpD.value = '0';
+          if (tileD) tileD.classList.remove('active');
+        }
+      }
+    }
+    renderLatePenaltyStatusCard();
+  }
+
+  function mountCashierLatePenaltyAndAutoTick() {
+    if (typeof document === 'undefined') return;
+    if (!document.getElementById('ocaCashierFeeTileFixStyle')) {
+      const st = document.createElement('style');
+      st.id = 'ocaCashierFeeTileFixStyle';
+      st.textContent = '#tileRcptDiscountNormal .oca-fee-tile-left{flex:1 1 0;min-width:0;flex-wrap:wrap;align-items:flex-start;}#lblRcptDiscountNormalTitle{white-space:normal;line-height:1.35;min-width:0;}#lblRcptDiscountExpiredNotice{display:block!important;margin-left:0!important;margin-top:2px;font-size:11px;line-height:1.3;}#lblRcptDiscountExpiredNotice:empty{display:none!important;}';
+      document.head.appendChild(st);
+    }
+    const tile5 = document.getElementById('tileRcptDiscountNormal');
+    if (tile5 && tile5.parentNode && !document.getElementById('cardRcptLatePenaltyStatus')) {
+      const card = document.createElement('div');
+      card.id = 'cardRcptLatePenaltyStatus';
+      card.style.cssText = 'grid-column:1/-1;padding:8px 12px;border-radius:10px;border:1.5px solid #F59E0B;background:#FFFBEB;color:#0F172A;margin-top:2px;';
+      if (tile5.nextSibling) tile5.parentNode.insertBefore(card, tile5.nextSibling);
+      else tile5.parentNode.appendChild(card);
+    }
+    if (typeof global.onReceiptTileClicked === 'function' && !global.onReceiptTileClicked.__ocaOverrideWrapped) {
+      const origClick = global.onReceiptTileClicked;
+      const wrappedClick = function (feeKey) {
+        if (!global._ocaRcptManualOverride) global._ocaRcptManualOverride = {};
+        if (feeKey === 'otherRegFee' || feeKey === 'discountNormal') global._ocaRcptManualOverride[feeKey] = true;
+        const r = origClick.apply(this, arguments);
+        setTimeout(renderLatePenaltyStatusCard, 30);
+        return r;
+      };
+      wrappedClick.__ocaOverrideWrapped = true;
+      global.onReceiptTileClicked = wrappedClick;
+    }
+    if (typeof global.onReceiptCourseChanged === 'function' && !global.onReceiptCourseChanged.__ocaOverrideWrapped) {
+      const origCourse = global.onReceiptCourseChanged;
+      const wrappedCourse = function () {
+        global._ocaRcptManualOverride = {};
+        const r = origCourse.apply(this, arguments);
+        setTimeout(() => { applyCashierPeriodAutoTick(); if (typeof global.calcReceiptTotals === 'function') global.calcReceiptTotals(); }, 60);
+        return r;
+      };
+      wrappedCourse.__ocaOverrideWrapped = true;
+      global.onReceiptCourseChanged = wrappedCourse;
+    }
+    if (typeof global.updateReceiptFeeStatusBadges === 'function' && !global.updateReceiptFeeStatusBadges.__ocaAutoTickWrapped) {
+      const origUpd = global.updateReceiptFeeStatusBadges;
+      const wrappedUpd = function () {
+        const r = origUpd.apply(this, arguments);
+        try {
+          applyCashierPeriodAutoTick();
+          if (typeof global.calcReceiptTotals === 'function') global.calcReceiptTotals();
+          if (typeof global.updateReceiptLivePreview === 'function') global.updateReceiptLivePreview();
+        } catch (_) {}
+        return r;
+      };
+      wrappedUpd.__ocaAutoTickWrapped = true;
+      global.updateReceiptFeeStatusBadges = wrappedUpd;
+    }
+    renderLatePenaltyStatusCard();
+  }
+
   function bindFeeMatrixSearchEnhancer() {
     const inp = document.getElementById('inpFeeMatrixSearch');
     if (!inp) return;
@@ -2008,6 +2199,7 @@
     mountDashboardHskCard,
     mountClassroomColumnPicker,
     exportClassroomRosterCsv,
+    mountCashierLatePenaltyAndAutoTick,
     loadDashboardHskChart,
     setDashHskMode,
     toggleLegacyFinanceStats,
@@ -2043,8 +2235,8 @@
       try { mountCashierCardAndCustomFeeBox(); } catch (_) {}
       try { loadDynamicCustomFees(); } catch (_) {}
       try { mountDashboardHskCard(); loadDashboardHskChart(); } catch (_) {}
-      try { mountUnifiedAutoSaveSystem(); bindFeeMatrixSearchEnhancer(); } catch (_) {}
-      setTimeout(() => { try { mountUnifiedAutoSaveSystem(); bindFeeMatrixSearchEnhancer(); } catch (_) {} }, 1500);
+      try { mountUnifiedAutoSaveSystem(); bindFeeMatrixSearchEnhancer(); mountCashierLatePenaltyAndAutoTick(); } catch (_) {}
+      setTimeout(() => { try { mountUnifiedAutoSaveSystem(); bindFeeMatrixSearchEnhancer(); mountCashierLatePenaltyAndAutoTick(); } catch (_) {} }, 1500);
       const svFeesView = document.getElementById('subviewCourseFees');
       if (svFeesView && typeof MutationObserver !== 'undefined') {
         const moFees = new MutationObserver(() => {
