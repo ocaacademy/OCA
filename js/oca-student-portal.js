@@ -3452,11 +3452,17 @@
           if (lpMode === 'adult') return acc + baseAdultLate;
           return acc + (isCourseKids(c) ? baseKidsLate : baseAdultLate);
         }, 0) : 0);
+    const hasExamItem = items.some((c) => detectCategory(c) === 'EXAM');
+    const hskShipRule = _feeRules.hsk_result_shipping_fee || null;
+    const hskShipEnabled = Boolean(hskShipRule && String(hskShipRule.mode || 'always').toLowerCase() !== 'disabled');
+    const hskShipRate = hskShipEnabled ? Math.max(0, Number(hskShipRule.amount || 0)) : 0;
+    const wantsHskShip = hasExamItem && hskShipEnabled && (document.getElementById('selCheckoutExamDelivery')?.value === 'จัดส่งผลสอบ' || deliveryMethod === 'จัดส่งผลสอบ');
+    const hskResultShipping = wantsHskShip ? hskShipRate : 0;
     const shipUnitRate = (!isExamOnly && isStudentShippingDelivery(deliveryMethod))
       ? (_feeRules.shippingFee ? (isFeeRuleActive(_feeRules.shippingFee) ? Number(_feeRules.shippingFee.amount) : 0) : _shippingFee)
       : 0;
     const shipUnits = Math.max(1, items.filter(c => detectCategory(c) !== 'EXAM').reduce((s, c) => s + Math.max(1, Number(c && c.qty) || 1), 0) || 1);
-    const shipping = (global.OcaPricingEngine && typeof global.OcaPricingEngine.calculateShippingFee === 'function')
+    const shipping = ((global.OcaPricingEngine && typeof global.OcaPricingEngine.calculateShippingFee === 'function')
       ? global.OcaPricingEngine.calculateShippingFee({
           isShipping: isStudentShippingDelivery(deliveryMethod),
           isExamOnly,
@@ -3464,7 +3470,7 @@
           units: shipUnits,
           calcMode: _shippingCalcMode
         })
-      : (shipUnitRate > 0 ? (_shippingCalcMode === 'per_order' ? shipUnitRate : (shipUnitRate * shipUnits)) : 0);
+      : (shipUnitRate > 0 ? (_shippingCalcMode === 'per_order' ? shipUnitRate : (shipUnitRate * shipUnits)) : 0)) + hskResultShipping;
     const kidsRow = _feeRules.disc_rule_kids || _feeRules.discountKids || _feeRules.discount_kids;
     const artRow = _feeRules.disc_rule_art;
     const musicRow = _feeRules.disc_rule_music;
@@ -5011,10 +5017,31 @@
       populateCheckoutGroupOptions(false);
     }
     const b = computeCheckoutBreakdown(items, deliv, schedVal);
+    const hasExamInCart = items.some((c) => detectCategory(c) === 'EXAM');
+    const examDelivAnchor = document.getElementById('selCheckoutDelivery')?.parentElement;
+    let examDelivWrap = document.getElementById('boxCheckoutExamResultDelivery');
+    if (hasExamInCart && examDelivAnchor && examDelivAnchor.parentNode) {
+      if (!examDelivWrap) {
+        examDelivWrap = document.createElement('div');
+        examDelivWrap.id = 'boxCheckoutExamResultDelivery';
+        examDelivWrap.style.cssText = 'margin:8px 0; padding:10px 12px; border:1.5px solid #0284C7; border-radius:10px; background:#F0F9FF;';
+        examDelivAnchor.parentNode.insertBefore(examDelivWrap, examDelivAnchor.nextSibling);
+      }
+      const exRule = _feeRules.hsk_result_shipping_fee || null;
+      const exShipOn = Boolean(exRule && String(exRule.mode || 'always').toLowerCase() !== 'disabled');
+      const exShipFee = exShipOn ? Math.max(0, Number(exRule.amount || 0)) : 0;
+      if (!document.getElementById('selCheckoutExamDelivery')) {
+        examDelivWrap.innerHTML = `<label for="selCheckoutExamDelivery" style="display:block;font-size:12px;font-weight:800;color:#0369A1;margin-bottom:4px;"><i class="fa-solid fa-envelope-open-text"></i> วิธีรับผลสอบ HSK / YCT</label><select id="selCheckoutExamDelivery" class="st-input" onchange="OcaStudentPortal.recalcCheckout()"><option value="รับเอง">รับผลสอบด้วยตนเองที่สถาบัน (ฟรี ฿0)</option>${exShipOn ? `<option value="จัดส่งผลสอบ">จัดส่งผลสอบทางไปรษณีย์ (+฿${exShipFee.toLocaleString('th-TH')} เหมาจ่ายต่อใบเสร็จ)</option>` : ''}</select>`;
+      }
+      examDelivWrap.classList.remove('st-hidden');
+    } else if (examDelivWrap) {
+      examDelivWrap.classList.add('st-hidden');
+    }
+    const wantsExamShipUI = hasExamInCart && document.getElementById('selCheckoutExamDelivery')?.value === 'จัดส่งผลสอบ';
     const shipBox = document.getElementById('boxCheckoutShippingAddr');
     if (shipBox) {
       const isExamOnlyShip = items.every((c) => detectCategory(c) === 'EXAM');
-      const needShip = !isExamOnlyShip && isStudentShippingDelivery(deliv);
+      const needShip = (!isExamOnlyShip && isStudentShippingDelivery(deliv)) || wantsExamShipUI;
       if (needShip) {
         shipBox.classList.remove('st-hidden');
         const stAddr = String((_student && _student.address) || '').trim();
@@ -5222,6 +5249,7 @@
           ac: em.admitCardDate || ex.admitCardDate || ''
         };
       });
+      const examResDeliv = (examItemsList.length > 0 && document.getElementById('selCheckoutExamDelivery')?.value === 'จัดส่งผลสอบ') ? 'จัดส่งผลสอบ' : '';
       const extraMeta = {
         fn: formatStudentDisplayName(_student),
         ph: String(_student.phone_number || '').trim(),
@@ -5243,6 +5271,10 @@
         lp: b.latePenalty,
         sf: b.shipping
       };
+      if (examResDeliv === 'จัดส่งผลสอบ') {
+        extraMeta.hsd = 'จัดส่งผลสอบ';
+        if (isNonTuitionOrder) extraMeta.dm = 'จัดส่งผลสอบ';
+      }
       if (!isNonTuitionOrder && selectedCheckoutGroup) {
         extraMeta.gr = String(selectedCheckoutGroup.section || '').trim().slice(0, 20);
         if (selectedCheckoutGroup.lecturerName) extraMeta.ir = String(selectedCheckoutGroup.lecturerName).trim().slice(0, 60);
@@ -8080,7 +8112,7 @@
     th: [
       { n: 1, title: 'เข้าสู่ระบบครั้งแรก / ลืมรหัส น.ศ.', items: ['กรอกรหัสนักศึกษา 7 หลัก และวันเดือนปีเกิด 8 หลัก (เช่น 15052540)', 'นักศึกษาเก่าที่ยังไม่มีวันเกิดในระบบ ให้กรอก 123456 เพื่อเข้าแล้วไปตั้งวันเกิดจริงในหน้าประวัติส่วนตัว', 'หากจำรหัสนักศึกษาไม่ได้ ให้กดปุ่ม "ตรวจสอบรหัสนักศึกษา" บนหน้าเข้าสู่ระบบ'], tip: 'เพื่อความปลอดภัย ระบบจะออกจากระบบอัตโนมัติเมื่อไม่ได้ใช้งาน' },
       { n: 2, title: 'กรอกประวัติส่วนตัวและอัปโหลดรูปโปรไฟล์', items: ['ไปที่เมนู "ประวัติส่วนตัว & รูปโปรไฟล์"', 'ตรวจสอบชื่อ-สกุล เลขบัตรประชาชน 13 หลักจริง (รองรับบัตรพิเศษขึ้นต้นเลข 0) หรือพาสปอร์ต เบอร์โทรศัพท์ อีเมล ที่อยู่จัดส่ง และข้อมูลติดต่อฉุกเฉินให้ครบ', 'แนบสำเนาบัตรประชาชน / พาสปอร์ต (บังคับสำหรับนักศึกษาใหม่ ส่วนนักศึกษาเก่าที่ยังไม่มีระบบจะแจ้งเตือนให้แนบเพิ่มให้ครบ; หลังบันทึกแล้วจะแสดงภาพตัวอย่างขนาดพอดีค้างไว้ในหน้าประวัติ ชี้เมาส์เพื่อขยายหรือคลิกดูเต็มจอได้) และอัปโหลดรูปหน้าตรงพื้นหลังเรียบเพื่อออกบัตรจริง (CR-80)'], tip: 'ระบบบันทึกแบบร่างในเครื่องให้อัตโนมัติเมื่อสลับแอปไปถ่ายรูปหรือสแกนโอนเงิน และจะล้างออกทันทีหลังยืนยันสมัครสำเร็จ' },
-      { n: 3, title: 'เลือกคอร์สเรียน ต่อคอร์ส และแนบสลิปโอนเงิน', items: ['ไปที่เมนู "เลือกคอร์ส & แนบสลิป" หรือกดการ์ด "ก้าวถัดไปแนะนำ" บนหน้าหลัก (ลงทะเบียนคอร์สเรียนได้ครั้งละ 1 คอร์ส และเพิ่มตำราหรือสอบร่วมตะกร้าได้; รอบสอบ HSK/YCT อยู่ใต้หมวด "สอบวัดความรู้ภาษาจีน" และบุคคลภายนอกสมัครสอบได้จากปุ่มหน้าเข้าสู่ระบบ)', 'เลือกรอบเวลาเรียน กลุ่มเรียน/อาจารย์ผู้สอน/ห้องเรียน พร้อมดูสถานะที่นั่งคงเหลือของแต่ละห้อง (บังคับเลือกก่อนส่งสลิป) และวิธีรับตำราเรียน (รูปแบบการเรียนจะกำหนดตามรหัสคอร์สอัตโนมัติ)', 'หากเลือกจัดส่งพัสดุ ระบบจะแสดงและบังคับตรวจสอบที่อยู่จัดส่งก่อนส่งสลิป', 'สแกน QR ชำระเงินหรือกดคัดลอกเลขที่บัญชีธนาคารตามยอดสุทธิ แนบภาพสลิปโอนเงินต้นฉบับที่มี QR Code ชัดเจนจากแอปธนาคาร (นักศึกษา 1 คน ต่อ 1 สลิป ต่อ 1 ใบเสร็จ) แล้วกดยืนยันส่งใบสมัคร'], tip: 'ระบบปฏิเสธอัตโนมัติหากใช้รูปอื่นที่ไม่มี QR สลิปธนาคาร, ใช้รูป QR จ่ายเงินแทนสลิป, สลิปหมดอายุ หรือใช้สลิปซ้ำกับผู้อื่น' },
+      { n: 3, title: 'เลือกคอร์สเรียน ต่อคอร์ส และแนบสลิปโอนเงิน', items: ['ไปที่เมนู "เลือกคอร์ส & แนบสลิป" หรือกดการ์ด "ก้าวถัดไปแนะนำ" บนหน้าหลัก (ลงทะเบียนคอร์สเรียนได้ครั้งละ 1 คอร์ส และเพิ่มตำราหรือสอบร่วมตะกร้าได้; รอบสอบ HSK/YCT อยู่ใต้หมวด "สอบวัดความรู้ภาษาจีน" และบุคคลภายนอกสมัครสอบได้จากปุ่มหน้าเข้าสู่ระบบ)', 'เลือกรอบเวลาเรียน กลุ่มเรียน/อาจารย์ผู้สอน/ห้องเรียน พร้อมดูสถานะที่นั่งคงเหลือของแต่ละห้อง (บังคับเลือกก่อนส่งสลิป) และวิธีรับตำราเรียน (รูปแบบการเรียนจะกำหนดตามรหัสคอร์สอัตโนมัติ)', 'หากเลือกจัดส่งพัสดุ ระบบจะแสดงและบังคับตรวจสอบที่อยู่จัดส่งก่อนส่งสลิป', 'สแกน QR ชำระเงินหรือกดคัดลอกเลขที่บัญชีธนาคารตามยอดสุทธิ แนบภาพสลิปโอนเงินต้นฉบับที่มี QR Code ชัดเจนจากแอปธนาคาร (นักศึกษา 1 คน ต่อ 1 สลิป ต่อ 1 ใบเสร็จ; สำหรับสมัครสอบ HSK/YCT เลือกรับผลสอบเองหรือจัดส่งผลสอบเหมาจ่ายต่อ 1 ใบเสร็จได้) แล้วกดยืนยันส่งใบสมัคร'], tip: 'ระบบปฏิเสธอัตโนมัติหากใช้รูปอื่นที่ไม่มี QR สลิปธนาคาร, ใช้รูป QR จ่ายเงินแทนสลิป, สลิปหมดอายุ หรือใช้สลิปซ้ำกับผู้อื่น' },
       { n: 4, title: 'กรณีสลิปถูกปฏิเสธ (ส่งสลิปใหม่)', items: ['สังเกตแถบแจ้งเตือนสีแดงบนหน้าหลักหรือกระดิ่งแจ้งเตือน อ่านเหตุผลจากเจ้าหน้าที่', 'กดปุ่มส่งสลิปใหม่ แนบสลิปที่ถูกต้องแล้วยืนยันส่งอีกครั้ง', 'สถานะจะเปลี่ยนกลับเป็น "รอตรวจสลิป" เพื่อรอเจ้าหน้าที่อนุมัติ'], tip: 'หากพบปัญหาการโอนเงิน ติดต่อ LINE @ocaacademy หรือโทร 02-216-2826' },
       { n: 5, title: 'บัตรนักศึกษาดิจิทัล & สถานะบัตรจริง', items: ['ไปที่เมนู "บัตรนักศึกษา" เพื่อดูหน้า-หลังบัตรและกดบันทึกรูป PNG', 'ตรวจสอบป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)'], tip: 'บัตรนักศึกษาจะไม่แสดงเลขบัตรประชาชน 13 หลักตามมาตรฐาน PDPA' },
       { n: 6, title: 'ดูตารางเรียน ใบเสร็จ (PNG / พิมพ์ A5) และพัสดุ', items: ['เมนู "ตารางเรียน" แสดงรอบเวลา ห้องเรียน และป้ายกลุ่มเรียนของคอร์สที่อนุมัติแล้วโดยไม่แสดงการ์ดซ้ำจากใบค่าธรรมเนียมย้ายคอร์ส (หากอยู่ในสถานะดรอปเรียน ระบบจะแสดงแถบแจ้งเตือนสีแดงชัดเจนบนหน้าหลักและตารางเรียน)', 'เมนู "การเงิน & พัสดุ" แสดงรายละเอียดรอบเวลา กลุ่ม อาจารย์ ห้องเรียน และวิธีรับตำราบนการ์ดสลิปที่รอตรวจ พร้อมเปิดดูใบเสร็จเพื่อบันทึกรูป PNG หรือกด "พิมพ์ใบเสร็จ (A5)" ได้ทันที', 'สแกน QR บนใบเสร็จที่สถาบันเพื่อรับตำราเรียนได้ 1 ครั้ง (One-Time Claim)'], tip: 'เมื่อเจ้าหน้าที่อัปเดตสถานะจัดส่งพัสดุ ระบบจะส่งแจ้งเตือนไปยังกระดิ่งทันที' },
