@@ -2355,14 +2355,152 @@
     renderLatePenaltyStatusCard();
   }
 
+  // [v743] Preload OCA institute logo as Data URL so ALL inline & about:blank printed reports render logo cleanly
+  let _logoPreloadStarted = false;
+  function preloadOcaLogoDataUrl() {
+    if (global._ocaLogoDataUrl && String(global._ocaLogoDataUrl).startsWith('data:image/')) return global._ocaLogoDataUrl;
+    if (typeof document === 'undefined' || _logoPreloadStarted) return '';
+    _logoPreloadStarted = true;
+    try {
+      const absUrl = new URL('./oca_logo.png', global.location.href).href;
+      const tryCanvas = (imgEl) => {
+        try {
+          if (!imgEl || !imgEl.naturalWidth || !imgEl.naturalHeight) return false;
+          const cv = document.createElement('canvas');
+          cv.width = imgEl.naturalWidth;
+          cv.height = imgEl.naturalHeight;
+          const ctx = cv.getContext('2d');
+          ctx.drawImage(imgEl, 0, 0);
+          global._ocaLogoDataUrl = cv.toDataURL('image/png');
+          return true;
+        } catch (_) { return false; }
+      };
+      const existing = Array.from(document.querySelectorAll('img')).find((im) => String(im.getAttribute('src') || im.src || '').includes('oca_logo.png') && im.complete && im.naturalWidth > 0);
+      if (existing && tryCanvas(existing)) return global._ocaLogoDataUrl;
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => { tryCanvas(img); };
+      img.src = absUrl;
+    } catch (_) {}
+    return '';
+  }
+
+  function installPrintLogoDataUrlPatch() {
+    if (typeof document === 'undefined') return;
+    preloadOcaLogoDataUrl();
+    if (typeof global.buildOfficialOcaPrintHeaderHtml === 'function' && !global.buildOfficialOcaPrintHeaderHtml.__ocaLogoPatched) {
+      const origHdr = global.buildOfficialOcaPrintHeaderHtml;
+      const wrappedHdr = function () {
+        let html = origHdr.apply(this, arguments);
+        try {
+          const absUrl = new URL('./oca_logo.png', global.location.href).href;
+          const bestSrc = (global._ocaLogoDataUrl && String(global._ocaLogoDataUrl).startsWith('data:image/')) ? global._ocaLogoDataUrl : absUrl;
+          html = String(html || '').replace(/src=["'](?:\.\/)?oca_logo\.png["']/gi, `src="${bestSrc}"`);
+        } catch (_) {}
+        return html;
+      };
+      wrappedHdr.__ocaLogoPatched = true;
+      global.buildOfficialOcaPrintHeaderHtml = wrappedHdr;
+    }
+  }
+
+  // [v743] Filter Cashier Receipt Schedule Dropdown (#selRcptSchedule) by selected course
+  let _rcptMasterScheduleOpts = null;
+  function _resolveSchedIdFromOption(opt) {
+    if (!opt) return '';
+    if (opt.dataset && opt.dataset.scheduleId) return String(opt.dataset.scheduleId).toUpperCase().trim();
+    const raw = String(opt.value || '').trim();
+    const m = raw.match(/^(SCH-\d+)/i) || String(opt.textContent || '').match(/^(SCH-\d+)/i);
+    if (m) return m[1].toUpperCase();
+    const list = Array.isArray(global.cachedSchedulesList) ? global.cachedSchedulesList : [];
+    const found = list.find((s) => s && (String(s.id || '').trim() === raw || String(s.name || '').trim() === raw || String(s.day_time || '').trim() === raw));
+    return found && found.id ? String(found.id).toUpperCase().trim() : '';
+  }
+
+  function filterReceiptSchedulesForSelectedCourse() {
+    if (typeof document === 'undefined') return;
+    const selS = document.getElementById('selRcptSchedule');
+    const selC = document.getElementById('selRcptCourse');
+    if (!selS) return;
+    if ((!_rcptMasterScheduleOpts || _rcptMasterScheduleOpts.length <= 2) && selS.options.length > 2) {
+      _rcptMasterScheduleOpts = Array.from(selS.options).map((o) => ({
+        value: o.value,
+        text: o.textContent,
+        scheduleId: _resolveSchedIdFromOption(o)
+      }));
+    }
+    if (!_rcptMasterScheduleOpts || _rcptMasterScheduleOpts.length === 0) return;
+    const prevVal = selS.value;
+    const cObj = getCashierSelectedCourseObj();
+    const cCode = String((cObj && (cObj.code || cObj.id)) || (selC && selC.value) || '').trim().toUpperCase();
+    const year = String(document.getElementById('selRcptYear')?.value || (global._ocaActiveAcademicTerm && global._ocaActiveAcademicTerm.yearBE) || '').trim();
+    const term = String(document.getElementById('selRcptTerm')?.value || (global._ocaActiveAcademicTerm && global._ocaActiveAcademicTerm.term) || '').trim();
+    const matchedIds = new Set();
+    if (cCode) {
+      const termMap = (typeof global.getScheduleCoursesMapForTerm === 'function' && term && year)
+        ? global.getScheduleCoursesMapForTerm(term, year)
+        : ((global._ocaScheduleCoursesByTerm && global._ocaScheduleCoursesByTerm[`${year}_${term}`]) || global._ocaScheduleCoursesMap || {});
+      if (termMap && typeof termMap === 'object') {
+        Object.keys(termMap).forEach((schKey) => {
+          const arr = termMap[schKey];
+          if (!Array.isArray(arr)) return;
+          if (arr.some((item) => String(item || '').trim().toUpperCase() === cCode)) {
+            matchedIds.add(String(schKey).toUpperCase().trim());
+          }
+        });
+      }
+      if (typeof global.getCourseGroupInstructorList === 'function') {
+        try {
+          const gl = global.getCourseGroupInstructorList(cCode, 'ALL', term, year);
+          if (Array.isArray(gl)) {
+            gl.forEach((g) => { if (g && g.scheduleId) matchedIds.add(String(g.scheduleId).toUpperCase().trim()); });
+          }
+        } catch (_) {}
+      }
+    }
+    const useList = (cCode && matchedIds.size > 0)
+      ? _rcptMasterScheduleOpts.filter((o) => !o.value || (o.scheduleId && matchedIds.has(o.scheduleId)))
+      : _rcptMasterScheduleOpts;
+    const finalOpts = (useList.length > 1) ? useList : _rcptMasterScheduleOpts;
+    selS.innerHTML = '';
+    finalOpts.forEach((o) => {
+      const opt = document.createElement('option');
+      opt.value = o.value;
+      opt.textContent = o.text;
+      if (o.scheduleId) opt.dataset.scheduleId = o.scheduleId;
+      selS.appendChild(opt);
+    });
+    const nonEmpty = finalOpts.filter((o) => o.value);
+    if (prevVal && nonEmpty.some((o) => o.value === prevVal)) {
+      selS.value = prevVal;
+    } else if (cCode && matchedIds.size > 0 && nonEmpty.length === 1) {
+      selS.value = nonEmpty[0].value;
+    } else {
+      selS.value = '';
+    }
+  }
+
   function mountCashierLatePenaltyAndAutoTick() {
     if (typeof document === 'undefined') return;
     if (!document.getElementById('ocaCashierFeeTileFixStyle')) {
       const st = document.createElement('style');
       st.id = 'ocaCashierFeeTileFixStyle';
-      st.textContent = '#tileRcptDiscountNormal .oca-fee-tile-left{flex:1 1 0;min-width:0;flex-wrap:wrap;align-items:flex-start;}#lblRcptDiscountNormalTitle{white-space:normal;line-height:1.35;min-width:0;}#lblRcptDiscountExpiredNotice{display:block!important;margin-left:0!important;margin-top:2px;font-size:11px;line-height:1.3;}#lblRcptDiscountExpiredNotice:empty{display:none!important;}#tileRcptOtherRegFee .oca-fee-tile-left{flex:1 1 0;min-width:0;flex-wrap:wrap;align-items:center;gap:4px;}#badgeRcptFeeStatus_otherRegFee{white-space:nowrap!important;flex-shrink:0!important;max-width:none!important;}';
+      st.textContent = '#tileRcptDiscountNormal .oca-fee-tile-left{flex:1 1 0;min-width:0;flex-wrap:wrap;align-items:flex-start;}#lblRcptDiscountNormalTitle{white-space:normal;line-height:1.35;min-width:0;}#lblRcptDiscountExpiredNotice{display:none!important;}#tileRcptOtherRegFee .oca-fee-tile-left{flex:1 1 0;min-width:0;flex-wrap:wrap;align-items:center;gap:4px;}#badgeRcptFeeStatus_otherRegFee{white-space:nowrap!important;flex-shrink:0!important;max-width:none!important;}';
       document.head.appendChild(st);
+    } else {
+      const stExisting = document.getElementById('ocaCashierFeeTileFixStyle');
+      if (stExisting && !stExisting.textContent.includes('#lblRcptDiscountExpiredNotice{display:none!important;}')) {
+        stExisting.textContent = '#tileRcptDiscountNormal .oca-fee-tile-left{flex:1 1 0;min-width:0;flex-wrap:wrap;align-items:flex-start;}#lblRcptDiscountNormalTitle{white-space:normal;line-height:1.35;min-width:0;}#lblRcptDiscountExpiredNotice{display:none!important;}#tileRcptOtherRegFee .oca-fee-tile-left{flex:1 1 0;min-width:0;flex-wrap:wrap;align-items:center;gap:4px;}#badgeRcptFeeStatus_otherRegFee{white-space:nowrap!important;flex-shrink:0!important;max-width:none!important;}';
+      }
     }
+    ['selRcptYear', 'selRcptTerm'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && !el.__ocaSchedFilterBound) {
+        el.__ocaSchedFilterBound = true;
+        el.addEventListener('change', () => setTimeout(filterReceiptSchedulesForSelectedCourse, 50));
+      }
+    });
+    filterReceiptSchedulesForSelectedCourse();
     const tile5 = document.getElementById('tileRcptDiscountNormal');
     if (tile5 && tile5.parentNode && !document.getElementById('cardRcptLatePenaltyStatus')) {
       const card = document.createElement('div');
@@ -2388,7 +2526,7 @@
       const wrappedCourse = function () {
         global._ocaRcptManualOverride = {};
         const r = origCourse.apply(this, arguments);
-        setTimeout(() => { applyCashierPeriodAutoTick(); if (typeof global.calcReceiptTotals === 'function') global.calcReceiptTotals(); }, 60);
+        setTimeout(() => { filterReceiptSchedulesForSelectedCourse(); applyCashierPeriodAutoTick(); if (typeof global.calcReceiptTotals === 'function') global.calcReceiptTotals(); }, 60);
         return r;
       };
       wrappedCourse.__ocaOverrideWrapped = true;
@@ -2446,6 +2584,9 @@
     printAllTermClassroomsNow,
     exportAllTermClassroomsCsv,
     mountCashierLatePenaltyAndAutoTick,
+    installPrintLogoDataUrlPatch,
+    preloadOcaLogoDataUrl,
+    filterReceiptSchedulesForSelectedCourse,
     loadDashboardHskChart,
     setDashHskMode,
     toggleLegacyFinanceStats,
@@ -2481,8 +2622,8 @@
       try { mountCashierCardAndCustomFeeBox(); } catch (_) {}
       try { loadDynamicCustomFees(); } catch (_) {}
       try { mountDashboardHskCard(); loadDashboardHskChart(); } catch (_) {}
-      try { mountUnifiedAutoSaveSystem(); bindFeeMatrixSearchEnhancer(); mountCashierLatePenaltyAndAutoTick(); } catch (_) {}
-      setTimeout(() => { try { mountUnifiedAutoSaveSystem(); bindFeeMatrixSearchEnhancer(); mountCashierLatePenaltyAndAutoTick(); } catch (_) {} }, 1500);
+      try { mountUnifiedAutoSaveSystem(); bindFeeMatrixSearchEnhancer(); mountCashierLatePenaltyAndAutoTick(); installPrintLogoDataUrlPatch(); } catch (_) {}
+      setTimeout(() => { try { mountUnifiedAutoSaveSystem(); bindFeeMatrixSearchEnhancer(); mountCashierLatePenaltyAndAutoTick(); installPrintLogoDataUrlPatch(); } catch (_) {} }, 1500);
       const svFeesView = document.getElementById('subviewCourseFees');
       if (svFeesView && typeof MutationObserver !== 'undefined') {
         const moFees = new MutationObserver(() => {
