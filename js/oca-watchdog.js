@@ -421,16 +421,60 @@
     }
   }
 
+  // v741: In-flight + 60s TTL cache for rpc('get_safe_staff_users') to stop concurrent 504 bursts
+  let _staffRpcCacheVal = null;
+  let _staffRpcCacheAt = 0;
+  let _staffRpcInflight = null;
+  function installStaffRpcCache(sb) {
+    if (!sb || typeof sb.rpc !== 'function' || sb.__ocaStaffRpcCached) return false;
+    sb.__ocaStaffRpcCached = true;
+    const origRpc = sb.rpc.bind(sb);
+    sb.rpc = function (fnName, params, opts) {
+      if (fnName === 'get_safe_staff_users' && (!params || Object.keys(params).length === 0)) {
+        const now = Date.now();
+        if (_staffRpcCacheVal && (now - _staffRpcCacheAt) < 60000) {
+          return Promise.resolve(_staffRpcCacheVal);
+        }
+        if (_staffRpcInflight) return _staffRpcInflight;
+        _staffRpcInflight = Promise.resolve(origRpc(fnName, params, opts)).then((res) => {
+          if (res && !res.error) {
+            _staffRpcCacheVal = res;
+            _staffRpcCacheAt = Date.now();
+          }
+          _staffRpcInflight = null;
+          return res;
+        }, (err) => {
+          _staffRpcInflight = null;
+          throw err;
+        });
+        return _staffRpcInflight;
+      }
+      return origRpc(fnName, params, opts);
+    };
+    return true;
+  }
+
   global.OcaWatchdog = {
     runCheck,
     isPrivilegedFinanceRole,
     installRuntimeErrorTelemetry,
+    installStaffRpcCache,
     getRuntimeErrors,
     clearRuntimeErrors,
     openRuntimeErrorModal
   };
   // v740: Early boot hook so first-wave boot fetch calls are never missed by Watchdog
   try {
-    installRuntimeErrorTelemetry(() => (typeof global._supabase !== 'undefined' ? global._supabase : null), 'StaffPortal');
+    installRuntimeErrorTelemetry(() => {
+      const sb = typeof global._supabase !== 'undefined' ? global._supabase : null;
+      if (sb) installStaffRpcCache(sb);
+      return sb;
+    }, 'StaffPortal');
+    const _rpcCacheTimer = setInterval(() => {
+      if (typeof global._supabase !== 'undefined' && global._supabase) {
+        if (installStaffRpcCache(global._supabase)) clearInterval(_rpcCacheTimer);
+      }
+    }, 300);
+    setTimeout(() => clearInterval(_rpcCacheTimer), 15000);
   } catch (_) {}
 })(window);
