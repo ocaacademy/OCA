@@ -4008,7 +4008,7 @@
     };
     const l = labels[_currentLang] || labels.th;
     const sl = shortLabels[_currentLang] || shortLabels.th;
-    const ids = ['ALL', 'LEARNED', 'BOOKS', 'EXAM', 'KIDS', 'BEG', 'INT', 'ADV', 'CONVO', 'HSK', 'ART', 'MUSIC', 'OTHER'];
+    const ids = ['ALL', 'LEARNED', 'BOOKS', 'EXAM', 'KIDS', 'BEG', 'INT', 'ADV', 'CONVO', 'HSK', 'ART', 'MUSIC', 'OTHER'].filter(id => id !== 'HSK' || (counts.HSK || 0) > 0);
     box.innerHTML = ids.map(id => {
       const isLocked = _lockedCategories.has(id);
       return `<button type="button" class="st-cat-btn ${_activeCat === id ? 'active' : ''}" onclick="OcaStudentPortal.selectCategory('${id}')">` +
