@@ -1397,6 +1397,197 @@
     }
   }
 
+  // [v745] Exam Seat Quota Panel (#subviewCourseExams) + Kiosk Per-Level Lock Panel + Batch Print All Month Exam Rooms
+  let _examSeatMap = {};
+  let _examSeatUsage = {};
+
+  function _stripHskk(s) {
+    return String(s || '').replace(/\+HSKK[0-9A-Za-z]*/gi, '').trim();
+  }
+
+  async function loadExamSeatConfigAndUsage() {
+    if (typeof _supabase === 'undefined' || !_supabase) return;
+    try {
+      const [seatRes, useRes] = await Promise.all([
+        _supabase.from('fee_settings').select('key, name, amount, mode').like('key', 'exam_seat:%'),
+        _supabase.rpc('get_exam_seat_usage')
+      ]);
+      const map = {};
+      if (!seatRes.error && Array.isArray(seatRes.data)) {
+        seatRes.data.forEach((r) => {
+          const suffix = String(r.key || '').replace(/^exam_seat:/, '').trim();
+          if (suffix) map[suffix] = { maxSeats: Math.max(0, Number(r.amount || 0)), locked: String(r.mode || '').toLowerCase() === 'locked', name: r.name || '' };
+        });
+      }
+      _examSeatMap = map;
+      _examSeatUsage = (useRes && !useRes.error && useRes.data && typeof useRes.data === 'object') ? useRes.data : {};
+    } catch (_) {}
+  }
+
+  async function saveExamSeatSetting(suffix, label, maxSeats, locked) {
+    if (typeof _supabase === 'undefined' || !_supabase || !suffix) return;
+    const cleanMax = Math.max(0, Math.floor(Number(maxSeats || 0)));
+    const mode = locked ? 'locked' : 'open';
+    const { error } = await _supabase.from('fee_settings').upsert([{
+      key: `exam_seat:${suffix}`,
+      name: `ที่นั่งสอบ ${_stripHskk(label)}`.slice(0, 90),
+      amount: cleanMax,
+      mode,
+      updated_at: new Date().toISOString()
+    }], { onConflict: 'key' });
+    if (error) {
+      if (typeof global.showToast === 'function') global.showToast('บันทึกที่นั่งไม่สำเร็จ', error.message, 'error');
+      return;
+    }
+    _examSeatMap[suffix] = { maxSeats: cleanMax, locked, name: `ที่นั่งสอบ ${_stripHskk(label)}` };
+    if (typeof global.ocaInvalidateFeeSettingsCache === 'function') global.ocaInvalidateFeeSettingsCache();
+    if (typeof global.broadcastOcaDataSync === 'function') global.broadcastOcaDataSync('fee_settings');
+    if (typeof global.showToast === 'function') {
+      global.showToast(locked ? `ล็อกระดับ ${_stripHskk(label)} แล้ว` : `บันทึกที่นั่ง ${_stripHskk(label)} แล้ว`, cleanMax > 0 ? `สูงสุด ${cleanMax} ที่นั่ง` : 'ไม่จำกัดที่นั่ง', 'success', 2400);
+    }
+    renderHskSeatQuotaPanels();
+  }
+
+  function _getActiveExamItemsForQuota() {
+    const raw = Array.isArray(global._ocaExamConfigs) ? global._ocaExamConfigs : [];
+    return raw.map((it) => {
+      const suffix = String(it.id || '').replace(/^exam_cfg:/, '').trim();
+      const grp = String(it.group || 'HSK').trim();
+      const lvl = _stripHskk(it.level || suffix);
+      const fmt = String(it.format || 'Paper').trim();
+      const booked = Number(_examSeatUsage[suffix.toLowerCase()] || _examSeatUsage[`${lvl.toLowerCase()}|${fmt.toLowerCase()}`] || 0);
+      const seat = _examSeatMap[suffix] || { maxSeats: 0, locked: false };
+      const isFull = seat.maxSeats > 0 && booked >= seat.maxSeats;
+      return { suffix, grp, lvl, fmt, label: `${grp} ${lvl} (${fmt})`, booked, maxSeats: seat.maxSeats, locked: seat.locked, isFull };
+    }).filter((x) => x.suffix);
+  }
+
+  function renderHskSeatQuotaPanels() {
+    const items = _getActiveExamItemsForQuota();
+    // 1. #cardHskSeatQuotaPanel in #subviewCourseExams
+    const p1 = document.getElementById('tbodyHskSeatQuota');
+    if (p1) {
+      p1.innerHTML = items.length === 0
+        ? '<tr><td colspan="5" style="text-align:center;padding:12px;color:#64748B;">ยังไม่มีรายการรอบสอบ — กรุณาเพิ่มรอบสอบด้านล่าง</td></tr>'
+        : items.map((it) => {
+          const stBadge = it.locked
+            ? '<span style="background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;">ล็อกปิดรับ</span>'
+            : (it.isFull
+              ? `<span style="background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;">เต็ม (${it.booked}/${it.maxSeats})</span>`
+              : `<span style="background:#ECFDF5;color:#065F46;border:1px solid #10B981;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;">${it.maxSeats > 0 ? `ว่าง ${it.maxSeats - it.booked}/${it.maxSeats}` : `เปิดรับ (${it.booked} คน)`}</span>`);
+          return `<tr style="border-bottom:1px solid #E2E8F0;">
+            <td style="padding:7px 8px;font-weight:800;color:#0F172A;">${esc(it.label)}</td>
+            <td style="padding:7px 8px;text-align:center;font-family:monospace;font-weight:700;">${it.booked}</td>
+            <td style="padding:7px 8px;text-align:center;"><input type="number" min="0" step="1" value="${it.maxSeats}" data-seat-inp="${esc(it.suffix)}" onchange="window.OcaExternalExamStaff.saveExamSeatSetting('${esc(it.suffix)}','${esc(it.label)}',this.value,${it.locked ? 'true' : 'false'})" style="width:74px;height:30px;border:1px solid #94A3B8;border-radius:6px;text-align:center;font-weight:800;" title="0 = ไม่จำกัดที่นั่ง" /></td>
+            <td style="padding:7px 8px;text-align:center;">${stBadge}</td>
+            <td style="padding:7px 8px;text-align:center;"><button type="button" onclick="window.OcaExternalExamStaff.saveExamSeatSetting('${esc(it.suffix)}','${esc(it.label)}',${it.maxSeats},${it.locked ? 'false' : 'true'})" style="padding:4px 10px;border-radius:7px;border:none;cursor:pointer;font-size:11.5px;font-weight:800;background:${it.locked ? '#047857' : '#B91C1C'};color:#FFFFFF;">${it.locked ? 'ปลดล็อกเปิดรับ' : 'ล็อกปิดรับ'}</button></td>
+          </tr>`;
+        }).join('');
+    }
+    // 2. #cardKioskExamLevelLocks in Kiosk Category Locks view
+    const p2 = document.getElementById('gridKioskExamLevelLocks');
+    if (p2) {
+      p2.innerHTML = items.length === 0
+        ? '<div style="font-size:12px;color:#64748B;padding:8px;">กำลังโหลดรายการระดับสอบ...</div>'
+        : items.map((it) => {
+          const isClosed = it.locked || it.isFull;
+          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;border:1.5px solid ${isClosed ? '#FCA5A5' : '#86EFAC'};background:${isClosed ? '#FEF2F2' : '#F0FDF4'};">
+            <div>
+              <div style="font-size:12.5px;font-weight:800;color:#0F172A;">${esc(it.label)}</div>
+              <div style="font-size:11px;color:${isClosed ? '#991B1B' : '#065F46'};font-weight:700;">${it.locked ? 'ล็อกด้วยมือ' : (it.isFull ? `เต็มแล้ว (${it.booked}/${it.maxSeats})` : (it.maxSeats > 0 ? `ว่าง ${it.maxSeats - it.booked}/${it.maxSeats} ที่นั่ง` : `เปิดรับ (${it.booked} คน)`))}</div>
+            </div>
+            <button type="button" onclick="window.OcaExternalExamStaff.saveExamSeatSetting('${esc(it.suffix)}','${esc(it.label)}',${it.maxSeats},${it.locked ? 'false' : 'true'})" style="padding:5px 10px;border-radius:8px;border:none;cursor:pointer;font-size:11.5px;font-weight:800;white-space:nowrap;background:${it.locked ? '#047857' : '#DC2626'};color:#FFFFFF;">${it.locked ? 'เปิดรับ' : 'ล็อกระดับ'}</button>
+          </div>`;
+        }).join('');
+    }
+  }
+
+  function mountHskSeatQuotaAndKioskLocks() {
+    if (typeof document === 'undefined') return;
+    const examView = document.getElementById('subviewCourseExams');
+    if (examView && !document.getElementById('cardHskSeatQuotaPanel')) {
+      const card = document.createElement('div');
+      card.id = 'cardHskSeatQuotaPanel';
+      card.style.cssText = 'margin:12px 0;padding:12px 14px;border:1.5px solid #0284C7;border-radius:12px;background:#F0F9FF;color:#0F172A;';
+      card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div style="font-size:13.5px;font-weight:800;color:#0369A1;"><i class="fa-solid fa-chair" style="margin-right:6px;"></i>กำหนดจำนวนที่นั่งสอบ &amp; ล็อกรายระดับ (HSK / YCT)</div>
+          <span style="font-size:11.5px;color:#475569;">ใส่ 0 = ไม่จำกัด • เชื่อมตรงกับหน้าควบคุมหมวด &amp; ระบบสมัครออนไลน์</span>
+        </div>
+        <div class="oca-table-scroll-container" style="max-height:320px;overflow:auto;border:1px solid #CBD5E1;border-radius:8px;background:#FFFFFF;">
+          <table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead><tr style="background:#F1F5F9;color:#0F172A;"><th style="padding:7px 8px;text-align:left;position:sticky;top:0;background:#F1F5F9;">ระดับ / รูปแบบ</th><th style="padding:7px 8px;text-align:center;position:sticky;top:0;background:#F1F5F9;">สมัครแล้ว</th><th style="padding:7px 8px;text-align:center;position:sticky;top:0;background:#F1F5F9;">ที่นั่งสูงสุด</th><th style="padding:7px 8px;text-align:center;position:sticky;top:0;background:#F1F5F9;">สถานะ</th><th style="padding:7px 8px;text-align:center;position:sticky;top:0;background:#F1F5F9;">จัดการ</th></tr></thead>
+            <tbody id="tbodyHskSeatQuota"></tbody>
+          </table>
+        </div>`;
+      const tblWrap = examView.querySelector('.oca-table-scroll-container');
+      if (tblWrap && tblWrap.parentNode) tblWrap.parentNode.insertBefore(card, tblWrap);
+      else examView.appendChild(card);
+    }
+    const kioskView = document.getElementById('subviewCourseKioskLocks') || (document.getElementById('tbodyKioskCategoryLocks') && document.getElementById('tbodyKioskCategoryLocks').closest('.oca-chart-card'));
+    if (kioskView && !document.getElementById('cardKioskExamLevelLocks')) {
+      const kCard = document.createElement('div');
+      kCard.id = 'cardKioskExamLevelLocks';
+      kCard.style.cssText = 'margin:14px 0;padding:12px 14px;border:1.5px solid #D97706;border-radius:12px;background:#FFFBEB;color:#0F172A;';
+      kCard.innerHTML = `<div style="font-size:13.5px;font-weight:800;color:#92400E;margin-bottom:8px;"><i class="fa-solid fa-lock" style="margin-right:6px;"></i>ควบคุมล็อก/ปลดล็อกรายระดับสอบ (HSK / YCT)</div>
+        <div id="gridKioskExamLevelLocks" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;"></div>`;
+      kioskView.appendChild(kCard);
+    }
+    const roomView = document.getElementById('subviewReportExamRooms');
+    if (roomView && !document.getElementById('btnPrintAllMonthExamRooms')) {
+      const singleBtn = roomView.querySelector('button[onclick*="printExamRoomsByLevelReport"]');
+      if (singleBtn && singleBtn.parentNode) {
+        const bAll = document.createElement('button');
+        bAll.type = 'button';
+        bAll.id = 'btnPrintAllMonthExamRooms';
+        bAll.className = 'oca-btn-gold-submit';
+        bAll.style.cssText = 'height:34px;padding:0 14px;font-size:12.5px;background:#0F3D2E;color:#FFFFFF;border:1.5px solid #D7A600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;';
+        bAll.innerHTML = '<i class="fa-solid fa-layer-group"></i> พิมพ์ใบแจ้งห้องสอบทั้งหมดของเดือนนี้ (A4)';
+        bAll.onclick = () => { printAllMonthExamRoomsNow(); };
+        singleBtn.parentNode.insertBefore(bAll, singleBtn);
+      }
+    }
+    loadExamSeatConfigAndUsage().then(renderHskSeatQuotaPanels);
+  }
+
+  function printAllMonthExamRoomsNow() {
+    const tbody = document.getElementById('tbodyReportExamRooms');
+    const trs = tbody ? Array.from(tbody.querySelectorAll('tr')).filter((tr) => tr.querySelectorAll('td').length >= 8) : [];
+    if (trs.length === 0) {
+      if (typeof global.showToast === 'function') global.showToast('ไม่พบข้อมูล', 'กรุณาดึงรายชื่อผู้เข้าสอบก่อนสั่งพิมพ์', 'warning');
+      return;
+    }
+    const groups = new Map();
+    trs.forEach((tr) => {
+      const tds = Array.from(tr.querySelectorAll('td')).map((td) => td.textContent.trim());
+      const [, sid, name, lvl, fmt, exDate, exTime, room] = tds;
+      const cleanLvl = _stripHskk(lvl);
+      const key = `${cleanLvl}|${fmt}|${room}|${exDate}`;
+      if (!groups.has(key)) groups.set(key, { lvl: cleanLvl, fmt, room, exDate, exTime, rows: [] });
+      groups.get(key).rows.push({ sid, name, lvl: cleanLvl, fmt, exDate, exTime, room });
+    });
+    const list = Array.from(groups.values()).sort((a, b) => a.lvl.localeCompare(b.lvl, undefined, { numeric: true }) || a.fmt.localeCompare(b.fmt) || a.room.localeCompare(b.room));
+    const hdr = (typeof global.buildOfficialOcaPrintHeaderHtml === 'function')
+      ? global.buildOfficialOcaPrintHeaderHtml('ใบแจ้งห้องสอบ HSK / YCT (พิมพ์ทั้งหมดประจำเดือน)', '')
+      : '<h2 style="text-align:center;">ใบแจ้งห้องสอบ HSK / YCT</h2>';
+    const pagesHtml = list.map((g, idx) => {
+      const brk = idx < list.length - 1 ? 'page-break-after:always;break-after:page;' : '';
+      const rowsHtml = g.rows.map((r, ri) => `<tr><td style="text-align:center;">${ri + 1}</td><td style="font-family:monospace;font-weight:700;">${esc(r.sid)}</td><td>${esc(r.name)}</td><td style="text-align:center;">${esc(r.lvl)}</td><td style="text-align:center;">${esc(r.fmt)}</td></tr>`).join('');
+      return `<div style="font-family:'Prompt','Sarabun',sans-serif;color:#0F172A;${brk}">
+        ${hdr}
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0;font-size:13px;">
+          <div><strong>ระดับ:</strong> ${esc(g.lvl)} (${esc(g.fmt)}) &nbsp;|&nbsp; <strong>วันสอบ:</strong> ${esc(g.exDate)} &nbsp;|&nbsp; <strong>เวลา:</strong> ${esc(g.exTime)}</div>
+          <div style="font-size:18px;font-weight:800;text-decoration:underline;">ห้องสอบ ${esc(g.room)}</div>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#F1F5F9;"><th style="width:45px;text-align:center;border:1px solid #334155;padding:5px;">ลำดับ</th><th style="width:130px;border:1px solid #334155;padding:5px;">รหัสผู้สมัคร/น.ศ.</th><th style="border:1px solid #334155;padding:5px;">ชื่อ-นามสกุล</th><th style="width:100px;text-align:center;border:1px solid #334155;padding:5px;">ระดับสอบ</th><th style="width:90px;text-align:center;border:1px solid #334155;padding:5px;">รูปแบบ</th></tr></thead><tbody>${rowsHtml.replace(/<td/g, '<td style="border:1px solid #334155;padding:5px;"')}</tbody></table>
+        <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:11.5px;"><span>รวมผู้เข้าสอบในห้องนี้: <strong>${g.rows.length} คน</strong></span><span>หน้าที่ : ${idx + 1} / ${list.length}</span></div>
+      </div>`;
+    }).join('');
+    const win = global.open('', '_blank', 'width=980,height=740');
+    if (!win) return;
+    win.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>ใบแจ้งห้องสอบทั้งหมด - OCA</title><style>@page{size:A4 portrait;margin:8mm;}body{margin:0;padding:2mm;}</style></head><body>${pagesHtml}<script>window.onload=function(){window.print();};</script></body></html>`);
+    win.document.close();
+  }
+
   // [v744] Standard 2-step delete confirmation for HSK/YCT Exam Config (Warning Popup -> Security PIN)
   function installHskDeleteTwoStepGuard() {
     if (typeof global.deleteExamConfigItem !== 'function' || global.deleteExamConfigItem.__ocaTwoStepPinWrapped) return;
@@ -1448,7 +1639,11 @@
     toggleAllHskShipCheckboxes,
     printHskShippingLabels,
     markHskShippingDispatched,
-    installHskDeleteTwoStepGuard
+    installHskDeleteTwoStepGuard,
+    mountHskSeatQuotaAndKioskLocks,
+    saveExamSeatSetting,
+    renderHskSeatQuotaPanels,
+    printAllMonthExamRoomsNow
   };
 
   if (typeof document !== 'undefined') {
@@ -1456,7 +1651,8 @@
       try { installReportAndSlipHooks(); } catch (_) {}
       try { mountHskResultShippingConfigCard(); } catch (_) {}
       try { installHskDeleteTwoStepGuard(); } catch (_) {}
-      setTimeout(() => { try { installHskDeleteTwoStepGuard(); } catch (_) {} }, 1200);
+      try { mountHskSeatQuotaAndKioskLocks(); } catch (_) {}
+      setTimeout(() => { try { installHskDeleteTwoStepGuard(); mountHskSeatQuotaAndKioskLocks(); } catch (_) {} }, 1200);
     };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => { setTimeout(_initHsk, 300); });
