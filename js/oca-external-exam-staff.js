@@ -424,6 +424,39 @@
     return parts.length ? `<div style="display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;margin-top:4px;color:#334155;">${parts.join('')}</div>` : '';
   }
 
+  function showSlipHoverPopover(anchorEl, imgUrl, title) {
+    if (!imgUrl || !anchorEl) return;
+    let pop = document.getElementById('ocaHskSlipHoverPopover');
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.id = 'ocaHskSlipHoverPopover';
+      pop.style.cssText = 'position:fixed;z-index:99998;pointer-events:none;background:#FFFFFF;color:#0F172A;border:2px solid #047857;border-radius:14px;box-shadow:0 20px 45px rgba(15,23,42,0.32);padding:10px;width:300px;max-width:90vw;transition:opacity 0.12s ease;opacity:0;display:none;';
+      document.body.appendChild(pop);
+    }
+    pop.innerHTML = `<div style="font-size:12px;font-weight:800;color:#065F46;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><i class="fa-solid fa-magnifying-glass-plus" style="margin-right:5px;"></i>${esc(title || 'ตัวอย่างสลิป')}</div><img src="${esc(imgUrl)}" alt="Slip Preview" style="width:100%;max-height:380px;object-fit:contain;border-radius:8px;border:1px solid #CBD5E1;background:#F8FAFC;display:block;" />`;
+    pop.style.display = 'block';
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = 300;
+    const popH = Math.min(430, Math.max(260, window.innerHeight - 32));
+    let left = rect.right + 12;
+    if (left + popW > window.innerWidth - 12) left = rect.left - popW - 12;
+    if (left < 12) left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left + (rect.width - popW) / 2));
+    let top = rect.top - 10;
+    if (top + popH > window.innerHeight - 12) top = Math.max(12, window.innerHeight - popH - 12);
+    if (top < 12) top = 12;
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+    pop.style.opacity = '1';
+  }
+
+  function hideSlipHoverPopover() {
+    const pop = document.getElementById('ocaHskSlipHoverPopover');
+    if (pop) {
+      pop.style.opacity = '0';
+      pop.style.display = 'none';
+    }
+  }
+
   async function previewExternalHskSlip(refCodeOrUrl, targetIdOverride) {
     const raw = String(refCodeOrUrl || '').trim();
     if (!raw) return;
@@ -713,24 +746,91 @@
           else if (k.startsWith('pending_slip_topup:')) tid = k.replace(/^pending_slip_topup:/, '');
           if (tid) extraSlipCountMap.set(tid.toUpperCase(), (extraSlipCountMap.get(tid.toUpperCase()) || 0) + 1);
         });
+        const resolveSlipSafe = async (rawSlip) => {
+          const s = String(rawSlip || '').trim();
+          if (!s) return '';
+          if (/^https?:\/\//i.test(s) || s.startsWith('data:')) return s;
+          if (typeof global.resolvePrivateSlipUrl === 'function') {
+            try { return await global.resolvePrivateSlipUrl(s); } catch (_) { return ''; }
+          }
+          return '';
+        };
+        const [extSignedList, ocaSignedList] = await Promise.all([
+          Promise.all(pendingExt.map((r) => resolveSlipSafe(r.slip_url))),
+          Promise.all(pendingOcaHsk.map((p) => {
+            const sid = String(p.key || '').replace(/^pending_slip:/, '').trim();
+            return resolveSlipSafe((ocaContactMap.get(sid) || {}).slipUrl || '');
+          }))
+        ]);
+        const buildTopSlipBox = (signedUrl, badgeTxt, badgeBg, badgeColor, slipCnt, openArg, targetId, hoverTitle) => {
+          const imgHtml = signedUrl
+            ? `<img src="${esc(signedUrl)}" alt="Slip" style="width:100%;height:100%;object-fit:contain;background:#FFFFFF;border-radius:8px;display:block;" />`
+            : `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#64748B;font-size:12px;font-weight:700;"><i class="fa-solid fa-receipt" style="font-size:24px;margin-bottom:6px;opacity:0.55;"></i>ไม่พบภาพสลิป</div>`;
+          const hoverAttrs = signedUrl
+            ? ` onmouseenter="window.OcaExternalExamStaff.showSlipHoverPopover(this,'${esc(signedUrl)}','${esc(hoverTitle)}')" onmouseleave="window.OcaExternalExamStaff.hideSlipHoverPopover()" onclick="window.OcaExternalExamStaff.hideSlipHoverPopover();window.OcaExternalExamStaff.previewExternalHskSlip('${esc(openArg)}','${esc(targetId)}')"`
+            : '';
+          return `<div class="oca-hsk-slip-thumb" style="position:relative;height:170px;background:#F1F5F9;border-bottom:1px solid #E2E8F0;padding:8px;border-radius:12px 12px 0 0;cursor:${signedUrl ? 'zoom-in' : 'default'};overflow:hidden;"${hoverAttrs}>
+            ${imgHtml}
+            <span style="position:absolute;top:10px;left:10px;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:${badgeBg};color:${badgeColor};box-shadow:0 2px 6px rgba(15,23,42,0.18);">${esc(badgeTxt)}</span>
+            ${slipCnt > 0 ? `<span style="position:absolute;top:10px;right:10px;font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;background:#E0F2FE;color:#0369A1;border:1px solid #38BDF8;"><i class="fa-solid fa-paperclip"></i> ${slipCnt} สลิป</span>` : ''}
+            ${signedUrl ? `<span style="position:absolute;bottom:8px;right:10px;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(15,23,42,0.72);color:#FFFFFF;"><i class="fa-solid fa-magnifying-glass-plus"></i> ชี้ขยาย / คลิกเต็ม</span>` : ''}
+          </div>`;
+        };
         const cards = [];
-        pendingExt.forEach((r) => {
+        pendingExt.forEach((r, idx) => {
           const refKey = String(r.ref_code || '').trim().toUpperCase();
           const slipCnt = (r.slip_url ? 1 : 0) + (extraSlipCountMap.get(refKey) || 0);
-          const cntBadge = slipCnt > 0 ? `<span style="font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:6px;background:#E0F2FE;color:#0369A1;border:1px solid #38BDF8;margin-left:6px;"><i class="fa-solid fa-paperclip"></i> ${slipCnt} สลิป</span>` : '';
           const extPhotoUrl = resolvePublicPhotoUrl(r.photo_url || '');
-          const extPhotoBtn = extPhotoUrl ? `<a href="${esc(extPhotoUrl)}" target="_blank" rel="noopener noreferrer" title="ดูรูปถ่ายหน้าตรง"><img src="${esc(extPhotoUrl)}" alt="Photo" style="width:40px;height:52px;object-fit:cover;border-radius:6px;border:1px solid #CBD5E1;margin-right:10px;float:left;background:#fff;" /></a>` : '';
-          cards.push(`<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; padding:12px 14px; border:1px solid #F59E0B; border-radius:10px; background:#FFFBEB; margin-bottom:8px;"><div style="min-width:220px;flex:1;">${extPhotoBtn}<div><span style="font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:999px;background:#FEF3C7;color:#92400E;margin-right:6px;">บุคคลภายนอก</span><strong>${esc(r.ref_code)}</strong> • ${esc(r.full_name_th)} (${esc(r.full_name_en)}) • <strong>฿${Number(r.total_amount || 0).toLocaleString()}</strong>${cntBadge}</div>${buildSlipContactRowHtml(r.phone_number, r.line_id, r.email)}</div><div style="display:flex; gap:6px; flex-wrap:wrap;">${r.slip_url ? `<button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="window.OcaExternalExamStaff.previewExternalHskSlip('${esc(r.ref_code)}','${esc(r.ref_code)}')">ดูรูปสลิป (${slipCnt})</button>` : ''}<button type="button" style="padding:4px 10px; font-size:12px; font-weight:800; border-radius:6px; background:#FBBF24; color:#0F172A; border:1px solid #D97706; cursor:pointer;" onclick="window.ocaOpenAttachExtraSlipModal && window.ocaOpenAttachExtraSlipModal('${esc(r.ref_code)}','hsk_ext')"><i class="fa-solid fa-plus"></i> แนบสลิปเพิ่ม</button><button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px;" data-oca-hover="idcard" data-idcard-sid="${esc(r.ref_code)}" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(r.ref_code)}')">ดูสำเนาบัตร</button><button type="button" class="oca-btn-primary" style="padding:4px 10px; font-size:12px; background:#047857;" onclick="window.OcaExternalExamStaff.decideExternalHskSlip('${esc(r.ref_code)}','APPROVE')">อนุมัติ</button><button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px; color:#B91C1C; border-color:#FCA5A5;" onclick="window.OcaExternalExamStaff.openExternalHskRejectModal('${esc(r.ref_code)}')">ปฏิเสธ</button></div></div>`);
+          const extPhotoBtn = extPhotoUrl ? `<a href="${esc(extPhotoUrl)}" target="_blank" rel="noopener noreferrer" title="ดูรูปถ่ายหน้าตรง" style="flex-shrink:0;"><img src="${esc(extPhotoUrl)}" alt="Photo" style="width:42px;height:54px;object-fit:cover;border-radius:6px;border:1px solid #CBD5E1;background:#fff;display:block;" /></a>` : '';
+          cards.push(`<div class="oca-hsk-slip-card" style="display:flex;flex-direction:column;border:1.5px solid #F59E0B;border-radius:14px;background:#FFFFFF;box-shadow:0 4px 12px rgba(15,23,42,0.06);overflow:visible;">
+            ${buildTopSlipBox(extSignedList[idx], 'บุคคลภายนอก', '#FEF3C7', '#92400E', slipCnt, r.ref_code, r.ref_code, `${r.ref_code} • ${r.full_name_th || ''}`)}
+            <div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;flex:1;">
+              <div style="display:flex;align-items:flex-start;gap:10px;">
+                ${extPhotoBtn}
+                <div style="min-width:0;flex:1;">
+                  <div style="font-size:13.5px;font-weight:800;color:#0F172A;line-height:1.35;">${esc(r.ref_code)} • ${esc(r.full_name_th || '')}</div>
+                  <div style="font-size:12px;font-weight:700;color:#B45309;margin-top:2px;">${esc(String(r.full_name_en || '').toUpperCase())}</div>
+                </div>
+                <strong style="font-size:15px;font-weight:800;color:#047857;white-space:nowrap;">฿${Number(r.total_amount || 0).toLocaleString()}</strong>
+              </div>
+              <div style="border-top:1px solid #F1F5F9;padding-top:6px;">${buildSlipContactRowHtml(r.phone_number, r.line_id, r.email)}</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px;border-top:1px solid #F1F5F9;">
+                <button type="button" style="padding:5px 9px;font-size:12px;font-weight:800;border-radius:7px;background:#FBBF24;color:#0F172A;border:1px solid #D97706;cursor:pointer;" onclick="window.ocaOpenAttachExtraSlipModal && window.ocaOpenAttachExtraSlipModal('${esc(r.ref_code)}','hsk_ext')"><i class="fa-solid fa-plus"></i> แนบสลิปเพิ่ม</button>
+                <button type="button" class="oca-btn-secondary" style="padding:5px 9px;font-size:12px;" data-oca-hover="idcard" data-idcard-sid="${esc(r.ref_code)}" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(r.ref_code)}')">ดูสำเนาบัตร</button>
+                <button type="button" class="oca-btn-primary" style="padding:5px 12px;font-size:12px;background:#047857;margin-left:auto;" onclick="window.OcaExternalExamStaff.decideExternalHskSlip('${esc(r.ref_code)}','APPROVE')">อนุมัติ</button>
+                <button type="button" class="oca-btn-secondary" style="padding:5px 9px;font-size:12px;color:#B91C1C;border-color:#FCA5A5;" onclick="window.OcaExternalExamStaff.openExternalHskRejectModal('${esc(r.ref_code)}')">ปฏิเสธ</button>
+              </div>
+            </div>
+          </div>`);
         });
-        pendingOcaHsk.forEach((p) => {
+        pendingOcaHsk.forEach((p, idx) => {
           const sid = String(p.key || '').replace(/^pending_slip:/, '').trim();
           const meta = ocaContactMap.get(sid) || {};
           const fullName = meta.full_name ? `${meta.prefix || ''}${meta.full_name}` : '';
           const slipCnt = (meta.slipUrl ? 1 : 0) + (extraSlipCountMap.get(sid.toUpperCase()) || 0);
-          const cntBadge = slipCnt > 0 ? `<span style="font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:6px;background:#E0F2FE;color:#0369A1;border:1px solid #38BDF8;margin-left:6px;"><i class="fa-solid fa-paperclip"></i> ${slipCnt} สลิป</span>` : '';
-          cards.push(`<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; padding:12px 14px; border:1px solid #3B82F6; border-radius:10px; background:#EFF6FF; margin-bottom:8px;"><div style="min-width:220px;flex:1;"><div><span style="font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:999px;background:#DBEAFE;color:#1E3A8A;margin-right:6px;">น.ศ. OCA</span><strong>${esc(sid)}</strong>${fullName ? ' ' + esc(fullName) : ''} • ${esc(p.name || 'HSK/YCT')} • <strong>฿${Number(p.amount || 0).toLocaleString()}</strong>${cntBadge}</div>${buildSlipContactRowHtml(meta.phone_number, meta.line_id, meta.email)}</div><div style="display:flex; gap:6px; flex-wrap:wrap;">${meta.slipUrl ? `<button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="window.OcaExternalExamStaff.previewExternalHskSlip('${esc(meta.slipUrl)}','${esc(sid)}')">ดูรูปสลิป (${slipCnt})</button>` : ''}<button type="button" style="padding:4px 10px; font-size:12px; font-weight:800; border-radius:6px; background:#FBBF24; color:#0F172A; border:1px solid #D97706; cursor:pointer;" onclick="window.ocaOpenAttachExtraSlipModal && window.ocaOpenAttachExtraSlipModal('${esc(sid)}','hsk_oca')"><i class="fa-solid fa-plus"></i> แนบสลิปเพิ่ม</button><button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px;" data-oca-hover="idcard" data-idcard-sid="${esc(sid)}" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(sid)}')">ดูสำเนาบัตร</button><button type="button" class="oca-btn-primary" style="padding:4px 10px; font-size:12px;" onclick="if(typeof approvePendingSlip==='function')Promise.resolve(approvePendingSlip('${esc(sid)}')).finally(()=>window.OcaExternalExamStaff.loadHskCenterData())">อนุมัติสลิป</button><button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px; color:#B91C1C; border-color:#FCA5A5;" onclick="if(typeof rejectPendingSlip==='function')Promise.resolve(rejectPendingSlip('${esc(sid)}')).finally(()=>window.OcaExternalExamStaff.loadHskCenterData())">ปฏิเสธ</button></div></div>`);
+          cards.push(`<div class="oca-hsk-slip-card" style="display:flex;flex-direction:column;border:1.5px solid #3B82F6;border-radius:14px;background:#FFFFFF;box-shadow:0 4px 12px rgba(15,23,42,0.06);overflow:visible;">
+            ${buildTopSlipBox(ocaSignedList[idx], 'น.ศ. OCA', '#DBEAFE', '#1E3A8A', slipCnt, meta.slipUrl || '', sid, `${sid} • ${fullName || 'น.ศ. OCA'}`)}
+            <div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;flex:1;">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-size:13.5px;font-weight:800;color:#0F172A;line-height:1.35;">${esc(sid)}${fullName ? ' ' + esc(fullName) : ''}</div>
+                  <div style="font-size:12px;font-weight:700;color:#1D4ED8;margin-top:2px;">${esc(p.name || 'HSK/YCT')}</div>
+                </div>
+                <strong style="font-size:15px;font-weight:800;color:#047857;white-space:nowrap;">฿${Number(p.amount || 0).toLocaleString()}</strong>
+              </div>
+              <div style="border-top:1px solid #F1F5F9;padding-top:6px;">${buildSlipContactRowHtml(meta.phone_number, meta.line_id, meta.email)}</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px;border-top:1px solid #F1F5F9;">
+                <button type="button" style="padding:5px 9px;font-size:12px;font-weight:800;border-radius:7px;background:#FBBF24;color:#0F172A;border:1px solid #D97706;cursor:pointer;" onclick="window.ocaOpenAttachExtraSlipModal && window.ocaOpenAttachExtraSlipModal('${esc(sid)}','hsk_oca')"><i class="fa-solid fa-plus"></i> แนบสลิปเพิ่ม</button>
+                <button type="button" class="oca-btn-secondary" style="padding:5px 9px;font-size:12px;" data-oca-hover="idcard" data-idcard-sid="${esc(sid)}" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(sid)}')">ดูสำเนาบัตร</button>
+                <button type="button" class="oca-btn-primary" style="padding:5px 12px;font-size:12px;margin-left:auto;" onclick="if(typeof approvePendingSlip==='function')Promise.resolve(approvePendingSlip('${esc(sid)}')).finally(()=>window.OcaExternalExamStaff.loadHskCenterData())">อนุมัติสลิป</button>
+                <button type="button" class="oca-btn-secondary" style="padding:5px 9px;font-size:12px;color:#B91C1C;border-color:#FCA5A5;" onclick="if(typeof rejectPendingSlip==='function')Promise.resolve(rejectPendingSlip('${esc(sid)}')).finally(()=>window.OcaExternalExamStaff.loadHskCenterData())">ปฏิเสธ</button>
+              </div>
+            </div>
+          </div>`);
         });
-        slipsBox.innerHTML = cards.length ? cards.join('') : '<div style="padding:18px; text-align:center; color:#64748B;">ไม่มีสลิปสมัครสอบ HSK/YCT รอตรวจสอบ (แยกออกจากคิวคอร์สเรียนทั่วไปแล้ว)</div>';
+        slipsBox.innerHTML = cards.length
+          ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px;">${cards.join('')}</div>`
+          : '<div style="padding:18px; text-align:center; color:#64748B;">ไม่มีสลิปสมัครสอบ HSK/YCT รอตรวจสอบ (แยกออกจากคิวคอร์สเรียนทั่วไปแล้ว)</div>';
       }
       const activeRc = mergedRcRows.filter((r) => !String(r.edit_notes || '').includes('VOID') && !String(r.edit_notes || '').includes('ยกเลิก'));
       const ocaSids = Array.from(new Set(activeRc.map((r) => r.student_id).filter(Boolean)));
@@ -1633,6 +1733,8 @@
     openExternalHskRejectModal,
     confirmExternalHskReject,
     previewExternalHskSlip,
+    showSlipHoverPopover,
+    hideSlipHoverPopover,
     ocaIsHskExamPendingSlip,
     installReportAndSlipHooks,
     mountHskResultShippingConfigCard,
