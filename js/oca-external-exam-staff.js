@@ -325,7 +325,7 @@
       '<div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px;">',
       '<div><h2 style="margin:0; font-size:20px; font-weight:800; color:var(--text-main);"><i class="fa-solid fa-file-signature" style="color:#1D4ED8;"></i> ศูนย์สอบ HSK / YCT</h2><div style="font-size:12.5px; color:var(--text-muted);">แยกข้อมูลผู้สมัครสอบรายเดือน/รายปี (รหัส H/I/Y รีเซ็ต 0001 ทุกเดือน)</div></div>',
       '<div style="display:flex; gap:8px; flex-wrap:wrap;">',
-      '<button type="button" class="oca-btn-secondary" style="padding:7px 12px; font-size:12.5px;" onclick="window.OcaExternalExamStaff.exportHskCenterCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV (HSK)</button>',
+      '<button type="button" class="oca-btn-primary" style="padding:7px 14px; font-size:12.5px; background:#047857;" onclick="window.OcaExternalExamStaff.exportHskCenterCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV (Excel)</button>',
       '</div></div>',
       '<div id="hskPanelHistory" style="background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;">',
       '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">',
@@ -347,8 +347,9 @@
       '<input id="inpHskShipSearch" class="oca-input" type="text" placeholder="ค้นหาเลขใบเสร็จ / ชื่อ / รหัส..." style="min-width:200px;" oninput="window.OcaExternalExamStaff.renderHskResultShippingTable()" />',
       '</div>',
       '<div style="display:flex; gap:8px; flex-wrap:wrap;">',
-      '<button type="button" class="oca-btn-primary" style="padding:7px 14px; font-size:12.5px; background:#0369A1;" onclick="window.OcaExternalExamStaff.printHskShippingLabels()"><i class="fa-solid fa-print"></i> พิมพ์ใบปะหน้า (A4 8 ใบ/แผ่น)</button>',
-      '<button type="button" class="oca-btn-primary" style="padding:7px 14px; font-size:12.5px; background:#047857;" onclick="window.OcaExternalExamStaff.markHskShippingDispatched()"><i class="fa-solid fa-truck-fast"></i> ยืนยันจัดส่งแล้ว</button>',
+      '<button type="button" class="oca-btn-primary" style="padding:7px 14px; font-size:12.5px; background:#047857;" onclick="window.OcaExternalExamStaff.exportHskShippingCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV (Excel)</button>',
+      '<button type="button" class="oca-btn-secondary" style="padding:7px 12px; font-size:12.5px;" onclick="window.OcaExternalExamStaff.printHskShippingLabels()"><i class="fa-solid fa-print"></i> พิมพ์ใบปะหน้า (A4 8 ใบ/แผ่น)</button>',
+      '<button type="button" class="oca-btn-primary" style="padding:7px 14px; font-size:12.5px; background:#0369A1;" onclick="window.OcaExternalExamStaff.markHskShippingDispatched()"><i class="fa-solid fa-truck-fast"></i> ยืนยันจัดส่งแล้ว</button>',
       '</div></div>',
       '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:520px; overflow:auto;"><table style="width:100%; border-collapse:collapse; font-size:12.5px;"><thead><tr><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;width:36px;"><input type="checkbox" id="chkHskShipAll" onchange="window.OcaExternalExamStaff.toggleAllHskShipCheckboxes(this.checked)" aria-label="เลือกทั้งหมด" /></th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">เลขใบเสร็จ</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ประเภท / รหัส</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;">ผู้รับ &amp; เบอร์โทร</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;">รายการสอบ HSK/YCT</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;">ที่อยู่จัดส่งผลสอบ</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">สถานะ</th></tr></thead><tbody id="tbodyHskResultShipping"></tbody></table></div>',
       '</div>'
@@ -681,7 +682,9 @@
           const refKey = String(r.ref_code || '').trim().toUpperCase();
           const slipCnt = (r.slip_url ? 1 : 0) + (extraSlipCountMap.get(refKey) || 0);
           const cntBadge = slipCnt > 0 ? `<span style="font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:6px;background:#E0F2FE;color:#0369A1;border:1px solid #38BDF8;margin-left:6px;"><i class="fa-solid fa-paperclip"></i> ${slipCnt} สลิป</span>` : '';
-          cards.push(`<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; padding:12px 14px; border:1px solid #F59E0B; border-radius:10px; background:#FFFBEB; margin-bottom:8px;"><div style="min-width:220px;flex:1;"><div><span style="font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:999px;background:#FEF3C7;color:#92400E;margin-right:6px;">บุคคลภายนอก</span><strong>${esc(r.ref_code)}</strong> • ${esc(r.full_name_th)} (${esc(r.full_name_en)}) • <strong>฿${Number(r.total_amount || 0).toLocaleString()}</strong>${cntBadge}</div>${buildSlipContactRowHtml(r.phone_number, r.line_id, r.email)}</div><div style="display:flex; gap:6px; flex-wrap:wrap;">${r.slip_url ? `<button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="window.OcaExternalExamStaff.previewExternalHskSlip('${esc(r.ref_code)}','${esc(r.ref_code)}')">ดูรูปสลิป (${slipCnt})</button>` : ''}<button type="button" style="padding:4px 10px; font-size:12px; font-weight:800; border-radius:6px; background:#FBBF24; color:#0F172A; border:1px solid #D97706; cursor:pointer;" onclick="window.ocaOpenAttachExtraSlipModal && window.ocaOpenAttachExtraSlipModal('${esc(r.ref_code)}','hsk_ext')"><i class="fa-solid fa-plus"></i> แนบสลิปเพิ่ม</button><button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px;" data-oca-hover="idcard" data-idcard-sid="${esc(r.ref_code)}" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(r.ref_code)}')">ดูสำเนาบัตร</button><button type="button" class="oca-btn-primary" style="padding:4px 10px; font-size:12px; background:#047857;" onclick="window.OcaExternalExamStaff.decideExternalHskSlip('${esc(r.ref_code)}','APPROVE')">อนุมัติ</button><button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px; color:#B91C1C; border-color:#FCA5A5;" onclick="window.OcaExternalExamStaff.openExternalHskRejectModal('${esc(r.ref_code)}')">ปฏิเสธ</button></div></div>`);
+          const extPhotoUrl = resolvePublicPhotoUrl(r.photo_url || '');
+          const extPhotoBtn = extPhotoUrl ? `<a href="${esc(extPhotoUrl)}" target="_blank" rel="noopener noreferrer" title="ดูรูปถ่ายหน้าตรง"><img src="${esc(extPhotoUrl)}" alt="Photo" style="width:40px;height:52px;object-fit:cover;border-radius:6px;border:1px solid #CBD5E1;margin-right:10px;float:left;background:#fff;" /></a>` : '';
+          cards.push(`<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; padding:12px 14px; border:1px solid #F59E0B; border-radius:10px; background:#FFFBEB; margin-bottom:8px;"><div style="min-width:220px;flex:1;">${extPhotoBtn}<div><span style="font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:999px;background:#FEF3C7;color:#92400E;margin-right:6px;">บุคคลภายนอก</span><strong>${esc(r.ref_code)}</strong> • ${esc(r.full_name_th)} (${esc(r.full_name_en)}) • <strong>฿${Number(r.total_amount || 0).toLocaleString()}</strong>${cntBadge}</div>${buildSlipContactRowHtml(r.phone_number, r.line_id, r.email)}</div><div style="display:flex; gap:6px; flex-wrap:wrap;">${r.slip_url ? `<button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="window.OcaExternalExamStaff.previewExternalHskSlip('${esc(r.ref_code)}','${esc(r.ref_code)}')">ดูรูปสลิป (${slipCnt})</button>` : ''}<button type="button" style="padding:4px 10px; font-size:12px; font-weight:800; border-radius:6px; background:#FBBF24; color:#0F172A; border:1px solid #D97706; cursor:pointer;" onclick="window.ocaOpenAttachExtraSlipModal && window.ocaOpenAttachExtraSlipModal('${esc(r.ref_code)}','hsk_ext')"><i class="fa-solid fa-plus"></i> แนบสลิปเพิ่ม</button><button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px;" data-oca-hover="idcard" data-idcard-sid="${esc(r.ref_code)}" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(r.ref_code)}')">ดูสำเนาบัตร</button><button type="button" class="oca-btn-primary" style="padding:4px 10px; font-size:12px; background:#047857;" onclick="window.OcaExternalExamStaff.decideExternalHskSlip('${esc(r.ref_code)}','APPROVE')">อนุมัติ</button><button type="button" class="oca-btn-secondary" style="padding:4px 10px; font-size:12px; color:#B91C1C; border-color:#FCA5A5;" onclick="window.OcaExternalExamStaff.openExternalHskRejectModal('${esc(r.ref_code)}')">ปฏิเสธ</button></div></div>`);
         });
         pendingOcaHsk.forEach((p) => {
           const sid = String(p.key || '').replace(/^pending_slip:/, '').trim();
@@ -1269,6 +1272,34 @@
     await loadHskResultShippingData();
   }
 
+  function resolvePublicPhotoUrl(path) {
+    const p = String(path || '').trim();
+    if (!p) return '';
+    if (/^https?:\/\//i.test(p) || p.startsWith('data:')) return p;
+    const base = (global.SUPABASE_URL || 'https://bapsvgjgexjhqnykilse.supabase.co').replace(/\/$/, '');
+    return `${base}/storage/v1/object/public/student-photos/${p.replace(/^\/+/, '')}`;
+  }
+
+  function exportHskShippingCsv() {
+    const yVal = document.getElementById('selHskShipYear')?.value || 'ALL';
+    const mVal = document.getElementById('selHskShipMonth')?.value || 'ALL';
+    const stVal = document.getElementById('selHskShipStatus')?.value || 'PENDING_PRINT';
+    const q = String(document.getElementById('inpHskShipSearch')?.value || '').trim().toLowerCase();
+    const list = _hskShipItemsCache.filter((it) => {
+      if (yVal !== 'ALL' && it.yearBE !== yVal) return false;
+      if (mVal !== 'ALL' && String(it.examMonth || '') !== mVal) return false;
+      if (stVal !== 'ALL' && it.status !== stVal) return false;
+      if (q && !`${it.receiptNo} ${it.idCode} ${it.examRegCode || ''} ${it.name} ${it.examLabel} ${it.address}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const headers = ['เลขใบเสร็จ', 'ประเภท', 'รหัสผู้สมัคร', 'รหัสสมัครสอบ', 'รอบเดือน', 'ชื่อผู้รับ', 'เบอร์โทร', 'รายการสอบ', 'ที่อยู่จัดส่ง', 'สถานะ', 'หมายเหตุ'];
+    const rows = list.map((it) => [it.receiptNo, it.isExt ? 'บุคคลภายนอก' : 'น.ศ. OCA', it.idCode, it.examRegCode || '', it.examMonth || '', it.name, it.phone, it.examLabel, it.address, it.status, it.statusNote || '']);
+    const fname = `OCA_HSK_Shipping_${mVal}_${stVal}.csv`;
+    if (global.OcaSharedUtils && typeof global.OcaSharedUtils.downloadExcelCsv === 'function') {
+      global.OcaSharedUtils.downloadExcelCsv(fname, headers, rows, { textColumns: [0, 2, 6] });
+    }
+  }
+
   global.OcaExternalExamStaff = {
     formatHskDobIso,
     parseExamCodeSpec,
@@ -1277,6 +1308,8 @@
     formatHskCodeBadgeHtml,
     assignHskExamRegCodes,
     ensureReceiptHskCodes,
+    resolvePublicPhotoUrl,
+    exportHskShippingCsv,
     filterByAudience,
     filterByYearAndAudience,
     countUniqueExamApplicants,
