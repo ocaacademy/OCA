@@ -1646,12 +1646,98 @@
     }
   }
 
+  // [v735] Full Active-Course Sync + Enhanced #inpFeeMatrixSearch (code, name, level, kids/adult)
+  let _feeMatrixSyncing = false;
+  function updateFeeMatrixLiveCount() {
+    const tbody = document.getElementById('tbodyFeeCourseDiscountMatrix');
+    const lbl = document.getElementById('lblFeeMatrixLiveCount');
+    if (!tbody || !lbl) return;
+    const rows = Array.from(tbody.querySelectorAll('tr[id^="rowFeeMatrix_"]'));
+    const vis = rows.filter((tr) => tr.style.display !== 'none').length;
+    lbl.textContent = rows.length > 0 ? `แสดง ${vis} / ${rows.length} คอร์สที่เปิดใช้งาน` : '';
+  }
+
+  function applyFeeMatrixRowFilter(rawQuery) {
+    const tbody = document.getElementById('tbodyFeeCourseDiscountMatrix');
+    if (!tbody) return;
+    const rows = Array.from(tbody.querySelectorAll('tr[id^="rowFeeMatrix_"]'));
+    if (rows.length === 0) {
+      syncAllActiveCoursesToFeeMatrix();
+      return;
+    }
+    const q = String(rawQuery || '').trim().toLowerCase();
+    const qCompact = q.replace(/\s+/g, '');
+    rows.forEach((tr) => {
+      if (!q) { tr.style.display = ''; return; }
+      const txt = String(tr.textContent || '').toLowerCase();
+      const txtCompact = txt.replace(/\s+/g, '');
+      const kidsChk = tr.querySelector('input[id^="chkFeeAudience_kids_"]');
+      const adultChk = tr.querySelector('input[id^="chkFeeAudience_adult_"]');
+      const audMatch = (q === 'เด็ก' && kidsChk && kidsChk.checked) || (q === 'ผู้ใหญ่' && adultChk && adultChk.checked);
+      const match = txt.includes(q) || txtCompact.includes(qCompact) || audMatch;
+      tr.style.display = match ? '' : 'none';
+    });
+    updateFeeMatrixLiveCount();
+  }
+
+  async function syncAllActiveCoursesToFeeMatrix() {
+    if (_feeMatrixSyncing || typeof _supabase === 'undefined' || !_supabase) return;
+    _feeMatrixSyncing = true;
+    try {
+      const { data, error } = await _supabase
+        .from('courses')
+        .select('id, code, name, price, linked_book, is_active')
+        .eq('is_active', true)
+        .order('code', { ascending: true });
+      if (error || !Array.isArray(data)) return;
+      const existingMap = new Map((Array.isArray(global.cachedCoursesList) ? global.cachedCoursesList : []).map((c) => [String(c.id || c.code), c]));
+      const merged = data.map((c) => {
+        const prev = existingMap.get(String(c.id || c.code)) || {};
+        return Object.assign({}, prev, c, {
+          materialType: c.linked_book || prev.materialType || 'ไม่มีอุปกรณ์',
+          linkedBook: c.linked_book || prev.linkedBook || ''
+        });
+      });
+      global.cachedCoursesList = merged;
+      if (typeof global.renderFeeCourseDiscountMatrix === 'function') {
+        global.renderFeeCourseDiscountMatrix('');
+      }
+      const inp = document.getElementById('inpFeeMatrixSearch');
+      if (inp && inp.value.trim()) applyFeeMatrixRowFilter(inp.value);
+      else updateFeeMatrixLiveCount();
+    } catch (_) {
+    } finally {
+      _feeMatrixSyncing = false;
+    }
+  }
+
+  function bindFeeMatrixSearchEnhancer() {
+    const inp = document.getElementById('inpFeeMatrixSearch');
+    if (!inp) return;
+    if (String(inp.placeholder || '').includes('ประเภทค่าธรรมเนียม')) {
+      inp.placeholder = 'ค้นหารหัส / ชื่อคอร์สเรียน (เช่น C1001, CE101)...';
+    }
+    if (!document.getElementById('lblFeeMatrixLiveCount') && inp.parentNode) {
+      const lbl = document.createElement('div');
+      lbl.id = 'lblFeeMatrixLiveCount';
+      lbl.style.cssText = 'font-size:11px; color:#0369A1; font-weight:700; margin-top:4px; text-align:right;';
+      inp.parentNode.appendChild(lbl);
+    }
+    if (!inp.__ocaSearchEnhanced) {
+      inp.__ocaSearchEnhanced = true;
+      inp.removeAttribute('oninput');
+      inp.addEventListener('input', () => applyFeeMatrixRowFilter(inp.value));
+    }
+    updateFeeMatrixLiveCount();
+  }
+
   global.OcaFinanceReportBuilder = {
     FIN16_COLUMNS,
     FIN16_PRESETS,
     HSK_LEVEL_LABELS,
     mount,
     mountUnifiedAutoSaveSystem,
+    syncAllActiveCoursesToFeeMatrix,
     showAutoSaveSlideToast: ocaShowAutoSaveSlideToast,
     mountDashboardHskCard,
     loadDashboardHskChart,
@@ -1689,8 +1775,18 @@
       try { mountCashierCardAndCustomFeeBox(); } catch (_) {}
       try { loadDynamicCustomFees(); } catch (_) {}
       try { mountDashboardHskCard(); loadDashboardHskChart(); } catch (_) {}
-      try { mountUnifiedAutoSaveSystem(); } catch (_) {}
-      setTimeout(() => { try { mountUnifiedAutoSaveSystem(); } catch (_) {} }, 1500);
+      try { mountUnifiedAutoSaveSystem(); bindFeeMatrixSearchEnhancer(); } catch (_) {}
+      setTimeout(() => { try { mountUnifiedAutoSaveSystem(); bindFeeMatrixSearchEnhancer(); } catch (_) {} }, 1500);
+      const svFeesView = document.getElementById('subviewCourseFees');
+      if (svFeesView && typeof MutationObserver !== 'undefined') {
+        const moFees = new MutationObserver(() => {
+          if (svFeesView.offsetParent !== null) {
+            bindFeeMatrixSearchEnhancer();
+            syncAllActiveCoursesToFeeMatrix();
+          }
+        });
+        moFees.observe(svFeesView, { attributes: true, attributeFilter: ['style', 'class'] });
+      }
       if (typeof global.loadDashData === 'function' && !global.loadDashData.__ocaDashHskWrapped) {
         const origDash = global.loadDashData;
         const wrappedDash = function (targetYear) {
