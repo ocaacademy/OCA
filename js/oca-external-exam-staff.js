@@ -182,9 +182,16 @@
     const grp = document.getElementById('liNavHskCenterGroup');
     const btn = document.getElementById('btnNavHskCenter');
     if (!btn) return;
-    const allowed = typeof global.hasUserPermission === 'function' && global.hasUserPermission('hsk-center');
+    const allowed = typeof global.hasUserPermission === 'function'
+      ? (global.hasUserPermission('hsk-center') || global.hasUserPermission('courses:exams') || global.hasUserPermission('report:exam-reg'))
+      : false;
     btn.style.display = allowed ? '' : 'none';
     if (grp) grp.style.display = allowed ? '' : 'none';
+    const subcat = document.getElementById('subcatHskCenter');
+    if (allowed && subcat) {
+      subcat.style.display = '';
+      Array.from(subcat.querySelectorAll('.oca-sub-item-btn')).forEach((b) => { b.style.display = ''; });
+    }
     if (!allowed) {
       const panel = document.getElementById('tabHskCenter');
       if (panel) panel.style.display = 'none';
