@@ -35,6 +35,119 @@
     try { return JSON.parse(m[1]) || {}; } catch (_) { return {}; }
   }
 
+  // [v719] Monthly HSK/YCT Exam Registration Code helpers (H10001..H60001, I30001..I60001, Y10001..Y40001)
+  function parseExamCodeSpec(rawName, rawFormat) {
+    const txt = String(rawName || '').trim();
+    const upper = txt.toUpperCase();
+    const fmtRaw = String(rawFormat || '').trim().toLowerCase();
+    const isYct = upper.includes('YCT');
+    const isComp = !isYct && (
+      fmtRaw.includes('comp') || fmtRaw.includes('ibt') || fmtRaw.includes('คอมพิวเตอร์') || fmtRaw.includes('机考') ||
+      upper.includes('COMPUTER') || upper.includes('IBT') || txt.includes('คอมพิวเตอร์') || txt.includes('机考')
+    );
+    const mLvl = upper.match(/(?:HSK|YCT)\s*[-_]?\s*(\d)/) || upper.match(/(\d)/);
+    let level = mLvl ? Number(mLvl[1]) : 1;
+    if (isYct) level = Math.max(1, Math.min(4, level));
+    else if (isComp) level = Math.max(3, Math.min(6, level));
+    else level = Math.max(1, Math.min(6, level));
+    const group = isYct ? 'YCT' : 'HSK';
+    const format = isComp ? 'Computer' : 'Paper';
+    const letter = isYct ? 'Y' : (isComp ? 'I' : 'H');
+    return { group, format, level, prefix: `${letter}${level}` };
+  }
+
+  function extractHskCodesFromNotes(editNotes) {
+    const m = String(editNotes || '').match(/\[HSK_CODE:([^\]]+)\]/i);
+    if (!m) return [];
+    return m[1].split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+  }
+
+  function deriveExamMonthKey(dateLike) {
+    const s = String(dateLike || '').trim();
+    const mIso = s.match(/^(\d{4})-(\d{2})/);
+    if (mIso) {
+      let y = Number(mIso[1]);
+      if (y >= 2400) y -= 543;
+      return `${String(y).padStart(4, '0')}-${mIso[2]}`;
+    }
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
+    } catch (_) {
+      return new Date().toISOString().slice(0, 7);
+    }
+  }
+
+  function formatHskCodeBadgeHtml(codes) {
+    const arr = Array.isArray(codes) ? codes.filter(Boolean) : (codes ? String(codes).split(',').map((s) => s.trim()).filter(Boolean) : []);
+    if (!arr.length) return '';
+    return arr.map((c) => `<span style="display:inline-block;padding:1px 6px;border-radius:6px;background:#E0F2FE;color:#0369A1;border:1px solid #7DD3FC;font-family:monospace;font-size:11px;font-weight:800;margin:1px 3px 1px 0;white-space:nowrap;">${esc(c)}</span>`).join('');
+  }
+
+  async function assignHskExamRegCodes(examListOrName, monthKeyOverride) {
+    if (typeof _supabase === 'undefined' || !_supabase) return [];
+    const monthKey = deriveExamMonthKey(monthKeyOverride || '');
+    const items = [];
+    if (Array.isArray(examListOrName)) {
+      examListOrName.forEach((ex) => {
+        if (!ex) return;
+        const qty = Math.max(1, Math.min(20, Number(ex.qty || 1)));
+        const nm = String(ex.level || ex.name || 'HSK 1');
+        const fmt = String(ex.format || '');
+        for (let i = 0; i < qty; i += 1) items.push(parseExamCodeSpec(nm, fmt));
+      });
+    } else if (examListOrName) {
+      const parts = String(examListOrName).replace(/^ค่าสมัครสอบ\s*(?:HSK\/YCT|HSK|YCT)?\s*\(/i, '').replace(/\)\s*$/, '').split(',').map((s) => s.trim()).filter(Boolean);
+      (parts.length ? parts : [String(examListOrName)]).forEach((p) => items.push(parseExamCodeSpec(p, p)));
+    }
+    const assigned = [];
+    for (const spec of items) {
+      const { data, error } = await _supabase.rpc('next_hsk_exam_reg_code', {
+        p_exam_group: spec.group,
+        p_format: spec.format,
+        p_level: spec.level,
+        p_month_key: monthKey
+      });
+      if (error) {
+        console.warn('[assignHskExamRegCodes] rpc error:', error.message);
+        continue;
+      }
+      if (data) assigned.push(String(data).trim().toUpperCase());
+    }
+    return assigned;
+  }
+
+  async function ensureReceiptHskCodes(params) {
+    try {
+      if (!params || typeof params !== 'object') return [];
+      const curNotes = String(params.editNotes || params.edit_notes || '');
+      const existing = extractHskCodesFromNotes(curNotes);
+      if (existing.length > 0) return existing;
+      const rType = String(params.type || params.receipt_type || '').toLowerCase();
+      let examItems = [];
+      const mItems = curNotes.match(/\[EXAM_ITEMS:(\[[\s\S]*?\])\]/);
+      if (mItems) {
+        try {
+          const parsed = JSON.parse(mItems[1]);
+          if (Array.isArray(parsed)) examItems = parsed;
+        } catch (_) {}
+      }
+      const isExam = rType === 'exam' || examItems.length > 0;
+      if (!isExam) return [];
+      const monthKey = deriveExamMonthKey(params.examDate || params.exam_month || '');
+      const target = examItems.length > 0 ? examItems : String(params.itemName || params.item_name || params.courseName || 'HSK 1');
+      const codes = await assignHskExamRegCodes(target, monthKey);
+      if (codes.length > 0) {
+        const tag = `[HSK_CODE:${codes.join(',')}]`;
+        params.editNotes = curNotes ? `${curNotes} ${tag}` : tag;
+        params.edit_notes = params.editNotes;
+      }
+      return codes;
+    } catch (err) {
+      console.warn('[ensureReceiptHskCodes] warn:', err && err.message ? err.message : err);
+      return [];
+    }
+  }
+
   function filterByAudience(items, audience) {
     const mode = String(audience || 'ALL').toUpperCase();
     const list = Array.isArray(items) ? items : [];
@@ -167,7 +280,7 @@
       `<i class="fa-solid fa-chevron-down oca-cat-chevron"></i>`,
       `</button>`,
       `<div class="oca-cat-submenu" id="subcatHskCenter"><div class="oca-tree-rail">`,
-      `<button type="button" class="oca-sub-item-btn" id="btnSubHskHistory" onclick="window.OcaExternalExamStaff.openHskCenter('history')">${svgHist}<span>1. รายชื่อ &amp; ประวัติรายปี</span></button>`,
+      `<button type="button" class="oca-sub-item-btn" id="btnSubHskHistory" onclick="window.OcaExternalExamStaff.openHskCenter('history')">${svgHist}<span>1. รายชื่อ &amp; ประวัติรายเดือน/ปี</span></button>`,
       `<button type="button" class="oca-sub-item-btn" id="btnSubHskSlips" onclick="window.OcaExternalExamStaff.openHskCenter('slips')">${svgSlips}<span>2. ตรวจสลิปสอบ HSK/YCT</span><span id="badgeSubHskSlips" class="oca-cat-badge" style="display:none; margin-left:auto; background:#f59e0b; color:#0f172a; font-weight:800; font-size:11px; padding:1px 6px; border-radius:999px;">0</span></button>`,
       `<button type="button" class="oca-sub-item-btn" id="btnSubHskShipping" onclick="window.OcaExternalExamStaff.openHskCenter('shipping')">${svgShip}<span>6. จัดส่งผลสอบ HSK/YCT</span><span id="badgeSubHskShipping" class="oca-cat-badge" style="display:none; margin-left:auto; background:#0284c7; color:#FFFFFF; font-weight:800; font-size:11px; padding:1px 6px; border-radius:999px;">0</span></button>`,
       `</div></div>`
@@ -210,13 +323,14 @@
     sec.style.cssText = 'display:none; padding:16px;';
     sec.innerHTML = [
       '<div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px;">',
-      '<div><h2 style="margin:0; font-size:20px; font-weight:800; color:var(--text-main);"><i class="fa-solid fa-file-signature" style="color:#1D4ED8;"></i> ศูนย์สอบ HSK / YCT</h2><div style="font-size:12.5px; color:var(--text-muted);">แยกข้อมูลผู้สมัครสอบรายปี (น.ศ. OCA และบุคคลภายนอก) ออกจากเมนูคอร์สเรียน</div></div>',
+      '<div><h2 style="margin:0; font-size:20px; font-weight:800; color:var(--text-main);"><i class="fa-solid fa-file-signature" style="color:#1D4ED8;"></i> ศูนย์สอบ HSK / YCT</h2><div style="font-size:12.5px; color:var(--text-muted);">แยกข้อมูลผู้สมัครสอบรายเดือน/รายปี (รหัส H/I/Y รีเซ็ต 0001 ทุกเดือน)</div></div>',
       '<div style="display:flex; gap:8px; flex-wrap:wrap;">',
       '<button type="button" class="oca-btn-secondary" style="padding:7px 12px; font-size:12.5px;" onclick="window.OcaExternalExamStaff.exportHskCenterCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV (HSK)</button>',
       '</div></div>',
       '<div id="hskPanelHistory" style="background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;">',
       '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">',
-      '<select id="selHskCenterYear" class="oca-input" style="min-width:160px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">ทุกปีการศึกษา</option><option value="2570">ปีการศึกษา 2570</option><option value="2571">ปีการศึกษา 2571</option><option value="2569">ปีการศึกษา 2569</option></select>',
+      '<select id="selHskCenterYear" class="oca-input" style="min-width:145px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">ทุกปีการศึกษา</option><option value="2570">ปีการศึกษา 2570</option><option value="2571">ปีการศึกษา 2571</option><option value="2569">ปีการศึกษา 2569</option></select>',
+      '<select id="selHskCenterMonth" class="oca-input" style="min-width:140px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">ทุกเดือน</option></select>',
       '<select id="selHskCenterAudience" class="oca-input" style="min-width:210px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">รวมทั้งหมด (น.ศ. OCA + บุคคลภายนอก)</option><option value="OCA">เฉพาะนักศึกษาสถาบัน OCA</option><option value="EXT">เฉพาะบุคคลภายนอก</option></select>',
       '<input id="inpHskCenterSearch" class="oca-input" type="text" placeholder="ค้นหาชื่อ / รหัส / เลขบัตร / เบอร์โทร..." style="flex:1; min-width:200px;" oninput="window.OcaExternalExamStaff.renderHskCenterHistory()" />',
       '</div>',
@@ -227,7 +341,8 @@
       '<div id="hskPanelShipping" style="display:none; background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;">',
       '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-bottom:12px;">',
       '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">',
-      '<select id="selHskShipYear" class="oca-input" style="min-width:140px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()"><option value="ALL">ทุกปีการศึกษา</option><option value="2570">ปีการศึกษา 2570</option><option value="2571">ปีการศึกษา 2571</option><option value="2569">ปีการศึกษา 2569</option></select>',
+      '<select id="selHskShipYear" class="oca-input" style="min-width:130px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()"><option value="ALL">ทุกปีการศึกษา</option><option value="2570">ปีการศึกษา 2570</option><option value="2571">ปีการศึกษา 2571</option><option value="2569">ปีการศึกษา 2569</option></select>',
+      '<select id="selHskShipMonth" class="oca-input" style="min-width:130px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()"><option value="ALL">ทุกเดือน</option></select>',
       '<select id="selHskShipStatus" class="oca-input" style="min-width:170px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()"><option value="PENDING_PRINT">รอพิมพ์ใบปะหน้า</option><option value="PRINTED">พิมพ์ใบปะหน้าแล้ว</option><option value="SHIPPED">จัดส่งแล้ว</option><option value="ALL">แสดงทั้งหมด</option></select>',
       '<input id="inpHskShipSearch" class="oca-input" type="text" placeholder="ค้นหาเลขใบเสร็จ / ชื่อ / รหัส..." style="min-width:200px;" oninput="window.OcaExternalExamStaff.renderHskResultShippingTable()" />',
       '</div>',
@@ -365,6 +480,8 @@
     const nextStatus = isApprove ? 'APPROVED' : 'REJECTED';
     try {
       let issuedReceiptNo = null;
+      let assignedCodes = [];
+      let assignedMonth = '';
       if (isApprove) {
         let row = _extRowsCache.find((r) => String(r && r.ref_code || '').trim().toUpperCase() === cleanRef) || null;
         if (!row) {
@@ -373,9 +490,13 @@
           row = fetched || null;
         }
         if (!row) throw new Error('ไม่พบข้อมูลใบสมัครสอบภายนอก ' + cleanRef);
+        const eList = Array.isArray(row.exam_items) ? row.exam_items : [];
+        assignedMonth = row.exam_month || deriveExamMonthKey(row.created_at || '');
+        assignedCodes = Array.isArray(row.exam_reg_codes) && row.exam_reg_codes.length > 0
+          ? row.exam_reg_codes.map((c) => String(c || '').trim().toUpperCase()).filter(Boolean)
+          : await assignHskExamRegCodes(eList.length ? eList : 'HSK 1', assignedMonth);
         issuedReceiptNo = row.receipt_no || null;
         if (!issuedReceiptNo && typeof global.callGasApi === 'function') {
-          const eList = Array.isArray(row.exam_items) ? row.exam_items : [];
           const examLabel = eList.length > 0
             ? 'ค่าสมัครสอบ HSK/YCT (' + eList.map((ex) => String(ex && (ex.name || ex.level) || 'HSK/YCT').trim()).join(', ') + ')'
             : 'ค่าสมัครสอบ HSK/YCT (บุคคลภายนอก)';
@@ -383,6 +504,9 @@
           const shipFee = Number(row.result_shipping_fee || 0);
           const deliv = String(row.result_delivery_method || 'รับเอง') === 'จัดส่งผลสอบ' ? 'จัดส่งผลสอบ' : 'รับเอง';
           const baseAmt = Math.max(0, amt - shipFee);
+          const noteParts = [];
+          if (deliv === 'จัดส่งผลสอบ') noteParts.push(`[HSK_SHIPPING:จัดส่งผลสอบ|฿${shipFee}]`);
+          if (assignedCodes.length > 0) noteParts.push(`[HSK_CODE:${assignedCodes.join(',')}]`);
           const rcRes = await global.callGasApi('saveReceipt', {
             type: 'exam',
             receipt_type: 'exam',
@@ -405,7 +529,7 @@
             materialType: 'ไม่มี',
             deliveryMethod: deliv,
             learningMode: '-',
-            editNotes: deliv === 'จัดส่งผลสอบ' ? `[HSK_SHIPPING:จัดส่งผลสอบ|฿${shipFee}]` : '',
+            editNotes: noteParts.join(' '),
             extHsk: true,
             sendEmail: false
           }, 'POST');
@@ -418,6 +542,8 @@
       }
       const updPayload = { status: nextStatus, updated_at: new Date().toISOString() };
       if (issuedReceiptNo) updPayload.receipt_no = issuedReceiptNo;
+      if (isApprove && assignedCodes.length > 0) updPayload.exam_reg_codes = assignedCodes;
+      if (isApprove && assignedMonth) updPayload.exam_month = assignedMonth;
       if (!isApprove && rejectReason) updPayload.reject_reason = String(rejectReason).slice(0, 500);
       const { error } = await _supabase
         .from('hsk_external_registrations')
@@ -442,11 +568,14 @@
 
   function getHskCenterFilteredRows() {
     const y = document.getElementById('selHskCenterYear')?.value || 'ALL';
+    const m = document.getElementById('selHskCenterMonth')?.value || 'ALL';
     const aud = document.getElementById('selHskCenterAudience')?.value || 'ALL';
     const q = String(document.getElementById('inpHskCenterSearch')?.value || '').trim().toLowerCase();
     return filterByYearAndAudience(_hskCenterAllItems, y, aud).filter((it) => {
+      if (m && m !== 'ALL' && String(it.examMonth || '') !== m) return false;
       if (!q) return true;
-      return `${it.studentId} ${it.studentName} ${it.idNo} ${it.phone} ${it.email} ${it.level}`.toLowerCase().includes(q);
+      const codeStr = Array.isArray(it.examRegCodes) ? it.examRegCodes.join(' ') : String(it.examRegCode || '');
+      return `${it.studentId} ${codeStr} ${it.studentName} ${it.idNo} ${it.phone} ${it.email} ${it.level}`.toLowerCase().includes(q);
     });
   }
 
@@ -473,18 +602,18 @@
         <td style="padding:8px; font-family:monospace; white-space:nowrap;">${esc(it.yearBE || '-')}/${esc(it.term || '-')}</td>
         <td style="padding:8px; white-space:nowrap;"><strong>${esc(it.studentId)}</strong><br><span style="font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:999px; background:${it.isExternal ? '#FEF3C7' : '#DCFCE7'}; color:${it.isExternal ? '#92400E' : '#166534'};">${esc(it.applicantType)}</span></td>
         <td style="padding:8px;"><strong>${esc(it.studentName)}</strong><div style="font-size:11px; color:#64748B;">บัตร/พาสปอร์ต: ${esc(it.idNo)} • วันเกิด: ${esc(it.dobIso)} • สัญชาติ: ${esc(it.nationality)} ${it.studentId ? `<button type="button" style="margin-left:4px; font-size:10.5px; padding:1px 6px; border-radius:4px; border:1px solid #0284C7; background:#E0F2FE; color:#0369A1; cursor:pointer;" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(it.studentId)}')">ดูสำเนาบัตร</button>` : ''}</div><div style="font-size:11px; color:#64748B;">โทร: ${esc(it.phone)} • LINE: ${esc(it.lineId)} • Mail: ${esc(it.email)} • เรียนจีน: ${esc(it.chineseStudyDuration)}</div></td>
-        <td style="padding:8px; font-weight:700;">${esc(it.level)}</td>
+        <td style="padding:8px; font-weight:700;">${esc(it.level)}${it.examRegCode ? `<div style="margin-top:3px;">${formatHskCodeBadgeHtml(it.examRegCode)}</div>` : ''}</td>
         <td style="padding:8px; text-align:right; font-weight:800; color:#047857; white-space:nowrap;">฿${Number(it.price || 0).toLocaleString()}${it.receiptNo ? `<br><button type="button" style="margin-top:4px; font-size:11px; padding:2px 8px; border-radius:6px; border:1px solid #047857; background:#ECFDF5; color:#065F46; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="window.openReceiptDetailViewer && window.openReceiptDetailViewer('${esc(it.receiptNo)}','receipt')"><i class="fa-solid fa-print"></i> ใบเสร็จ ${esc(it.receiptNo)}</button>` : ''}</td>
       </tr>`).join('') : '<tr><td colspan="6" style="padding:20px; text-align:center; color:#64748B;">ยังไม่มีข้อมูลผู้สมัครสอบในช่วงที่เลือก</td></tr>';
   }
 
   function exportHskCenterCsv() {
     const rows = getHskCenterFilteredRows();
-    const header = ['No', 'YearBE', 'Term', 'ApplicantType', 'RefOrStudentID', 'NameTH', 'NameEN', 'IDOrPassport', 'DOB_YYYY-MM-DD', 'Nationality', 'Email', 'LINE', 'Phone', 'ChineseStudyDuration', 'ExamLevel', 'Amount'];
+    const header = ['No', 'YearBE', 'Term', 'ExamMonth', 'ExamRegCode', 'ApplicantType', 'RefOrStudentID', 'NameTH', 'NameEN', 'IDOrPassport', 'DOB_YYYY-MM-DD', 'Nationality', 'Email', 'LINE', 'Phone', 'ChineseStudyDuration', 'ExamLevel', 'Amount'];
     const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
     const lines = [header.join(',')];
     rows.forEach((it, idx) => {
-      lines.push([idx + 1, it.yearBE || '', it.term || '', it.applicantType, it.studentId, it.studentName, it.fullNameEn, it.idNo, it.dobIso, it.nationality, it.email, it.lineId, it.phone, it.chineseStudyDuration, it.level, it.price].map(csvEsc).join(','));
+      lines.push([idx + 1, it.yearBE || '', it.term || '', it.examMonth || '', it.examRegCode || '', it.applicantType, it.studentId, it.studentName, it.fullNameEn, it.idNo, it.dobIso, it.nationality, it.email, it.lineId, it.phone, it.chineseStudyDuration, it.level, it.price].map(csvEsc).join(','));
     });
     const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -502,8 +631,8 @@
     try {
       const [{ data: extRows, error: extErr }, { data: rcRows, error: rcErr }, { data: comboRows, error: cbErr }, { data: pendRows, error: pErr }] = await Promise.all([
         _supabase.from('hsk_external_registrations').select('*').order('created_at', { ascending: false }).limit(1000),
-        _supabase.from('receipts').select('receipt_no, student_id, buyer_name, item_name, grand_total, receipt_type, year_be, term, edit_notes').eq('receipt_type', 'exam').order('created_at', { ascending: false }).limit(1000),
-        _supabase.from('receipts').select('receipt_no, student_id, buyer_name, item_name, grand_total, receipt_type, year_be, term, edit_notes').like('edit_notes', '%EXAM_ITEMS%').order('created_at', { ascending: false }).limit(1000),
+        _supabase.from('receipts').select('receipt_no, student_id, buyer_name, item_name, grand_total, receipt_type, year_be, term, edit_notes, created_at').eq('receipt_type', 'exam').order('created_at', { ascending: false }).limit(1000),
+        _supabase.from('receipts').select('receipt_no, student_id, buyer_name, item_name, grand_total, receipt_type, year_be, term, edit_notes, created_at').like('edit_notes', '%EXAM_ITEMS%').order('created_at', { ascending: false }).limit(1000),
         _supabase.from('fee_settings').select('key, name, amount, mode, updated_at').like('key', 'pending_slip:%').order('updated_at', { ascending: false }).limit(500)
       ]);
       if (extErr) console.warn('[OcaExternalExamStaff] ext err:', extErr.message);
@@ -572,11 +701,15 @@
       }
       const items = [];
       const years = new Set(['2569', '2570', '2571']);
+      const months = new Set();
       activeRc.forEach((r) => {
         if (!r.student_id) return;
         const st = _stMetaCache.get(String(r.student_id)) || {};
         const ext = decodeExtNotesMeta(st.notes || '');
         if (r.year_be) years.add(String(r.year_be));
+        const rcMonth = deriveExamMonthKey(r.created_at || '');
+        if (rcMonth) months.add(rcMonth);
+        const rcCodes = extractHskCodesFromNotes(r.edit_notes || '');
         const isPureExam = String(r.receipt_type || '').toLowerCase() === 'exam';
         let parsedExams = [];
         if (!isPureExam && r.edit_notes) {
@@ -589,7 +722,7 @@
           }
         }
         if (parsedExams.length > 0) {
-          parsedExams.forEach((ex) => {
+          parsedExams.forEach((ex, exIdx) => {
             const lbl = `${ex.level || ex.name || 'HSK/YCT'}${ex.format ? ' (' + ex.format + ')' : ''}`;
             const qty = Math.max(1, Number(ex.qty || 1));
             const price = Math.max(0, Number(ex.price || 0)) * qty;
@@ -599,7 +732,8 @@
               idNo: st.passport_no || st.citizen_id || '-', dobIso: formatHskDobIso(st.birth_date || ''),
               nationality: st.nationality || '-', email: st.email || '-', lineId: st.line_id || '-',
               phone: st.phone_number || '-', chineseStudyDuration: ext.chinese_study_duration || '-',
-              level: lbl, price, yearBE: r.year_be, term: r.term, receiptNo: r.receipt_no
+              level: lbl, price, yearBE: r.year_be, term: r.term, receiptNo: r.receipt_no,
+              examMonth: rcMonth, examRegCode: rcCodes[exIdx] || rcCodes[0] || ''
             });
           });
         } else {
@@ -609,14 +743,18 @@
             idNo: st.passport_no || st.citizen_id || '-', dobIso: formatHskDobIso(st.birth_date || ''),
             nationality: st.nationality || '-', email: st.email || '-', lineId: st.line_id || '-',
             phone: st.phone_number || '-', chineseStudyDuration: ext.chinese_study_duration || '-',
-            level: r.item_name || 'HSK/YCT', price: Number(r.grand_total || 0), yearBE: r.year_be, term: r.term, receiptNo: r.receipt_no
+            level: r.item_name || 'HSK/YCT', price: Number(r.grand_total || 0), yearBE: r.year_be, term: r.term, receiptNo: r.receipt_no,
+            examMonth: rcMonth, examRegCode: rcCodes.join(', ')
           });
         }
       });
       _extRowsCache.forEach((row) => {
         if (row.year_be) years.add(String(row.year_be));
+        const extMonth = row.exam_month || deriveExamMonthKey(row.created_at || '');
+        if (extMonth) months.add(extMonth);
+        const extCodes = Array.isArray(row.exam_reg_codes) ? row.exam_reg_codes : [];
         const eList = Array.isArray(row.exam_items) ? row.exam_items : [];
-        eList.forEach((ex) => {
+        eList.forEach((ex, exIdx) => {
           items.push({
             isExternal: true, applicantType: 'บุคคลภายนอก', refCode: row.ref_code, studentId: row.ref_code,
             studentName: `${row.full_name_th}${row.full_name_en ? ' (' + row.full_name_en + ')' : ''}`,
@@ -624,7 +762,8 @@
             dobIso: formatHskDobIso(row.birth_date || ''), nationality: row.nationality || '-',
             email: row.email || '-', lineId: row.line_id || '-', phone: row.phone_number || '-',
             chineseStudyDuration: row.chinese_study_duration || '-', level: ex.name || 'HSK/YCT',
-            price: Number(ex.price || 0), yearBE: row.year_be, term: row.term, receiptNo: row.receipt_no || ''
+            price: Number(ex.price || 0), yearBE: row.year_be, term: row.term, receiptNo: row.receipt_no || '',
+            examMonth: extMonth, examRegCode: extCodes[exIdx] || extCodes[0] || ''
           });
         });
       });
@@ -635,6 +774,13 @@
         const sorted = Array.from(years).sort().reverse();
         ySel.innerHTML = '<option value="ALL">ทุกปีการศึกษา</option>' + sorted.map((y) => `<option value="${y}">ปีการศึกษา ${y}</option>`).join('');
         ySel.value = sorted.includes(prev) || prev === 'ALL' ? prev : 'ALL';
+      }
+      const mSel = document.getElementById('selHskCenterMonth');
+      if (mSel) {
+        const prevM = mSel.value || 'ALL';
+        const sortedM = Array.from(months).sort().reverse();
+        mSel.innerHTML = '<option value="ALL">ทุกเดือน</option>' + sortedM.map((mk) => `<option value="${mk}">รอบเดือน ${mk}</option>`).join('');
+        mSel.value = sortedM.includes(prevM) || prevM === 'ALL' ? prevM : 'ALL';
       }
       renderHskCenterHistory();
     } catch (err) {
@@ -762,14 +908,16 @@
             if (targetTerm && targetTerm !== 'ALL' && Number(row.term) !== Number(targetTerm)) return;
           }
           const eList = Array.isArray(row.exam_items) ? row.exam_items : [];
-          eList.forEach((ex) => {
-            const hay = `${row.ref_code} ${row.full_name_th} ${row.full_name_en} ${ex.name}`.toLowerCase();
+          const extCodes = Array.isArray(row.exam_reg_codes) ? row.exam_reg_codes : [];
+          eList.forEach((ex, exIdx) => {
+            const hay = `${row.ref_code} ${extCodes.join(' ')} ${row.full_name_th} ${row.full_name_en} ${ex.name}`.toLowerCase();
             if (q && !hay.includes(q)) return;
             extItems.push({
               isExternal: true,
               applicantType: 'บุคคลภายนอก',
               refCode: row.ref_code,
               studentId: row.ref_code,
+              examRegCode: extCodes[exIdx] || extCodes[0] || '',
               studentName: `${row.full_name_th}${row.full_name_en ? ' (' + row.full_name_en + ')' : ''}`,
               fullNameEn: row.full_name_en || '',
               idNo: row.passport_no || row.citizen_id || '-',
@@ -814,7 +962,7 @@
               <td style="text-align:center;">${idx + 1}</td>
               <td style="font-family:monospace; white-space:nowrap;">${esc(it.studentId)}<br><span style="font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:999px; background:${it.isExternal ? '#FEF3C7' : '#DCFCE7'}; color:${it.isExternal ? '#92400E' : '#166534'};">${esc(it.applicantType)}</span></td>
               <td><strong>${esc(it.studentName)}</strong><div style="font-size:11px; color:#64748B;">บัตร/พาสปอร์ต: ${esc(it.idNo)} • วันเกิด: ${esc(it.dobIso)} • สัญชาติ: ${esc(it.nationality)}</div><div style="font-size:11px; color:#64748B;">โทร: ${esc(it.phone)} • LINE: ${esc(it.lineId)} • Mail: ${esc(it.email)} • เรียนจีน: ${esc(it.chineseStudyDuration)}</div></td>
-              <td style="font-weight:700;">${esc(it.level)}</td>
+              <td style="font-weight:700;">${esc(it.level)}${it.examRegCode ? `<div style="margin-top:2px;">${formatHskCodeBadgeHtml(it.examRegCode)}</div>` : ''}</td>
               <td>${esc(it.format || 'Paper')}</td>
               <td style="text-align:right; font-weight:800; color:#047857;">฿${Number(it.price || 0).toLocaleString()}</td>
             </tr>`).join('') : '<tr><td colspan="6" style="text-align:center; padding:18px; color:var(--text-muted);">ไม่พบรายการสมัครสอบในช่วงเวลาที่เลือก</td></tr>';
@@ -849,11 +997,11 @@
     if (typeof origExport === 'function' && !origExport.__ocaExtWrapped) {
       const wrappedExport = function () {
         const rows = global.getFilteredExamRegItems();
-        const header = ['No', 'ApplicantType', 'RefOrStudentID', 'NameTH', 'NameEN', 'IDOrPassport', 'DOB_YYYY-MM-DD', 'Nationality', 'Email', 'LINE', 'Phone', 'ChineseStudyDuration', 'ExamLevel', 'Format', 'Amount'];
+        const header = ['No', 'ApplicantType', 'ExamRegCode', 'RefOrStudentID', 'NameTH', 'NameEN', 'IDOrPassport', 'DOB_YYYY-MM-DD', 'Nationality', 'Email', 'LINE', 'Phone', 'ChineseStudyDuration', 'ExamLevel', 'Format', 'Amount'];
         const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
         const lines = [header.join(',')];
         rows.forEach((it, idx) => {
-          lines.push([idx + 1, it.applicantType, it.studentId, it.studentName, it.fullNameEn, it.idNo, it.dobIso, it.nationality, it.email, it.lineId, it.phone, it.chineseStudyDuration, it.level, it.format, it.price].map(csvEsc).join(','));
+          lines.push([idx + 1, it.applicantType, it.examRegCode || '', it.studentId, it.studentName, it.fullNameEn, it.idNo, it.dobIso, it.nationality, it.email, it.lineId, it.phone, it.chineseStudyDuration, it.level, it.format, it.price].map(csvEsc).join(','));
         });
         const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -954,8 +1102,8 @@
     if (typeof _supabase === 'undefined' || !_supabase) return;
     try {
       const [{ data: rcRows }, { data: extRows }, { data: stRows }] = await Promise.all([
-        _supabase.from('receipts').select('receipt_no, student_id, buyer_name, item_name, address, delivery_method, shipping_fee, year_be, term, edit_notes, claim_status').or('delivery_method.eq.จัดส่งผลสอบ,edit_notes.ilike.%[HSK_SHIPPING:%').order('receipt_no', { ascending: false }).limit(1000),
-        _supabase.from('hsk_external_registrations').select('ref_code, full_name_th, phone_number, shipping_address, result_shipping_fee, exam_items, receipt_no, year_be, term').eq('status', 'APPROVED').eq('result_delivery_method', 'จัดส่งผลสอบ').order('created_at', { ascending: false }).limit(500),
+        _supabase.from('receipts').select('receipt_no, student_id, buyer_name, item_name, address, delivery_method, shipping_fee, year_be, term, edit_notes, claim_status, created_at').or('delivery_method.eq.จัดส่งผลสอบ,edit_notes.ilike.%[HSK_SHIPPING:%').order('receipt_no', { ascending: false }).limit(1000),
+        _supabase.from('hsk_external_registrations').select('ref_code, full_name_th, phone_number, shipping_address, result_shipping_fee, exam_items, exam_reg_codes, exam_month, receipt_no, year_be, term, created_at').eq('status', 'APPROVED').eq('result_delivery_method', 'จัดส่งผลสอบ').order('created_at', { ascending: false }).limit(500),
         _supabase.from('fee_settings').select('key, name, mode, updated_at').like('key', 'hsk_ship_status:%').limit(1000)
       ]);
       const statusMap = new Map((stRows || []).map((r) => [String(r.key || '').replace(/^hsk_ship_status:/, ''), { mode: String(r.mode || 'PENDING_PRINT'), note: String(r.name || ''), updatedAt: r.updated_at || '' }]));
@@ -976,6 +1124,8 @@
           name: ext ? String(ext.full_name_th || r.buyer_name || '-') : String(r.buyer_name || '-'),
           phone: ext ? String(ext.phone_number || '-') : '-',
           examLabel: String(r.item_name || 'HSK/YCT'),
+          examRegCode: (ext && Array.isArray(ext.exam_reg_codes) && ext.exam_reg_codes.length) ? ext.exam_reg_codes.join(', ') : extractHskCodesFromNotes(notes).join(', '),
+          examMonth: (ext && ext.exam_month) || deriveExamMonthKey(r.created_at || ''),
           address: String((ext && ext.shipping_address) || r.address || '-'),
           yearBE: String(r.year_be || ''),
           status: st.mode,
@@ -994,6 +1144,8 @@
           name: String(e.full_name_th || '-'),
           phone: String(e.phone_number || '-'),
           examLabel: eList || 'HSK/YCT',
+          examRegCode: Array.isArray(e.exam_reg_codes) ? e.exam_reg_codes.join(', ') : '',
+          examMonth: e.exam_month || deriveExamMonthKey(e.created_at || ''),
           address: String(e.shipping_address || '-'),
           yearBE: String(e.year_be || ''),
           status: st.mode,
@@ -1001,6 +1153,13 @@
         });
       });
       _hskShipItemsCache = items;
+      const shipMonths = Array.from(new Set(items.map((x) => x.examMonth).filter(Boolean))).sort().reverse();
+      const smSel = document.getElementById('selHskShipMonth');
+      if (smSel) {
+        const prevSm = smSel.value || 'ALL';
+        smSel.innerHTML = '<option value="ALL">ทุกเดือน</option>' + shipMonths.map((mk) => `<option value="${mk}">รอบเดือน ${mk}</option>`).join('');
+        smSel.value = shipMonths.includes(prevSm) || prevSm === 'ALL' ? prevSm : 'ALL';
+      }
       const pendCnt = items.filter((x) => x.status === 'PENDING_PRINT').length;
       const sb = document.getElementById('badgeSubHskShipping');
       if (sb) { sb.textContent = String(pendCnt); sb.style.display = pendCnt > 0 ? 'inline-flex' : 'none'; }
@@ -1014,12 +1173,14 @@
     const tbody = document.getElementById('tbodyHskResultShipping');
     if (!tbody) return;
     const yVal = document.getElementById('selHskShipYear')?.value || 'ALL';
+    const mVal = document.getElementById('selHskShipMonth')?.value || 'ALL';
     const stVal = document.getElementById('selHskShipStatus')?.value || 'PENDING_PRINT';
     const q = String(document.getElementById('inpHskShipSearch')?.value || '').trim().toLowerCase();
     const list = _hskShipItemsCache.filter((it) => {
       if (yVal !== 'ALL' && it.yearBE !== yVal) return false;
+      if (mVal !== 'ALL' && String(it.examMonth || '') !== mVal) return false;
       if (stVal !== 'ALL' && it.status !== stVal) return false;
-      if (q && !`${it.receiptNo} ${it.idCode} ${it.name} ${it.examLabel} ${it.address}`.toLowerCase().includes(q)) return false;
+      if (q && !`${it.receiptNo} ${it.idCode} ${it.examRegCode || ''} ${it.name} ${it.examLabel} ${it.address}`.toLowerCase().includes(q)) return false;
       return true;
     });
     if (!list.length) {
@@ -1040,7 +1201,7 @@
         <td style="padding:8px;font-family:monospace;font-weight:800;white-space:nowrap;">${esc(it.receiptNo)}</td>
         <td style="padding:8px;white-space:nowrap;">${audBadge} <span style="font-family:monospace;font-weight:700;">${esc(it.idCode)}</span></td>
         <td style="padding:8px;"><strong>${esc(it.name)}</strong><div style="font-size:11px;color:#475569;">โทร: ${esc(it.phone)}</div></td>
-        <td style="padding:8px;">${esc(it.examLabel)}</td>
+        <td style="padding:8px;">${esc(it.examLabel)}${it.examRegCode ? `<div style="margin-top:2px;">${formatHskCodeBadgeHtml(it.examRegCode)}</div>` : ''}</td>
         <td style="padding:8px;max-width:260px;">${esc(it.address)}</td>
         <td style="padding:8px;white-space:nowrap;">${badge}${it.statusNote ? `<div style="font-size:10px;color:#64748B;margin-top:2px;">${esc(it.statusNote)}</div>` : ''}</td>
       </tr>`;
@@ -1060,7 +1221,7 @@
     const items = _hskShipItemsCache.filter((x) => selectedNos.includes(x.receiptNo));
     const win = global.open('', '_blank', 'width=960,height=720');
     if (win) {
-      const cards = items.map((it) => `<div class="lbl"><div class="hdr">ผู้ส่ง: สถาบันวิทยสถานแห่งวัฒนธรรมตะวันออก (OCA)</div><div class="rc">ใบเสร็จ: <strong>${esc(it.receiptNo)}</strong> • ${esc(it.idCode)}</div><div class="rcpt"><strong>ผู้รับ: ${esc(it.name)}</strong></div><div class="addr">${esc(it.address)}</div><div class="ph">โทร: ${esc(it.phone)}</div><div class="ex">ผลสอบ: ${esc(it.examLabel)}</div></div>`).join('');
+      const cards = items.map((it) => `<div class="lbl"><div class="hdr">ผู้ส่ง: สถาบันวิทยสถานแห่งวัฒนธรรมตะวันออก (OCA)</div><div class="rc">ใบเสร็จ: <strong>${esc(it.receiptNo)}</strong> • ${esc(it.idCode)}${it.examRegCode ? ` • <strong>${esc(it.examRegCode)}</strong>` : ''}</div><div class="rcpt"><strong>ผู้รับ: ${esc(it.name)}</strong></div><div class="addr">${esc(it.address)}</div><div class="ph">โทร: ${esc(it.phone)}</div><div class="ex">ผลสอบ: ${esc(it.examLabel)}</div></div>`).join('');
       win.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>ใบปะหน้าจัดส่งผลสอบ HSK/YCT</title><style>@page{size:A4;margin:8mm;}body{font-family:sans-serif;margin:0;}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}.lbl{border:1.5px solid #0f172a;border-radius:6px;padding:10px 12px;height:66mm;box-sizing:border-box;page-break-inside:avoid;font-size:12px;line-height:1.45;}.hdr{font-size:10.5px;color:#475569;border-bottom:1px dashed #cbd5e1;padding-bottom:3px;margin-bottom:4px;}.rc{font-size:11px;color:#0369a1;margin-bottom:3px;}.rcpt{font-size:14px;margin-bottom:3px;}.addr{min-height:20mm;}.ph{font-weight:700;}.ex{margin-top:4px;font-size:11px;color:#334155;border-top:1px dashed #cbd5e1;padding-top:3px;}</style></head><body><div class="grid">${cards}</div><script>window.onload=function(){window.print();};</script></body></html>`);
       win.document.close();
     }
@@ -1110,6 +1271,12 @@
 
   global.OcaExternalExamStaff = {
     formatHskDobIso,
+    parseExamCodeSpec,
+    extractHskCodesFromNotes,
+    deriveExamMonthKey,
+    formatHskCodeBadgeHtml,
+    assignHskExamRegCodes,
+    ensureReceiptHskCodes,
     filterByAudience,
     filterByYearAndAudience,
     countUniqueExamApplicants,
