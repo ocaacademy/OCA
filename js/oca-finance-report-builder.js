@@ -1823,6 +1823,7 @@
           <button type="button" id="btnClsSelectAllCols" style="padding:4px 10px;border-radius:7px;border:1px solid #94A3B8;background:#FFFFFF;color:#0F172A;font-size:12px;font-weight:700;cursor:pointer;">เลือกทั้งหมด</button>
           <button type="button" id="btnClsResetCols" style="padding:4px 10px;border-radius:7px;border:1px solid #94A3B8;background:#FFFFFF;color:#0F172A;font-size:12px;font-weight:700;cursor:pointer;">รีเซ็ต (รหัส+ชื่อ)</button>
           <button type="button" id="btnExportClassroomRosterCsv" style="padding:5px 12px;border-radius:7px;border:none;background:#047857;color:#FFFFFF;font-size:12px;font-weight:800;cursor:pointer;"><i class="fa-solid fa-file-csv" style="margin-right:5px;"></i>ส่งออก CSV</button>
+          <button type="button" id="btnExportAllTermClassroomsCsv" style="padding:5px 12px;border-radius:7px;border:1.5px solid #047857;background:#ECFDF5;color:#065F46;font-size:12px;font-weight:800;cursor:pointer;"><i class="fa-solid fa-file-export" style="margin-right:5px;"></i>ส่งออก CSV ทุกคอร์สในเทอมนี้</button>
         </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:7px;">${grid}</div>`;
@@ -1846,6 +1847,8 @@
     if (bRst) bRst.onclick = () => { global._ocaClassroomSelectedCols = CLASSROOM_DEFAULT_COLS.slice(); renderClassroomColumnPicker(); };
     const bCsv = document.getElementById('btnExportClassroomRosterCsv');
     if (bCsv) bCsv.onclick = () => { exportClassroomRosterCsv(); };
+    const bCsvAll = document.getElementById('btnExportAllTermClassroomsCsv');
+    if (bCsvAll) bCsvAll.onclick = () => { exportAllTermClassroomsCsv(); };
   }
 
   async function hydrateRosterMeta(roster) {
@@ -1923,6 +1926,233 @@
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
+  async function fetchAllTermClassroomGroups() {
+    if (typeof _supabase === 'undefined' || !_supabase) return { yearBE: '', termNo: 1, groups: [], totalStudents: 0 };
+    const actYT = (typeof global.getResolvedActiveYearTerm === 'function') ? global.getResolvedActiveYearTerm() : { yearBE: String(new Date().getFullYear() + 543), term: '1' };
+    const selYT = document.getElementById('selRosterYearTerm')?.value || `${actYT.yearBE}_${actYT.term}`;
+    const [yearBE, termNo] = String(selYT).split('_').map((x) => Number(x) || 1);
+    const yr = String(yearBE || actYT.yearBE).slice(-2);
+    const tPrefix = yr + String(termNo || actYT.term);
+    const nextTPrefix = (termNo < 5) ? (yr + String(termNo + 1)) : (String(Number(yr) + 1) + '0');
+    const schedFilter = String(document.getElementById('selModalRosterSchedule')?.value || 'ALL').trim();
+    const modeFilter = String(document.getElementById('selModalRosterMode')?.value || 'ALL').trim();
+
+    // Query 1: single indexed term range on receipts
+    const { data: rcRows, error: rcErr } = await _supabase
+      .from('receipts')
+      .select('receipt_no, student_id, buyer_name, item_code, item_name, schedule, class_group, room, teacher_name, learning_mode, claim_status, receipt_type, edit_notes, created_at')
+      .gte('receipt_no', tPrefix + '0000')
+      .lt('receipt_no', nextTPrefix + '0000')
+      .limit(3000);
+    if (rcErr) throw rcErr;
+
+    const groupMap = new Map();
+    const allSidSet = new Set();
+    const skipTypes = new Set(['exam', 'hsk', 'yct', 'book', 'books', 'textbook', 'textbooks']);
+
+    (rcRows || []).forEach((r) => {
+      if (String(r.claim_status || '').toUpperCase() === 'VOIDED') return;
+      if (String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) return;
+      const rType = String(r.receipt_type || 'tuition').trim().toLowerCase();
+      if (skipTypes.has(rType)) return;
+      const sid = String(r.student_id || '').trim();
+      if (!sid) return;
+      const courseCode = String(r.item_code || r.item_name || '').trim();
+      if (!courseCode || courseCode === '-') return;
+      const sched = String(r.schedule || '-').trim();
+      const mode = String(r.learning_mode || '').trim();
+      if (schedFilter && schedFilter !== 'ALL' && !sched.toUpperCase().includes(schedFilter.toUpperCase())) return;
+      if (modeFilter && modeFilter !== 'ALL' && mode.toUpperCase() !== modeFilter.toUpperCase()) return;
+      const grp = String(r.class_group || 'A').trim() || 'A';
+      const gKey = `${courseCode.toUpperCase()}|${sched.toUpperCase()}|${grp.toUpperCase()}`;
+      if (!groupMap.has(gKey)) {
+        const cfg = (typeof global.getSavedCourseClassroomConfig === 'function')
+          ? global.getSavedCourseClassroomConfig(selYT, courseCode, sched)
+          : null;
+        groupMap.set(gKey, {
+          courseCode,
+          itemName: String(r.item_name || courseCode).trim(),
+          schedule: sched,
+          classGroup: grp,
+          room: String((cfg && cfg.room) || r.room || '-').trim() || '-',
+          instructor: String((cfg && cfg.instructor) || r.teacher_name || '-').trim() || '-',
+          studentsMap: new Map()
+        });
+      }
+      const g = groupMap.get(gKey);
+      if (!g.studentsMap.has(sid)) {
+        g.studentsMap.set(sid, { studentId: sid, fullName: String(r.buyer_name || '-').trim(), enrolledAt: r.created_at || '' });
+        allSidSet.add(sid);
+      }
+    });
+
+    // Query 2: batched students lookup (chunk by 200)
+    const metaMap = new Map();
+    const allSids = Array.from(allSidSet);
+    for (let i = 0; i < allSids.length; i += 200) {
+      const chunk = allSids.slice(i, i + 200);
+      const { data: stRows, error: stErr } = await _supabase
+        .from('students')
+        .select('student_id, prefix, full_name, phone_number, emergency_phone, line_id, email, created_at, citizen_id, passport_no, nationality')
+        .in('student_id', chunk);
+      if (!stErr && Array.isArray(stRows)) {
+        stRows.forEach((st) => metaMap.set(String(st.student_id), st));
+      }
+    }
+
+    const groups = Array.from(groupMap.values()).map((g) => {
+      const students = Array.from(g.studentsMap.values()).map((s) => {
+        const m = metaMap.get(s.studentId);
+        if (!m) return s;
+        const fullName = (typeof global.formatStudentNameWithPrefix === 'function')
+          ? global.formatStudentNameWithPrefix(m.prefix, m.full_name || s.fullName)
+          : `${m.prefix || ''}${m.full_name || s.fullName}`.trim();
+        const cid = (m.passport_no && String(m.passport_no).trim().length > String(m.citizen_id || '').trim().length)
+          ? m.passport_no
+          : (m.citizen_id || m.passport_no || '-');
+        return {
+          studentId: s.studentId,
+          fullName: fullName || '-',
+          phone: m.phone_number || '-',
+          emergencyPhone: m.emergency_phone || '-',
+          lineId: m.line_id || '-',
+          email: m.email || '-',
+          enrolledAt: m.created_at || s.enrolledAt || '',
+          citizenId: cid,
+          nationality: m.nationality || '-'
+        };
+      });
+      students.sort((a, b) => String(a.studentId).localeCompare(String(b.studentId), undefined, { numeric: true }));
+      return {
+        courseCode: g.courseCode,
+        itemName: g.itemName,
+        schedule: g.schedule,
+        classGroup: g.classGroup,
+        room: g.room,
+        instructor: g.instructor,
+        students
+      };
+    });
+    groups.sort((a, b) =>
+      String(a.courseCode).localeCompare(String(b.courseCode), undefined, { numeric: true }) ||
+      String(a.schedule).localeCompare(String(b.schedule), undefined, { numeric: true }) ||
+      String(a.classGroup).localeCompare(String(b.classGroup), undefined, { numeric: true })
+    );
+    const totalStudents = groups.reduce((acc, g) => acc + g.students.length, 0);
+    return { yearBE, termNo, groups, totalStudents };
+  }
+
+  async function printAllTermClassroomsNow() {
+    try {
+      if (typeof global.showToast === 'function') global.showToast('กำลังเตรียมข้อมูลทุกคอร์ส...', 'กรุณารอสักครู่', 'loading', 3500);
+      const { yearBE, termNo, groups, totalStudents } = await fetchAllTermClassroomGroups();
+      if (!groups || groups.length === 0) {
+        if (typeof global.showToast === 'function') global.showToast('ไม่พบข้อมูล', 'ไม่พบคอร์สที่มีนักศึกษาลงทะเบียนในภาคเรียนนี้', 'warning');
+        return;
+      }
+      if (typeof global.showToast === 'function') global.showToast(`เตรียมพิมพ์ทั้งหมด ${groups.length} คอร์ส/กลุ่ม`, `รวม ${totalStudents} คน`, 'success', 3000);
+      const cols = getSelectedClassroomCols().map((k) => CLASSROOM_COLS.find((c) => c.key === k)).filter(Boolean);
+      const dateRange = (document.getElementById('txtRosterDateRange')?.value || '').trim() || '-';
+      const now = new Date();
+      const printDateStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear() + 543}`;
+      const officialHdr = (typeof global.buildOfficialOcaPrintHeaderHtml === 'function')
+        ? global.buildOfficialOcaPrintHeaderHtml('ใบแจ้งห้องเรียน / รายชื่อนักศึกษาประจำห้องเรียน', '')
+        : '<h2 style="text-align:center;margin:0 0 8px 0;">ใบแจ้งห้องเรียน / รายชื่อนักศึกษาประจำห้องเรียน</h2>';
+      const thHtml = cols.map((c) => `<th style="padding:4px 6px;${c.width ? 'width:' + c.width + ';' : ''}white-space:nowrap;font-weight:700;font-size:12px;text-align:left;border-bottom:1px solid #000000;">${esc(c.label)}</th>`).join('');
+      const pagesHtml = groups.map((g, idx) => {
+        const brk = idx < groups.length - 1 ? 'page-break-after:always;break-after:page;' : '';
+        const rowsHtml = g.students.map((s) => `<tr style="height:24px;line-height:22px;page-break-inside:avoid;break-inside:avoid;">${cols.map((c) => `<td style="padding:2px 6px;font-size:11.5px;${c.mono ? 'font-family:monospace;' : ''}vertical-align:middle;word-break:break-word;">${esc(formatRosterCellValue(s, c.key))}</td>`).join('')}</tr>`).join('');
+        return `<div class="oca-roster-print-sheet" style="font-family:'Prompt','Noto Sans Thai','Sarabun',sans-serif;color:#000000;width:100%;max-width:100%;margin:0;padding:2mm 3mm;box-sizing:border-box;background:#ffffff;${brk}">
+          ${officialHdr}
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;font-size:13px;">
+            <div><span>รายชื่อนักศึกษาประจำภาคการศึกษาที่</span> &nbsp; <strong>${termNo}/${yearBE}</strong></div>
+            <div><span>วันที่</span> &nbsp; <strong>${esc(dateRange)}</strong></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;font-size:12.5px;line-height:1.5;">
+            <div style="flex:1;">
+              <div style="display:flex;flex-wrap:wrap;gap:14px;">
+                <div><span>รหัสวิชา</span> &nbsp; <strong>${esc(g.courseCode)}</strong></div>
+                <div><span>กลุ่มเรียน</span> &nbsp; <strong>${esc(g.classGroup)}</strong></div>
+                <div><span>วันเรียน</span> &nbsp; <strong>${esc(g.schedule.replace('SCH-0', '').replace('SCH-', ''))}</strong></div>
+              </div>
+              <div style="margin-top:2px;"><span>อาจารย์</span> &nbsp; <strong>${esc(g.instructor)}</strong></div>
+            </div>
+            <div style="text-align:right;min-width:130px;">
+              <span style="font-size:12px;">เลขที่ห้อง</span> &nbsp;
+              <strong style="font-size:19px;font-family:'Prompt',monospace,sans-serif;text-decoration:underline;font-weight:800;">${esc(g.room)}</strong>
+            </div>
+          </div>
+          <div style="border-top:1.5px solid #000000;border-bottom:1px solid #000000;height:3px;margin-bottom:4px;"></div>
+          <table style="width:100%;max-width:100%;border-collapse:collapse;table-layout:fixed;word-break:break-word;font-size:12.5px;">
+            <thead><tr style="text-align:left;border-bottom:1px solid #000000;">${thHtml}</tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          <div style="border-top:1px solid #000000;margin-top:6px;padding-top:6px;font-size:13px;">
+            <span>จำนวนนักศึกษา</span> &nbsp; <strong>${g.students.length} คน</strong>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:24px;font-size:11.5px;margin-top:18px;color:#222222;">
+            <div>หน้าที่ : ${idx + 1} / ${groups.length}</div>
+            <div>${printDateStr}</div>
+          </div>
+        </div>`;
+      }).join('');
+      const printContainer = document.getElementById('printClassroomRosterContainer');
+      if (!printContainer) return;
+      let pStyle = document.getElementById('ocaReportPrintPageStyle');
+      if (!pStyle) {
+        pStyle = document.createElement('style');
+        pStyle.id = 'ocaReportPrintPageStyle';
+        document.head.appendChild(pStyle);
+      }
+      pStyle.textContent = '@page { size: A4 portrait; margin: 6mm; }';
+      printContainer.innerHTML = pagesHtml;
+      if (typeof global.runOcaInlinePrint === 'function') {
+        global.runOcaInlinePrint('printing-classroom-roster', printContainer, pStyle);
+      } else {
+        window.print();
+      }
+    } catch (err) {
+      if (typeof global.showToast === 'function') global.showToast('เกิดข้อผิดพลาด', err && err.message ? err.message : 'ไม่สามารถดึงข้อมูลได้', 'error');
+    }
+  }
+
+  async function exportAllTermClassroomsCsv() {
+    try {
+      if (typeof global.showToast === 'function') global.showToast('กำลังสร้าง CSV ทุกคอร์ส...', 'กรุณารอสักครู่', 'loading', 3500);
+      const { yearBE, termNo, groups, totalStudents } = await fetchAllTermClassroomGroups();
+      if (!groups || groups.length === 0) {
+        if (typeof global.showToast === 'function') global.showToast('ไม่พบข้อมูล', 'ไม่พบคอร์สที่มีนักศึกษาลงทะเบียนในภาคเรียนนี้', 'warning');
+        return;
+      }
+      const cols = getSelectedClassroomCols().map((k) => CLASSROOM_COLS.find((c) => c.key === k)).filter(Boolean);
+      const csvCell = (v) => {
+        const s = String(v == null ? '' : v);
+        const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+        return `"${safe.replace(/"/g, '""')}"`;
+      };
+      const header = ['รหัสคอร์ส', 'รอบเวลาเรียน', 'กลุ่มเรียน', 'เลขที่ห้อง', 'อาจารย์ผู้สอน', ...cols.map((c) => c.label)];
+      const lines = [header.map(csvCell).join(',')];
+      groups.forEach((g) => {
+        g.students.forEach((s) => {
+          const row = [g.courseCode, g.schedule, g.classGroup, g.room, g.instructor, ...cols.map((c) => formatRosterCellValue(s, c.key))];
+          lines.push(row.map(csvCell).join(','));
+        });
+      });
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `OCA_All_Classrooms_${yearBE}_T${termNo}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      if (typeof global.showToast === 'function') global.showToast(`ส่งออก CSV สำเร็จ`, `${groups.length} คอร์ส/กลุ่ม (${totalStudents} รายการ)`, 'success', 3000);
+    } catch (err) {
+      if (typeof global.showToast === 'function') global.showToast('ส่งออก CSV ไม่สำเร็จ', err && err.message ? err.message : '', 'error');
+    }
+  }
+
   function mountClassroomColumnPicker() {
     if (typeof document === 'undefined') return;
     const oldSel = document.getElementById('selClassroomPrintFormat');
@@ -1933,6 +2163,19 @@
     if (dupCsvBtn && dupCsvBtn.parentNode) dupCsvBtn.remove();
     const view = document.getElementById('subviewReportClassroom');
     if (!view) return;
+    if (!document.getElementById('btnPrintAllTermClassrooms')) {
+      const singlePrintBtn = view.querySelector('button[onclick*="printClassroomNoticeNow"]');
+      if (singlePrintBtn && singlePrintBtn.parentNode) {
+        const btnAll = document.createElement('button');
+        btnAll.type = 'button';
+        btnAll.id = 'btnPrintAllTermClassrooms';
+        btnAll.className = 'oca-btn-gold-submit oca-btn-primary';
+        btnAll.style.cssText = 'padding:9px 18px;font-size:13px;background:#0F3D2E;color:#FFFFFF;border:1.5px solid #D7A600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;';
+        btnAll.innerHTML = '<i class="fa-solid fa-layer-group"></i> พิมพ์ทุกคอร์สในเทอมนี้ (A4)';
+        btnAll.onclick = () => { printAllTermClassroomsNow(); };
+        singlePrintBtn.parentNode.insertBefore(btnAll, singlePrintBtn);
+      }
+    }
     const selYT = document.getElementById('selRosterYearTerm');
     if (selYT && !selYT.__ocaUserPickedBound) {
       selYT.__ocaUserPickedBound = true;
@@ -2117,7 +2360,7 @@
     if (!document.getElementById('ocaCashierFeeTileFixStyle')) {
       const st = document.createElement('style');
       st.id = 'ocaCashierFeeTileFixStyle';
-      st.textContent = '#tileRcptDiscountNormal .oca-fee-tile-left{flex:1 1 0;min-width:0;flex-wrap:wrap;align-items:flex-start;}#lblRcptDiscountNormalTitle{white-space:normal;line-height:1.35;min-width:0;}#lblRcptDiscountExpiredNotice{display:block!important;margin-left:0!important;margin-top:2px;font-size:11px;line-height:1.3;}#lblRcptDiscountExpiredNotice:empty{display:none!important;}';
+      st.textContent = '#tileRcptDiscountNormal .oca-fee-tile-left{flex:1 1 0;min-width:0;flex-wrap:wrap;align-items:flex-start;}#lblRcptDiscountNormalTitle{white-space:normal;line-height:1.35;min-width:0;}#lblRcptDiscountExpiredNotice{display:block!important;margin-left:0!important;margin-top:2px;font-size:11px;line-height:1.3;}#lblRcptDiscountExpiredNotice:empty{display:none!important;}#tileRcptOtherRegFee .oca-fee-tile-left{flex:1 1 0;min-width:0;flex-wrap:wrap;align-items:center;gap:4px;}#badgeRcptFeeStatus_otherRegFee{white-space:nowrap!important;flex-shrink:0!important;max-width:none!important;}';
       document.head.appendChild(st);
     }
     const tile5 = document.getElementById('tileRcptDiscountNormal');
@@ -2199,6 +2442,9 @@
     mountDashboardHskCard,
     mountClassroomColumnPicker,
     exportClassroomRosterCsv,
+    fetchAllTermClassroomGroups,
+    printAllTermClassroomsNow,
+    exportAllTermClassroomsCsv,
     mountCashierLatePenaltyAndAutoTick,
     loadDashboardHskChart,
     setDashHskMode,
