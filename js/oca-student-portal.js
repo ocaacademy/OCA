@@ -2794,7 +2794,7 @@
       const spReg = splitStudentPrefixAndName(rawPrefix, rawFullName);
       const fullName = spReg.fullName || rawFullName;
       const prefix = spReg.prefix || rawPrefix;
-      const fullNameEn = (document.getElementById('regFullNameEn')?.value || '').trim();
+      const fullNameEn = (document.getElementById('regFullNameEn')?.value || '').trim().toUpperCase();
       const gender = (document.getElementById('regGender')?.value || '').trim();
       const idType = (document.getElementById('regIdType')?.value || 'citizen').trim();
       const citizenId = (document.getElementById('regCitizenId')?.value || '').trim();
@@ -4158,6 +4158,142 @@
     } catch (_) {}
   }
 
+  function getMissingHskProfileFields() {
+    if (!_student) return [];
+    const ext = (decodeStudentExtNotes(_student.notes || '').ext || {});
+    const lang = _currentLang === 'en' ? 'en' : (_currentLang === 'zh' ? 'zh' : 'th');
+    const L = {
+      th: {
+        nameTh: 'ชื่อ-นามสกุล (ภาษาไทย)',
+        nameEn: 'ชื่อ-นามสกุล (ภาษาอังกฤษ พิมพ์ใหญ่)',
+        idNo: 'เลขบัตรประชาชน / พาสปอร์ต',
+        dob: 'วันเดือนปีเกิด',
+        nationality: 'สัญชาติ',
+        email: 'อีเมล (Email)',
+        lineId: 'LINE ID',
+        phone: 'เบอร์โทรศัพท์',
+        duration: 'ระยะเวลาที่เรียนภาษาจีน',
+        idCopy: 'สำเนาบัตรประชาชน / พาสปอร์ต',
+        photo: 'รูปถ่ายหน้าตรง (สำหรับบัตรสอบ HSK/YCT)'
+      },
+      en: {
+        nameTh: 'Full Name (Thai)',
+        nameEn: 'Full Name (English, UPPERCASE)',
+        idNo: 'Citizen ID / Passport No.',
+        dob: 'Date of Birth',
+        nationality: 'Nationality',
+        email: 'Email',
+        lineId: 'LINE ID',
+        phone: 'Phone Number',
+        duration: 'Chinese Study Duration',
+        idCopy: 'National ID / Passport Copy',
+        photo: 'Portrait Photo (for HSK/YCT Exam Ticket)'
+      },
+      zh: {
+        nameTh: '泰文姓名',
+        nameEn: '英文姓名（大写）',
+        idNo: '身份证号 / 护照号',
+        dob: '出生日期',
+        nationality: '国籍',
+        email: '电子邮箱',
+        lineId: 'LINE ID',
+        phone: '联系电话',
+        duration: '中文学习时长',
+        idCopy: '身份证 / 护照复印件',
+        photo: '正面证件照（准考证用）'
+      }
+    }[lang];
+    const missing = [];
+    if (!String(_student.full_name || '').trim()) missing.push({ key: 'full_name', label: L.nameTh, targetId: 'profFullName' });
+    if (!String(ext.full_name_en || '').trim()) missing.push({ key: 'full_name_en', label: L.nameEn, targetId: 'profFullNameEn' });
+    if (!String(_student.citizen_id || _student.passport_no || '').trim()) missing.push({ key: 'id_no', label: L.idNo, targetId: 'profCitizenId' });
+    if (!String(_student.birth_date || '').trim()) missing.push({ key: 'birth_date', label: L.dob, targetId: 'profDob' });
+    if (!String(_student.nationality || '').trim()) missing.push({ key: 'nationality', label: L.nationality, targetId: 'profNationality' });
+    if (!String(_student.email || '').trim()) missing.push({ key: 'email', label: L.email, targetId: 'profEmail' });
+    if (!String(_student.line_id || '').trim()) missing.push({ key: 'line_id', label: L.lineId, targetId: 'profLine' });
+    if (String(_student.phone_number || '').replace(/\D/g, '').length < 8) missing.push({ key: 'phone_number', label: L.phone, targetId: 'profPhone' });
+    if (!String(ext.chinese_study_duration || '').trim()) missing.push({ key: 'chinese_study_duration', label: L.duration, targetId: 'profChineseDuration' });
+    if (!_hasIdCardCopy) missing.push({ key: 'id_card_copy', label: L.idCopy, targetId: 'boxProfIdCardSection' });
+    if (!String(_student.photo_url || '').trim()) missing.push({ key: 'photo_url', label: L.photo, targetId: 'imgProfileAiPreview' });
+    return missing;
+  }
+
+  function guardHskProfileOrRedirect() {
+    const missing = getMissingHskProfileFields();
+    if (!missing.length) return true;
+    const lang = _currentLang === 'en' ? 'en' : (_currentLang === 'zh' ? 'zh' : 'th');
+    const txt = {
+      th: {
+        title: 'กรุณากรอกประวัติส่วนตัวให้ครบก่อนสมัครสอบ HSK / YCT',
+        desc: 'ข้อมูลต่อไปนี้จำเป็นสำหรับออกบัตรเข้าห้องสอบและส่งรายงานศูนย์สอบ HSK/YCT:',
+        go: 'ไปกรอกประวัติส่วนตัว →',
+        close: 'ปิด'
+      },
+      en: {
+        title: 'Complete Your Profile Before Applying for HSK / YCT',
+        desc: 'The following details are required for exam tickets and HSK/YCT registration:',
+        go: 'Go to Profile →',
+        close: 'Close'
+      },
+      zh: {
+        title: '报考 HSK / YCT 前请先完善个人资料',
+        desc: '以下资料为生成准考证及考试报名所必需：',
+        go: '前往个人资料 →',
+        close: '关闭'
+      }
+    }[lang];
+    let modal = document.getElementById('modalHskProfileGuard');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modalHskProfileGuard';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.58);display:flex;align-items:center;justify-content:center;padding:16px;';
+      modal.addEventListener('click', (ev) => { if (ev.target === modal) modal.remove(); });
+      document.body.appendChild(modal);
+    }
+    const itemsHtml = missing.map((m) => `<li style="margin:4px 0;">${esc(m.label)}</li>`).join('');
+    modal.innerHTML = `<div role="dialog" aria-modal="true" style="width:100%;max-width:460px;background:#FFFFFF;color:#0F172A;border-radius:16px;border:1.5px solid #F59E0B;box-shadow:0 20px 50px rgba(15,23,42,0.3);padding:20px 22px;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+        <span style="width:36px;height:36px;border-radius:10px;background:#FEF3C7;color:#B45309;display:inline-flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;"><i class="fa-solid fa-triangle-exclamation"></i></span>
+        <h3 style="margin:0;font-size:16px;font-weight:800;color:#0F172A;line-height:1.35;">${esc(txt.title)}</h3>
+      </div>
+      <p style="margin:0 0 10px 0;font-size:13px;color:#334155;">${esc(txt.desc)}</p>
+      <ul style="margin:0 0 16px 0;padding-left:20px;font-size:13px;font-weight:700;color:#991B1B;max-height:220px;overflow-y:auto;">${itemsHtml}</ul>
+      <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
+        <button type="button" id="btnCloseHskGuard" class="st-btn-slate" style="padding:9px 14px;font-size:13px;">${esc(txt.close)}</button>
+        <button type="button" id="btnGoHskGuardProfile" class="st-btn-primary" style="padding:9px 16px;font-size:13px;font-weight:800;">${esc(txt.go)}</button>
+      </div>
+    </div>`;
+    const closeBtn = modal.querySelector('#btnCloseHskGuard');
+    if (closeBtn) closeBtn.onclick = () => modal.remove();
+    const goBtn = modal.querySelector('#btnGoHskGuardProfile');
+    if (goBtn) {
+      goBtn.onclick = () => {
+        const firstId = missing[0] && missing[0].targetId;
+        modal.remove();
+        switchTab('profile');
+        if (firstId) {
+          setTimeout(() => {
+            const el = document.getElementById(firstId);
+            if (!el) return;
+            try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) { el.scrollIntoView(); }
+            if (typeof el.focus === 'function' && /INPUT|SELECT|TEXTAREA/.test(el.tagName)) {
+              try { el.focus({ preventScroll: true }); } catch (_) { el.focus(); }
+            }
+            const prevOutline = el.style.outline;
+            const prevBorder = el.style.borderColor;
+            el.style.outline = '3px solid #EF4444';
+            el.style.borderColor = '#EF4444';
+            setTimeout(() => {
+              el.style.outline = prevOutline;
+              el.style.borderColor = prevBorder;
+            }, 3500);
+          }, 180);
+        }
+      };
+    }
+    return false;
+  }
+
   function toggleCartItem(courseId) {
     const c = _courses.find(x => String(x.id || x.code) === String(courseId));
     if (!c) return;
@@ -4171,6 +4307,7 @@
     if (idx >= 0) {
       _cart.splice(idx, 1);
     } else {
+      if (cat === 'EXAM' && !guardHskProfileOrRedirect()) return;
       const isTuition = cat !== 'BOOKS' && cat !== 'EXAM';
       if (isTuition && _cart.some((x) => { const xc = detectCategory(x); return xc !== 'BOOKS' && xc !== 'EXAM'; })) {
         showToast(t('errCartOneTuitionOnly'));
@@ -4752,6 +4889,7 @@
 
   function openCheckoutList(items) {
     if (!items || !items.length) return;
+    if (items.some((c) => detectCategory(c) === 'EXAM') && !guardHskProfileOrRedirect()) return;
     if (!isEnrollmentWindowOpen()) {
       showToast(t('errEnrollClosed'));
       return;
@@ -5204,6 +5342,7 @@
     if (!_sb || !_student || !items.length) return;
     const sid = String(_student.student_id || '').trim();
     if (!sid) return;
+    if (items.some((c) => detectCategory(c) === 'EXAM') && !guardHskProfileOrRedirect()) return;
     if (!isEnrollmentWindowOpen()) { showToast(t('errEnrollClosed')); return; }
     if (_pendingSlips.length > 0) { showToast(t('errPendingSlipExists')); return; }
     const tuitionItemsPreCheck = items.filter((c) => {
@@ -5969,7 +6108,7 @@
     const spSave = splitStudentPrefixAndName(rawPrefix, rawFullName || _student.full_name);
     const prefix = prevSp.prefix || spSave.prefix || rawPrefix;
     const fullName = prevSp.fullName || spSave.fullName || rawFullName;
-    const fullNameEn = String(prevExt.full_name_en || '').trim() || (document.getElementById('profFullNameEn')?.value || '').trim();
+    const fullNameEn = (String(prevExt.full_name_en || '').trim() || (document.getElementById('profFullNameEn')?.value || '').trim()).toUpperCase();
     const gender = String(prevExt.gender || '').trim() || (document.getElementById('profGender')?.value || '').trim();
     const hadId = Boolean(String(_student.citizen_id || '').trim() || String(_student.passport_no || '').trim());
     const idType = hadId ? (prevExt.id_type || ((_student.passport_no && !_student.citizen_id) ? 'passport' : 'citizen')) : (document.getElementById('profIdType')?.value || 'citizen').trim();
@@ -8211,7 +8350,7 @@
   const STUDENT_MANUAL_STEPS = {
     th: [
       { n: 1, title: 'เข้าสู่ระบบครั้งแรก / ลืมรหัส น.ศ.', items: ['กรอกรหัสนักศึกษา 7 หลัก และวันเดือนปีเกิด 8 หลัก (เช่น 15052540)', 'นักศึกษาเก่าที่ยังไม่มีวันเกิดในระบบ ให้กรอก 123456 เพื่อเข้าแล้วไปตั้งวันเกิดจริงในหน้าประวัติส่วนตัว', 'หากจำรหัสนักศึกษาไม่ได้ ให้กดปุ่ม "ตรวจสอบรหัสนักศึกษา" บนหน้าเข้าสู่ระบบ'], tip: 'เพื่อความปลอดภัย ระบบจะออกจากระบบอัตโนมัติเมื่อไม่ได้ใช้งาน' },
-      { n: 2, title: 'กรอกประวัติส่วนตัวและอัปโหลดรูปโปรไฟล์', items: ['ไปที่เมนู "ประวัติส่วนตัว & รูปโปรไฟล์"', 'ตรวจสอบชื่อ-สกุล เลขบัตรประชาชน 13 หลักจริง (รองรับบัตรพิเศษขึ้นต้นเลข 0) หรือพาสปอร์ต เบอร์โทรศัพท์ อีเมล ที่อยู่จัดส่ง และข้อมูลติดต่อฉุกเฉินให้ครบ', 'แนบสำเนาบัตรประชาชน / พาสปอร์ต (บังคับสำหรับนักศึกษาใหม่ ส่วนนักศึกษาเก่าที่ยังไม่มีระบบจะแจ้งเตือนให้แนบเพิ่มให้ครบ; หลังบันทึกแล้วจะแสดงภาพตัวอย่างขนาดพอดีค้างไว้ในหน้าประวัติ ชี้เมาส์เพื่อขยายหรือคลิกดูเต็มจอได้) และอัปโหลดรูปหน้าตรงพื้นหลังเรียบเพื่อออกบัตรจริง (CR-80)'], tip: 'ระบบบันทึกแบบร่างในเครื่องให้อัตโนมัติเมื่อสลับแอปไปถ่ายรูปหรือสแกนโอนเงิน และจะล้างออกทันทีหลังยืนยันสมัครสำเร็จ' },
+      { n: 2, title: 'กรอกประวัติส่วนตัวและอัปโหลดรูปโปรไฟล์', items: ['ไปที่เมนู "ประวัติส่วนตัว & รูปโปรไฟล์"', 'ตรวจสอบชื่อ-สกุล (ภาษาอังกฤษแปลงเป็นตัวพิมพ์ใหญ่อัตโนมัติ) เลขบัตรประชาชน 13 หลักจริง (รองรับบัตรพิเศษขึ้นต้นเลข 0) หรือพาสปอร์ต วันเกิด สัญชาติ อีเมล LINE ID เบอร์โทรศัพท์ ระยะเวลาที่เรียนภาษาจีน ที่อยู่จัดส่ง และข้อมูลติดต่อฉุกเฉินให้ครบ (ระบบบังคับครบทั้ง 11 รายการก่อนสมัครสอบ HSK/YCT และนำทางไปหน้าประวัติให้อัตโนมัติหากยังไม่ครบ)', 'แนบสำเนาบัตรประชาชน / พาสปอร์ต (บังคับสำหรับนักศึกษาใหม่ ส่วนนักศึกษาเก่าที่ยังไม่มีระบบจะแจ้งเตือนให้แนบเพิ่มให้ครบ; หลังบันทึกแล้วจะแสดงภาพตัวอย่างขนาดพอดีค้างไว้ในหน้าประวัติ ชี้เมาส์เพื่อขยายหรือคลิกดูเต็มจอได้) และอัปโหลดรูปหน้าตรงพื้นหลังเรียบ / สีขาว / สีฟ้า เพื่อออกบัตรจริง (CR-80) และบัตรเข้าห้องสอบ'], tip: 'ระบบบันทึกแบบร่างในเครื่องให้อัตโนมัติเมื่อสลับแอปไปถ่ายรูปหรือสแกนโอนเงิน และจะล้างออกทันทีหลังยืนยันสมัครสำเร็จ' },
       { n: 3, title: 'เลือกคอร์สเรียน ต่อคอร์ส และแนบสลิปโอนเงิน', items: ['ไปที่เมนู "เลือกคอร์ส & แนบสลิป" หรือกดการ์ด "ก้าวถัดไปแนะนำ" บนหน้าหลัก (ลงทะเบียนคอร์สเรียนได้ครั้งละ 1 คอร์ส และเพิ่มตำราหรือสอบร่วมตะกร้าได้; รอบสอบ HSK/YCT อยู่ใต้หมวด "สอบวัดความรู้ภาษาจีน" และบุคคลภายนอกสมัครสอบได้จากปุ่มหน้าเข้าสู่ระบบ)', 'เลือกรอบเวลาเรียน กลุ่มเรียน/อาจารย์ผู้สอน/ห้องเรียน พร้อมดูสถานะที่นั่งคงเหลือของแต่ละห้อง (บังคับเลือกก่อนส่งสลิป) และวิธีรับตำราเรียน (รูปแบบการเรียนจะกำหนดตามรหัสคอร์สอัตโนมัติ)', 'หากเลือกจัดส่งพัสดุ ระบบจะแสดงและบังคับตรวจสอบที่อยู่จัดส่งก่อนส่งสลิป', 'สแกน QR ชำระเงินหรือกดคัดลอกเลขที่บัญชีธนาคารตามยอดสุทธิ แนบภาพสลิปโอนเงินต้นฉบับที่มี QR Code ชัดเจนจากแอปธนาคาร (นักศึกษา 1 คน ต่อ 1 สลิป ต่อ 1 ใบเสร็จ; สำหรับสมัครสอบ HSK/YCT เลือกรับผลสอบเองหรือจัดส่งผลสอบเหมาจ่ายต่อ 1 ใบเสร็จได้) แล้วกดยืนยันส่งใบสมัคร'], tip: 'ระบบปฏิเสธอัตโนมัติหากใช้รูปอื่นที่ไม่มี QR สลิปธนาคาร, ใช้รูป QR จ่ายเงินแทนสลิป, สลิปหมดอายุ หรือใช้สลิปซ้ำกับผู้อื่น' },
       { n: 4, title: 'กรณีสลิปถูกปฏิเสธ (ส่งสลิปใหม่)', items: ['สังเกตแถบแจ้งเตือนสีแดงบนหน้าหลักหรือกระดิ่งแจ้งเตือน อ่านเหตุผลจากเจ้าหน้าที่', 'กดปุ่มส่งสลิปใหม่ แนบสลิปที่ถูกต้องแล้วยืนยันส่งอีกครั้ง', 'สถานะจะเปลี่ยนกลับเป็น "รอตรวจสลิป" เพื่อรอเจ้าหน้าที่อนุมัติ'], tip: 'หากพบปัญหาการโอนเงิน ติดต่อ LINE @ocaacademy หรือโทร 02-216-2826' },
       { n: 5, title: 'บัตรนักศึกษาดิจิทัล & สถานะบัตรจริง', items: ['ไปที่เมนู "บัตรนักศึกษา" เพื่อดูหน้า-หลังบัตรและกดบันทึกรูป PNG', 'ตรวจสอบป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)'], tip: 'บัตรนักศึกษาจะไม่แสดงเลขบัตรประชาชน 13 หลักตามมาตรฐาน PDPA' },
@@ -8220,7 +8359,7 @@
     ],
     en: [
       { n: 1, title: 'First Login & Student ID Lookup', items: ['Enter your 7-digit Student ID and 8-digit birth date (DDMMYYYY in B.E., e.g. 15052540).', 'Legacy students without a birth date may enter 123456 once, then set their real birth date in Profile.', 'Use "Check Student ID" on the login screen if you forgot your ID.'], tip: 'For security, the portal signs out automatically after inactivity.' },
-      { n: 2, title: 'Complete Profile & Upload Photo', items: ['Open "Profile & Photo" in the menu.', 'Verify your name, real 13-digit Thai Citizen ID (0-prefix special IDs supported) or Passport No., phone, email, shipping address, and emergency contact.', 'Attach a copy of your National ID / Passport (mandatory for new students; returning students see a reminder to upload it; once saved, a proportional preview stays visible in your profile with hover/click zoom) and a clear portrait photo for your physical CR-80 student ID card.'], tip: 'Your form draft and attached photos stay saved on your device when switching apps to scan/pay or take photos, and clear automatically after submitting.' },
+      { n: 2, title: 'Complete Profile & Upload Photo', items: ['Open "Profile & Photo" in the menu.', 'Verify your name (English name converts to UPPERCASE automatically), real 13-digit Thai Citizen ID (0-prefix special IDs supported) or Passport No., birth date, nationality, email, LINE ID, phone, Chinese study duration, shipping address, and emergency contact (all 11 HSK/YCT items are required before applying for HSK/YCT exams, with a direct redirect if incomplete).', 'Attach a copy of your National ID / Passport (mandatory for new students; returning students see a reminder to upload it; once saved, a proportional preview stays visible in your profile with hover/click zoom) and a clear portrait photo (plain / white / blue background) for your physical CR-80 student ID card and exam ticket.'], tip: 'Your form draft and attached photos stay saved on your device when switching apps to scan/pay or take photos, and clear automatically after submitting.' },
       { n: 3, title: 'Select Courses, Renew & Upload Payment Slip', items: ['Go to "Courses & Slip" or tap the recommended next course card on Home (1 tuition course per checkout; HSK/YCT exam rounds are under "Proficiency Exam", and external candidates apply via the login screen button).', 'Choose your schedule, class group with instructor, classroom, and live seat availability (required before submitting your slip), and textbook delivery method (learning mode is set by course code).', 'When choosing parcel delivery, verify or enter a complete shipping address before submitting.', 'Scan the QR code or copy the displayed bank account number, upload the original bank transfer slip with a clear QR code (strict 1 student : 1 slip : 1 receipt), and submit.'], tip: 'Non-slip photos, PromptPay receive QRs, expired slips, and duplicate slips are automatically blocked.' },
       { n: 4, title: 'Resubmitting a Rejected Slip', items: ['Read the rejection notice banner on Home or in the notification bell.', 'Re-upload a valid slip and submit again.', 'Your status automatically returns to "Pending Verification" for staff review.'], tip: 'For payment assistance, contact LINE @ocaacademy or call 02-216-2826.' },
       { n: 5, title: 'Digital ID Card & Physical Card Status', items: ['Open "Student Card" to view front/back or save as PNG.', 'Check your physical card badge (Preparing / Ready for Pickup / RFID Linked).'], tip: 'For PDPA privacy, citizen ID numbers are never printed on student cards.' },
@@ -8229,7 +8368,7 @@
     ],
     zh: [
       { n: 1, title: '首次登录与查询学号', items: ['输入 7 位学号及 8 位佛历出生日期（如 15052540）。', '尚未登记生日的老学员可先输入 123456 登录，随后在个人资料中补全真实生日。', '忘记学号时，请点击登录页的“查询学号”按钮。'], tip: '为保障账号安全，长时间未操作将自动退出登录。' },
-      { n: 2, title: '完善个人资料与上传证件照', items: ['进入“个人资料与头像”菜单。', '核对姓名、真实13位身份证号（支持0开头特殊证件）或护照号、电话、邮箱、收件地址及紧急联系人。', '上传身份证或护照复印件照片（新生必填，老生如未上传将提示补齐；保存后将在个人资料页持续显示缩略预览图，支持悬停或点击放大）以及清晰的正面证件照用于制作实体学生证。'], tip: '切换应用扫码支付或拍照时，本机自动保存填写草稿与已选图片，确认提交后自动清除。' },
+      { n: 2, title: '完善个人资料与上传证件照', items: ['进入“个人资料与头像”菜单。', '核对姓名（英文姓名自动转换为大写）、真实13位身份证号（支持0开头特殊证件）或护照号、出生日期、国籍、邮箱、LINE ID、电话、中文学习时长、收件地址及紧急联系人（报考 HSK/YCT 前须补齐全部 11 项资料，缺失时将提示并一键跳转）。', '上传身份证或护照复印件照片（新生必填，老生如未上传将提示补齐；保存后将在个人资料页持续显示缩略预览图，支持悬停或点击放大）以及清晰的正面证件照（纯色 / 白色 / 蓝色背景）用于制作实体学生证及准考证。'], tip: '切换应用扫码支付或拍照时，本机自动保存填写草稿与已选图片，确认提交后自动清除。' },
       { n: 3, title: '选课、续报并上传转账凭证', items: ['进入“选课与上传凭证”或点击首页的推荐续报卡片（每次限选 1 门课程；考试场次归类在“汉语水平测试”下，校外考生可通过登录页按钮独立报名）。', '选择上课时间、班组（含授课教师、教室与实时剩余席位，提交凭证前必选）及教材领取方式（授课模式由课程代码自动匹配）。', '选择邮寄教材时，系统会展示并要求核对完整收件地址后再提交。', '扫码转账或复制页面显示的收款账号，上传银行应用生成的带清晰二维码原图转账水单（每位学员限用一张独立水单开具一张收据）并提交审核。'], tip: '系统自动拦截非水单图片、收款二维码、过期水单以及已被他人使用的重复水单。' },
       { n: 4, title: '凭证被退回时重新提交', items: ['查看首页红色提示横幅或通知铃铛中的退回原因。', '重新上传正确的转账凭证并再次提交。', '状态会自动恢复为“等待审核”，由财务人员重新核验。'], tip: '如有疑问请联系 LINE @ocaacademy 或致电 02-216-2826。' },
       { n: 5, title: '电子学生证与实体卡进度', items: ['进入“学生证”可正反面翻转查看并保存 PNG 图片。', '实时查看实体卡状态（制作中 / 待领取 / 已绑定 RFID）。'], tip: '依据 PDPA 法规，学生证绝不印制身份证号码。' },
@@ -8480,6 +8619,7 @@
     useLookupSid,
     saveAiPhoto,
     saveProfile,
+    getMissingHskProfileFields,
     updateAgeDisplay,
     enableNotifications,
     registerGuestPushSubscription,
