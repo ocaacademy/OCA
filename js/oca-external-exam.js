@@ -102,7 +102,7 @@
     const client = sb();
     if (!client || !box) return;
     try {
-      const { data, error } = await client.from('fee_settings').select('key, name, amount, mode, start_date, end_date').or('key.like.exam_cfg:%,key.like.exam_window:%,key.eq.bank_account_info,key.eq.hsk_result_shipping_fee').order('key', { ascending: true });
+      const { data, error } = await client.from('fee_settings').select('key, name, amount, mode, start_date, end_date').or('key.like.exam_cfg:%,key.like.exam_window:%,key.like.exam_seat:%,key.eq.bank_account_info,key.eq.hsk_result_shipping_fee').order('key', { ascending: true });
       if (error) throw error;
       _exams = [];
       _hskResultShipFee = 0;
