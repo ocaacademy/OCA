@@ -4,6 +4,8 @@
 
   const DRAFT_KEY = 'oca_ext_hsk_draft_v1';
   let _exams = [];
+  let _hskResultShipFee = 0;
+  let _hskResultShipEnabled = false;
   let _bankInfo = { bankName: 'ธนาคารกรุงไทย', accountName: 'โรงเรียนวิทยสถานแห่งวัฒนธรรมตะวันออก (OCA)', accountNo: '' };
   let _idCardFile = null;
   let _slipFile = null;
@@ -70,18 +72,24 @@
     const client = sb();
     if (!client || !box) return;
     try {
-      const { data, error } = await client.from('fee_settings').select('key, name, amount, mode').or('key.like.exam_cfg:%,key.eq.bank_account_info').order('key', { ascending: true });
+      const { data, error } = await client.from('fee_settings').select('key, name, amount, mode').or('key.like.exam_cfg:%,key.eq.bank_account_info,key.eq.hsk_result_shipping_fee').order('key', { ascending: true });
       if (error) throw error;
       _exams = [];
+      _hskResultShipFee = 0;
+      _hskResultShipEnabled = false;
       (data || []).forEach((r) => {
         if (r.key === 'bank_account_info' && r.name) {
           const parts = String(r.name).split('|');
           if (parts[0]) _bankInfo.accountNo = parts[0].trim();
           if (parts[1]) _bankInfo.bankName = parts[1].trim();
+        } else if (r.key === 'hsk_result_shipping_fee') {
+          _hskResultShipEnabled = String(r.mode || 'always').toLowerCase() !== 'disabled';
+          _hskResultShipFee = _hskResultShipEnabled ? Math.max(0, Number(r.amount || 0)) : 0;
         } else if (String(r.key || '').startsWith('exam_cfg:')) {
           _exams.push({ key: String(r.key), name: String(r.name || r.key), price: Number(r.amount || 0), mode: String(r.mode || 'Paper') });
         }
       });
+      mountExtResultDeliverySelector();
       const bankEl = document.getElementById('lblExtHskBankInfo');
       if (bankEl) bankEl.textContent = `${_bankInfo.bankName} • ${_bankInfo.accountName}${_bankInfo.accountNo ? ' • ' + _bankInfo.accountNo : ''}`;
       if (_exams.length === 0) {
@@ -103,11 +111,46 @@
     }
   }
 
+  function mountExtResultDeliverySelector() {
+    const form = document.getElementById('formExtHsk');
+    if (!form) return;
+    let box = document.getElementById('boxExtHskResultDelivery');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'boxExtHskResultDelivery';
+      box.style.cssText = 'margin:12px 0; padding:12px 14px; border:1.5px solid #0284C7; border-radius:12px; background:#F0F9FF;';
+      const totalEl = document.getElementById('lblExtHskTotal');
+      const anchor = totalEl ? totalEl.closest('div') : null;
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor);
+      else form.insertBefore(box, form.lastElementChild);
+    }
+    const feeLbl = _hskResultShipFee > 0 ? `+฿${_hskResultShipFee.toLocaleString('th-TH', { minimumFractionDigits: 2 })}` : 'ฟรี';
+    box.innerHTML = [
+      '<div style="font-size:13px; font-weight:800; color:#0F172A; margin-bottom:8px;"><i class="fa-solid fa-envelope-open-text" style="color:#0369A1; margin-right:6px;"></i>วิธีรับผลสอบ HSK / YCT *</div>',
+      '<div style="display:flex; flex-direction:column; gap:8px;">',
+      '<label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:#0F172A; cursor:pointer;"><input type="radio" name="extHskDelivery" value="รับเอง" checked onchange="OcaExternalExam.onExtDeliveryChange()" /> รับผลสอบด้วยตนเองที่สถาบัน (ฟรี ฿0)</label>',
+      _hskResultShipEnabled ? `<label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:#0F172A; cursor:pointer;"><input type="radio" name="extHskDelivery" value="จัดส่งผลสอบ" onchange="OcaExternalExam.onExtDeliveryChange()" /> จัดส่งผลสอบทางไปรษณีย์ (${feeLbl} เหมาจ่ายต่อ 1 ใบเสร็จ)</label>` : '',
+      '<div id="boxExtHskShipAddrWrap" class="st-hidden" style="margin-top:4px;"><label for="extHskShipAddr" style="display:block; font-size:12px; font-weight:700; color:#0369A1; margin-bottom:4px;">ที่อยู่จัดส่งผลสอบ (กรอกให้ครบถ้วนพร้อมรหัสไปรษณีย์) *</label><textarea id="extHskShipAddr" class="st-input" rows="2" placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์" style="width:100%; box-sizing:border-box; font-size:13px;"></textarea></div>',
+      '</div>'
+    ].join('');
+  }
+
+  function onExtDeliveryChange() {
+    const picked = document.querySelector('input[name="extHskDelivery"]:checked')?.value || 'รับเอง';
+    const wrap = document.getElementById('boxExtHskShipAddrWrap');
+    if (wrap) wrap.classList.toggle('st-hidden', picked !== 'จัดส่งผลสอบ');
+    recalcTotal();
+  }
+
   function recalcTotal() {
     let total = 0;
     document.querySelectorAll('.ext-hsk-exam-chk:checked').forEach((chk) => {
       total += Number(chk.getAttribute('data-price') || 0);
     });
+    const picked = document.querySelector('input[name="extHskDelivery"]:checked')?.value || 'รับเอง';
+    if (total > 0 && picked === 'จัดส่งผลสอบ' && _hskResultShipEnabled) {
+      total += _hskResultShipFee;
+    }
     const el = document.getElementById('lblExtHskTotal');
     if (el) el.textContent = `฿${total.toLocaleString('th-TH', { minimumFractionDigits: 2 })}`;
     return total;
@@ -221,11 +264,14 @@
     const lineId = String(document.getElementById('extHskLine')?.value || '').trim();
     const phone = String(document.getElementById('extHskPhone')?.value || '').trim();
     const duration = String(document.getElementById('extHskDuration')?.value || '').trim();
+    const resultDelivery = String(document.querySelector('input[name="extHskDelivery"]:checked')?.value || 'รับเอง');
+    const shipAddr = String(document.getElementById('extHskShipAddr')?.value || '').trim();
     if (!fullNameTh || !fullNameEn) { showErr('กรุณากรอกชื่อ-นามสกุลทั้งภาษาไทยและภาษาอังกฤษ'); return; }
     if (idType === 'citizen' && !validateThaiCid(idValue)) { showErr('เลขบัตรประชาชน 13 หลักไม่ถูกต้อง'); return; }
     if (idType === 'passport' && idValue.replace(/[\s-]/g, '').length < 5) { showErr('กรุณากรอกเลขพาสปอร์ตให้ถูกต้อง'); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) { showErr('กรุณาระบุวันเดือนปีเกิดรูปแบบ YYYY-MM-DD (เช่น 2000-01-31)'); return; }
     if (!nationality || !email || !lineId || phone.replace(/\D/g, '').length < 8 || !duration) { showErr('กรุณากรอกข้อมูลให้ครบทั้ง 7 หัวข้อ'); return; }
+    if (resultDelivery === 'จัดส่งผลสอบ' && shipAddr.length < 8) { showErr('กรุณากรอกที่อยู่จัดส่งผลสอบให้ครบถ้วน'); return; }
     if (!_idCardFile) { showErr('กรุณาแนบสำเนาบัตรประชาชน / พาสปอร์ตก่อนยืนยันการสมัคร'); return; }
     if (!_slipFile) { showErr('กรุณาแนบสลิปโอนเงินค่าสมัครสอบ'); return; }
 
@@ -262,6 +308,8 @@
           phone_number: phone,
           chinese_study_duration: duration,
           exam_items: selectedKeys,
+          result_delivery_method: resultDelivery,
+          shipping_address: resultDelivery === 'จัดส่งผลสอบ' ? shipAddr : '',
           slip_url: slipPath,
           slip_ref: slipRef,
           slip_sha256: slipSha256
@@ -351,6 +399,7 @@
     switchExtTab,
     loadPublicExams,
     recalcTotal,
+    onExtDeliveryChange,
     onIdCardSelected,
     onSlipSelected,
     clearDraft,
