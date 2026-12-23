@@ -4549,6 +4549,17 @@
       if (_activeCat !== 'ALL' && _activeCat !== 'LEARNED' && cat !== _activeCat) return false;
       if (q && !((c.code || '') + ' ' + (c.name || '') + ' ' + translateStudentCourseName(c.name, _currentLang)).toLowerCase().includes(q)) return false;
       return true;
+    }).sort((a, b) => {
+      const aCode = String(a.code || '').toUpperCase();
+      const bCode = String(b.code || '').toUpperCase();
+      const nbRank = (code) => (code === 'NB-BIG' ? 0 : (code === 'NB-SMALL' ? 1 : 2));
+      const aCat = detectCategory(a);
+      const bCat = detectCategory(b);
+      if (aCat === 'BOOKS' && bCat === 'BOOKS') {
+        const diff = nbRank(aCode) - nbRank(bCode);
+        if (diff !== 0) return diff;
+      }
+      return 0;
     });
 
     if (lblCount) lblCount.textContent = `${filtered.length} ${t('coursesUnit')}`;
