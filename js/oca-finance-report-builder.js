@@ -12,7 +12,7 @@
     { key: 'reg_fee', label: '7. ค่าลงทะเบียน', short: 'ค่าลงทะเบียน', type: 'money', align: 'right' },
     { key: 'other_reg_fee', label: '8. ค่าลงทะเบียนอื่นๆ', short: 'ค่าลงทะเบียนอื่น', type: 'money', align: 'right' },
     { key: 'discount_normal', label: '9. ส่วนลดปกติ', short: 'ส่วนลดปกติ', type: 'money', align: 'right' },
-    { key: 'books', label: '10. ค่าซื้อตำราเรียน', short: 'ค่าตำราเรียน', type: 'money', align: 'right' },
+    { key: 'books', label: '10. ค่าสมุดและตำราเรียน', short: 'สมุด+ตำรา', type: 'money', align: 'right' },
     { key: 'exams', label: '11. รายรับ HSK', short: 'รายรับ HSK', type: 'money', align: 'right' },
     { key: 'hsk_shipping', label: '12. ค่าส่งผลสอบ', short: 'ค่าส่งผลสอบ', type: 'money', align: 'right' },
     { key: 'book_shipping', label: '13. ค่าส่งตำรา', short: 'ค่าส่งตำรา', type: 'money', align: 'right' },
@@ -35,10 +35,15 @@
     clear: ['receipt_no']
   };
 
+  const OTHER_MERGE_KEYS = ['hsk_shipping', 'book_shipping', 'card_fee'];
   let _selectedColOrder = FIN16_PRESETS.all.slice();
   const FIN16_COL_MAP = new Map(FIN16_COLUMNS.map((c) => [c.key, c]));
   let _customFeeConfigs = []; // [{ key, slug, name, amount, mode }]
   let _cardReplaceFeeAmt = 100;
+  let _nbBigPrice = 15;
+  let _nbSmallPrice = 15;
+  let _nbBigMode = '200';
+  let _nbSmallMode = '200';
   let _lastSortedCourses = [];
   let _lastHskEntries = [];
 
@@ -335,6 +340,22 @@
       const vis = getVisibleColumns();
       prevEl.textContent = 'ลำดับคอลัมน์ใน CSV: ' + vis.map((c, i) => `${i + 1}.${c.short}`).join('  →  ');
     }
+    const mergeEl = document.getElementById('lblFin16OtherMergeNotice');
+    if (mergeEl) {
+      const selMerge = OTHER_MERGE_KEYS.filter((k) => _selectedColOrder.includes(k));
+      if (selMerge.length === 0) {
+        mergeEl.style.display = 'none';
+        mergeEl.innerHTML = '';
+      } else if (selMerge.length === OTHER_MERGE_KEYS.length) {
+        mergeEl.style.display = 'block';
+        mergeEl.style.cssText = 'display:block; font-size:12px; font-weight:700; margin:-6px 0 12px; padding:8px 12px; border-radius:8px; background:#FEF3C7; border:1.5px solid #D97706; color:#92400E;';
+        mergeEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="margin-right:6px;"></i>แจ้งเตือนการส่งออก CSV: เลือกครบทั้ง 3 รายการ (ค่าส่งผลสอบ + ค่าส่งตำรา + ค่าทำบัตร) — ระบบจะรวมยอดเป็น 1 คอลัมน์เดียวชื่อ &quot;ค่าอื่นๆ&quot; ในไฟล์ CSV อัตโนมัติ';
+      } else {
+        const names = selMerge.map((k) => (FIN16_COL_MAP.get(k)?.short || k)).join(' + ');
+        mergeEl.style.cssText = 'display:block; font-size:11.5px; font-weight:700; margin:-6px 0 12px; padding:6px 12px; border-radius:8px; background:#EFF6FF; border:1px solid #3B82F6; color:#1E3A8A;';
+        mergeEl.innerHTML = `<i class="fa-solid fa-circle-info" style="margin-right:6px;"></i>หมายเหตุการส่งออก CSV: รายการที่เลือก (${esc(names)}) จะถูกรวมเป็น 1 คอลัมน์เดียวชื่อ &quot;ค่าอื่นๆ&quot; ในไฟล์ CSV`;
+      }
+    }
   }
 
   function renderSumMatrix(totals) {
@@ -349,7 +370,7 @@
         { lbl: 'SUM ค่าลงทะเบียนอื่นๆ', val: fmtMoneyZero(totals.other_reg_fee), bg: '#F8FAFC', bd: '#94A3B8', cl: '#334155' },
         { lbl: 'SUM ส่วนลดปกติ', val: fmtMoneyZero(totals.discount_normal), bg: '#FEF2F2', bd: '#F87171', cl: '#991B1B' },
         { lbl: 'SUM ส่วนลดอื่นๆ', val: fmtMoneyZero(totals.discount_other), bg: '#FEF2F2', bd: '#FCA5A5', cl: '#991B1B' },
-        { lbl: 'SUM ค่าซื้อตำราเรียน', val: fmtMoneyZero(totals.books), bg: '#F0FDF4', bd: '#4ADE80', cl: '#166534' },
+        { lbl: 'SUM ค่าสมุดและตำราเรียน', val: fmtMoneyZero(totals.books), bg: '#F0FDF4', bd: '#4ADE80', cl: '#166534' },
         { lbl: 'SUM รายรับ HSK / YCT', val: fmtMoneyZero(totals.exams), bg: '#F5F3FF', bd: '#8B5CF6', cl: '#5B21B6' },
         { lbl: 'SUM ค่าส่งผลสอบ', val: fmtMoneyZero(totals.hsk_shipping), bg: '#FFFBEB', bd: '#F59E0B', cl: '#92400E' },
         { lbl: 'SUM ค่าส่งตำรา', val: fmtMoneyZero(totals.book_shipping), bg: '#FFFBEB', bd: '#D97706', cl: '#92400E' },
@@ -666,19 +687,44 @@
   function exportCsv() {
     const visCols = getVisibleColumns();
     const totals = computeTotals(_computedRows);
-    const headers = visCols.map((c) => c.short);
+    const selectedOtherKeys = visCols.filter((c) => OTHER_MERGE_KEYS.includes(c.key)).map((c) => c.key);
+    const exportCols = [];
+    let otherInserted = false;
+    visCols.forEach((c) => {
+      if (OTHER_MERGE_KEYS.includes(c.key)) {
+        if (!otherInserted) {
+          exportCols.push({ key: '__merged_other__', short: 'ค่าอื่นๆ', type: 'money', mergedKeys: selectedOtherKeys });
+          otherInserted = true;
+        }
+        return;
+      }
+      exportCols.push(c);
+    });
+    const headers = exportCols.map((c) => c.short);
     const textCols = [];
-    visCols.forEach((c, idx) => {
+    exportCols.forEach((c, idx) => {
       if (c.key === 'receipt_no' || c.key === 'student_id') textCols.push(idx);
     });
-    const rows = _computedRows.map((r) => visCols.map((c) => r[c.key]));
-    const totalRow = visCols.map((c, idx) => {
+    const rows = _computedRows.map((r) => exportCols.map((c) => {
+      if (c.key === '__merged_other__') {
+        return c.mergedKeys.reduce((acc, k) => acc + Number(r[k] || 0), 0);
+      }
+      return r[c.key];
+    }));
+    const totalRow = exportCols.map((c, idx) => {
       if (idx === 0) return `SUM รวมทั้งหมด (${_computedRows.length} ใบ)`;
+      if (c.key === '__merged_other__') {
+        return c.mergedKeys.reduce((acc, k) => acc + Number(totals[k] || 0), 0);
+      }
       if (c.type === 'money') return Number(totals[c.key] || 0);
       if (c.key === 'exam_applicants') return totals.exam_applicants;
       if (c.key === 'course_count') return totals.distinct_courses;
       return '';
     });
+    if (selectedOtherKeys.length > 0 && typeof global.showToast === 'function') {
+      const mNames = selectedOtherKeys.map((k) => (FIN16_COL_MAP.get(k)?.short || k)).join(' + ');
+      global.showToast('รวมยอดคอลัมน์ "ค่าอื่นๆ"', `รวม ${mNames} เป็น 1 คอลัมน์ใน CSV แล้ว`, 'info');
+    }
     const sDate = document.getElementById('inpFin16StartDate')?.value || '';
     const eDate = document.getElementById('inpFin16EndDate')?.value || '';
     const fname = `OCA_Finance_SUM_Report_${sDate}_to_${eDate}.csv`;
@@ -873,6 +919,7 @@
       '</div>',
       '<div id="boxFin16ColPills"></div>',
       '<div id="lblFin16OrderPreview" style="font-size:11.5px; color:#0369A1; font-weight:700; margin:-4px 0 12px; padding:6px 10px; border-radius:8px; background:#F0F9FF; border:1px dashed #7DD3FC;"></div>',
+      '<div id="lblFin16OtherMergeNotice" style="display:none;"></div>',
       '<div id="boxFin16SumMatrix" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:8px; margin-bottom:8px;"></div>',
       '<div id="boxFin16PayBreakdown" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:12px;"></div>',
       '<div id="boxFin16ChartsGrid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; margin-bottom:14px;">',
@@ -953,12 +1000,18 @@
   async function loadDynamicCustomFees() {
     if (typeof _supabase === 'undefined' || !_supabase) return;
     try {
-      const { data, error } = await _supabase.from('fee_settings').select('key, name, amount, mode').or('key.eq.cardFee,key.like.custom_fee:%').order('key', { ascending: true });
+      const { data, error } = await _supabase.from('fee_settings').select('key, name, amount, mode').or('key.eq.cardFee,key.eq.tb:NB-BIG,key.eq.tb:NB-SMALL,key.like.custom_fee:%').order('key', { ascending: true });
       if (error) throw error;
       _customFeeConfigs = [];
       (data || []).forEach((r) => {
         if (r.key === 'cardFee') {
           _cardReplaceFeeAmt = Math.max(0, Number(r.amount || 0));
+        } else if (r.key === 'tb:NB-BIG') {
+          _nbBigPrice = Math.max(0, Number(r.amount || 15));
+          _nbBigMode = String(r.mode || '200');
+        } else if (r.key === 'tb:NB-SMALL') {
+          _nbSmallPrice = Math.max(0, Number(r.amount || 15));
+          _nbSmallMode = String(r.mode || '200');
         } else if (String(r.key || '').startsWith('custom_fee:') && String(r.mode || 'always').toLowerCase() !== 'disabled') {
           const slug = String(r.key).replace(/^custom_fee:/, '').replace(/[^a-zA-Z0-9_]/g, '');
           if (!slug) return;
@@ -989,6 +1042,31 @@
     }
     const cardInp = document.getElementById('inpCfgCardReplaceFee');
     if (cardInp && document.activeElement !== cardInp) cardInp.value = String(_cardReplaceFeeAmt);
+    const nbBigInp = document.getElementById('inpCfgNbBigPrice');
+    if (nbBigInp && document.activeElement !== nbBigInp) nbBigInp.value = String(_nbBigPrice);
+    const nbSmallInp = document.getElementById('inpCfgNbSmallPrice');
+    if (nbSmallInp && document.activeElement !== nbSmallInp) nbSmallInp.value = String(_nbSmallPrice);
+  }
+
+  async function saveNotebookPrices() {
+    if (typeof _supabase === 'undefined' || !_supabase) return;
+    const bigAmt = Math.max(0, Number(document.getElementById('inpCfgNbBigPrice')?.value || 0));
+    const smallAmt = Math.max(0, Number(document.getElementById('inpCfgNbSmallPrice')?.value || 0));
+    const nowIso = new Date().toISOString();
+    const { error } = await _supabase.from('fee_settings').upsert([
+      { key: 'tb:NB-BIG', name: 'สมุดช่องใหญ่', amount: bigAmt, mode: _nbBigMode || '200', updated_at: nowIso },
+      { key: 'tb:NB-SMALL', name: 'สมุดช่องเล็ก', amount: smallAmt, mode: _nbSmallMode || '200', updated_at: nowIso }
+    ], { onConflict: 'key' });
+    if (error) {
+      if (typeof global.showToast === 'function') global.showToast('บันทึกราคาสมุดไม่สำเร็จ', error.message, 'error');
+      return;
+    }
+    _nbBigPrice = bigAmt;
+    _nbSmallPrice = smallAmt;
+    if (typeof global.ocaInvalidateFeeSettingsCache === 'function') global.ocaInvalidateFeeSettingsCache();
+    if (typeof global.logSecurityAuditAction === 'function') global.logSecurityAuditAction('FEE_SETTINGS_NOTEBOOK_PRICE_SAVED', `ตั้งราคาสมุดช่องใหญ่ ฿${bigAmt}, สมุดช่องเล็ก ฿${smallAmt}`, 2);
+    if (typeof global.showToast === 'function') global.showToast('บันทึกราคาสมุดเรียบร้อย', `ช่องใหญ่ ฿${bigAmt} / ช่องเล็ก ฿${smallAmt}`, 'success');
+    mountCashierCardAndCustomFeeBox(true);
   }
 
   async function saveCardReplaceFee() {
@@ -1061,6 +1139,11 @@
       '<label style="font-size:12.5px; font-weight:700; color:#0F172A;">ค่าทำบัตรประจำตัวนักศึกษา (ชำรุด/สูญหาย): <input type="number" id="inpCfgCardReplaceFee" class="oca-input" min="0" step="1" value="' + _cardReplaceFeeAmt + '" style="width:105px; height:34px; font-weight:800; margin:0 4px;" /> บาท</label>',
       '<button type="button" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#047857;" onclick="window.OcaFinanceReportBuilder.saveCardReplaceFee()"><i class="fa-solid fa-floppy-disk"></i> บันทึกค่าทำบัตร</button>',
       '<span style="font-size:11.5px; color:#64748B;">(พิมพ์ลงช่อง "อื่นๆ" บนใบเสร็จกระดาษ แต่แยกหัวข้อชัดเจนในรายงานเจ้าหน้าที่ &amp; CSV)</span></div>',
+      '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px; background:#FFFFFF; border:1px solid #BBF7D0; border-radius:10px; margin-bottom:12px;">',
+      '<span style="font-size:12.5px; font-weight:800; color:#166534;"><i class="fa-solid fa-book" style="margin-right:5px;"></i>ราคาสมุด (รวมในหมวด "ค่าสมุดและตำราเรียน"):</span>',
+      '<label style="font-size:12.5px; font-weight:700; color:#0F172A;">สมุดช่องใหญ่ <input type="number" id="inpCfgNbBigPrice" class="oca-input" min="0" step="1" value="' + _nbBigPrice + '" style="width:82px; height:34px; font-weight:800; margin:0 4px;" /> บาท/เล่ม</label>',
+      '<label style="font-size:12.5px; font-weight:700; color:#0F172A;">สมุดช่องเล็ก <input type="number" id="inpCfgNbSmallPrice" class="oca-input" min="0" step="1" value="' + _nbSmallPrice + '" style="width:82px; height:34px; font-weight:800; margin:0 4px;" /> บาท/เล่ม</label>',
+      '<button type="button" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#15803D;" onclick="window.OcaFinanceReportBuilder.saveNotebookPrices()"><i class="fa-solid fa-floppy-disk"></i> บันทึกราคาสมุด</button></div>',
       '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px;">',
       '<input type="text" id="inpNewCustomFeeName" class="oca-input" placeholder="เพิ่มหัวข้อค่าใช้จ่ายใหม่ เช่น ค่าออกใบรับรอง..." style="flex:1; min-width:200px; height:34px;" />',
       '<input type="number" id="inpNewCustomFeeAmt" class="oca-input" min="0" step="1" placeholder="ราคา (บาท)" style="width:130px; height:34px;" />',
@@ -1083,7 +1166,8 @@
       anchor.parentNode.insertBefore(box, anchor);
     }
     const cfHtml = _customFeeConfigs.map((cf) => `<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#0F172A;cursor:pointer;margin-right:12px;"><input type="checkbox" class="chk-cashier-custom-fee" data-slug="${esc(cf.slug)}" data-name="${esc(cf.name)}" data-amt="${cf.amount}" onchange="window.OcaFinanceReportBuilder.syncCashierOptInFees()" style="width:15px;height:15px;accent-color:#0369A1;" /> ${esc(cf.name)} (฿${cf.amount.toLocaleString()})</label>`).join('');
-    box.innerHTML = `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;"><label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;color:#92400E;cursor:pointer;"><input type="checkbox" id="chkCashierCardReplace" onchange="window.OcaFinanceReportBuilder.syncCashierOptInFees()" style="width:16px;height:16px;accent-color:#D97706;" /> <i class="fa-solid fa-id-card"></i> ค่าทำบัตรประจำตัวนักศึกษา ชำรุด/สูญหาย (฿${_cardReplaceFeeAmt.toLocaleString()})</label><span style="font-size:11px;color:#64748B;">พิมพ์ลงช่อง "อื่นๆ" บนใบเสร็จกระดาษ</span>${cfHtml ? `<div style="width:100%;padding-top:4px;border-top:1px dashed #FDE68A;">${cfHtml}</div>` : ''}</div>`;
+    const nbHtml = `<div style="width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:6px;border-top:1px dashed #FDE68A;"><span style="font-size:12px;font-weight:800;color:#166534;"><i class="fa-solid fa-book"></i> สมุดเพิ่ม:</span><label style="font-size:12px;font-weight:700;color:#0F172A;">ช่องใหญ่ (฿${_nbBigPrice}) <input type="number" id="inpCashierNbBigQty" min="0" step="1" value="0" onchange="window.OcaFinanceReportBuilder.syncCashierOptInFees()" oninput="window.OcaFinanceReportBuilder.syncCashierOptInFees()" style="width:58px;height:28px;border:1px solid #86EFAC;border-radius:6px;padding:0 6px;font-weight:800;margin-left:3px;" /> เล่ม</label><label style="font-size:12px;font-weight:700;color:#0F172A;">ช่องเล็ก (฿${_nbSmallPrice}) <input type="number" id="inpCashierNbSmallQty" min="0" step="1" value="0" onchange="window.OcaFinanceReportBuilder.syncCashierOptInFees()" oninput="window.OcaFinanceReportBuilder.syncCashierOptInFees()" style="width:58px;height:28px;border:1px solid #86EFAC;border-radius:6px;padding:0 6px;font-weight:800;margin-left:3px;" /> เล่ม</label><span id="lblCashierNbSubtotal" style="font-size:11.5px;font-weight:700;color:#15803D;"></span></div>`;
+    box.innerHTML = `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;"><label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;color:#92400E;cursor:pointer;"><input type="checkbox" id="chkCashierCardReplace" onchange="window.OcaFinanceReportBuilder.syncCashierOptInFees()" style="width:16px;height:16px;accent-color:#D97706;" /> <i class="fa-solid fa-id-card"></i> ค่าทำบัตรประจำตัวนักศึกษา ชำรุด/สูญหาย (฿${_cardReplaceFeeAmt.toLocaleString()})</label><span style="font-size:11px;color:#64748B;">พิมพ์ลงช่อง "อื่นๆ" บนใบเสร็จกระดาษ</span>${nbHtml}${cfHtml ? `<div style="width:100%;padding-top:4px;border-top:1px dashed #FDE68A;">${cfHtml}</div>` : ''}</div>`;
   }
 
   function syncCashierOptInFees() {
@@ -1092,6 +1176,11 @@
     const hiddenInp = document.getElementById('inpRcptCardFee');
     if (hiddenChk) hiddenChk.checked = Boolean(chk && chk.checked);
     if (hiddenInp) hiddenInp.value = (chk && chk.checked) ? String(_cardReplaceFeeAmt) : '0';
+    const bigQty = Math.max(0, Math.floor(Number(document.getElementById('inpCashierNbBigQty')?.value || 0)));
+    const smallQty = Math.max(0, Math.floor(Number(document.getElementById('inpCashierNbSmallQty')?.value || 0)));
+    const nbTotal = (bigQty * _nbBigPrice) + (smallQty * _nbSmallPrice);
+    const nbLbl = document.getElementById('lblCashierNbSubtotal');
+    if (nbLbl) nbLbl.textContent = nbTotal > 0 ? `รวมค่าสมุด ฿${nbTotal.toLocaleString()}` : '';
     if (typeof global.calcReceiptTotals === 'function') global.calcReceiptTotals();
   }
 
@@ -1107,6 +1196,7 @@
     syncCashierOptInFees,
     loadDynamicCustomFees,
     saveCardReplaceFee,
+    saveNotebookPrices,
     addCustomFee,
     deleteCustomFee,
     openChartPopover,
