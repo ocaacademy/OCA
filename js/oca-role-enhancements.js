@@ -3716,6 +3716,25 @@
     }
   }
 
+  function ocaRenderFinCatExamsSplit(kpis, breakdown) {
+    const elEx = document.getElementById('kpiFinCatExams');
+    if (!elEx || !elEx.parentElement) return;
+    let sub = document.getElementById('lblFinCatExamsSplit');
+    if (!sub) {
+      sub = document.createElement('div');
+      sub.id = 'lblFinCatExamsSplit';
+      sub.style.cssText = 'font-size:11px; color:var(--text-muted); margin-top:3px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
+      elEx.parentElement.appendChild(sub);
+    }
+    const k = kpis || {};
+    const b = breakdown || {};
+    const ocaAmt = Number(k.examsOcaTotal ?? b.examsOca ?? 0);
+    const extAmt = Number(k.examsExtTotal ?? b.examsExt ?? 0);
+    const fmt = (n) => '฿' + Math.max(0, Number(n) || 0).toLocaleString('en-US');
+    sub.textContent = `น.ศ. OCA ${fmt(ocaAmt)} · ภายนอก ${fmt(extAmt)}`;
+  }
+
+  global.ocaRenderFinCatExamsSplit = ocaRenderFinCatExamsSplit;
   global.ocaNormalizeSlipStoragePath = ocaNormalizeSlipStoragePath;
   global.ocaGetSlipCountForReceipt = ocaGetSlipCountForReceipt;
   global.ocaBuildReceiptSlipBadgeText = ocaBuildReceiptSlipBadgeText;
