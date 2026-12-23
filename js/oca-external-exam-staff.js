@@ -371,7 +371,7 @@
     document.getElementById('btnSubHskSlips')?.classList.toggle('active', target === 'slips');
     document.getElementById('btnSubHskShipping')?.classList.toggle('active', target === 'shipping');
     const hdrCsv = document.getElementById('btnHskHeaderCsv');
-    if (hdrCsv) hdrCsv.style.display = target === 'history' ? '' : 'none';
+    if (hdrCsv) hdrCsv.style.setProperty('display', target === 'history' ? 'inline-flex' : 'none', 'important');
     if (target === 'shipping') loadHskResultShippingData();
   }
 
