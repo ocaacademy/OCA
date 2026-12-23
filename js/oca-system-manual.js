@@ -170,7 +170,7 @@
             'Tick orders, verify address/phone, print labels (max 50/batch), and mark as Shipped to notify students.',
             'In Exam Settings, configure open/close dates, ticket pickup date, and exam date — use Apply All for bulk levels.'
           ],
-          tip: 'HSK/YCT dates configured in Exam Settings appear directly on exam receipts. All 14 standard levels (HSK Paper 1–6: H1–H6, HSK Computer 3–6: I3–I6, YCT Paper 1–4: Y1–Y4) assign monthly exam registration codes resetting to 0001 each month (YYYY-MM). External applicants upload a required headshot photo and view assigned codes after approval. All 16 Staff reports prioritize Excel-safe UTF-8 CSV export (with SUM matrix & dual Course/HSK charts in Revenue Summary); A4 Print remains available as a secondary action.',
+          tip: 'HSK/YCT dates configured in Exam Settings appear directly on exam receipts. All 14 standard levels (HSK Paper 1–6: H1–H6, HSK Computer 3–6: I3–I6, YCT Paper 1–4: Y1–Y4) assign monthly exam registration codes resetting to 0001 each month (YYYY-MM). External applicants upload a required headshot photo and view assigned codes after approval. Revenue Summary provides 20 flat checkboxes ordered by click sequence (#1, #2, ...) for CSV export and table display. Each HSK Center tab shows one context-specific CSV button.',
           kw: 'shipping parcel label hsk yct exam window apply all'
         },
         {
@@ -315,7 +315,7 @@
             '在物流页选择年份，批量打印面单（最多 50 单/批）并标记已寄出。',
             '在考试设置中设定报名起止、准考证领取日与考试日，可一键应用到全部等级。'
           ],
-          tip: '考试日期会自动印制在考试收据上。全部 14 个标准级别（HSK 纸考 1–6：H1–H6，HSK 机考 3–6：I3–I6，YCT 纸考 1–4：Y1–Y4）按月自动生成并重置为 0001 的报名编号（YYYY-MM）。校外考生需上传证件照，审核通过后可在查询页看到报名编号。所有 16 项报表优先提供 Excel 兼容 UTF-8 CSV 导出（财务汇总含 SUM 汇总矩阵与双柱状图），A4 打印保留为辅助按钮。',
+          tip: '考试日期会自动印制在考试收据上。全部 14 个标准级别（HSK 纸考 1–6：H1–H6，HSK 机考 3–6：I3–I6，YCT 纸考 1–4：Y1–Y4）按月自动生成并重置为 0001 的报名编号（YYYY-MM）。校外考生需上传证件照，审核通过后可在查询页看到报名编号。财务汇总提供 20 项扁平复选框并按勾选先后顺序（#1, #2...）排列 CSV 与表格列；HSK 中心各标签页仅保留一个对应 CSV 按钮。',
           kw: '物流 包裹 hsk yct 考试'
         },
         {
@@ -462,7 +462,7 @@
           'ติ๊กเลือกรายการ ตรวจที่อยู่/เบอร์โทร พิมพ์ใบปะหน้า (สูงสุด 50 รายการ/ครั้ง) หรือส่งออกข้อมูลเป็นไฟล์ Excel / CSV แล้วกดยืนยันจัดส่งเพื่อแจ้งเตือน น.ศ.',
           'ในเมนูศูนย์สอบ HSK / YCT สามารถดูรายชื่อรายปี ตรวจสลิปสอบ HSK/YCT แยกเฉพาะ ตั้งค่ารอบสอบและอัตราค่าจัดส่งผลสอบ (เหมาจ่ายต่อใบเสร็จ) พิมพ์ใบปะหน้าจัดส่งผลสอบ (A4 8 ใบ/แผ่น) ในเมนูย่อย "6. จัดส่งผลสอบ HSK/YCT" ซึ่งเปลี่ยนสถานะเป็น "พิมพ์ใบปะหน้าแล้ว" อัตโนมัติหลังสั่งพิมพ์เพื่อป้องกันพิมพ์ซ้ำ เอาเมาส์ชี้ปุ่ม "ดูสำเนาบัตร" เพื่อเปิดตัวอย่างได้ทันที และเมื่ออนุมัติสลิปบุคคลภายนอกระบบจะออกใบเสร็จกระดาษต่อเนื่อง (Dot-Matrix) พร้อมปุ่มพิมพ์ให้อัตโนมัติ (หน้าศูนย์การเงินการ์ดค่าสมัครสอบ HSK/YCT แยกยอด น.ศ. OCA และบุคคลภายนอกให้แล้ว)'
         ],
-        tip: 'วันที่ตั้งค่าในระบบสอบจะไปแสดงอัตโนมัติในใบเสร็จค่าสอบ HSK/YCT โดยระบบมีครบ 14 ระดับมาตรฐาน (HSK Paper 1–6 ใช้รหัส H1–H6, HSK Computer 3–6 ใช้รหัส I3–I6, YCT Paper 1–4 ใช้รหัส Y1–Y4) รันเลขสมัครสอบแยกตามเดือน (รีเซ็ต 0001 ทุกเดือน YYYY-MM) บุคคลภายนอกต้องแนบรูปถ่ายหน้าตรงสำหรับบัตรเข้าห้องสอบและดูรหัสสมัครสอบได้หลังอนุมัติ ทุกรายงานเจ้าหน้าที่เน้นส่งออก CSV (Excel UTF-8 BOM) เป็นหลักพร้อมตารางสรุปยอด SUM และกราฟแยกตามคอร์ส/ระดับสอบ โดยเก็บปุ่มพิมพ์ A4 ไว้เป็นปุ่มรอง',
+        tip: 'วันที่ตั้งค่าในระบบสอบจะไปแสดงอัตโนมัติในใบเสร็จค่าสอบ HSK/YCT โดยระบบมีครบ 14 ระดับมาตรฐาน (HSK Paper 1–6 ใช้รหัส H1–H6, HSK Computer 3–6 ใช้รหัส I3–I6, YCT Paper 1–4 ใช้รหัส Y1–Y4) รันเลขสมัครสอบแยกตามเดือน (รีเซ็ต 0001 ทุกเดือน YYYY-MM) บุคคลภายนอกต้องแนบรูปถ่ายหน้าตรงสำหรับบัตรเข้าห้องสอบและดูรหัสสมัครสอบได้หลังอนุมัติ หน้ารายงานสรุปรายรับมี Checkbox 20 หัวข้อแบบเรียบพร้อมป้ายลำดับ (#1, #2, ...) เรียงคอลัมน์ใน CSV และตารางตามลำดับที่คลิกติ๊ก และศูนย์สอบ HSK แสดงปุ่ม CSV เพียง 1 ปุ่มต่อแท็บ',
         kw: 'shipping พัสดุ ใบปะหน้า hsk yct สอบ วันเปิดปิด apply all'
       },
       {
