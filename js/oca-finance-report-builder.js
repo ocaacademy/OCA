@@ -1,4 +1,4 @@
-/* OCA Staff Portal: 16-Column Financial Revenue Summary Report Builder (v719) */
+/* OCA Staff Portal: 16-Column Financial Revenue Summary Report Builder + SUM Matrix + Dual Charts + CSV-First Enhancer (v721) */
 (function (global) {
   'use strict';
 
@@ -33,6 +33,9 @@
   let _computedRows = [];
   let _loading = false;
   let _hasLoadedOnce = false;
+  let _hskChartMode = 'level'; // 'level' | 'type'
+  let _courseChartInst = null;
+  let _hskChartInst = null;
 
   function esc(s) {
     return typeof global.escapeHtml === 'function'
@@ -64,6 +67,11 @@
     return '฿' + v.toLocaleString('th-TH', { maximumFractionDigits: 2 });
   }
 
+  function fmtMoneyZero(n) {
+    const v = Number(n || 0);
+    return '฿' + (Number.isFinite(v) ? v : 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+  }
+
   function parseJsonTag(notes, tagName) {
     const re = new RegExp(`\\[${tagName}:(\\[[\\s\\S]*?\\])\\]`);
     const m = String(notes || '').match(re);
@@ -80,6 +88,24 @@
     const m = String(notes || '').match(/\[HSK_CODE:([^\]]+)\]/i);
     if (!m) return '';
     return m[1].split(',').map((s) => s.trim().toUpperCase()).filter(Boolean).join(', ');
+  }
+
+  function classifyExamBucket(rawName, rawCode) {
+    const c = String(rawCode || '').trim().toUpperCase();
+    if (/^Y[1-4]/.test(c)) return { level: c.slice(0, 2), type: 'YCT Paper' };
+    if (/^I[3-6]/.test(c)) return { level: c.slice(0, 2), type: 'HSK Computer' };
+    if (/^H[1-6]/.test(c)) return { level: c.slice(0, 2), type: 'HSK Paper' };
+    const txt = String(rawName || '');
+    const u = txt.toUpperCase();
+    const isYct = u.includes('YCT');
+    const isComp = !isYct && (u.includes('COMPUTER') || u.includes('IBT') || txt.includes('คอมพิวเตอร์') || txt.includes('机考'));
+    const m = u.match(/(?:HSK|YCT)\s*[-_]?\s*(\d)/) || u.match(/(\d)/);
+    let lvl = m ? Number(m[1]) : 1;
+    if (isYct) lvl = Math.max(1, Math.min(4, lvl));
+    else if (isComp) lvl = Math.max(3, Math.min(6, lvl));
+    else lvl = Math.max(1, Math.min(6, lvl));
+    const letter = isYct ? 'Y' : (isComp ? 'I' : 'H');
+    return { level: letter + lvl, type: isYct ? 'YCT Paper' : (isComp ? 'HSK Computer' : 'HSK Paper') };
   }
 
   function formatPayMethod(raw) {
@@ -109,7 +135,6 @@
     const isHskShip = deliv === 'จัดส่งผลสอบ' || Boolean(mHskShip);
     const hskShipping = isHskShip ? (rawShip > 0 ? rawShip : (mHskShip ? Number(mHskShip[1]) : 0)) : 0;
     const bookShipping = !isHskShip ? rawShip : 0;
-    // Strip shipping & transfer from other_reg_fee when saveReceipt rolled them in
     const otherRegFee = Math.max(0, rawOtherReg - rawShip - rawTransfer) + cardFee + rawTransfer;
 
     const examItems = parseJsonTag(notes, 'EXAM_ITEMS');
@@ -132,9 +157,22 @@
 
     const hskCode = parseHskCodes(notes);
     const hasExam = rType === 'exam' || examItems.length > 0 || Boolean(hskCode);
-    const courseLabel = (rType === 'tuition')
-      ? String(r.item_code || r.item_name || '-').trim()
-      : (rType === 'book' ? '-' : '-');
+    const courseLabel = (rType === 'tuition') ? String(r.item_code || r.item_name || '-').trim() : '-';
+    const isExt = !r.student_id || /^EX/i.test(String(r.student_id || ''));
+
+    const examEntries = [];
+    if (examItems.length > 0) {
+      const codeArr = hskCode ? hskCode.split(',').map((s) => s.trim()) : [];
+      examItems.forEach((ex, i) => {
+        const b = classifyExamBucket((ex && (ex.level || ex.name)) || '', codeArr[i] || codeArr[0] || '');
+        const qty = Math.max(1, Number(ex && ex.qty || 1));
+        const amt = Math.max(0, Number(ex && ex.price || 0)) * qty;
+        examEntries.push({ level: b.level, type: b.type, count: qty, amount: amt, isExt });
+      });
+    } else if (hasExam) {
+      const b = classifyExamBucket(r.item_name || '', hskCode.split(',')[0] || '');
+      examEntries.push({ level: b.level, type: b.type, count: 1, amount: exams, isExt });
+    }
 
     return {
       receipt_no: String(r.receipt_no || '-'),
@@ -156,7 +194,9 @@
       _buyer: String(r.buyer_name || ''),
       _itemName: String(r.item_name || ''),
       _createdAt: String(r.created_at || ''),
-      _type: rType
+      _type: rType,
+      _isExt: isExt,
+      _examEntries: examEntries
     };
   }
 
@@ -185,6 +225,7 @@
 
     _computedRows = parsed;
     renderTable();
+    renderCharts();
   }
 
   function computeTotals(rows) {
@@ -194,6 +235,7 @@
       book_shipping: 0, exam_applicants: 0
     };
     const courseSet = new Set();
+    const payMap = new Map();
     rows.forEach((r) => {
       t.grand_total += r.grand_total;
       t.tuition += r.tuition;
@@ -206,8 +248,14 @@
       t.book_shipping += r.book_shipping;
       t.exam_applicants += r.exam_applicants;
       if (r.course && r.course !== '-') courseSet.add(r.course);
+      const pm = r.payment_method || '-';
+      const prev = payMap.get(pm) || { amount: 0, count: 0 };
+      prev.amount += r.grand_total;
+      prev.count += 1;
+      payMap.set(pm, prev);
     });
     t.distinct_courses = courseSet.size;
+    t.payBreakdown = Array.from(payMap.entries()).sort((a, b) => b[1].amount - a[1].amount);
     return t;
   }
 
@@ -220,22 +268,171 @@
     }).join('');
   }
 
+  function renderSumMatrix(totals) {
+    const sumBox = document.getElementById('boxFin16SumMatrix');
+    const payBox = document.getElementById('boxFin16PayBreakdown');
+    if (sumBox) {
+      const items = [
+        { lbl: 'SUM จำนวนเงิน (สุทธิ)', val: fmtMoneyZero(totals.grand_total), bg: '#ECFDF5', bd: '#10B981', cl: '#065F46' },
+        { lbl: 'SUM ค่าเรียน', val: fmtMoneyZero(totals.tuition), bg: '#EFF6FF', bd: '#3B82F6', cl: '#1E3A8A' },
+        { lbl: 'SUM ค่าลงทะเบียน', val: fmtMoneyZero(totals.reg_fee), bg: '#F0F9FF', bd: '#0284C7', cl: '#0369A1' },
+        { lbl: 'SUM ค่าลงทะเบียนอื่นๆ', val: fmtMoneyZero(totals.other_reg_fee), bg: '#F8FAFC', bd: '#94A3B8', cl: '#334155' },
+        { lbl: 'SUM ส่วนลดปกติ', val: fmtMoneyZero(totals.discount_normal), bg: '#FEF2F2', bd: '#F87171', cl: '#991B1B' },
+        { lbl: 'SUM ค่าซื้อตำราเรียน', val: fmtMoneyZero(totals.books), bg: '#F0FDF4', bd: '#4ADE80', cl: '#166534' },
+        { lbl: 'SUM รายรับ HSK / YCT', val: fmtMoneyZero(totals.exams), bg: '#F5F3FF', bd: '#8B5CF6', cl: '#5B21B6' },
+        { lbl: 'SUM ค่าส่งผลสอบ', val: fmtMoneyZero(totals.hsk_shipping), bg: '#FFFBEB', bd: '#F59E0B', cl: '#92400E' },
+        { lbl: 'SUM ค่าส่งตำรา', val: fmtMoneyZero(totals.book_shipping), bg: '#FFFBEB', bd: '#D97706', cl: '#92400E' },
+        { lbl: 'รวมผู้สอบ HSK / YCT', val: `${totals.exam_applicants} คน`, bg: '#F5F3FF', bd: '#A78BFA', cl: '#5B21B6' },
+        { lbl: 'รวมจำนวนคอร์ส', val: `${totals.distinct_courses} คอร์ส`, bg: '#EFF6FF', bd: '#60A5FA', cl: '#1E3A8A' },
+        { lbl: 'รวมใบเสร็จทั้งหมด', val: `${_computedRows.length} ใบ`, bg: '#F1F5F9', bd: '#64748B', cl: '#0F172A' }
+      ];
+      sumBox.innerHTML = items.map((it) => `<div style="background:${it.bg};border:1px solid ${it.bd};border-radius:9px;padding:7px 10px;"><div style="font-size:10.5px;font-weight:700;color:${it.cl};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.lbl)}</div><div style="font-size:15px;font-weight:800;color:#0F172A;font-family:monospace;white-space:nowrap;">${esc(it.val)}</div></div>`).join('');
+    }
+    if (payBox) {
+      if (!totals.payBreakdown.length) {
+        payBox.innerHTML = '';
+      } else {
+        payBox.innerHTML = '<span style="font-size:11.5px;font-weight:800;color:#334155;">แยกตามประเภทจ่าย:</span>' + totals.payBreakdown.map(([pm, info]) => `<span style="padding:3px 9px;border-radius:999px;background:#F1F5F9;border:1px solid #CBD5E1;font-size:11.5px;font-weight:700;color:#0F172A;white-space:nowrap;">${esc(pm)}: <strong>${fmtMoneyZero(info.amount)}</strong> (${info.count} ใบ)</span>`).join('');
+      }
+    }
+  }
+
+  function setHskChartMode(mode) {
+    _hskChartMode = mode === 'type' ? 'type' : 'level';
+    const bLvl = document.getElementById('btnFin16HskModeLevel');
+    const bTyp = document.getElementById('btnFin16HskModeType');
+    if (bLvl) {
+      bLvl.style.background = _hskChartMode === 'level' ? '#0369A1' : '#FFFFFF';
+      bLvl.style.color = _hskChartMode === 'level' ? '#FFFFFF' : '#334155';
+    }
+    if (bTyp) {
+      bTyp.style.background = _hskChartMode === 'type' ? '#0369A1' : '#FFFFFF';
+      bTyp.style.color = _hskChartMode === 'type' ? '#FFFFFF' : '#334155';
+    }
+    renderCharts();
+  }
+
+  function renderCharts() {
+    const ChartLib = global.Chart;
+    const cCanvas = document.getElementById('canvasFin16CourseChart');
+    const hCanvas = document.getElementById('canvasFin16HskChart');
+    const cEmpty = document.getElementById('lblFin16CourseEmpty');
+    const hEmpty = document.getElementById('lblFin16HskEmpty');
+
+    // 1. General Courses Chart
+    const courseMap = new Map();
+    _computedRows.forEach((r) => {
+      if (r.course && r.course !== '-') {
+        const prev = courseMap.get(r.course) || { count: 0, amount: 0 };
+        prev.count += 1;
+        prev.amount += r.tuition;
+        courseMap.set(r.course, prev);
+      }
+    });
+    const sortedCourses = Array.from(courseMap.entries()).sort((a, b) => b[1].count - a[1].count);
+    const topCourses = sortedCourses.slice(0, 12);
+    if (sortedCourses.length > 12) {
+      const rest = sortedCourses.slice(12).reduce((acc, [, v]) => ({ count: acc.count + v.count, amount: acc.amount + v.amount }), { count: 0, amount: 0 });
+      topCourses.push(['อื่นๆ', rest]);
+    }
+    if (_courseChartInst) { try { _courseChartInst.destroy(); } catch (_) {} _courseChartInst = null; }
+    if (cEmpty) cEmpty.style.display = topCourses.length ? 'none' : 'flex';
+    if (cCanvas) cCanvas.style.display = topCourses.length ? 'block' : 'none';
+    if (ChartLib && cCanvas && topCourses.length) {
+      _courseChartInst = new ChartLib(cCanvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: topCourses.map(([k]) => k),
+          datasets: [{
+            label: 'ผู้สมัคร (คน)',
+            data: topCourses.map(([, v]) => v.count),
+            backgroundColor: '#0284C7',
+            borderRadius: 5
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const rec = topCourses[ctx.dataIndex][1];
+                  return ` ${rec.count} คน • ค่าเรียน ${fmtMoneyZero(rec.amount)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { beginAtZero: true, ticks: { precision: 0 } }
+          }
+        }
+      });
+    }
+
+    // 2. HSK / YCT Stacked Chart (OCA vs External)
+    const bucketMap = new Map();
+    const orderKeys = _hskChartMode === 'type'
+      ? ['HSK Paper', 'HSK Computer', 'YCT Paper']
+      : ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'I3', 'I4', 'I5', 'I6', 'Y1', 'Y2', 'Y3', 'Y4'];
+    _computedRows.forEach((r) => {
+      (r._examEntries || []).forEach((ex) => {
+        const key = _hskChartMode === 'type' ? ex.type : ex.level;
+        const prev = bucketMap.get(key) || { ocaCnt: 0, extCnt: 0, ocaAmt: 0, extAmt: 0 };
+        if (ex.isExt) { prev.extCnt += ex.count; prev.extAmt += ex.amount; }
+        else { prev.ocaCnt += ex.count; prev.ocaAmt += ex.amount; }
+        bucketMap.set(key, prev);
+      });
+    });
+    const labels = orderKeys.filter((k) => bucketMap.has(k));
+    if (_hskChartInst) { try { _hskChartInst.destroy(); } catch (_) {} _hskChartInst = null; }
+    if (hEmpty) hEmpty.style.display = labels.length ? 'none' : 'flex';
+    if (hCanvas) hCanvas.style.display = labels.length ? 'block' : 'none';
+    if (ChartLib && hCanvas && labels.length) {
+      _hskChartInst = new ChartLib(hCanvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'น.ศ. OCA', data: labels.map((k) => bucketMap.get(k).ocaCnt), backgroundColor: '#0369A1', borderRadius: 4 },
+            { label: 'บุคคลภายนอก', data: labels.map((k) => bucketMap.get(k).extCnt), backgroundColor: '#D97706', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const rec = bucketMap.get(labels[ctx.dataIndex]);
+                  const isExt = ctx.datasetIndex === 1;
+                  const amt = isExt ? rec.extAmt : rec.ocaAmt;
+                  return ` ${ctx.dataset.label}: ${ctx.raw} คน (${fmtMoneyZero(amt)})`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { stacked: true },
+            y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+          }
+        }
+      });
+    }
+  }
+
   function renderTable() {
-    const kpiBox = document.getElementById('boxFin16Kpis');
     const thead = document.getElementById('theadFin16');
     const tbody = document.getElementById('tbodyFin16');
     const tfoot = document.getElementById('tfootFin16');
     const visCols = FIN16_COLUMNS.filter((c) => _selectedCols.has(c.key));
     const totals = computeTotals(_computedRows);
 
-    if (kpiBox) {
-      kpiBox.innerHTML = [
-        `<div style="background:#F0FDF4;border:1px solid #86EFAC;border-radius:10px;padding:10px 12px;"><div style="font-size:11px;font-weight:700;color:#166534;">ยอดรับสุทธิรวม (${_computedRows.length} ใบเสร็จ)</div><div style="font-size:18px;font-weight:800;color:#0F172A;font-family:monospace;">฿${totals.grand_total.toLocaleString('th-TH', { maximumFractionDigits: 2 })}</div></div>`,
-        `<div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;padding:10px 12px;"><div style="font-size:11px;font-weight:700;color:#1E3A8A;">ค่าเรียน + ลงทะเบียน + ตำรา</div><div style="font-size:18px;font-weight:800;color:#0F172A;font-family:monospace;">฿${(totals.tuition + totals.reg_fee + totals.other_reg_fee + totals.books).toLocaleString('th-TH', { maximumFractionDigits: 2 })}</div></div>`,
-        `<div style="background:#F5F3FF;border:1px solid #C4B5FD;border-radius:10px;padding:10px 12px;"><div style="font-size:11px;font-weight:700;color:#5B21B6;">รายรับ HSK / YCT (${totals.exam_applicants} คน)</div><div style="font-size:18px;font-weight:800;color:#0F172A;font-family:monospace;">฿${totals.exams.toLocaleString('th-TH', { maximumFractionDigits: 2 })}</div></div>`,
-        `<div style="background:#FFFBEB;border:1px solid #FCD34D;border-radius:10px;padding:10px 12px;"><div style="font-size:11px;font-weight:700;color:#92400E;">ค่าส่งผลสอบ / ค่าส่งตำรา</div><div style="font-size:18px;font-weight:800;color:#0F172A;font-family:monospace;">฿${totals.hsk_shipping.toLocaleString()} / ฿${totals.book_shipping.toLocaleString()}</div></div>`
-      ].join('');
-    }
+    renderSumMatrix(totals);
 
     if (thead) {
       thead.innerHTML = '<tr>' + visCols.map((c) => `<th style="position:sticky;top:0;background:#F1F5F9;color:#0F172A;padding:9px 12px;white-space:nowrap !important;text-align:${c.align};border-bottom:2px solid #CBD5E1;z-index:2;">${esc(c.short)}</th>`).join('') + '</tr>';
@@ -277,11 +474,11 @@
         tfoot.innerHTML = '';
       } else {
         tfoot.innerHTML = '<tr style="background:#FEF3C7;color:#0F172A;font-weight:800;border-top:2px solid #D97706;">' + visCols.map((c, idx) => {
-          if (idx === 0) return `<td style="padding:9px 10px;white-space:nowrap;">รวมทั้งหมด (${_computedRows.length} ใบ)</td>`;
-          if (c.type === 'money') return `<td style="padding:9px 10px;text-align:right;font-family:monospace;white-space:nowrap;">฿${Number(totals[c.key] || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}</td>`;
-          if (c.key === 'exam_applicants') return `<td style="padding:9px 10px;text-align:center;white-space:nowrap;">${totals.exam_applicants} คน</td>`;
-          if (c.key === 'course_count') return `<td style="padding:9px 10px;text-align:center;white-space:nowrap;">${totals.distinct_courses} คอร์ส</td>`;
-          return '<td style="padding:9px 10px;"></td>';
+          if (idx === 0) return `<td style="padding:9px 12px;white-space:nowrap !important;">SUM รวม (${_computedRows.length} ใบ)</td>`;
+          if (c.type === 'money') return `<td style="padding:9px 12px;text-align:right;font-family:monospace;white-space:nowrap !important;">${fmtMoneyZero(totals[c.key] || 0)}</td>`;
+          if (c.key === 'exam_applicants') return `<td style="padding:9px 12px;text-align:center;white-space:nowrap !important;">${totals.exam_applicants} คน</td>`;
+          if (c.key === 'course_count') return `<td style="padding:9px 12px;text-align:center;white-space:nowrap !important;">${totals.distinct_courses} คอร์ส</td>`;
+          return '<td style="padding:9px 12px;"></td>';
         }).join('') + '</tr>';
       }
     }
@@ -352,13 +549,9 @@
     const today = todayBkkIso();
     let start = today;
     let end = today;
-    if (preset === '7d') {
-      start = addDaysIso(today, -6);
-    } else if (preset === 'month') {
-      start = today.slice(0, 7) + '-01';
-    } else if (preset === 'year') {
-      start = today.slice(0, 4) + '-01-01';
-    }
+    if (preset === '7d') start = addDaysIso(today, -6);
+    else if (preset === 'month') start = today.slice(0, 7) + '-01';
+    else if (preset === 'year') start = today.slice(0, 4) + '-01-01';
     const sEl = document.getElementById('inpFin16StartDate');
     const eEl = document.getElementById('inpFin16EndDate');
     if (sEl) sEl.value = start;
@@ -368,22 +561,26 @@
 
   function exportCsv() {
     const visCols = FIN16_COLUMNS.filter((c) => _selectedCols.has(c.key));
-    const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-    const lines = [visCols.map((c) => csvEsc(c.short)).join(',')];
-    _computedRows.forEach((r) => {
-      lines.push(visCols.map((c) => csvEsc(r[c.key])).join(','));
+    const totals = computeTotals(_computedRows);
+    const headers = visCols.map((c) => c.short);
+    const textCols = [];
+    visCols.forEach((c, idx) => {
+      if (c.key === 'receipt_no' || c.key === 'student_id') textCols.push(idx);
+    });
+    const rows = _computedRows.map((r) => visCols.map((c) => r[c.key]));
+    const totalRow = visCols.map((c, idx) => {
+      if (idx === 0) return `SUM รวมทั้งหมด (${_computedRows.length} ใบ)`;
+      if (c.type === 'money') return Number(totals[c.key] || 0);
+      if (c.key === 'exam_applicants') return totals.exam_applicants;
+      if (c.key === 'course_count') return totals.distinct_courses;
+      return '';
     });
     const sDate = document.getElementById('inpFin16StartDate')?.value || '';
     const eDate = document.getElementById('inpFin16EndDate')?.value || '';
-    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `OCA_Finance_Report_${sDate}_to_${eDate}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const fname = `OCA_Finance_SUM_Report_${sDate}_to_${eDate}.csv`;
+    if (global.OcaSharedUtils && typeof global.OcaSharedUtils.downloadExcelCsv === 'function') {
+      global.OcaSharedUtils.downloadExcelCsv(fname, headers, rows, { textColumns: textCols, totalRow });
+    }
   }
 
   function printA4() {
@@ -399,8 +596,8 @@
       return `<td style="text-align:${c.align};">${txt}</td>`;
     }).join('') + '</tr>').join('');
     const footCells = visCols.map((c, idx) => {
-      if (idx === 0) return `<td>รวม (${_computedRows.length} ใบ)</td>`;
-      if (c.type === 'money') return `<td style="text-align:right;">฿${Number(totals[c.key] || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}</td>`;
+      if (idx === 0) return `<td>SUM รวม (${_computedRows.length} ใบ)</td>`;
+      if (c.type === 'money') return `<td style="text-align:right;">${fmtMoneyZero(totals[c.key] || 0)}</td>`;
       if (c.key === 'exam_applicants') return `<td style="text-align:center;">${totals.exam_applicants} คน</td>`;
       if (c.key === 'course_count') return `<td style="text-align:center;">${totals.distinct_courses} คอร์ส</td>`;
       return '<td></td>';
@@ -409,6 +606,42 @@
     if (!win) return;
     win.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>รายงานสรุปรายรับการเงิน OCA</title><style>@page{size:A4 ${orient};margin:8mm;}body{font-family:sans-serif;color:#0f172a;font-size:10.5px;}h2{margin:0 0 4px;font-size:15px;}table{width:100%;border-collapse:collapse;margin-top:8px;}th,td{border:1px solid #cbd5e1;padding:4px 5px;white-space:nowrap;}th{background:#f1f5f9;}tfoot td{background:#fef3c7;font-weight:800;}.sigs{display:flex;justify-content:space-between;margin-top:28px;font-size:11px;text-align:center;}.sigs div{width:28%;border-top:1px solid #475569;padding-top:4px;}</style></head><body><h2>รายงานสรุปรายรับการเงิน — สถาบันวิทยสถานแห่งวัฒนธรรมตะวันออก (OCA)</h2><div>ช่วงวันที่: <strong>${esc(sDate)}</strong> ถึง <strong>${esc(eDate)}</strong> • พิมพ์เมื่อ: ${new Date().toLocaleString('th-TH')}</div><table><thead><tr>${ths}</tr></thead><tbody>${bodyRows}</tbody><tfoot><tr>${footCells}</tr></tfoot></table><div class="sigs"><div>ผู้จัดทำรายงาน (การเงิน)</div><div>ผู้ตรวจสอบ (หัวหน้างาน)</div><div>ผู้อนุมัติ (ผู้อำนวยการ)</div></div><script>window.onload=function(){window.print();};</script></body></html>`);
     win.document.close();
+  }
+
+  // [v721] CSV-First Enhancer for the 5 Staff reports that previously had Print A4 only (zero lines added to index.html)
+  function mountCsvFirstButtonsOnOtherReports() {
+    const targets = [
+      { id: 'subviewReportClassroom', btnId: 'btnCsvFirstClassroom', file: 'OCA_Classroom_List.csv' },
+      { id: 'subviewReportAttTrack', btnId: 'btnCsvFirstAttTrack', file: 'OCA_Attendance_Tracking.csv' },
+      { id: 'subviewReportMinistry', btnId: 'btnCsvFirstMinistry', file: 'OCA_Ministry_R4_Report.csv' },
+      { id: 'subviewReportDeferral', btnId: 'btnCsvFirstDeferral', file: 'OCA_Deferral_Credit_Report.csv' },
+      { id: 'subviewReportExamRooms', btnId: 'btnCsvFirstExamRooms', file: 'OCA_HSK_Exam_Rooms.csv' }
+    ];
+    targets.forEach((cfg) => {
+      const container = document.getElementById(cfg.id);
+      if (!container || document.getElementById(cfg.btnId)) return;
+      const printBtn = container.querySelector('.oca-btn-print, button[onclick*="print"]');
+      if (!printBtn || !printBtn.parentNode) return;
+      const csvBtn = document.createElement('button');
+      csvBtn.type = 'button';
+      csvBtn.id = cfg.btnId;
+      csvBtn.className = 'oca-btn-primary';
+      csvBtn.style.cssText = 'padding:7px 14px; font-size:12.5px; background:#047857; color:#FFFFFF; border:none; border-radius:8px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap;';
+      csvBtn.innerHTML = '<i class="fa-solid fa-file-csv"></i> ส่งออก CSV (Excel)';
+      csvBtn.addEventListener('click', () => {
+        const tbl = container.querySelector('table');
+        if (!tbl || !global.OcaSharedUtils || typeof global.OcaSharedUtils.exportHtmlTableToExcelCsv !== 'function') {
+          if (typeof global.showToast === 'function') global.showToast('ไม่พบตารางข้อมูลสำหรับส่งออก', '', 'warning');
+          return;
+        }
+        const stamp = todayBkkIso();
+        global.OcaSharedUtils.exportHtmlTableToExcelCsv(tbl, cfg.file.replace('.csv', `_${stamp}.csv`));
+        if (typeof global.showToast === 'function') global.showToast('ส่งออก CSV (Excel) เรียบร้อย', cfg.file, 'success');
+      });
+      printBtn.parentNode.insertBefore(csvBtn, printBtn);
+      // Keep A4 Print functional as a secondary action
+      printBtn.style.opacity = '0.9';
+    });
   }
 
   function mount() {
@@ -422,17 +655,17 @@
     wrap.style.cssText = 'margin:0 0 20px; padding:16px; border:1px solid #CBD5E1; border-radius:12px; background:var(--bg-card,#FFFFFF);';
     wrap.innerHTML = [
       '<div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">',
-      '<div><div style="font-size:15px; font-weight:800; color:var(--text-main,#0F172A);"><i class="fa-solid fa-table-columns" style="color:#0369A1; margin-right:6px;"></i>ตัวสร้างรายงานสรุปรายรับแบบกำหนดเอง (16 หัวข้อ)</div><div style="font-size:12px; color:var(--text-muted,#64748B);">เลือกช่วงวันที่จากปฏิทินและติ๊กเลือกเฉพาะหัวข้อที่ต้องการดู / พิมพ์ A4 / ส่งออก CSV (รวมรหัสสมัครสอบ HSK/YCT รายเดือน)</div></div>',
+      '<div><div style="font-size:15px; font-weight:800; color:var(--text-main,#0F172A);"><i class="fa-solid fa-table-columns" style="color:#0369A1; margin-right:6px;"></i>ตัวสร้างรายงานสรุปรายรับแบบกำหนดเอง (16 หัวข้อ • SUM &amp; กราฟ)</div><div style="font-size:12px; color:var(--text-muted,#64748B);">เน้นส่งออก CSV (Excel) พร้อมแถว SUM ท้ายไฟล์ — พิมพ์ A4 เป็นปุ่มรอง</div></div>',
       '<div style="display:flex; gap:8px; flex-wrap:wrap;">',
-      '<button type="button" id="btnFin16Print" class="oca-btn-primary" style="padding:7px 12px; font-size:12px; background:#0369A1;" onclick="window.OcaFinanceReportBuilder.printA4()"><i class="fa-solid fa-print"></i> พิมพ์ A4 (เฉพาะหัวข้อที่เลือก)</button>',
-      '<button type="button" id="btnFin16Csv" class="oca-btn-secondary" style="padding:7px 12px; font-size:12px;" onclick="window.OcaFinanceReportBuilder.exportCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV</button>',
+      '<button type="button" id="btnFin16Csv" class="oca-btn-primary" style="padding:8px 14px; font-size:12.5px; background:#047857;" onclick="window.OcaFinanceReportBuilder.exportCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV (Excel • รวม SUM)</button>',
+      '<button type="button" id="btnFin16Print" class="oca-btn-secondary" style="padding:8px 12px; font-size:12px;" onclick="window.OcaFinanceReportBuilder.printA4()"><i class="fa-solid fa-print"></i> พิมพ์ A4 (ปุ่มรอง)</button>',
       '</div></div>',
       '<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; padding:10px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px;">',
       '<label style="font-size:12px; font-weight:700; color:#334155;">ตั้งแต่วันที่ <input type="date" id="inpFin16StartDate" class="oca-input" value="' + firstOfMonth + '" style="height:34px; margin-left:4px;" /></label>',
       '<label style="font-size:12px; font-weight:700; color:#334155;">ถึงวันที่ <input type="date" id="inpFin16EndDate" class="oca-input" value="' + today + '" style="height:34px; margin-left:4px;" /></label>',
       '<select id="selFin16PayMethod" class="oca-input" style="height:34px; width:auto; min-width:165px; max-width:210px; font-weight:700;" onchange="window.OcaFinanceReportBuilder.recomputeAndRender()"><option value="ALL">ทุกประเภทการจ่ายเงิน</option><option value="โอน">โอนเงิน</option><option value="เงินสด">เงินสด</option><option value="บัตร">บัตรเครดิต</option><option value="QR">QR</option></select>',
       '<input type="text" id="inpFin16Search" class="oca-input" placeholder="ค้นหาเลขใบเสร็จ / รหัส น.ศ. / HSK / คอร์ส..." style="height:34px; flex:1; min-width:190px;" oninput="window.OcaFinanceReportBuilder.recomputeAndRender()" />',
-      '<button type="button" id="btnFin16Load" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#047857;" onclick="window.OcaFinanceReportBuilder.loadData()"><i class="fa-solid fa-magnifying-glass"></i> โหลดข้อมูล</button>',
+      '<button type="button" id="btnFin16Load" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#0369A1;" onclick="window.OcaFinanceReportBuilder.loadData()"><i class="fa-solid fa-magnifying-glass"></i> โหลดข้อมูล</button>',
       '<div style="width:100%; display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding-top:4px;">',
       '<span style="font-size:11.5px; font-weight:700; color:#475569;">ช่วงเวลาด่วน:</span>',
       '<button type="button" class="oca-btn-secondary" style="padding:3px 9px; font-size:11px;" onclick="window.OcaFinanceReportBuilder.applyDatePreset(\'today\')">วันนี้</button>',
@@ -446,7 +679,12 @@
       '<button type="button" class="oca-btn-secondary" style="padding:3px 9px; font-size:11px;" onclick="window.OcaFinanceReportBuilder.applyPreset(\'courses\')">คอร์ส &amp; ตำรา</button>',
       '</div></div>',
       '<div id="boxFin16ColPills" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;"></div>',
-      '<div id="boxFin16Kpis" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; margin-bottom:12px;"></div>',
+      '<div id="boxFin16SumMatrix" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:8px; margin-bottom:8px;"></div>',
+      '<div id="boxFin16PayBreakdown" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:12px;"></div>',
+      '<div id="boxFin16ChartsGrid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; margin-bottom:14px;">',
+      '<div style="border:1px solid #CBD5E1; border-radius:10px; padding:12px; background:#FFFFFF;"><div style="font-size:13px; font-weight:800; color:#0F172A; margin-bottom:8px;"><i class="fa-solid fa-chart-bar" style="color:#0284C7; margin-right:6px;"></i>ผู้สมัครเรียนทั่วไป แยกตามคอร์ส (คน)</div><div style="position:relative; height:240px;"><canvas id="canvasFin16CourseChart"></canvas><div id="lblFin16CourseEmpty" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#64748B;font-size:12.5px;">ยังไม่มีข้อมูลคอร์สในช่วงวันที่ที่เลือก</div></div></div>',
+      '<div style="border:1px solid #CBD5E1; border-radius:10px; padding:12px; background:#FFFFFF;"><div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:8px;"><div style="font-size:13px; font-weight:800; color:#0F172A;"><i class="fa-solid fa-layer-group" style="color:#6D28D9; margin-right:6px;"></i>ผู้สมัครสอบ HSK / YCT (OCA vs ภายนอก)</div><div style="display:flex; gap:4px;"><button type="button" id="btnFin16HskModeLevel" onclick="window.OcaFinanceReportBuilder.setHskChartMode(\'level\')" style="padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #CBD5E1; background:#0369A1; color:#FFFFFF; cursor:pointer;">แยกตามระดับ</button><button type="button" id="btnFin16HskModeType" onclick="window.OcaFinanceReportBuilder.setHskChartMode(\'type\')" style="padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #CBD5E1; background:#FFFFFF; color:#334155; cursor:pointer;">แยกประเภท</button></div></div><div style="position:relative; height:240px;"><canvas id="canvasFin16HskChart"></canvas><div id="lblFin16HskEmpty" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#64748B;font-size:12.5px;">ยังไม่มีผู้สมัครสอบ HSK / YCT ในช่วงวันที่ที่เลือก</div></div></div>',
+      '</div>',
       '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:520px; overflow:auto !important; border:1px solid #CBD5E1; border-radius:10px;">',
       '<table style="width:100%; min-width:max-content; table-layout:auto; border-collapse:collapse; font-size:12px;"><thead id="theadFin16"></thead><tbody id="tbodyFin16"></tbody><tfoot id="tfootFin16"></tfoot></table>',
       '</div>'
@@ -460,11 +698,13 @@
     FIN16_COLUMNS,
     FIN16_PRESETS,
     mount,
+    mountCsvFirstButtonsOnOtherReports,
     loadData,
     recomputeAndRender,
     toggleColumn,
     applyPreset,
     applyDatePreset,
+    setHskChartMode,
     exportCsv,
     printA4,
     parseReceiptRow
@@ -473,6 +713,7 @@
   if (typeof document !== 'undefined') {
     const _initFin16 = () => {
       try { mount(); } catch (_) {}
+      try { mountCsvFirstButtonsOnOtherReports(); } catch (_) {}
       const sv = document.getElementById('subviewReportFinance');
       if (sv && typeof MutationObserver !== 'undefined') {
         const mo = new MutationObserver(() => {
