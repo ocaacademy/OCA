@@ -251,6 +251,31 @@
     }
   }
 
+  function _showWatchdogAlertBanner(entry) {
+    if (typeof document === 'undefined' || !document.body || !_isAdminRole()) return;
+    let bar = document.getElementById('ocaWatchdogAlertBanner');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'ocaWatchdogAlertBanner';
+      bar.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:99995;max-width:360px;background:#0F172A;color:#FFFFFF;border:1.5px solid #F59E0B;border-radius:12px;padding:10px 14px;box-shadow:0 12px 32px rgba(0,0,0,0.38);display:flex;align-items:center;gap:10px;font-size:12.5px;line-height:1.4;';
+      document.body.appendChild(bar);
+    }
+    const errCount = (Array.isArray(global._ocaRuntimeErrorLog) ? global._ocaRuntimeErrorLog.length : 1);
+    const kindTxt = _escapeHtmlLite(entry && entry.kind ? entry.kind : 'ERROR');
+    bar.innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="color:#F59E0B;font-size:16px;flex-shrink:0;"></i>
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:800;color:#FDE68A;">${_t('ตรวจพบปัญหาการเชื่อมต่อ/ระบบ', 'System / Network Alert', '检测到系统/网络异常')} (${errCount})</div>
+        <div style="font-size:11.5px;color:#E2E8F0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${kindTxt}</div>
+      </div>
+      <button type="button" id="btnWatchdogOpenLog" style="background:#F59E0B;color:#0F172A;border:none;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">${_t('ดูรายละเอียด', 'View', '查看')}</button>
+      <button type="button" id="btnWatchdogDismiss" style="background:none;border:none;color:#CBD5E1;font-size:16px;cursor:pointer;padding:0 2px;" aria-label="Close">&times;</button>`;
+    bar.style.display = 'flex';
+    const bOpen = document.getElementById('btnWatchdogOpenLog');
+    if (bOpen) bOpen.onclick = () => { bar.style.display = 'none'; openRuntimeErrorModal(); };
+    const bClose = document.getElementById('btnWatchdogDismiss');
+    if (bClose) bClose.onclick = () => { bar.style.display = 'none'; };
+  }
+
   function installRuntimeErrorTelemetry(getSupabaseClientFn, portalName) {
     if (_telemetryInstalled || typeof global.addEventListener !== 'function') return;
     _telemetryInstalled = true;
@@ -294,6 +319,9 @@
           created_at: new Date(now).toISOString(),
           read: false
         }]);
+        if (entry.kind === 'SUPABASE_HTTP_400' || entry.kind.startsWith('SUPABASE_HTTP_5') || entry.kind === 'SUPABASE_NETWORK_ERROR') {
+          _showWatchdogAlertBanner(entry);
+        }
       }
 
       if (_telemetryCount >= MAX_DB_TELEMETRY_PER_SESSION) return;
@@ -349,17 +377,32 @@
       const origFetch = global.fetch.bind(global);
       const wrappedFetch = async function (...args) {
         const arg0 = args[0];
+        const arg1 = args[1] || {};
         const rawUrl = typeof arg0 === 'string'
           ? arg0
           : ((typeof URL !== 'undefined' && arg0 instanceof URL) ? arg0.href : (arg0 && arg0.url ? arg0.url : ''));
+        const reqMethod = String((arg1 && arg1.method) || (arg0 && arg0.method) || 'GET').toUpperCase();
+        const isSafeRetryable = rawUrl && rawUrl.includes('supabase.co') && !rawUrl.includes('security_audit_logs') && (reqMethod === 'GET' || reqMethod === 'HEAD');
+        const backoffMs = [600, 1400];
         let res;
-        try {
-          res = await origFetch(...args);
-        } catch (netErr) {
-          if (rawUrl && rawUrl.includes('supabase.co') && !rawUrl.includes('security_audit_logs')) {
-            reportErr('SUPABASE_NETWORK_ERROR', (netErr && netErr.message) ? netErr.message : String(netErr), rawUrl.split('?')[0].slice(-120));
+        for (let attempt = 0; attempt <= (isSafeRetryable ? backoffMs.length : 0); attempt++) {
+          try {
+            res = await origFetch(...args);
+          } catch (netErr) {
+            if (isSafeRetryable && attempt < backoffMs.length) {
+              await new Promise(r => setTimeout(r, backoffMs[attempt]));
+              continue;
+            }
+            if (rawUrl && rawUrl.includes('supabase.co') && !rawUrl.includes('security_audit_logs')) {
+              reportErr('SUPABASE_NETWORK_ERROR', (netErr && netErr.message) ? netErr.message : String(netErr), rawUrl.split('?')[0].slice(-120));
+            }
+            throw netErr;
           }
-          throw netErr;
+          if (isSafeRetryable && res && (res.status === 500 || res.status === 502 || res.status === 503 || res.status === 504) && attempt < backoffMs.length) {
+            await new Promise(r => setTimeout(r, backoffMs[attempt]));
+            continue;
+          }
+          break;
         }
         try {
           if (rawUrl && rawUrl.includes('supabase.co') && res && res.status >= 400) {
@@ -386,4 +429,8 @@
     clearRuntimeErrors,
     openRuntimeErrorModal
   };
+  // v740: Early boot hook so first-wave boot fetch calls are never missed by Watchdog
+  try {
+    installRuntimeErrorTelemetry(() => (typeof global._supabase !== 'undefined' ? global._supabase : null), 'StaffPortal');
+  } catch (_) {}
 })(window);
