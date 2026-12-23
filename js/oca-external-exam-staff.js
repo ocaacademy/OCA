@@ -375,6 +375,20 @@
 
   let _hskCenterAllItems = [];
 
+  function syncHskSidebarActiveState(activeSubBtnId, isHskOwned) {
+    if (isHskOwned) {
+      document.querySelectorAll('.oca-sub-item-btn').forEach((b) => { b.classList.remove('active'); });
+      document.querySelectorAll('.oca-menu-item-btn').forEach((b) => { b.classList.remove('active'); });
+      document.getElementById('btnNavReport')?.classList.remove('active');
+      document.getElementById('btnNavCourses')?.classList.remove('active');
+      document.getElementById('btnNavHskCenter')?.classList.add('active');
+      if (activeSubBtnId) document.getElementById(activeSubBtnId)?.classList.add('active');
+    } else {
+      document.getElementById('btnNavHskCenter')?.classList.remove('active');
+      document.querySelectorAll('#subcatHskCenter .oca-sub-item-btn').forEach((b) => { b.classList.remove('active'); });
+    }
+  }
+
   function switchHskCenterTab(tab) {
     const target = tab === 'slips' ? 'slips' : (tab === 'shipping' ? 'shipping' : 'history');
     const map = { history: 'hskPanelHistory', slips: 'hskPanelSlips', shipping: 'hskPanelShipping' };
@@ -382,9 +396,8 @@
       const p = document.getElementById(map[k]);
       if (p) p.style.display = k === target ? 'block' : 'none';
     });
-    document.getElementById('btnSubHskHistory')?.classList.toggle('active', target === 'history');
-    document.getElementById('btnSubHskSlips')?.classList.toggle('active', target === 'slips');
-    document.getElementById('btnSubHskShipping')?.classList.toggle('active', target === 'shipping');
+    const subId = target === 'slips' ? 'btnSubHskSlips' : (target === 'shipping' ? 'btnSubHskShipping' : 'btnSubHskHistory');
+    syncHskSidebarActiveState(subId, true);
     const hdrCsv = document.getElementById('btnHskHeaderCsv');
     if (hdrCsv) hdrCsv.style.setProperty('display', target === 'history' ? 'inline-flex' : 'none', 'important');
     if (target === 'shipping') loadHskResultShippingData();
@@ -863,18 +876,43 @@
       const wrappedSwitch = function () {
         const panel = document.getElementById('tabHskCenter');
         if (panel) panel.style.display = 'none';
-        document.getElementById('btnNavHskCenter')?.classList.remove('active');
+        syncHskSidebarActiveState(null, false);
         return origSwitch.apply(this, arguments);
       };
       wrappedSwitch.__ocaHskWrapped = true;
       global.switchNav = wrappedSwitch;
+    }
+    const origNavReport = global.navigateToReportSubTab;
+    if (typeof origNavReport === 'function' && !origNavReport.__ocaHskWrapped) {
+      const wrappedNavReport = function (subTab) {
+        const res = origNavReport.apply(this, arguments);
+        const isHskRep = subTab === 'exam-reg' || subTab === 'exam-rooms';
+        const btnId = subTab === 'exam-reg' ? 'btnSubReportExamReg' : (subTab === 'exam-rooms' ? 'btnSubReportExamRooms' : null);
+        syncHskSidebarActiveState(btnId, isHskRep);
+        setTimeout(() => syncHskSidebarActiveState(btnId, isHskRep), 30);
+        return res;
+      };
+      wrappedNavReport.__ocaHskWrapped = true;
+      global.navigateToReportSubTab = wrappedNavReport;
+    }
+    const origNavCourse = global.navigateToSubCourse;
+    if (typeof origNavCourse === 'function' && !origNavCourse.__ocaHskWrapped) {
+      const wrappedNavCourse = function (subTab) {
+        const res = origNavCourse.apply(this, arguments);
+        const isHskCourse = subTab === 'exams';
+        syncHskSidebarActiveState(isHskCourse ? 'btnSubCoursesExams' : null, isHskCourse);
+        setTimeout(() => syncHskSidebarActiveState(isHskCourse ? 'btnSubCoursesExams' : null, isHskCourse), 30);
+        return res;
+      };
+      wrappedNavCourse.__ocaHskWrapped = true;
+      global.navigateToSubCourse = wrappedNavCourse;
     }
     if (global.OcaStaffLeave && typeof global.OcaStaffLeave.openPageView === 'function' && !global.OcaStaffLeave.openPageView.__ocaHskWrapped) {
       const origOpenLeave = global.OcaStaffLeave.openPageView;
       const wrappedLeave = function () {
         const panel = document.getElementById('tabHskCenter');
         if (panel) panel.style.display = 'none';
-        document.getElementById('btnNavHskCenter')?.classList.remove('active');
+        syncHskSidebarActiveState(null, false);
         return origOpenLeave.apply(this, arguments);
       };
       wrappedLeave.__ocaHskWrapped = true;
