@@ -1518,9 +1518,8 @@
         <div style="min-width:0;">
           <label for="selExamBulkScope" style="font-size:11px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">ขอบเขตระดับสอบ</label>
           <select id="selExamBulkScope" class="oca-input" style="width:100%; height:34px; font-size:12.5px; font-weight:700; padding-right:34px; box-sizing:border-box; text-overflow:ellipsis;">
-            <option value="ALL">ทุกระดับ (HSK/HSKK/YCT)</option>
+            <option value="ALL">ทุกระดับ (HSK/YCT)</option>
             <option value="HSK">เฉพาะ HSK</option>
-            <option value="HSKK">เฉพาะ HSKK</option>
             <option value="YCT">เฉพาะ YCT</option>
           </select>
         </div>
