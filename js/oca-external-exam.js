@@ -108,9 +108,13 @@
       _hskResultShipFee = 0;
       _hskResultShipEnabled = false;
       const winMap = new Map();
+      const seatLockSet = new Set();
       (data || []).forEach((r) => {
-        if (String(r.key || '').startsWith('exam_window:')) {
-          winMap.set(String(r.key).replace(/^exam_window:/, ''), { start: String(r.start_date || ''), end: String(r.end_date || '') });
+        const k = String(r.key || '');
+        if (k.startsWith('exam_window:')) {
+          winMap.set(k.replace(/^exam_window:/, ''), { start: String(r.start_date || ''), end: String(r.end_date || '') });
+        } else if (k.startsWith('exam_seat:') && String(r.mode || '').toLowerCase() === 'locked') {
+          seatLockSet.add(k.replace(/^exam_seat:/, '').trim());
         }
       });
       const todayIso = todayBkkIso();
@@ -125,8 +129,12 @@
         } else if (String(r.key || '').startsWith('exam_cfg:')) {
           if (String(r.mode || '').toLowerCase() === 'disabled') return;
           const suffix = String(r.key).replace(/^exam_cfg:/, '');
-          const win = winMap.get(suffix);
-          if (win && ((win.start && todayIso < win.start) || (win.end && todayIso > win.end))) return;
+          const win = winMap.get(suffix) || { start: '', end: '' };
+          const isUpcoming = Boolean(win.start && todayIso < win.start);
+          const isClosed = Boolean(win.end && todayIso > win.end);
+          const isLocked = seatLockSet.has(suffix);
+          const winOpen = !isUpcoming && !isClosed && !isLocked;
+          const winStatus = isLocked ? 'locked' : (isUpcoming ? 'upcoming' : (isClosed ? 'closed' : 'open'));
           const spec = getExamCodePrefix(r.name || suffix);
           _exams.push({
             key: String(r.key),
@@ -135,6 +143,11 @@
             mode: String(r.mode || 'Paper'),
             examDate: String(r.start_date || ''),
             admitDate: String(r.end_date || ''),
+            regOpenDate: win.start,
+            regCloseDate: win.end,
+            winOpen,
+            winStatus,
+            locked: isLocked,
             prefix: spec.prefix,
             groupKey: spec.groupKey,
             level: spec.level
@@ -162,13 +175,21 @@
           const dEx = fmtDateBeShort(ex.examDate);
           const dAd = fmtDateBeShort(ex.admitDate);
           const subTxt = [dEx ? `วันสอบ ${dEx}` : '', dAd ? `รับบัตร ${dAd}` : ''].filter(Boolean).join(' • ');
-          return `<label for="chkExtExam_${i}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border:1.5px solid #CBD5E1; border-radius:10px; cursor:pointer; background:#FFFFFF;">
+          const blocked = !ex.winOpen || ex.locked;
+          const statusPill = ex.winStatus === 'upcoming'
+            ? `<span style="display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800; background:#FEF3C7; color:#92400E; border:1px solid #F59E0B;">เปิดรับสมัคร ${esc(fmtDateBeShort(ex.regOpenDate))}</span>`
+            : (ex.winStatus === 'closed'
+              ? '<span style="display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800; background:#E2E8F0; color:#475569; border:1px solid #CBD5E1;">ปิดรับสมัครแล้ว</span>'
+              : (ex.winStatus === 'locked'
+                ? '<span style="display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800; background:#E2E8F0; color:#475569; border:1px solid #CBD5E1;">ปิดรับสมัครชั่วคราว</span>'
+                : ''));
+          return `<label for="chkExtExam_${i}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border:1.5px solid ${blocked ? '#E2E8F0' : '#CBD5E1'}; border-radius:10px; cursor:${blocked ? 'not-allowed' : 'pointer'}; background:${blocked ? '#F8FAFC' : '#FFFFFF'}; opacity:${blocked ? '0.78' : '1'};">
             <span style="display:flex; align-items:center; gap:9px; min-width:0;">
-              <input type="checkbox" id="chkExtExam_${i}" data-key="${esc(ex.key)}" data-price="${ex.price}" class="ext-hsk-exam-chk" onchange="OcaExternalExam.recalcTotal()" style="width:17px; height:17px; accent-color:#047857; flex-shrink:0;" />
+              <input type="checkbox" id="chkExtExam_${i}" data-key="${esc(ex.key)}" data-price="${ex.price}" class="ext-hsk-exam-chk" ${blocked ? 'disabled' : ''} onchange="OcaExternalExam.recalcTotal()" style="width:17px; height:17px; accent-color:#047857; flex-shrink:0;" />
               <span style="background:${sec.bg}; color:${sec.color}; border:1px solid ${sec.color}44; padding:1px 6px; border-radius:6px; font-family:monospace; font-size:11px; font-weight:800; flex-shrink:0;">${esc(ex.prefix)}</span>
-              <span style="min-width:0;"><span style="display:block; font-size:13px; font-weight:700; color:#0F172A;">${esc(formatExamDisplayLabel(ex.name))}</span>${subTxt ? `<span style="display:block; font-size:11px; color:#64748B;">${esc(subTxt)}</span>` : ''}</span>
+              <span style="min-width:0;"><span style="display:block; font-size:13px; font-weight:700; color:#0F172A;">${esc(formatExamDisplayLabel(ex.name))}${statusPill}</span>${subTxt ? `<span style="display:block; font-size:11px; color:#64748B;">${esc(subTxt)}</span>` : ''}</span>
             </span>
-            <span style="font-size:13.5px; font-weight:800; color:#047857; white-space:nowrap;">฿${ex.price.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
+            <span style="font-size:13.5px; font-weight:800; color:${blocked ? '#64748B' : '#047857'}; white-space:nowrap;">฿${ex.price.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
           </label>`;
         }).join('');
         return `<div style="margin-bottom:8px;"><div style="font-size:12px; font-weight:800; color:${sec.color}; background:${sec.bg}; padding:4px 10px; border-radius:8px; margin-bottom:6px;">${esc(sec.title)}</div><div style="display:grid; gap:6px;">${rowsHtml}</div></div>`;
@@ -381,11 +402,11 @@
         slipSha256 = vr && vr.sha256 ? vr.sha256 : '';
       }
       const idRes = await global.OcaIdCardDraft.uploadIdCardCopy(client, _idCardFile, { mode: 'anon' });
-      const photoPath = `ext_hsk_photos/photo_ext_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
-      const { error: pUpErr } = await client.storage.from('student-photos').upload(photoPath, _photoFile, { contentType: _photoFile.type || 'image/jpeg', upsert: true });
+      const photoPath = `online_ext_hsk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+      const { error: pUpErr } = await client.storage.from('student-photos').upload(photoPath, _photoFile, { contentType: _photoFile.type || 'image/jpeg', upsert: false });
       if (pUpErr) throw pUpErr;
       const slipPath = `slips/slip_ext_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
-      const { error: sUpErr } = await client.storage.from('payment-slips').upload(slipPath, _slipFile, { contentType: _slipFile.type || 'image/jpeg', upsert: true });
+      const { error: sUpErr } = await client.storage.from('payment-slips').upload(slipPath, _slipFile, { contentType: _slipFile.type || 'image/jpeg', upsert: false });
       if (sUpErr) throw sUpErr;
 
       const resp = await callBridge({
