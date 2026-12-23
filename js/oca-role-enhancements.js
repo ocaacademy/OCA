@@ -247,12 +247,15 @@
     if (!sb) return;
     const act = ocaResolveAuthoritativeActiveTerm();
     const parseTk = (k) => {
-      const m = String(k || '').match(/^(\d{4})[\/:](\d)$/);
+      if (typeof k !== 'string') return null;
+      const m = k.match(/^(\d{4})[\/:](\d)$/);
       return m ? { year: Number(m[1]), term: Number(m[2]) } : null;
     };
     const prevOf = (y, t) => (t > 1 ? { year: y, term: t - 1 } : { year: y - 1, term: 5 });
-    let cur = parseTk(customCurKey) || { year: Number(act.yearBE), term: Number(act.term) };
-    let prev = parseTk(customPrevKey) || prevOf(cur.year, cur.term);
+    const safePrevKey = typeof customPrevKey === 'string' ? customPrevKey : '';
+    const safeCurKey = typeof customCurKey === 'string' ? customCurKey : '';
+    let cur = parseTk(safeCurKey) || { year: Number(act.yearBE), term: Number(act.term) };
+    let prev = parseTk(safePrevKey) || prevOf(cur.year, cur.term);
     const buildTermOpts = (selectedKey) => {
       const topY = Math.max(Number(act.yearBE), cur.year, new Date().getFullYear() + 543) + 1;
       const minY = Math.max(2565, topY - 4);
@@ -282,7 +285,7 @@
         ]);
       };
       let [prevData, curData] = await loadPair(prev, cur);
-      if ((!prevData || prevData.length === 0) && !customPrevKey) {
+      if ((!prevData || prevData.length === 0) && !safePrevKey) {
         const { data: prevLatest, error: err2 } = await sb
           .from('receipts')
           .select('year_be, term')
