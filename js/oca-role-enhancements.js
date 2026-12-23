@@ -3777,7 +3777,9 @@
       if (!sel) return;
       if (!sel.__ocaManualListenerBound) {
         sel.__ocaManualListenerBound = true;
-        sel.addEventListener('change', () => { global._ocaUserManualDashYear = true; });
+        sel.addEventListener('change', (e) => {
+          if (e && e.isTrusted) global._ocaUserManualDashYear = true;
+        });
       }
       const act = ocaResolveAuthoritativeActiveTerm();
       const targetStr = String(act.yearBE);
@@ -3804,11 +3806,77 @@
         elYearBadge.textContent = prefix + targetStr;
       }
       if ((force || changed) && typeof global.loadDashData === 'function') {
-        const dashTab = document.getElementById('tabDashboard');
-        if (force || (dashTab && dashTab.classList.contains('active'))) {
-          global.loadDashData(targetStr);
+        global.loadDashData(targetStr);
+      }
+    } catch (_) {}
+  }
+
+  async function ocaBootstrapAuthoritativeActiveTerm() {
+    try {
+      if (typeof _supabase === 'undefined' || !_supabase) return;
+      const { data, error } = await _supabase
+        .from('fee_settings')
+        .select('key, name, amount, mode')
+        .eq('key', 'active_academic_term')
+        .maybeSingle();
+      if (error || !data || !data.name || !String(data.name).includes(':')) return;
+      const parts = String(data.name).split(':');
+      const yBE = Number(parts[0]);
+      const tNo = Number(parts[1]);
+      if (yBE >= 2560 && tNo >= 1 && tNo <= 5) {
+        global._ocaActiveAcademicTerm = { yearBE: yBE, term: tNo };
+        if (typeof globalFeePresets === 'object' && globalFeePresets) {
+          globalFeePresets.active_academic_term = { amount: Number(data.amount || 0), name: data.name, mode: data.mode || 'always' };
+          if (globalFeePresets.items) globalFeePresets.items.active_academic_term = globalFeePresets.active_academic_term;
+        }
+        if (typeof global.syncAllTermDropdownsWithOpenDates === 'function') {
+          global.syncAllTermDropdownsWithOpenDates(true);
+        }
+        ocaSyncDashboardToActiveAcademicYear(true);
+        ocaUpdateFeesReadOnlyTermBanner();
+      }
+    } catch (_) {}
+  }
+
+  function ocaUpdateFeesReadOnlyTermBanner() {
+    const lbl = document.getElementById('lblFeesReadOnlyActiveTerm');
+    if (!lbl) return;
+    const act = ocaResolveAuthoritativeActiveTerm();
+    lbl.textContent = `กำลังเปิดรับสมัคร: เทอม ${act.term} / ${act.yearBE}`;
+  }
+
+  function ocaCentralizeActiveTermAndFeesUi() {
+    try {
+      // 1. Move #boxActiveGlobalTermConfig into #cardTermOpeningClosingDates (Single Source of Truth in Schedules tab)
+      const activeBox = document.getElementById('boxActiveGlobalTermConfig');
+      const schedCard = document.getElementById('cardTermOpeningClosingDates');
+      const schedBody = document.getElementById('bodyTermDatesAccordion');
+      const feesCard = document.getElementById('cardGeneralFeeSettings');
+      if (activeBox && schedCard && !schedCard.contains(activeBox)) {
+        if (feesCard && !document.getElementById('boxFeesReadOnlyActiveTermBanner')) {
+          const ro = document.createElement('div');
+          ro.id = 'boxFeesReadOnlyActiveTermBanner';
+          ro.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; margin-bottom:14px; border-radius:10px; background:#F0F9FF; border:1px solid #7DD3FC; color:#0F172A; font-size:12.5px;';
+          ro.innerHTML = '<span><i class="fa-solid fa-calendar-check" style="color:#0369A1; margin-right:6px;"></i><strong id="lblFeesReadOnlyActiveTerm">กำลังเปิดรับสมัคร...</strong> <span style="color:#475569;">(ควบคุมรวมศูนย์ที่เมนู ตารางสอนและรอบเวลา)</span></span>' +
+            '<button type="button" class="oca-btn-secondary" style="padding:4px 12px; font-size:12px; font-weight:700;" onclick="if(typeof switchCourseSubView===\'function\')switchCourseSubView(\'schedules\')"><i class="fa-solid fa-arrow-right-arrow-left" style="margin-right:4px;"></i>ไปเปลี่ยนเทอมที่ ตารางสอนและรอบเวลา</button>';
+          if (activeBox.parentNode) activeBox.parentNode.insertBefore(ro, activeBox);
+        }
+        if (schedBody && schedBody.parentNode === schedCard) {
+          schedCard.insertBefore(activeBox, schedBody);
+        } else {
+          schedCard.insertBefore(activeBox, schedCard.firstChild);
+        }
+        activeBox.style.marginTop = '12px';
+        activeBox.style.marginBottom = '12px';
+        const schedNote = schedBody ? schedBody.querySelector('.oca-staff-note') : null;
+        if (schedNote) {
+          schedNote.innerHTML = '<i class="fa-solid fa-circle-info" style="margin-right:4px;"></i><strong>ศูนย์กลางควบคุมภาคเรียน:</strong> เลือกและบันทึก "เทอมปัจจุบัน" ที่กล่องด้านบน แล้วกำหนดวันเปิด–ปิดเรียนของทั้ง 5 ภาคเรียนด้านล่างให้ตรงกันในหน้าเดียว';
         }
       }
+      ocaUpdateFeesReadOnlyTermBanner();
+      // 2. Hide duplicate legacy custom fee button (#btnAddCustomGeneralFee) in Fees tab
+      const oldBtn = document.getElementById('btnAddCustomGeneralFee');
+      if (oldBtn) oldBtn.style.setProperty('display', 'none', 'important');
     } catch (_) {}
   }
 
@@ -3952,18 +4020,22 @@
           global._ocaUserSelectedSlipTerm = act.key;
         }
         ocaSyncDashboardToActiveAcademicYear(Boolean(forceSync));
+        ocaUpdateFeesReadOnlyTermBanner();
         ocaApplyFinSlipsTermFilter();
         return res;
       };
       wrappedSync.__ocaV727Wrapped = true;
       global.syncAllTermDropdownsWithOpenDates = wrappedSync;
     }
+    ocaCentralizeActiveTermAndFeesUi();
+    ocaBootstrapAuthoritativeActiveTerm();
     ocaSyncDashboardToActiveAcademicYear(false);
     ocaApplyFinSlipsTermFilter();
   }
 
   global.ocaSyncDashboardToActiveAcademicYear = ocaSyncDashboardToActiveAcademicYear;
   global.ocaApplyFinSlipsTermFilter = ocaApplyFinSlipsTermFilter;
+  global.ocaCentralizeActiveTermAndFeesUi = ocaCentralizeActiveTermAndFeesUi;
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => {
