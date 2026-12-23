@@ -141,10 +141,9 @@
   function formatPayMethod(raw) {
     const s = String(raw || '-').trim();
     const u = s.toUpperCase();
-    if (u === 'TRANSFER' || u === 'BANK_TRANSFER' || s.includes('โอน')) return 'โอนเงิน';
-    if (u === 'CASH' || s.includes('เงินสด')) return 'เงินสด';
+    if (u === 'TRANSFER' || u === 'BANK_TRANSFER' || u === 'QR' || u === 'PROMPTPAY' || s.includes('โอน')) return 'โอนเงิน';
     if (u === 'CREDIT' || u === 'CARD' || s.includes('บัตร')) return 'บัตรเครดิต';
-    if (u === 'QR' || u === 'PROMPTPAY') return 'QR / พร้อมเพย์';
+    if (u === 'CASH' || s.includes('เงินสด')) return 'เงินสด';
     return s || '-';
   }
 
@@ -639,6 +638,7 @@
     }
     renderPills();
     renderTable();
+    setupLegacyFinanceAccordion();
   }
 
   function applyPreset(presetName) {
@@ -646,6 +646,7 @@
     _selectedColOrder = list.slice();
     renderPills();
     renderTable();
+    setupLegacyFinanceAccordion();
   }
 
   function applyDatePreset(preset) {
@@ -767,9 +768,72 @@
     });
   }
 
+  // [v726] Option A: Hide legacy Daily card, collapse legacy Annual + Term stats, filter out erroneous future years (2578/2579)
+  function filterErroneousFutureYearsFromTermTable() {
+    const maxValidYearBE = new Date().getFullYear() + 543 + 1;
+    ['tbodyFinanceTerm', 'tbodyFinanceYearly'].forEach((id) => {
+      const tb = document.getElementById(id);
+      if (!tb) return;
+      tb.querySelectorAll('tr').forEach((tr) => {
+        const m = String(tr.textContent || '').match(/\b(25\d{2})\b/);
+        if (m && Number(m[1]) > maxValidYearBE) {
+          tr.style.setProperty('display', 'none', 'important');
+        }
+      });
+    });
+  }
+
+  function setupLegacyFinanceAccordion() {
+    const dailyTb = document.getElementById('tbodyFinanceDaily');
+    const dailyCard = dailyTb ? dailyTb.closest('.oca-table-card') : null;
+    if (dailyCard) dailyCard.style.setProperty('display', 'none', 'important');
+    const builder = document.getElementById('ocaFinance16ColBuilder');
+    if (!builder || !builder.parentNode) return;
+    if (!document.getElementById('btnToggleLegacyFinStats')) {
+      const toggleBar = document.createElement('div');
+      toggleBar.style.cssText = 'margin:8px 0 12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:10px 14px; border:1px dashed #CBD5E1; border-radius:10px; background:#F8FAFC;';
+      toggleBar.innerHTML = '<div style="font-size:12px; color:#475569;">สถิติย้อนหลังรายปี (2552–ปัจจุบัน) และรายเทอมถูกพับเก็บไว้เพื่อให้หน้าจอสะอาด (กรองตัดปีผิดปกติ 2578/2579 อัตโนมัติ)</div>' +
+        '<button type="button" id="btnToggleLegacyFinStats" onclick="window.OcaFinanceReportBuilder.toggleLegacyFinanceStats()" style="padding:6px 12px; border-radius:8px; border:1px solid #0284C7; background:#E0F2FE; color:#0369A1; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap;"><i class="fa-solid fa-chart-line"></i> ดูสถิติย้อนหลังรายปี / รายเทอม (ผู้บริหาร)</button>';
+      const drawer = document.createElement('div');
+      drawer.id = 'boxLegacyFinStatsDrawer';
+      drawer.style.cssText = 'display:none; margin-top:10px;';
+      // Move legacy annual siblings that follow builder inside the same card
+      const sibs = [];
+      let cur = builder.nextSibling;
+      while (cur) {
+        sibs.push(cur);
+        cur = cur.nextSibling;
+      }
+      builder.parentNode.insertBefore(toggleBar, builder.nextSibling);
+      toggleBar.parentNode.insertBefore(drawer, toggleBar.nextSibling);
+      sibs.forEach((n) => drawer.appendChild(n));
+      // Also move legacy Term card into drawer
+      const termTb = document.getElementById('tbodyFinanceTerm');
+      const termCard = termTb ? termTb.closest('.oca-table-card') : null;
+      if (termCard && !drawer.contains(termCard)) drawer.appendChild(termCard);
+    }
+    const termTbObs = document.getElementById('tbodyFinanceTerm');
+    if (termTbObs && !termTbObs.__ocaYrFilterBound && typeof MutationObserver !== 'undefined') {
+      termTbObs.__ocaYrFilterBound = true;
+      const moYr = new MutationObserver(() => filterErroneousFutureYearsFromTermTable());
+      moYr.observe(termTbObs, { childList: true });
+    }
+    filterErroneousFutureYearsFromTermTable();
+  }
+
+  function toggleLegacyFinanceStats() {
+    const drawer = document.getElementById('boxLegacyFinStatsDrawer');
+    const btn = document.getElementById('btnToggleLegacyFinStats');
+    if (!drawer) return;
+    const isHidden = drawer.style.display === 'none' || drawer.style.display === '';
+    drawer.style.display = isHidden ? 'block' : 'none';
+    if (btn) btn.innerHTML = isHidden ? '<i class="fa-solid fa-chevron-up"></i> ซ่อนสถิติย้อนหลังรายปี / รายเทอม' : '<i class="fa-solid fa-chart-line"></i> ดูสถิติย้อนหลังรายปี / รายเทอม (ผู้บริหาร)';
+    if (isHidden) filterErroneousFutureYearsFromTermTable();
+  }
+
   function mount() {
     hideRedundantFinanceBlocks();
-    if (document.getElementById('ocaFinance16ColBuilder')) return;
+    if (document.getElementById('ocaFinance16ColBuilder')) { setupLegacyFinanceAccordion(); return; }
     const anchor = document.getElementById('boxFinancePrintToolbar');
     if (!anchor || !anchor.parentNode) return;
     const today = todayBkkIso();
@@ -787,7 +851,7 @@
       '<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; padding:10px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px;">',
       '<label style="font-size:12px; font-weight:700; color:#334155;">ตั้งแต่วันที่ <input type="date" id="inpFin16StartDate" class="oca-input" value="' + firstOfMonth + '" style="height:34px; margin-left:4px;" /></label>',
       '<label style="font-size:12px; font-weight:700; color:#334155;">ถึงวันที่ <input type="date" id="inpFin16EndDate" class="oca-input" value="' + today + '" style="height:34px; margin-left:4px;" /></label>',
-      '<select id="selFin16PayMethod" class="oca-input" style="height:34px; width:auto; min-width:165px; max-width:210px; font-weight:700;" onchange="window.OcaFinanceReportBuilder.recomputeAndRender()"><option value="ALL">ทุกประเภทการจ่ายเงิน</option><option value="โอน">โอนเงิน</option><option value="เงินสด">เงินสด</option><option value="บัตร">บัตรเครดิต</option><option value="QR">QR</option></select>',
+      '<select id="selFin16PayMethod" class="oca-input" style="height:34px; width:auto; min-width:165px; max-width:210px; font-weight:700;" onchange="window.OcaFinanceReportBuilder.recomputeAndRender()"><option value="ALL">ทุกประเภทการจ่ายเงิน</option><option value="โอน">โอนเงิน</option><option value="บัตร">บัตรเครดิต</option></select>',
       '<input type="text" id="inpFin16Search" class="oca-input" placeholder="ค้นหาเลขใบเสร็จ / รหัส น.ศ. / HSK / คอร์ส..." style="height:34px; flex:1; min-width:190px;" oninput="window.OcaFinanceReportBuilder.recomputeAndRender()" />',
       '<button type="button" id="btnFin16Load" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#0369A1;" onclick="window.OcaFinanceReportBuilder.loadData()"><i class="fa-solid fa-magnifying-glass"></i> โหลดข้อมูล</button>',
       '<div style="width:100%; display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding-top:4px;">',
@@ -822,6 +886,7 @@
     anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
     renderPills();
     renderTable();
+    setupLegacyFinanceAccordion();
   }
 
   // [v725] All-Courses & All-14-HSK-Levels Popover + Dynamic Card/Custom Fees Auto-Checkbox
@@ -1034,6 +1099,8 @@
     FIN16_COLUMNS,
     FIN16_PRESETS,
     mount,
+    toggleLegacyFinanceStats,
+    filterErroneousFutureYearsFromTermTable,
     mountCsvFirstButtonsOnOtherReports,
     mountCardAndCustomFeeManager,
     mountCashierCardAndCustomFeeBox,
