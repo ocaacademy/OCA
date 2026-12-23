@@ -156,6 +156,7 @@
     li.style.display = 'none';
     const svgHist = '<svg width="14" height="14" viewBox="0 0 24 24" style="margin-right:2px; flex-shrink:0;"><rect width="24" height="24" rx="5" fill="#022c22"/><circle cx="9" cy="9" r="3" fill="#E5D3B3"/><path d="M4 18c0-2.8 2.2-5 5-5s5 2.2 5 5" fill="none" stroke="#E5D3B3" stroke-width="1.8" stroke-linecap="round"/><circle cx="16.5" cy="10" r="2.2" fill="#D4B996"/><path d="M14.5 18c0-2 1.2-3.5 3-3.5s2.5 1.2 2.5 3.5" fill="none" stroke="#D4B996" stroke-width="1.6" stroke-linecap="round"/></svg>';
     const svgSlips = '<svg width="14" height="14" viewBox="0 0 24 24" style="margin-right:2px; flex-shrink:0;"><rect width="24" height="24" rx="5" fill="#022c22"/><rect x="6" y="4" width="12" height="16" rx="2" fill="#D4B996"/><line x1="9" y1="9" x2="15" y2="9" stroke="#022c22" stroke-width="1.6" stroke-linecap="round"/><line x1="9" y1="13" x2="13" y2="13" stroke="#022c22" stroke-width="1.6" stroke-linecap="round"/><polyline points="12.5,16.2 14,17.7 16.5,15" fill="none" stroke="#022c22" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const svgShip = '<svg width="14" height="14" viewBox="0 0 24 24" style="margin-right:2px; flex-shrink:0;"><rect width="24" height="24" rx="5" fill="#022c22"/><rect x="4" y="8" width="11" height="8" rx="1.5" fill="#E5D3B3"/><path d="M15 10h3.5l2 2.5V16H15z" fill="#D4B996"/><circle cx="8" cy="17" r="1.8" fill="#FDE68A"/><circle cx="17.5" cy="17" r="1.8" fill="#FDE68A"/></svg>';
     li.innerHTML = [
       `<button type="button" class="oca-sidebar-cat-btn" id="btnNavHskCenter" aria-expanded="false" onclick="if(typeof toggleSidebarCategory==='function')toggleSidebarCategory('subcatHskCenter'); window.OcaExternalExamStaff.openHskCenter('history');" title="ศูนย์สอบ HSK / YCT">`,
       `<i class="fa-solid fa-file-signature" aria-hidden="true"></i>`,
@@ -166,6 +167,7 @@
       `<div class="oca-cat-submenu" id="subcatHskCenter"><div class="oca-tree-rail">`,
       `<button type="button" class="oca-sub-item-btn" id="btnSubHskHistory" onclick="window.OcaExternalExamStaff.openHskCenter('history')">${svgHist}<span>1. รายชื่อ &amp; ประวัติรายปี</span></button>`,
       `<button type="button" class="oca-sub-item-btn" id="btnSubHskSlips" onclick="window.OcaExternalExamStaff.openHskCenter('slips')">${svgSlips}<span>2. ตรวจสลิปสอบ HSK/YCT</span><span id="badgeSubHskSlips" class="oca-cat-badge" style="display:none; margin-left:auto; background:#f59e0b; color:#0f172a; font-weight:800; font-size:11px; padding:1px 6px; border-radius:999px;">0</span></button>`,
+      `<button type="button" class="oca-sub-item-btn" id="btnSubHskShipping" onclick="window.OcaExternalExamStaff.openHskCenter('shipping')">${svgShip}<span>6. จัดส่งผลสอบ HSK/YCT</span><span id="badgeSubHskShipping" class="oca-cat-badge" style="display:none; margin-left:auto; background:#0284c7; color:#FFFFFF; font-weight:800; font-size:11px; padding:1px 6px; border-radius:999px;">0</span></button>`,
       `</div></div>`
     ].join('');
     leaveLi.parentNode.insertBefore(li, leaveLi.nextSibling);
@@ -206,6 +208,7 @@
       '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">',
       '<button type="button" id="btnHskTabHistory" class="oca-btn-primary" style="padding:7px 14px; font-size:13px;" onclick="window.OcaExternalExamStaff.switchHskCenterTab(\'history\')">1. รายชื่อ &amp; ประวัติรายปี</button>',
       '<button type="button" id="btnHskTabSlips" class="oca-btn-secondary" style="padding:7px 14px; font-size:13px;" onclick="window.OcaExternalExamStaff.switchHskCenterTab(\'slips\')">2. ตรวจสลิปสอบ HSK / YCT (แยกเฉพาะ)</button>',
+      '<button type="button" id="btnHskTabShipping" class="oca-btn-secondary" style="padding:7px 14px; font-size:13px;" onclick="window.OcaExternalExamStaff.switchHskCenterTab(\'shipping\')">6. จัดส่งผลสอบ HSK / YCT</button>',
       '</div>',
       '<div id="hskPanelHistory" style="background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;">',
       '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">',
@@ -216,7 +219,20 @@
       '<div id="boxHskCenterKpis" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;"></div>',
       '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:540px; overflow:auto;"><table style="width:100%; border-collapse:collapse; font-size:12.5px;"><thead><tr><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">#</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ปี/เทอม</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ประเภท / รหัส</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;">ข้อมูลผู้สมัคร (ครบ 7 หัวข้อ &amp; วันเกิด YYYY-MM-DD)</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ระดับสอบ</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;text-align:right;">ยอดเงิน</th></tr></thead><tbody id="tbodyHskCenterHistory"></tbody></table></div>',
       '</div>',
-      '<div id="hskPanelSlips" style="display:none; background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;"><div id="boxHskCenterSlips"><div style="padding:18px; text-align:center; color:#64748B;"><i class="fa-solid fa-spinner fa-spin"></i> กำลังโหลดรายการสลิป HSK / YCT...</div></div></div>'
+      '<div id="hskPanelSlips" style="display:none; background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;"><div id="boxHskCenterSlips"><div style="padding:18px; text-align:center; color:#64748B;"><i class="fa-solid fa-spinner fa-spin"></i> กำลังโหลดรายการสลิป HSK / YCT...</div></div></div>',
+      '<div id="hskPanelShipping" style="display:none; background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;">',
+      '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-bottom:12px;">',
+      '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">',
+      '<select id="selHskShipYear" class="oca-input" style="min-width:140px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()"><option value="ALL">ทุกปีการศึกษา</option><option value="2570">ปีการศึกษา 2570</option><option value="2571">ปีการศึกษา 2571</option><option value="2569">ปีการศึกษา 2569</option></select>',
+      '<select id="selHskShipStatus" class="oca-input" style="min-width:170px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()"><option value="PENDING_PRINT">รอพิมพ์ใบปะหน้า</option><option value="PRINTED">พิมพ์ใบปะหน้าแล้ว</option><option value="SHIPPED">จัดส่งแล้ว</option><option value="ALL">แสดงทั้งหมด</option></select>',
+      '<input id="inpHskShipSearch" class="oca-input" type="text" placeholder="ค้นหาเลขใบเสร็จ / ชื่อ / รหัส..." style="min-width:200px;" oninput="window.OcaExternalExamStaff.renderHskResultShippingTable()" />',
+      '</div>',
+      '<div style="display:flex; gap:8px; flex-wrap:wrap;">',
+      '<button type="button" class="oca-btn-primary" style="padding:7px 14px; font-size:12.5px; background:#0369A1;" onclick="window.OcaExternalExamStaff.printHskShippingLabels()"><i class="fa-solid fa-print"></i> พิมพ์ใบปะหน้า (A4 8 ใบ/แผ่น)</button>',
+      '<button type="button" class="oca-btn-primary" style="padding:7px 14px; font-size:12.5px; background:#047857;" onclick="window.OcaExternalExamStaff.markHskShippingDispatched()"><i class="fa-solid fa-truck-fast"></i> ยืนยันจัดส่งแล้ว</button>',
+      '</div></div>',
+      '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:520px; overflow:auto;"><table style="width:100%; border-collapse:collapse; font-size:12.5px;"><thead><tr><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;width:36px;"><input type="checkbox" id="chkHskShipAll" onchange="window.OcaExternalExamStaff.toggleAllHskShipCheckboxes(this.checked)" aria-label="เลือกทั้งหมด" /></th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">เลขใบเสร็จ</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ประเภท / รหัส</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;">ผู้รับ &amp; เบอร์โทร</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;">รายการสอบ HSK/YCT</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;">ที่อยู่จัดส่งผลสอบ</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">สถานะ</th></tr></thead><tbody id="tbodyHskResultShipping"></tbody></table></div>',
+      '</div>'
     ].join('');
     parent.appendChild(sec);
     return sec;
@@ -225,9 +241,9 @@
   let _hskCenterAllItems = [];
 
   function switchHskCenterTab(tab) {
-    const target = tab === 'slips' ? 'slips' : 'history';
-    const map = { history: 'hskPanelHistory', slips: 'hskPanelSlips' };
-    const btns = { history: 'btnHskTabHistory', slips: 'btnHskTabSlips' };
+    const target = tab === 'slips' ? 'slips' : (tab === 'shipping' ? 'shipping' : 'history');
+    const map = { history: 'hskPanelHistory', slips: 'hskPanelSlips', shipping: 'hskPanelShipping' };
+    const btns = { history: 'btnHskTabHistory', slips: 'btnHskTabSlips', shipping: 'btnHskTabShipping' };
     Object.keys(map).forEach((k) => {
       const p = document.getElementById(map[k]);
       const b = document.getElementById(btns[k]);
@@ -236,6 +252,8 @@
     });
     document.getElementById('btnSubHskHistory')?.classList.toggle('active', target === 'history');
     document.getElementById('btnSubHskSlips')?.classList.toggle('active', target === 'slips');
+    document.getElementById('btnSubHskShipping')?.classList.toggle('active', target === 'shipping');
+    if (target === 'shipping') loadHskResultShippingData();
   }
 
   function buildSlipContactRowHtml(phone, lineId, email) {
@@ -361,6 +379,9 @@
             ? 'ค่าสมัครสอบ HSK/YCT (' + eList.map((ex) => String(ex && (ex.name || ex.level) || 'HSK/YCT').trim()).join(', ') + ')'
             : 'ค่าสมัครสอบ HSK/YCT (บุคคลภายนอก)';
           const amt = Number(row.total_amount || 0);
+          const shipFee = Number(row.result_shipping_fee || 0);
+          const deliv = String(row.result_delivery_method || 'รับเอง') === 'จัดส่งผลสอบ' ? 'จัดส่งผลสอบ' : 'รับเอง';
+          const baseAmt = Math.max(0, amt - shipFee);
           const rcRes = await global.callGasApi('saveReceipt', {
             type: 'exam',
             receipt_type: 'exam',
@@ -371,16 +392,19 @@
             citizenId: row.citizen_id || row.passport_no || '',
             phone: row.phone_number || '',
             email: row.email || '',
+            address: row.shipping_address || '',
             yearBE: Number(row.year_be) || 2570,
             term: Number(row.term) || 1,
             itemCode: 'EXAM-HSK',
             itemName: examLabel.slice(0, 180),
-            baseAmount: amt,
+            baseAmount: baseAmt,
+            shippingFee: shipFee,
             grandTotal: amt,
             paymentMethod: 'โอนเงิน',
             materialType: 'ไม่มี',
-            deliveryMethod: 'รับเอง',
+            deliveryMethod: deliv,
             learningMode: '-',
+            editNotes: deliv === 'จัดส่งผลสอบ' ? `[HSK_SHIPPING:จัดส่งผลสอบ|฿${shipFee}]` : '',
             extHsk: true,
             sendEmail: false
           }, 'POST');
@@ -637,7 +661,7 @@
     }
     if (view) view.style.display = 'block';
     document.getElementById('btnNavHskCenter')?.classList.add('active');
-    switchHskCenterTab(initialTab === 'slips' ? 'slips' : 'history');
+    switchHskCenterTab(initialTab === 'slips' ? 'slips' : (initialTab === 'shipping' ? 'shipping' : 'history'));
     try { global.scrollTo({ top: 0, behavior: 'instant' }); } catch (_) { global.scrollTo(0, 0); }
     loadHskCenterData();
   }
@@ -868,6 +892,221 @@
     }
   }
 
+  // [v716] HSK / YCT Result Shipping Fee Config + Dedicated Print & Status Menu
+  let _hskShipItemsCache = [];
+  async function mountHskResultShippingConfigCard() {
+    const view = document.getElementById('subviewCourseExams');
+    if (!view || document.getElementById('cardHskResultShippingConfig')) return;
+    const tblWrap = view.querySelector('.oca-table-scroll-container');
+    const card = document.createElement('div');
+    card.id = 'cardHskResultShippingConfig';
+    card.style.cssText = 'background:rgba(3,105,161,0.07); border:1.5px solid rgba(3,105,161,0.35); border-radius:12px; padding:12px 14px; margin-bottom:14px;';
+    card.innerHTML = [
+      '<div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">',
+      '<div><div style="font-size:13.5px; font-weight:800; color:var(--text-main);"><i class="fa-solid fa-truck-fast" style="color:#0369A1; margin-right:6px;"></i>ตั้งค่าค่าจัดส่งผลสอบ HSK / YCT (เหมาจ่ายต่อใบเสร็จ)</div><div style="font-size:11.5px; color:var(--text-muted);">ซิงก์ไปหน้าสมัครสอบทั้งนักศึกษา OCA และบุคคลภายนอกอัตโนมัติ (คิดครั้งเดียวต่อ 1 ใบเสร็จ)</div></div>',
+      '<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">',
+      '<label style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px; font-weight:700; color:var(--text-main); cursor:pointer;"><input type="checkbox" id="chkHskResultShippingEnabled" checked /> เปิดให้เลือกจัดส่งผลสอบ</label>',
+      '<input type="number" id="inpHskResultShippingFee" class="oca-input" min="0" step="1" value="50" style="width:110px; height:34px; font-weight:800; font-size:13px;" aria-label="ค่าจัดส่งผลสอบบาท" />',
+      '<span style="font-size:12.5px; font-weight:700; color:var(--text-muted);">บาท/ใบเสร็จ</span>',
+      '<button type="button" id="btnSaveHskResultShippingFee" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#0369A1;" onclick="window.OcaExternalExamStaff.saveHskResultShippingFee()"><i class="fa-solid fa-floppy-disk"></i> บันทึกค่าจัดส่งผลสอบ</button>',
+      '</div></div>'
+    ].join('');
+    if (tblWrap && tblWrap.parentNode) tblWrap.parentNode.insertBefore(card, tblWrap);
+    else view.appendChild(card);
+    if (typeof _supabase !== 'undefined' && _supabase) {
+      try {
+        const { data } = await _supabase.from('fee_settings').select('amount, mode').eq('key', 'hsk_result_shipping_fee').maybeSingle();
+        if (data) {
+          const inp = document.getElementById('inpHskResultShippingFee');
+          const chk = document.getElementById('chkHskResultShippingEnabled');
+          if (inp) inp.value = String(Math.max(0, Number(data.amount || 0)));
+          if (chk) chk.checked = String(data.mode || 'always').toLowerCase() !== 'disabled';
+        }
+      } catch (_) {}
+    }
+  }
+
+  async function saveHskResultShippingFee() {
+    if (typeof _supabase === 'undefined' || !_supabase) return;
+    const fee = Math.max(0, Number(document.getElementById('inpHskResultShippingFee')?.value || 0));
+    const enabled = Boolean(document.getElementById('chkHskResultShippingEnabled')?.checked);
+    try {
+      const { error } = await _supabase.from('fee_settings').upsert([{
+        key: 'hsk_result_shipping_fee',
+        name: 'ค่าจัดส่งผลสอบ HSK / YCT (เหมาจ่ายต่อใบเสร็จ)',
+        amount: fee,
+        mode: enabled ? 'always' : 'disabled',
+        updated_at: new Date().toISOString()
+      }], { onConflict: 'key' });
+      if (error) throw error;
+      if (typeof global.ocaInvalidateFeeSettingsCache === 'function') global.ocaInvalidateFeeSettingsCache();
+      if (typeof global.logSecurityAuditAction === 'function') global.logSecurityAuditAction('HSK_SHIPPING_FEE_SAVED', `ตั้งค่าจัดส่งผลสอบ HSK/YCT: ฿${fee} (${enabled ? 'เปิด' : 'ปิด'})`, 1);
+      if (typeof global.showToast === 'function') global.showToast('บันทึกค่าจัดส่งผลสอบเรียบร้อย', `฿${fee.toLocaleString()} (${enabled ? 'เปิดใช้งาน' : 'ปิดชั่วคราว'})`, 'success');
+    } catch (err) {
+      if (typeof global.showToast === 'function') global.showToast('บันทึกไม่สำเร็จ', (err && err.message) || String(err), 'error');
+    }
+  }
+
+  async function loadHskResultShippingData() {
+    const tbody = document.getElementById('tbodyHskResultShipping');
+    if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:18px;color:#64748B;"><i class="fa-solid fa-spinner fa-spin"></i> กำลังโหลดรายชื่อจัดส่งผลสอบ...</td></tr>';
+    if (typeof _supabase === 'undefined' || !_supabase) return;
+    try {
+      const [{ data: rcRows }, { data: extRows }, { data: stRows }] = await Promise.all([
+        _supabase.from('receipts').select('receipt_no, student_id, buyer_name, item_name, address, delivery_method, shipping_fee, year_be, term, edit_notes, claim_status').or('delivery_method.eq.จัดส่งผลสอบ,edit_notes.ilike.%[HSK_SHIPPING:%').order('receipt_no', { ascending: false }).limit(1000),
+        _supabase.from('hsk_external_registrations').select('ref_code, full_name_th, phone_number, shipping_address, result_shipping_fee, exam_items, receipt_no, year_be, term').eq('status', 'APPROVED').eq('result_delivery_method', 'จัดส่งผลสอบ').order('created_at', { ascending: false }).limit(500),
+        _supabase.from('fee_settings').select('key, name, mode, updated_at').like('key', 'hsk_ship_status:%').limit(1000)
+      ]);
+      const statusMap = new Map((stRows || []).map((r) => [String(r.key || '').replace(/^hsk_ship_status:/, ''), { mode: String(r.mode || 'PENDING_PRINT'), note: String(r.name || ''), updatedAt: r.updated_at || '' }]));
+      const extByRc = new Map((extRows || []).filter((e) => e.receipt_no).map((e) => [String(e.receipt_no), e]));
+      const items = [];
+      const seen = new Set();
+      (rcRows || []).forEach((r) => {
+        if (!r || !r.receipt_no) return;
+        const notes = String(r.edit_notes || '');
+        if (String(r.claim_status || '').toUpperCase() === 'VOIDED' || notes.includes('[ยกเลิกใบเสร็จ')) return;
+        seen.add(String(r.receipt_no));
+        const ext = extByRc.get(String(r.receipt_no));
+        const st = statusMap.get(String(r.receipt_no)) || { mode: 'PENDING_PRINT', note: '' };
+        items.push({
+          receiptNo: String(r.receipt_no),
+          idCode: ext ? String(ext.ref_code) : String(r.student_id || '-'),
+          isExt: Boolean(ext || !r.student_id || /^EX/i.test(String(r.student_id || ''))),
+          name: ext ? String(ext.full_name_th || r.buyer_name || '-') : String(r.buyer_name || '-'),
+          phone: ext ? String(ext.phone_number || '-') : '-',
+          examLabel: String(r.item_name || 'HSK/YCT'),
+          address: String((ext && ext.shipping_address) || r.address || '-'),
+          yearBE: String(r.year_be || ''),
+          status: st.mode,
+          statusNote: st.note
+        });
+      });
+      (extRows || []).forEach((e) => {
+        const key = String(e.receipt_no || e.ref_code || '');
+        if (!key || seen.has(key)) return;
+        const st = statusMap.get(key) || { mode: 'PENDING_PRINT', note: '' };
+        const eList = Array.isArray(e.exam_items) ? e.exam_items.map((x) => x && x.name || '').filter(Boolean).join(', ') : 'HSK/YCT';
+        items.push({
+          receiptNo: key,
+          idCode: String(e.ref_code || '-'),
+          isExt: true,
+          name: String(e.full_name_th || '-'),
+          phone: String(e.phone_number || '-'),
+          examLabel: eList || 'HSK/YCT',
+          address: String(e.shipping_address || '-'),
+          yearBE: String(e.year_be || ''),
+          status: st.mode,
+          statusNote: st.note
+        });
+      });
+      _hskShipItemsCache = items;
+      const pendCnt = items.filter((x) => x.status === 'PENDING_PRINT').length;
+      const sb = document.getElementById('badgeSubHskShipping');
+      if (sb) { sb.textContent = String(pendCnt); sb.style.display = pendCnt > 0 ? 'inline-flex' : 'none'; }
+      renderHskResultShippingTable();
+    } catch (err) {
+      if (tbody) tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:18px;color:#DC2626;">โหลดข้อมูลไม่สำเร็จ: ${esc((err && err.message) || err)}</td></tr>`;
+    }
+  }
+
+  function renderHskResultShippingTable() {
+    const tbody = document.getElementById('tbodyHskResultShipping');
+    if (!tbody) return;
+    const yVal = document.getElementById('selHskShipYear')?.value || 'ALL';
+    const stVal = document.getElementById('selHskShipStatus')?.value || 'PENDING_PRINT';
+    const q = String(document.getElementById('inpHskShipSearch')?.value || '').trim().toLowerCase();
+    const list = _hskShipItemsCache.filter((it) => {
+      if (yVal !== 'ALL' && it.yearBE !== yVal) return false;
+      if (stVal !== 'ALL' && it.status !== stVal) return false;
+      if (q && !`${it.receiptNo} ${it.idCode} ${it.name} ${it.examLabel} ${it.address}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:#64748B;">ไม่พบรายการจัดส่งผลสอบตามเงื่อนไขที่เลือก</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map((it) => {
+      const badge = it.status === 'SHIPPED'
+        ? '<span style="background:#DCFCE7;color:#166534;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;">จัดส่งแล้ว</span>'
+        : (it.status === 'PRINTED'
+          ? '<span style="background:#DBEAFE;color:#1E3A8A;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;">พิมพ์ใบปะหน้าแล้ว</span>'
+          : '<span style="background:#FEF3C7;color:#92400E;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;">รอพิมพ์ใบปะหน้า</span>');
+      const audBadge = it.isExt
+        ? '<span style="background:#FEF3C7;color:#92400E;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:800;">บุคคลภายนอก</span>'
+        : '<span style="background:#DBEAFE;color:#1E3A8A;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:800;">น.ศ. OCA</span>';
+      return `<tr>
+        <td style="padding:8px;text-align:center;"><input type="checkbox" class="chk-hsk-ship-row" value="${esc(it.receiptNo)}" aria-label="เลือก ${esc(it.receiptNo)}" /></td>
+        <td style="padding:8px;font-family:monospace;font-weight:800;white-space:nowrap;">${esc(it.receiptNo)}</td>
+        <td style="padding:8px;white-space:nowrap;">${audBadge} <span style="font-family:monospace;font-weight:700;">${esc(it.idCode)}</span></td>
+        <td style="padding:8px;"><strong>${esc(it.name)}</strong><div style="font-size:11px;color:#475569;">โทร: ${esc(it.phone)}</div></td>
+        <td style="padding:8px;">${esc(it.examLabel)}</td>
+        <td style="padding:8px;max-width:260px;">${esc(it.address)}</td>
+        <td style="padding:8px;white-space:nowrap;">${badge}${it.statusNote ? `<div style="font-size:10px;color:#64748B;margin-top:2px;">${esc(it.statusNote)}</div>` : ''}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function toggleAllHskShipCheckboxes(checked) {
+    document.querySelectorAll('.chk-hsk-ship-row').forEach((c) => { c.checked = Boolean(checked); });
+  }
+
+  async function printHskShippingLabels() {
+    const selectedNos = Array.from(document.querySelectorAll('.chk-hsk-ship-row:checked')).map((c) => c.value);
+    if (!selectedNos.length) {
+      if (typeof global.showToast === 'function') global.showToast('กรุณาเลือกรายการก่อนพิมพ์', 'ติ๊กเลือกอย่างน้อย 1 รายการ', 'warning');
+      return;
+    }
+    const items = _hskShipItemsCache.filter((x) => selectedNos.includes(x.receiptNo));
+    const win = global.open('', '_blank', 'width=960,height=720');
+    if (win) {
+      const cards = items.map((it) => `<div class="lbl"><div class="hdr">ผู้ส่ง: สถาบันวิทยสถานแห่งวัฒนธรรมตะวันออก (OCA)</div><div class="rc">ใบเสร็จ: <strong>${esc(it.receiptNo)}</strong> • ${esc(it.idCode)}</div><div class="rcpt"><strong>ผู้รับ: ${esc(it.name)}</strong></div><div class="addr">${esc(it.address)}</div><div class="ph">โทร: ${esc(it.phone)}</div><div class="ex">ผลสอบ: ${esc(it.examLabel)}</div></div>`).join('');
+      win.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>ใบปะหน้าจัดส่งผลสอบ HSK/YCT</title><style>@page{size:A4;margin:8mm;}body{font-family:sans-serif;margin:0;}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}.lbl{border:1.5px solid #0f172a;border-radius:6px;padding:10px 12px;height:66mm;box-sizing:border-box;page-break-inside:avoid;font-size:12px;line-height:1.45;}.hdr{font-size:10.5px;color:#475569;border-bottom:1px dashed #cbd5e1;padding-bottom:3px;margin-bottom:4px;}.rc{font-size:11px;color:#0369a1;margin-bottom:3px;}.rcpt{font-size:14px;margin-bottom:3px;}.addr{min-height:20mm;}.ph{font-weight:700;}.ex{margin-top:4px;font-size:11px;color:#334155;border-top:1px dashed #cbd5e1;padding-top:3px;}</style></head><body><div class="grid">${cards}</div><script>window.onload=function(){window.print();};</script></body></html>`);
+      win.document.close();
+    }
+    const staff = (typeof global.getSavedCurrentUser === 'function' && global.getSavedCurrentUser()?.username) || 'staff';
+    const stamp = `พิมพ์ ${new Date().toLocaleDateString('th-TH')} โดย ${staff}`.slice(0, 90);
+    const upRows = items.filter((it) => it.status !== 'SHIPPED').map((it) => ({
+      key: 'hsk_ship_status:' + it.receiptNo,
+      name: stamp,
+      amount: 0,
+      mode: 'PRINTED',
+      updated_at: new Date().toISOString()
+    }));
+    if (upRows.length > 0 && typeof _supabase !== 'undefined' && _supabase) {
+      const { error } = await _supabase.from('fee_settings').upsert(upRows, { onConflict: 'key' });
+      if (error) console.warn('[printHskShippingLabels] status update err:', error.message);
+      if (typeof global.logSecurityAuditAction === 'function') global.logSecurityAuditAction('HSK_SHIPPING_LABELS_PRINTED', `พิมพ์ใบปะหน้าจัดส่งผลสอบ HSK/YCT จำนวน ${upRows.length} ใบ`, upRows.length);
+    }
+    await loadHskResultShippingData();
+  }
+
+  async function markHskShippingDispatched() {
+    const selectedNos = Array.from(document.querySelectorAll('.chk-hsk-ship-row:checked')).map((c) => c.value);
+    if (!selectedNos.length) {
+      if (typeof global.showToast === 'function') global.showToast('กรุณาเลือกรายการ', 'ติ๊กเลือกอย่างน้อย 1 รายการ', 'warning');
+      return;
+    }
+    const staff = (typeof global.getSavedCurrentUser === 'function' && global.getSavedCurrentUser()?.username) || 'staff';
+    const stamp = `จัดส่งแล้ว ${new Date().toLocaleDateString('th-TH')} โดย ${staff}`.slice(0, 90);
+    const upRows = selectedNos.map((no) => ({
+      key: 'hsk_ship_status:' + no,
+      name: stamp,
+      amount: 0,
+      mode: 'SHIPPED',
+      updated_at: new Date().toISOString()
+    }));
+    if (typeof _supabase !== 'undefined' && _supabase) {
+      const { error } = await _supabase.from('fee_settings').upsert(upRows, { onConflict: 'key' });
+      if (error) {
+        if (typeof global.showToast === 'function') global.showToast('อัปเดตสถานะไม่สำเร็จ', error.message, 'error');
+        return;
+      }
+      if (typeof global.logSecurityAuditAction === 'function') global.logSecurityAuditAction('HSK_SHIPPING_DISPATCHED', `ยืนยันจัดส่งผลสอบ HSK/YCT แล้ว ${upRows.length} รายการ`, upRows.length);
+      if (typeof global.showToast === 'function') global.showToast('ยืนยันจัดส่งแล้ว', `${upRows.length} รายการ`, 'success');
+    }
+    await loadHskResultShippingData();
+  }
+
   global.OcaExternalExamStaff = {
     formatHskDobIso,
     filterByAudience,
@@ -885,14 +1124,25 @@
     confirmExternalHskReject,
     previewExternalHskSlip,
     ocaIsHskExamPendingSlip,
-    installReportAndSlipHooks
+    installReportAndSlipHooks,
+    mountHskResultShippingConfigCard,
+    saveHskResultShippingFee,
+    loadHskResultShippingData,
+    renderHskResultShippingTable,
+    toggleAllHskShipCheckboxes,
+    printHskShippingLabels,
+    markHskShippingDispatched
   };
 
   if (typeof document !== 'undefined') {
+    const _initHsk = () => {
+      try { installReportAndSlipHooks(); } catch (_) {}
+      try { mountHskResultShippingConfigCard(); } catch (_) {}
+    };
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', () => { setTimeout(installReportAndSlipHooks, 300); });
+      document.addEventListener('DOMContentLoaded', () => { setTimeout(_initHsk, 300); });
     } else {
-      setTimeout(installReportAndSlipHooks, 300);
+      setTimeout(_initHsk, 300);
     }
   }
 })(window);
