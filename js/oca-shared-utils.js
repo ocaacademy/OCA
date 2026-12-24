@@ -330,12 +330,14 @@
     window.syncReportHubModuleCount = function () {
       const badge = document.getElementById('badgeReportHubModules');
       const desc = document.getElementById('lblReportHubMainDesc');
-      const count = document.querySelectorAll('#subcatReports .oca-sub-item-btn').length;
+      const hiddenRepIds = new Set(['btnSubReportChecker', 'btnSubReportDeferral']);
+      const count = Array.from(document.querySelectorAll('#subcatReports .oca-sub-item-btn'))
+        .filter(b => !hiddenRepIds.has(b.id) && b.style.display !== 'none' && getComputedStyle(b).display !== 'none').length;
       if (badge && count > 0) {
         badge.textContent = count + ' โมดูลวิเคราะห์หลัก';
       }
-      if (desc && count > 0 && /1[23](?=\s|大)/.test(desc.textContent || '')) {
-        desc.textContent = (desc.textContent || '').replace(/1[23](?=\s|大)/, String(count));
+      if (desc && count > 0 && /1[0-4](?=\s|大)/.test(desc.textContent || '')) {
+        desc.textContent = (desc.textContent || '').replace(/1[0-4](?=\s|大)/, String(count));
       }
     };
     const _origApplyI18nFn = window.applySystemLanguage;
