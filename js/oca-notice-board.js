@@ -948,9 +948,12 @@
     }
     _pendingDeleteId = '';
     if (_pendingDeleteTimer) clearTimeout(_pendingDeleteTimer);
+    const cardEl = btnEl && btnEl.closest ? btnEl.closest('div[style*="border-radius:12px"]') : null;
+    const titleEl = cardEl ? cardEl.querySelector('div[style*="font-size:14px"]') : null;
+    const noticeTitle = (titleEl && titleEl.textContent) ? titleEl.textContent.trim() : cleanId;
     if (typeof global.requireSecurityPinVerification === 'function') {
-      const pinOk = await global.requireSecurityPinVerification('ยืนยัน PIN ลบประกาศ', 'ลบประกาศประชาสัมพันธ์ออกจากบอร์ด');
-      if (!pinOk) {
+      const ok = await global.requireSecurityPinVerification('ยืนยันการลบประกาศประชาสัมพันธ์', `ลบประกาศ: "${noticeTitle}" ออกจากบอร์ดนักศึกษาและเจ้าหน้าที่`);
+      if (!ok) {
         if (btnEl) {
           btnEl.textContent = 'ลบ';
           btnEl.style.background = '#FEF2F2';
