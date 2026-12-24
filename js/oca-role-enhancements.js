@@ -4149,11 +4149,77 @@
   // [v761] Unified Phases 2, 3, 5 & 6 Staff Portal Enhancer (Zero index.html bloat)
   function _injectStaffNote(hostEl, noteId, text) {
     if (!hostEl || document.getElementById(noteId)) return;
+    const storeKey = `oca_hide_note_${noteId}`;
+    let isCollapsed = false;
+    try { isCollapsed = localStorage.getItem(storeKey) === '1'; } catch (_) {}
     const div = document.createElement('div');
     div.id = noteId;
-    div.style.cssText = 'margin:10px 0;padding:10px 14px;border-radius:10px;border:1px solid #F59E0B;border-left:4px solid #D97706;background:#FFFBEB;color:#78350F;font-size:12.5px;line-height:1.5;';
-    div.innerHTML = `<i class="fa-solid fa-circle-info" style="color:#D97706;margin-right:6px;"></i><strong>หมายเหตุสำหรับเจ้าหน้าที่:</strong> ${esc(text)}`;
+    div.className = 'oca-staff-note-bar' + (isCollapsed ? ' collapsed' : '');
+    div.innerHTML = `<div style="min-width:0;flex:1;"><i class="fa-solid fa-circle-info" style="color:#D97706;margin-right:6px;"></i><strong>หมายเหตุสำหรับเจ้าหน้าที่</strong><span class="oca-staff-note-body">: ${esc(text)}</span></div><button type="button" class="oca-staff-note-toggle" aria-expanded="${isCollapsed ? 'false' : 'true'}">${isCollapsed ? 'ดูหมายเหตุ' : 'ซ่อน'}</button>`;
+    const btn = div.querySelector('.oca-staff-note-toggle');
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const next = !div.classList.contains('collapsed');
+        div.classList.toggle('collapsed', next);
+        btn.textContent = next ? 'ดูหมายเหตุ' : 'ซ่อน';
+        btn.setAttribute('aria-expanded', next ? 'false' : 'true');
+        try { localStorage.setItem(storeKey, next ? '1' : '0'); } catch (_) {}
+      });
+    }
     hostEl.insertBefore(div, hostEl.firstChild);
+  }
+
+  function _evalEnrollWindowBadge(openIso, closeIso) {
+    const o = String(openIso || '').trim();
+    const c = String(closeIso || '').trim();
+    if (!o && !c) return { cls: 'oca-win-badge-open', label: 'กำลังเปิดรับ (ตลอดเวลา)' };
+    const nowBkk = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 16);
+    const openCmp = o ? (o.length === 10 ? `${o}T00:00` : o.slice(0, 16)) : '';
+    const closeCmp = c ? (c.length === 10 ? `${c}T00:00` : c.slice(0, 16)) : '';
+    if (openCmp && nowBkk < openCmp) return { cls: 'oca-win-badge-pending', label: 'ยังไม่เปิด' };
+    if (closeCmp && nowBkk >= closeCmp) return { cls: 'oca-win-badge-closed', label: 'ปิดรับแล้ว' };
+    return { cls: 'oca-win-badge-open', label: 'กำลังเปิดรับ' };
+  }
+
+  function _mountTransferQuickHubBar() {
+    const tabSearch = document.getElementById('tabSearch');
+    if (!tabSearch || document.getElementById('ocaTransferQuickHubBar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'ocaTransferQuickHubBar';
+    bar.className = 'oca-transfer-hub-bar no-print';
+    bar.innerHTML = [
+      '<div style="display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-right-left" style="color:#D97706;font-size:15px;"></i><div><div style="font-size:13px;font-weight:800;color:var(--text-main);">ศูนย์เปลี่ยนคอร์สและเลื่อนภาคการเรียน</div><div style="font-size:11.5px;color:var(--text-muted);">ทางลัดจัดการกลุ่มเรียน (รวมกลุ่มอื่นๆ) ย้ายคอร์ส ดรอป/คืนสภาพ และสรุปรายงาน</div></div></div>',
+      '<div class="oca-transfer-hub-actions">',
+      '<button type="button" class="oca-transfer-hub-btn primary" id="btnHubBatchGroupTransfer"><i class="fa-solid fa-users-gear"></i> 1. โอนย้ายกลุ่มเรียน (รวมกลุ่มอื่นๆ)</button>',
+      '<button type="button" class="oca-transfer-hub-btn" id="btnHubCourseTransfer"><i class="fa-solid fa-shuffle" style="color:#0369A1;"></i> 2. ย้ายคอร์สเรียน</button>',
+      '<button type="button" class="oca-transfer-hub-btn" id="btnHubDropRestore"><i class="fa-solid fa-user-clock" style="color:#D97706;"></i> 3. ดรอป / คืนสภาพนักศึกษา</button>',
+      '<button type="button" class="oca-transfer-hub-btn" id="btnHubDropSummary"><i class="fa-solid fa-chart-pie" style="color:#B91C1C;"></i> 4. สรุปจำนวนนักศึกษาดรอปเรียน</button>',
+      '</div>'
+    ].join('');
+    tabSearch.insertBefore(bar, tabSearch.firstChild);
+    bar.querySelector('#btnHubBatchGroupTransfer')?.addEventListener('click', () => {
+      if (typeof global.openBatchGroupTransferModal === 'function') global.openBatchGroupTransferModal();
+    });
+    bar.querySelector('#btnHubCourseTransfer')?.addEventListener('click', () => {
+      const inp = document.getElementById('searchInput') || tabSearch.querySelector('input[type="text"], input[type="search"]');
+      if (inp) { inp.focus(); inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      global.showToast?.('เลือกนักศึกษาที่ต้องการย้ายคอร์ส', 'ค้นหารหัส/ชื่อนักศึกษาด้านล่าง แล้วกดปุ่ม "ย้ายคอร์ส" ในแถวรายการ', 'info');
+    });
+    bar.querySelector('#btnHubDropRestore')?.addEventListener('click', () => {
+      const selStatus = document.getElementById('filterSearchStatus') || document.getElementById('selSearchStatusFilter');
+      if (selStatus) {
+        const dropOpt = Array.from(selStatus.options).find(o => /ดรอป|drop/i.test(o.value + o.textContent));
+        if (dropOpt) { selStatus.value = dropOpt.value; selStatus.dispatchEvent(new Event('change', { bubbles: true })); }
+      }
+      global.showToast?.('โหมดดรอป / คืนสภาพนักศึกษา', 'คลิกปุ่มดรอปหรือคืนสภาพในตารางนักศึกษาด้านล่าง (คืนสภาพจะเปลี่ยนเป็น "กำลังเรียน" อัตโนมัติ)', 'info');
+    });
+    bar.querySelector('#btnHubDropSummary')?.addEventListener('click', () => {
+      if (typeof global.switchNav === 'function') global.switchNav('reports');
+      setTimeout(() => {
+        if (typeof global.switchReportSubTab === 'function') global.switchReportSubTab('deferral');
+        else document.getElementById('btnSubReportDeferral')?.click();
+      }, 180);
+    });
   }
 
   function _replaceMenuLabel(id, nextText) {
@@ -4179,7 +4245,7 @@
     const btnResetTerm = document.getElementById('btnResetTermDate');
     if (btnResetTerm) btnResetTerm.style.display = 'none';
 
-    // Phase 2: Fee Settings cleanup & labels (#7, #21, #22, #24) + Staff Note #3
+    // Phase 2: Fee Settings cleanup, balanced 2-column grid & re-numbered headings (#7, #21, #22, #24) + Staff Note #3
     const feeView = document.getElementById('subviewCourseFees');
     if (feeView) {
       _injectStaffNote(feeView, 'ocaStaffNoteFeesV761', 'ค่าปรับลงทะเบียนล่าช้ายกเว้นอัตโนมัติสำหรับนักศึกษาใหม่ (คิดเฉพาะค่าแรกเข้า) และคอร์สดนตรีจีนทั้ง 2 ระบบ ส่วนค่าธรรมเนียม/ส่วนลดอื่นๆ กรอกอิสระที่หน้าระบบออกใบเสร็จ');
@@ -4187,6 +4253,25 @@
         const inp = document.getElementById(id);
         const card = inp && (inp.closest('[style*="border-radius"]') || inp.parentElement?.parentElement);
         if (card) card.style.display = 'none';
+      });
+      const feeCardMeta = [
+        { badgeId: 'badgeFeeStatus_regFee', order: 1, icon: 'fa-solid fa-id-card', title: '1. ค่าแรกเข้า (นักศึกษาใหม่)' },
+        { badgeId: 'badgeFeeStatus_discountNormal', order: 2, icon: 'fa-solid fa-tags', title: '2. ส่วนลด' },
+        { badgeId: 'badgeFeeStatus_lateRegPenalty', order: 3, icon: 'fa-solid fa-clock', title: '3. ค่าปรับลงทะเบียนเกินกำหนด' },
+        { badgeId: 'badgeFeeStatus_shippingFee', order: 4, icon: 'fa-solid fa-truck-fast', title: '4. ค่าจัดส่งตำราเรียน' },
+      ];
+      feeCardMeta.forEach((m) => {
+        const b = document.getElementById(m.badgeId);
+        if (!b) return;
+        const hdrSpan = b.previousElementSibling;
+        if (hdrSpan) hdrSpan.innerHTML = `<i class="${m.icon}" style="margin-right:5px;"></i>${m.title}`;
+        const card = b.closest('[style*="border-radius"]');
+        if (card) {
+          card.style.order = String(m.order);
+          if (card.parentElement && card.parentElement.style.display === 'grid') {
+            card.parentElement.style.gridTemplateColumns = 'repeat(auto-fit, minmax(340px, 1fr))';
+          }
+        }
       });
       const regLbl = document.querySelector('label[for="cfgGeneralRegFee"]');
       if (regLbl) regLbl.textContent = 'ค่าแรกเข้า (นักศึกษาใหม่ ฿)';
@@ -4215,8 +4300,8 @@
       if (!document.getElementById('ocaPreTermDraftBar')) {
         const bar = document.createElement('div');
         bar.id = 'ocaPreTermDraftBar';
-        bar.style.cssText = 'margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1.5px solid #0284C7;background:#F0F9FF;color:#0F172A;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;';
-        bar.innerHTML = '<div style="font-size:12.5px;"><strong style="color:#0369A1;"><i class="fa-solid fa-calendar-plus"></i> โหมดเตรียมตั้งค่าเทอมถัดไป (Pre-Term Draft)</strong> — บันทึกหมายเหตุภายในสำหรับเจ้าหน้าที่ได้โดยไม่เปลี่ยนเทอมจริง</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><input id="inpOcaPreTermNote" class="oca-input" type="text" placeholder="บันทึกหมายเหตุเจ้าหน้าที่ประจำเทอม..." style="min-width:240px;height:32px;font-size:12px;background:#fff;color:#0F172A;"><button type="button" id="btnSaveOcaPreTermNote" style="height:32px;padding:0 12px;border:none;border-radius:8px;background:#0369A1;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">บันทึกหมายเหตุ</button></div>';
+        bar.className = 'oca-preterm-bar';
+        bar.innerHTML = '<div style="font-size:12.5px;"><strong class="oca-preterm-title"><i class="fa-solid fa-calendar-plus"></i> โหมดเตรียมตั้งค่าเทอมถัดไป (Pre-Term Draft)</strong> — บันทึกหมายเหตุภายในสำหรับเจ้าหน้าที่ได้โดยไม่เปลี่ยนเทอมจริง</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><input id="inpOcaPreTermNote" class="oca-input" type="text" placeholder="บันทึกหมายเหตุเจ้าหน้าที่ประจำเทอม..." style="min-width:240px;height:32px;font-size:12px;"><button type="button" id="btnSaveOcaPreTermNote" style="height:32px;padding:0 12px;border:none;border-radius:8px;background:#0369A1;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">บันทึกหมายเหตุ</button></div>';
         schView.insertBefore(bar, schView.firstChild.nextSibling);
         document.getElementById('btnSaveOcaPreTermNote')?.addEventListener('click', async () => {
           const val = String(document.getElementById('inpOcaPreTermNote')?.value || '').trim().slice(0, 90);
@@ -4229,15 +4314,45 @@
       }
     }
 
-    // Phase 3: Dual Enrollment Window (New vs Returning, 00:00 cutoff) (#25, #26) + Staff Note #2
+    // Phase 3: Side-by-Side Dual Enrollment Windows + Live Status Badges (00:00 cutoff) (#25, #26) + Staff Note #2
     const enrCard = document.getElementById('cardOnlineEnrollSchedule');
     if (enrCard && !document.getElementById('ocaDualEnrollWindowBox')) {
       _injectStaffNote(enrCard, 'ocaStaffNoteEnrollWinV761', 'ระบบตัดรอบเวลาที่ 00:00 น. — ช่วงเวลานักศึกษาใหม่คุมปุ่มลงทะเบียนใหม่หน้า Login / ช่วงเวลานักศึกษาเก่าคุมเมนูลงทะเบียนและแนบสลิป');
       const box = document.createElement('div');
       box.id = 'ocaDualEnrollWindowBox';
-      box.style.cssText = 'margin-top:12px;padding:12px;border-radius:10px;border:1.5px dashed #10B981;background:rgba(16,185,129,0.06);';
-      box.innerHTML = '<div style="font-size:12.5px;font-weight:800;color:#065F46;margin-bottom:8px;"><i class="fa-solid fa-user-plus"></i> ช่วงเวลาเปิด-ปิดสำหรับ "นักศึกษาใหม่" (คุมปุ่มลงทะเบียนใหม่หน้า Login • ตัดรอบ 00:00 น.)</div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;"><label style="font-size:11.5px;font-weight:700;color:var(--text-main);">วันเปิด (00:00 น.)<input id="inpNewStuOpenDate" type="date" class="oca-input" style="display:block;margin-top:3px;height:34px;"></label><label style="font-size:11.5px;font-weight:700;color:var(--text-main);">วันปิด (00:00 น.)<input id="inpNewStuCloseDate" type="date" class="oca-input" style="display:block;margin-top:3px;height:34px;"></label><button type="button" id="btnSaveNewStuWindow" style="height:34px;padding:0 14px;border:none;border-radius:8px;background:#047857;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">บันทึกช่วงเวลานักศึกษาใหม่</button></div>';
+      box.className = 'oca-enroll-win-grid';
+      box.innerHTML = [
+        '<div class="oca-enroll-win-card">',
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><span style="font-size:12.5px;font-weight:800;color:var(--text-main);"><i class="fa-solid fa-user-check" style="color:#0369A1;margin-right:5px;"></i>นักศึกษาเก่า (เมนูลงทะเบียนและแนบสลิป)</span><span id="badgeReturningStuWinStatus" class="oca-win-badge-open">กำลังเปิดรับ</span></div>',
+        '<div style="font-size:11.5px;color:var(--text-muted);line-height:1.45;">อ้างอิงจากกำหนดวันเปิด-ปิดด้านบน (ตัดรอบเวลา 00:00 น. ตามเวลาไทย)</div>',
+        '</div>',
+        '<div class="oca-enroll-win-card oca-win-new">',
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;"><span style="font-size:12.5px;font-weight:800;color:var(--accent-emerald, #065F46);"><i class="fa-solid fa-user-plus" style="margin-right:5px;"></i>นักศึกษาใหม่ (ปุ่มลงทะเบียนใหม่หน้า Login • 00:00 น.)</span><span id="badgeNewStuWinStatus" class="oca-win-badge-open">กำลังเปิดรับ</span></div>',
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;"><label style="font-size:11.5px;font-weight:700;color:var(--text-main);">วันเปิด (00:00 น.)<input id="inpNewStuOpenDate" type="date" class="oca-input" style="display:block;margin-top:3px;height:34px;"></label><label style="font-size:11.5px;font-weight:700;color:var(--text-main);">วันปิด (00:00 น.)<input id="inpNewStuCloseDate" type="date" class="oca-input" style="display:block;margin-top:3px;height:34px;"></label><button type="button" id="btnSaveNewStuWindow" style="height:34px;padding:0 14px;border:none;border-radius:8px;background:#047857;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">บันทึกช่วงเวลานักศึกษาใหม่</button></div>',
+        '</div>'
+      ].join('');
       enrCard.appendChild(box);
+      const refreshDualBadges = () => {
+        const retBadge = document.getElementById('badgeReturningStuWinStatus');
+        const newBadge = document.getElementById('badgeNewStuWinStatus');
+        if (retBadge) {
+          const rOpen = document.getElementById('cfgEnrollOpenDatetime')?.value || '';
+          const rClose = document.getElementById('cfgEnrollCloseDatetime')?.value || '';
+          const stR = _evalEnrollWindowBadge(rOpen, rClose);
+          retBadge.className = stR.cls;
+          retBadge.textContent = stR.label;
+        }
+        if (newBadge) {
+          const nOpen = document.getElementById('inpNewStuOpenDate')?.value || '';
+          const nClose = document.getElementById('inpNewStuCloseDate')?.value || '';
+          const stN = _evalEnrollWindowBadge(nOpen, nClose);
+          newBadge.className = stN.cls;
+          newBadge.textContent = stN.label;
+        }
+      };
+      ['cfgEnrollOpenDatetime', 'cfgEnrollCloseDatetime', 'inpNewStuOpenDate', 'inpNewStuCloseDate'].forEach(id => {
+        document.getElementById(id)?.addEventListener('change', refreshDualBadges);
+      });
       const loadNewWin = async () => {
         if (typeof _supabase === 'undefined' || !_supabase) return;
         const { data, error } = await _supabase.from('fee_settings').select('name').eq('key', 'online_enroll_schedule_new').maybeSingle();
@@ -4248,6 +4363,7 @@
           if (o && p[0]) o.value = p[0].slice(0, 10);
           if (c && p[1]) c.value = p[1].slice(0, 10);
         }
+        refreshDualBadges();
       };
       loadNewWin();
       document.getElementById('btnSaveNewStuWindow')?.addEventListener('click', async () => {
@@ -4256,6 +4372,7 @@
         const payload = `${dOpen ? dOpen + 'T00:00' : ''}|${dClose ? dClose + 'T00:00' : ''}`.slice(0, 90);
         const { error } = await _supabase.from('fee_settings').upsert([{ key: 'online_enroll_schedule_new', name: payload, amount: 0, mode: (dOpen || dClose) ? 'range' : 'always', updated_at: new Date().toISOString() }], { onConflict: 'key' });
         if (error) { global.showToast?.('บันทึกไม่สำเร็จ', error.message, 'error'); return; }
+        refreshDualBadges();
         global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: 'online_enroll_schedule_new' });
         global.showToast?.('บันทึกช่วงเวลานักศึกษาใหม่แล้ว', 'ตัดรอบเวลา 00:00 น. เรียบร้อย', 'success');
       });
@@ -4304,7 +4421,8 @@
       });
     }
 
-    // Phase 5: Transfer Hub sidebar submenu (#20, #36, #37, #38) + Staff Note #5
+    // Phase 5: Transfer Hub sidebar submenu + 4-Action Quick Hub Bar (#20, #36, #37, #38) + Staff Note #5
+    _mountTransferQuickHubBar();
     const regCat = document.getElementById('subcatRegistration') || document.getElementById('btnNavSearch')?.closest('.oca-subcat-submenu');
     if (regCat && !document.getElementById('btnSubNavTransferHub')) {
       const b = document.createElement('button');
@@ -4314,7 +4432,11 @@
       b.innerHTML = '<i class="fa-solid fa-right-left" style="width:14px;color:#D97706;"></i> <span>เปลี่ยนคอร์สและเลื่อนภาคการเรียน</span>';
       b.addEventListener('click', () => {
         if (typeof global.switchNav === 'function') global.switchNav('search');
-        setTimeout(() => { if (typeof global.openBatchGroupTransferModal === 'function') global.openBatchGroupTransferModal(); }, 250);
+        setTimeout(() => {
+          _mountTransferQuickHubBar();
+          const hub = document.getElementById('ocaTransferQuickHubBar');
+          if (hub) hub.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 180);
       });
       regCat.appendChild(b);
     }
