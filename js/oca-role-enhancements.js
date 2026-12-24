@@ -4002,8 +4002,8 @@
         if (feesCard && !document.getElementById('boxFeesReadOnlyActiveTermBanner')) {
           const ro = document.createElement('div');
           ro.id = 'boxFeesReadOnlyActiveTermBanner';
-          ro.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; margin-bottom:14px; border-radius:10px; background:#F0F9FF; border:1px solid #7DD3FC; color:#0F172A; font-size:12.5px;';
-          ro.innerHTML = '<span><i class="fa-solid fa-calendar-check" style="color:#0369A1; margin-right:6px;"></i><strong id="lblFeesReadOnlyActiveTerm">กำลังเปิดรับสมัคร...</strong> <span style="color:#475569;">(ควบคุมรวมศูนย์ที่เมนู ตารางสอนและรอบเวลา)</span></span>' +
+          ro.className = 'oca-fees-active-term-banner';
+          ro.innerHTML = '<span><i class="fa-solid fa-calendar-check"></i><strong id="lblFeesReadOnlyActiveTerm">กำลังเปิดรับสมัคร...</strong> <span class="oca-fees-active-term-sub">(ควบคุมรวมศูนย์ที่เมนู ตารางสอนและรอบเวลา)</span></span>' +
             '<button type="button" class="oca-btn-secondary" style="padding:4px 12px; font-size:12px; font-weight:700;" onclick="if(typeof switchCourseSubView===\'function\')switchCourseSubView(\'schedules\')"><i class="fa-solid fa-arrow-right-arrow-left" style="margin-right:4px;"></i>ไปเปลี่ยนเทอมที่ ตารางสอนและรอบเวลา</button>';
           if (activeBox.parentNode) activeBox.parentNode.insertBefore(ro, activeBox);
         }
@@ -4236,16 +4236,16 @@
     _replaceMenuLabel('btnNavEnroll', 'ลงทะเบียนประวัตินักศึกษา');
     _replaceMenuLabel('btnSubReportCourseBreakdown', 'สรุปการจำแนกนักศึกษาตามรายวิชา');
     _replaceMenuLabel('btnSubReportDeferral', 'สรุปจำนวนนักศึกษาดรอปเรียน');
-    // Hide Classroom Checker menu (#32)
-    ['btnSubReportChecker', 'btnReportSubnavChecker'].forEach(id => {
+    // Hide Classroom Checker & Legacy Course Category menus (#32, v763)
+    ['btnSubReportChecker', 'btnReportSubnavChecker', 'btnSubCoursesStandard', 'btnSubCoursesOther'].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.style.display = 'none';
+      if (el) el.style.setProperty('display', 'none', 'important');
     });
     // Hide Delete/Reset on Term Schedules (#14)
     const btnResetTerm = document.getElementById('btnResetTermDate');
     if (btnResetTerm) btnResetTerm.style.display = 'none';
 
-    // Phase 2: Fee Settings cleanup, balanced 2-column grid & re-numbered headings (#7, #21, #22, #24) + Staff Note #3
+    // Phase 2: Fee Settings cleanup, balanced 2-column grid & sequential 1-2-3-4 numbering (#7, #21, #22, #24, v763) + Staff Note #3
     const feeView = document.getElementById('subviewCourseFees');
     if (feeView) {
       _injectStaffNote(feeView, 'ocaStaffNoteFeesV761', 'ค่าปรับลงทะเบียนล่าช้ายกเว้นอัตโนมัติสำหรับนักศึกษาใหม่ (คิดเฉพาะค่าแรกเข้า) และคอร์สดนตรีจีนทั้ง 2 ระบบ ส่วนค่าธรรมเนียม/ส่วนลดอื่นๆ กรอกอิสระที่หน้าระบบออกใบเสร็จ');
@@ -4254,24 +4254,36 @@
         const card = inp && (inp.closest('[style*="border-radius"]') || inp.parentElement?.parentElement);
         if (card) card.style.display = 'none';
       });
+      const discountCard = document.getElementById('cardFeeDiscountNormalMatrix');
+      const feeGrid = discountCard ? discountCard.parentElement : null;
+      const latePenaltyBox = document.getElementById('boxLateRegPenaltyConfig');
+      if (feeGrid && feeGrid.style.display === 'grid') {
+        feeGrid.style.gridTemplateColumns = 'repeat(auto-fit, minmax(340px, 1fr))';
+        if (latePenaltyBox && latePenaltyBox.parentElement !== feeGrid) {
+          feeGrid.appendChild(latePenaltyBox);
+          latePenaltyBox.style.gridColumn = '1 / -1';
+          latePenaltyBox.style.borderRadius = '10px';
+          latePenaltyBox.style.padding = '14px';
+        }
+      }
+      const _resolveFeeGridCard = (el) => {
+        let cur = el ? el.parentElement : null;
+        while (cur && feeGrid && cur.parentElement !== feeGrid) cur = cur.parentElement;
+        return (cur && feeGrid && cur.parentElement === feeGrid) ? cur : (el && el.parentElement ? el.parentElement.closest('[style*="border-radius"]') : null);
+      };
       const feeCardMeta = [
         { badgeId: 'badgeFeeStatus_regFee', order: 1, icon: 'fa-solid fa-id-card', title: '1. ค่าแรกเข้า (นักศึกษาใหม่)' },
-        { badgeId: 'badgeFeeStatus_discountNormal', order: 2, icon: 'fa-solid fa-tags', title: '2. ส่วนลด' },
-        { badgeId: 'badgeFeeStatus_lateRegPenalty', order: 3, icon: 'fa-solid fa-clock', title: '3. ค่าปรับลงทะเบียนเกินกำหนด' },
-        { badgeId: 'badgeFeeStatus_shippingFee', order: 4, icon: 'fa-solid fa-truck-fast', title: '4. ค่าจัดส่งตำราเรียน' },
+        { badgeId: 'badgeFeeStatus_shippingFee', order: 2, icon: 'fa-solid fa-truck-fast', title: '2. ค่าจัดส่งตำราเรียน' },
+        { badgeId: 'badgeFeeStatus_discountNormal', order: 3, icon: 'fa-solid fa-tags', title: '3. ส่วนลด' },
+        { badgeId: 'badgeFeeStatus_lateRegPenalty', order: 4, icon: 'fa-solid fa-clock-rotate-left', title: '4. ค่าปรับลงทะเบียนเกินกำหนด' },
       ];
       feeCardMeta.forEach((m) => {
         const b = document.getElementById(m.badgeId);
         if (!b) return;
-        const hdrSpan = b.previousElementSibling;
+        const card = _resolveFeeGridCard(b);
+        const hdrSpan = b.previousElementSibling || (card ? card.querySelector('div > span') : null);
         if (hdrSpan) hdrSpan.innerHTML = `<i class="${m.icon}" style="margin-right:5px;"></i>${m.title}`;
-        const card = b.closest('[style*="border-radius"]');
-        if (card) {
-          card.style.order = String(m.order);
-          if (card.parentElement && card.parentElement.style.display === 'grid') {
-            card.parentElement.style.gridTemplateColumns = 'repeat(auto-fit, minmax(340px, 1fr))';
-          }
-        }
+        if (card) card.style.order = String(m.order);
       });
       const regLbl = document.querySelector('label[for="cfgGeneralRegFee"]');
       if (regLbl) regLbl.textContent = 'ค่าแรกเข้า (นักศึกษาใหม่ ฿)';
