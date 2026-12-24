@@ -1207,10 +1207,6 @@
 
   async function deleteCustomFee(key) {
     if (typeof _supabase === 'undefined' || !_supabase || !key) return;
-    if (typeof global.requireSecurityPinVerification === 'function') {
-      const ok = await global.requireSecurityPinVerification('ยืนยันการลบหัวข้อค่าใช้จ่าย', `ลบหัวข้อค่าใช้จ่ายเพิ่มเติม (${key}) ออกจากระบบ`);
-      if (!ok) return;
-    }
     const { error } = await _supabase.from('fee_settings').delete().eq('key', key);
     if (error) {
       if (typeof global.showToast === 'function') global.showToast('ลบไม่สำเร็จ', error.message, 'error');
@@ -1225,25 +1221,25 @@
     if (!view || document.getElementById('cardOcaCardAndCustomFeesPanel')) return;
     const card = document.createElement('div');
     card.id = 'cardOcaCardAndCustomFeesPanel';
-    card.className = 'oca-fees-top-panel';
+    card.style.cssText = 'margin:16px 0; padding:14px 16px; border:1.5px solid #D97706; border-radius:12px; background:#FFFBEB;';
     card.innerHTML = [
-      '<div class="oca-fees-top-title"><i class="fa-solid fa-id-card" style="margin-right:6px;"></i>ค่าทำบัตรประจำตัว, ราคาสมุด &amp; ค่าจัดส่งผลสอบ HSK/YCT</div>',
-      '<div class="oca-fees-top-row oca-fees-row-amber">',
-      '<label class="oca-fees-top-label">ค่าทำบัตรประจำตัวนักศึกษา (ชำรุด/สูญหาย): <input type="number" id="inpCfgCardReplaceFee" class="oca-input" min="0" step="1" value="' + _cardReplaceFeeAmt + '" style="width:105px; height:34px; font-weight:800; margin:0 4px;" /> บาท</label>',
+      '<div style="font-size:14.5px; font-weight:800; color:#92400E; margin-bottom:10px;"><i class="fa-solid fa-id-card" style="margin-right:6px;"></i>ค่าทำบัตรประจำตัว, ราคาสมุด &amp; ค่าจัดส่งผลสอบ HSK/YCT</div>',
+      '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px; background:#FFFFFF; border:1px solid #FDE68A; border-radius:10px; margin-bottom:12px;">',
+      '<label style="font-size:12.5px; font-weight:700; color:#0F172A;">ค่าทำบัตรประจำตัวนักศึกษา (ชำรุด/สูญหาย): <input type="number" id="inpCfgCardReplaceFee" class="oca-input" min="0" step="1" value="' + _cardReplaceFeeAmt + '" style="width:105px; height:34px; font-weight:800; margin:0 4px;" /> บาท</label>',
       '<button type="button" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#047857;" onclick="window.OcaFinanceReportBuilder.saveCardReplaceFee()"><i class="fa-solid fa-floppy-disk"></i> บันทึกค่าทำบัตร</button>',
-      '<span class="oca-fees-top-hint">(พิมพ์ลงช่อง "อื่นๆ" บนใบเสร็จกระดาษ แต่แยกหัวข้อชัดเจนในรายงานเจ้าหน้าที่ &amp; CSV)</span></div>',
-      '<div class="oca-fees-top-row oca-fees-row-green">',
-      '<span class="oca-fees-top-heading-green"><i class="fa-solid fa-book" style="margin-right:5px;"></i>ราคาสมุด (รวมในหมวด "ค่าสมุดและตำราเรียน"):</span>',
-      '<label class="oca-fees-top-label">สมุดช่องใหญ่ <input type="number" id="inpCfgNbBigPrice" class="oca-input" min="0" step="1" value="' + _nbBigPrice + '" style="width:82px; height:34px; font-weight:800; margin:0 4px;" /> บาท/เล่ม</label>',
-      '<label class="oca-fees-top-label">สมุดช่องเล็ก <input type="number" id="inpCfgNbSmallPrice" class="oca-input" min="0" step="1" value="' + _nbSmallPrice + '" style="width:82px; height:34px; font-weight:800; margin:0 4px;" /> บาท/เล่ม</label>',
+      '<span style="font-size:11.5px; color:#64748B;">(พิมพ์ลงช่อง "อื่นๆ" บนใบเสร็จกระดาษ แต่แยกหัวข้อชัดเจนในรายงานเจ้าหน้าที่ &amp; CSV)</span></div>',
+      '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px; background:#FFFFFF; border:1px solid #BBF7D0; border-radius:10px; margin-bottom:12px;">',
+      '<span style="font-size:12.5px; font-weight:800; color:#166534;"><i class="fa-solid fa-book" style="margin-right:5px;"></i>ราคาสมุด (รวมในหมวด "ค่าสมุดและตำราเรียน"):</span>',
+      '<label style="font-size:12.5px; font-weight:700; color:#0F172A;">สมุดช่องใหญ่ <input type="number" id="inpCfgNbBigPrice" class="oca-input" min="0" step="1" value="' + _nbBigPrice + '" style="width:82px; height:34px; font-weight:800; margin:0 4px;" /> บาท/เล่ม</label>',
+      '<label style="font-size:12.5px; font-weight:700; color:#0F172A;">สมุดช่องเล็ก <input type="number" id="inpCfgNbSmallPrice" class="oca-input" min="0" step="1" value="' + _nbSmallPrice + '" style="width:82px; height:34px; font-weight:800; margin:0 4px;" /> บาท/เล่ม</label>',
       '<button type="button" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#15803D;" onclick="window.OcaFinanceReportBuilder.saveNotebookPrices()"><i class="fa-solid fa-floppy-disk"></i> บันทึกราคาสมุด</button>',
-      '<span class="oca-fees-top-hint">(ซิงก์ตรงกับคลังตำราเรียนอัตโนมัติ)</span></div>',
-      '<div class="oca-fees-top-row oca-fees-row-purple">',
-      '<span class="oca-fees-top-heading-purple"><i class="fa-solid fa-truck-fast" style="margin-right:5px;"></i>ค่าจัดส่งผลสอบ HSK / YCT (เหมาจ่ายต่อใบเสร็จ):</span>',
-      '<label class="oca-fees-top-label" style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" id="chkCfgHskShippingEnabled" ' + (_hskShippingFeeEnabled ? 'checked' : '') + ' style="width:15px; height:15px; accent-color:#6D28D9;" /> เปิดให้เลือกจัดส่ง</label>',
-      '<label class="oca-fees-top-label"><input type="number" id="inpCfgHskShippingFee" class="oca-input" min="0" step="1" value="' + _hskShippingFeeAmt + '" style="width:90px; height:34px; font-weight:800; margin:0 4px;" /> บาท</label>',
+      '<span style="font-size:11.5px; color:#64748B;">(ซิงก์ตรงกับคลังตำราเรียนอัตโนมัติ)</span></div>',
+      '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px; background:#FFFFFF; border:1px solid #DDD6FE; border-radius:10px;">',
+      '<span style="font-size:12.5px; font-weight:800; color:#5B21B6;"><i class="fa-solid fa-truck-fast" style="margin-right:5px;"></i>ค่าจัดส่งผลสอบ HSK / YCT (เหมาจ่ายต่อใบเสร็จ):</span>',
+      '<label style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px; font-weight:700; color:#0F172A; cursor:pointer;"><input type="checkbox" id="chkCfgHskShippingEnabled" ' + (_hskShippingFeeEnabled ? 'checked' : '') + ' style="width:15px; height:15px; accent-color:#6D28D9;" /> เปิดให้เลือกจัดส่ง</label>',
+      '<label style="font-size:12.5px; font-weight:700; color:#0F172A;"><input type="number" id="inpCfgHskShippingFee" class="oca-input" min="0" step="1" value="' + _hskShippingFeeAmt + '" style="width:90px; height:34px; font-weight:800; margin:0 4px;" /> บาท</label>',
       '<button type="button" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#6D28D9;" onclick="window.OcaFinanceReportBuilder.saveHskShippingFee()"><i class="fa-solid fa-floppy-disk"></i> บันทึกค่าส่งผลสอบ</button>',
-      '<span class="oca-fees-top-hint">(ซิงก์ 2 ทางกับศูนย์สอบ HSK/YCT)</span></div>'
+      '<span style="font-size:11.5px; color:#64748B;">(ซิงก์ 2 ทางกับศูนย์สอบ HSK/YCT)</span></div>'
     ].join('');
     view.insertBefore(card, view.firstChild);
     renderCustomFeesTable();
