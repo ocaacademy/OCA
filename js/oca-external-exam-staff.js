@@ -1958,7 +1958,8 @@
     if (kioskView && !document.getElementById('cardKioskExamLevelLocks')) {
       const kCard = document.createElement('div');
       kCard.id = 'cardKioskExamLevelLocks';
-      kCard.style.cssText = 'margin:14px 0;padding:12px 14px;border:1.5px solid #D97706;border-radius:12px;background:#FFFBEB;color:#0F172A;';
+      kCard.style.cssText = 'display:none;margin:14px 0;padding:12px 14px;border:1.5px solid #D97706;border-radius:12px;background:#FFFBEB;color:#0F172A;';
+      kCard.setAttribute('aria-hidden', 'true');
       kCard.innerHTML = `<div style="font-size:13.5px;font-weight:800;color:#92400E;margin-bottom:8px;"><i class="fa-solid fa-lock" style="margin-right:6px;"></i>ควบคุมล็อก/ปลดล็อกรายระดับสอบ (HSK / YCT)</div>
         <div id="gridKioskExamLevelLocks" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;"></div>`;
       kioskView.appendChild(kCard);
@@ -2049,6 +2050,165 @@
     global.deleteExamConfigItem = wrappedDel;
   }
 
+  // [v769] Item 31: Full HSK/YCT Per-Level Lock Modal inside HSK Center (per approved preview)
+  let _hskLockFilter = 'ALL';
+  function _renderHskCenterLevelLocksModalContent() {
+    const items = _getActiveExamItemsForQuota();
+    const info = (typeof global.getKioskCategoryLockInfo === 'function') ? global.getKioskCategoryLockInfo('exam') : { locked: false };
+    const mBar = document.getElementById('hskLockMasterBar');
+    const mBtn = document.getElementById('hskLockMasterBtn');
+    const mDesc = document.getElementById('hskLockMasterDesc');
+    if (mBar && mBtn && mDesc) {
+      mBar.style.borderColor = info.locked ? '#FCA5A5' : '#6EE7B7';
+      mBar.style.background = info.locked ? '#FEF2F2' : '#ECFDF5';
+      mBtn.style.background = info.locked ? '#047857' : '#DC2626';
+      mBtn.textContent = info.locked ? 'ปลดล็อกทั้งหมวดสอบ' : 'ล็อกทั้งหมวดสอบ';
+      mDesc.textContent = info.locked
+        ? 'ปิดรับสมัครสอบทั้งหมดชั่วคราว (ระบบนักศึกษาและบุคคลภายนอกถูกปิด)'
+        : 'เปิดรับสมัครตามปกติ (ควบคุมแยกแต่ละระดับได้ด้านล่าง)';
+    }
+    const list = items.filter((it) => {
+      const g = String(it.grp || '').toUpperCase();
+      const l = String(it.lvl || '').toUpperCase();
+      if (_hskLockFilter === 'ALL') return true;
+      if (_hskLockFilter === 'LOCKED') return Boolean(it.locked);
+      if (_hskLockFilter === 'HSKK') return g.includes('HSKK') || l.includes('HSKK');
+      if (_hskLockFilter === 'YCT') return g.includes('YCT') || l.includes('YCT');
+      if (_hskLockFilter === 'HSK') return (g.includes('HSK') && !g.includes('HSKK') && !l.includes('HSKK')) || (l.startsWith('HSK') && !l.startsWith('HSKK'));
+      return true;
+    });
+    const sumEl = document.getElementById('hskLockSummaryCount');
+    if (sumEl) {
+      const lockCnt = items.filter((x) => x.locked).length;
+      sumEl.textContent = `ทั้งหมด ${items.length} ระดับ • ล็อกด้วยมือ ${lockCnt} ระดับ`;
+    }
+    const grid = document.getElementById('hskLockModalGrid');
+    if (!grid) return;
+    if (list.length === 0) {
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px;color:#475569;font-size:13px;font-weight:700;">${_examSeatLoadedOnce ? 'ไม่พบระดับสอบในหมวดนี้' : 'กำลังโหลดรายการระดับสอบ...'}</div>`;
+      return;
+    }
+    grid.innerHTML = list.map((it) => {
+      const bd = it.locked ? '#FCA5A5' : (it.isFull ? '#FCD34D' : '#6EE7B7');
+      const bg = it.locked ? '#FEF2F2' : (it.isFull ? '#FFFBEB' : '#ECFDF5');
+      const tx = it.locked ? '#991B1B' : (it.isFull ? '#92400E' : '#065F46');
+      const meta = it.locked
+        ? `ล็อกด้วยมือ (${it.booked}${it.maxSeats > 0 ? '/' + it.maxSeats : ''} คน)`
+        : (it.isFull ? `ที่นั่งเต็มแล้ว (${it.booked}/${it.maxSeats})` : (it.maxSeats > 0 ? `ว่าง ${it.maxSeats - it.booked}/${it.maxSeats} ที่นั่ง` : `เปิดรับไม่จำกัด (${it.booked} คน)`));
+      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border-radius:10px;border:1.5px solid ${bd};background:${bg};">
+        <div>
+          <div style="font-size:13.5px;font-weight:800;color:#0F172A;">${esc(it.label)}</div>
+          <div style="font-size:11.5px;font-weight:700;margin-top:2px;color:${tx};">${esc(meta)}</div>
+        </div>
+        <button type="button" data-hsk-lock-suffix="${esc(it.suffix)}" data-hsk-lock-label="${esc(it.label)}" data-hsk-lock-max="${it.maxSeats}" data-hsk-lock-next="${it.locked ? '0' : '1'}" style="border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;background:${it.locked ? '#047857' : '#DC2626'};color:#FFFFFF;">${it.locked ? 'เปิดรับ' : 'ล็อกระดับ'}</button>
+      </div>`;
+    }).join('');
+    grid.querySelectorAll('button[data-hsk-lock-suffix]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        await saveExamSeatSetting(btn.dataset.hskLockSuffix, btn.dataset.hskLockLabel, Number(btn.dataset.hskLockMax || 0), btn.dataset.hskLockNext === '1');
+        _renderHskCenterLevelLocksModalContent();
+      });
+    });
+  }
+
+  async function _bulkSetAllExamLocks(shouldLock) {
+    const items = _getActiveExamItemsForQuota();
+    if (!items.length || typeof _supabase === 'undefined' || !_supabase) return;
+    const nowIso = new Date().toISOString();
+    const rows = items.map((it) => ({
+      key: `exam_seat:${it.suffix}`,
+      name: `ที่นั่งสอบ ${_stripHskk(it.label)}`.slice(0, 90),
+      amount: Math.max(0, Math.floor(Number(it.maxSeats || 0))),
+      mode: shouldLock ? 'locked' : 'open',
+      updated_at: nowIso
+    }));
+    const { error } = await _supabase.from('fee_settings').upsert(rows, { onConflict: 'key' });
+    if (error) {
+      if (typeof global.showToast === 'function') global.showToast('อัปเดตทุกระดับไม่สำเร็จ', error.message, 'error');
+      return;
+    }
+    items.forEach((it) => {
+      _examSeatMap[it.suffix] = { maxSeats: it.maxSeats, locked: shouldLock, name: `ที่นั่งสอบ ${_stripHskk(it.label)}` };
+    });
+    if (typeof global.ocaInvalidateFeeSettingsCache === 'function') global.ocaInvalidateFeeSettingsCache();
+    if (typeof global.broadcastOcaDataSync === 'function') global.broadcastOcaDataSync('fee_settings');
+    if (typeof global.showToast === 'function') global.showToast(shouldLock ? 'ล็อกทุกระดับสอบแล้ว' : 'เปิดรับทุกระดับสอบแล้ว', `${items.length} ระดับ`, 'success', 2600);
+    renderHskSeatQuotaPanels();
+    _renderHskCenterLevelLocksModalContent();
+  }
+
+  async function openHskLevelLocksModal() {
+    if (typeof document === 'undefined') return;
+    _hskLockFilter = 'ALL';
+    let modal = document.getElementById('modalHskCenterLevelLocks');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modalHskCenterLevelLocks';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,0.55);padding:16px;';
+      modal.innerHTML = `<div style="width:100%;max-width:960px;max-height:90vh;overflow:auto;background:#FFFFFF;color:#0F172A;border:1.5px solid #CBD5E1;border-radius:14px;padding:18px;box-shadow:0 20px 48px rgba(15,23,42,0.28);">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-bottom:12px;border-bottom:1px solid #E2E8F0;">
+          <div>
+            <div style="font-size:17px;font-weight:800;color:#0F172A;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-lock" style="color:#B45309;"></i><span>ควบคุมล็อก / ปลดล็อกระดับสอบ HSK &amp; YCT</span></div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;">เชื่อมตรงกับจำนวนที่นั่งสอบและหน้าสมัครออนไลน์ทั้ง 2 ระบบแบบ Real-time</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+            <button type="button" id="btnHskLockAllOpen" style="background:#FFFFFF;color:#0F172A;border:1px solid #CBD5E1;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;">เปิดรับทุกระดับ</button>
+            <button type="button" id="btnHskLockAllClose" style="background:#FFFFFF;color:#0F172A;border:1px solid #CBD5E1;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;">ล็อกทุกระดับ</button>
+            <button type="button" id="btnCloseHskLevelLocksModal" style="background:#F1F5F9;color:#0F172A;border:1px solid #CBD5E1;border-radius:8px;width:32px;height:32px;font-size:16px;font-weight:800;cursor:pointer;" aria-label="ปิดหน้าต่าง">&times;</button>
+          </div>
+        </div>
+        <div id="hskLockMasterBar" style="margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:10px;border:1.5px solid #6EE7B7;background:#ECFDF5;">
+          <div>
+            <strong style="font-size:14px;color:#0F172A;">สวิตช์หลัก: หมวดสอบวัดความรู้ภาษาจีน (HSK / YCT)</strong>
+            <div id="hskLockMasterDesc" style="font-size:12px;color:#475569;margin-top:2px;">กำลังโหลดสถานะ...</div>
+          </div>
+          <button type="button" id="hskLockMasterBtn" style="border:none;border-radius:8px;padding:8px 14px;font-size:12.5px;font-weight:800;cursor:pointer;background:#DC2626;color:#FFFFFF;">ล็อกทั้งหมวดสอบ</button>
+        </div>
+        <div style="margin:14px 0 12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <div id="hskLockFilterTabs" style="display:flex;flex-wrap:wrap;gap:6px;">
+            <button type="button" data-hsk-f="ALL" style="border:1px solid #0F3D2E;background:#0F3D2E;color:#FFFFFF;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">ทั้งหมด</button>
+            <button type="button" data-hsk-f="HSK" style="border:1px solid #CBD5E1;background:#FFFFFF;color:#475569;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">HSK</button>
+            <button type="button" data-hsk-f="HSKK" style="border:1px solid #CBD5E1;background:#FFFFFF;color:#475569;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">HSKK</button>
+            <button type="button" data-hsk-f="YCT" style="border:1px solid #CBD5E1;background:#FFFFFF;color:#475569;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">YCT</button>
+            <button type="button" data-hsk-f="LOCKED" style="border:1px solid #CBD5E1;background:#FFFFFF;color:#475569;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">เฉพาะที่ล็อกอยู่</button>
+          </div>
+          <div id="hskLockSummaryCount" style="font-size:12.5px;font-weight:700;color:#475569;"></div>
+        </div>
+        <div id="hskLockModalGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:10px;"></div>
+        <div style="margin-top:12px;font-size:11.5px;color:#475569;">ฐานข้อมูลจริง: <code>kiosk_cat_lock:exam</code> (ล็อกทั้งหมวด) &amp; <code>exam_seat:${'{suffix}'}</code> (ล็อกรายระดับ + ที่นั่ง)</div>
+      </div>`;
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+      document.body.appendChild(modal);
+      document.getElementById('btnCloseHskLevelLocksModal').addEventListener('click', () => { modal.style.display = 'none'; });
+      document.getElementById('btnHskLockAllOpen').addEventListener('click', () => _bulkSetAllExamLocks(false));
+      document.getElementById('btnHskLockAllClose').addEventListener('click', () => _bulkSetAllExamLocks(true));
+      document.getElementById('hskLockMasterBtn').addEventListener('click', async () => {
+        if (typeof global.toggleKioskCategoryLock === 'function') {
+          await global.toggleKioskCategoryLock('exam');
+          setTimeout(_renderHskCenterLevelLocksModalContent, 150);
+        }
+      });
+      modal.querySelectorAll('#hskLockFilterTabs button[data-hsk-f]').forEach((tb) => {
+        tb.addEventListener('click', () => {
+          _hskLockFilter = tb.dataset.hskF || 'ALL';
+          modal.querySelectorAll('#hskLockFilterTabs button[data-hsk-f]').forEach((b) => {
+            const on = b === tb;
+            b.style.background = on ? '#0F3D2E' : '#FFFFFF';
+            b.style.color = on ? '#FFFFFF' : '#475569';
+            b.style.borderColor = on ? '#0F3D2E' : '#CBD5E1';
+          });
+          _renderHskCenterLevelLocksModalContent();
+        });
+      });
+    }
+    modal.style.display = 'flex';
+    _renderHskCenterLevelLocksModalContent();
+    await loadExamSeatConfigAndUsage();
+    renderHskSeatQuotaPanels();
+    _renderHskCenterLevelLocksModalContent();
+  }
+
   global.OcaExternalExamStaff = {
     formatHskDobIso,
     parseExamCodeSpec,
@@ -2094,6 +2254,7 @@
     mountHskSeatQuotaAndKioskLocks,
     saveExamSeatSetting,
     renderHskSeatQuotaPanels,
+    openHskLevelLocksModal,
     printAllMonthExamRoomsNow
   };
 
