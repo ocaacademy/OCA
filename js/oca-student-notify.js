@@ -216,7 +216,9 @@
           });
           if (fnErr) console.warn('[OcaStudentNotify] Reject push warning:', fnErr.message || fnErr);
         }
-      } catch (_) {}
+      } catch (pushErr) {
+        console.warn('[OcaStudentNotify] Reject push exception:', pushErr && pushErr.message ? pushErr.message : pushErr);
+      }
       return true;
     } catch (err) {
       console.warn('[OcaStudentNotify.notifySlipRejected] warning:', err);
