@@ -394,7 +394,7 @@
             <option value="BOTH" ${ov.method === 'BOTH' ? 'selected' : ''}>ใช้ได้ทั้ง 2 ระบบ</option>
           </select>
         </td>
-        <td style="padding:8px 10px; text-align:center; white-space:nowrap;">${modeBadge}</td>
+        <td style="padding:8px 10px; text-align:center; white-space:nowrap;">${modeBadge} <button type="button" class="btn-tch-reset-row" data-u="${esc(t.username)}" title="รีเซ็ตกลับค่าเริ่มต้น" style="margin-left:4px; padding:2px 7px; border-radius:6px; border:1px solid var(--border-soft); background:transparent; color:var(--text-muted); font-size:11px; font-weight:700; cursor:pointer;"><i class="fa-solid fa-rotate-left"></i> รีเซ็ต</button></td>
       </tr>`;
     }).join('');
 
@@ -417,6 +417,17 @@
     };
     tbody.querySelectorAll('.inp-tch-in, .inp-tch-out, .sel-tch-method').forEach((el) => {
       el.addEventListener('change', (e) => saveRow(e.target.dataset.u));
+    });
+    tbody.querySelectorAll('.btn-tch-reset-row').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        const u = e.currentTarget.dataset.u;
+        if (!u) return;
+        if (typeof global.requireSecurityPinVerification === 'function') {
+          const ok = await global.requireSecurityPinVerification('ยืนยันการรีเซ็ตเวลาเข้า-ออกครู', `รีเซ็ตการตั้งค่าของครู @${u} กลับเป็นค่ามาตรฐานกลาง (${_globalCfg.stdIn}–${_globalCfg.stdOut}, สแกนนิ้ว)`);
+          if (!ok) return;
+        }
+        await saveTeacherConfigsBatch([{ username: u, inTime: '', outTime: '', graceMin: null, method: 'BIOMETRIC', enforceMode: '' }]);
+      });
     });
   }
 
