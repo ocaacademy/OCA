@@ -208,6 +208,7 @@
   let _customLatePenaltyRules = [];
   let _courseAudiences = {};
   let _courseModes = {};
+  let _courseTermsByYearCode = {};
   let _enrollWindow = null;
   let _lockedCategories = new Set();
   let _bankAccountInfo = 'โรงเรียนวิทยสถานแห่งวัฒนธรรมตะวันออก (OCA)';
@@ -2484,7 +2485,7 @@
         if (byKey.online_enroll_schedule_new) _enrollWindowNew = byKey.online_enroll_schedule_new;
         const actRow = byKey.active_academic_term;
         if (actRow && actRow.name) {
-          const m = String(actRow.name).match(/(\d{4})[\/\-]([1-5])/);
+          const m = String(actRow.name).match(/(\d{4})[:\/\-]([1-5])/);
           if (m && byKey[`term_enroll_win_${m[1]}_${m[2]}`]) {
             const p = String(byKey[`term_enroll_win_${m[1]}_${m[2]}`].name || '').split('|');
             const gRetMode = String((byKey.online_enroll_schedule && byKey.online_enroll_schedule.mode) || 'SCHEDULED').split('|')[0];
@@ -3517,8 +3518,8 @@
         if (!cf || !isFeeRuleActive(cf)) return;
         const amt = Number(cf.amount || 0);
         if (amt <= 0) return;
-        if (/นักเรียนใหม่|แรกเข้า|new\s*student/i.test(String(cf.name || ''))) {
-          if (isNewStudent) regFee += amt;
+        if (/นักเรียนใหม่|นักศึกษาใหม่|แรกเข้า|new\s*student/i.test(String(cf.name || ''))) {
+          if (isNewStudent && regFee <= 0) regFee = amt;
         } else {
           otherFee += amt;
         }
@@ -3679,7 +3680,7 @@
       }
     }
     const staticKeys = [
-      'regFee', 'otherRegFee', 'shippingFee', 'shippingFeeCalcMode', 'discountNormal', 'discountKids', 'discount_kids',
+      'active_academic_term', 'regFee', 'otherRegFee', 'shippingFee', 'shippingFeeCalcMode', 'discountNormal', 'discountKids', 'discount_kids',
       'discountOther', 'lateRegPenalty', 'lateRegPenaltyKids', 'shipping_fee', 'textbook_shipping',
       'idle_timeout_minutes', 'cfg_cashier_payee', 'online_enroll_schedule', 'online_enroll_schedule_new'
     ];
@@ -3690,6 +3691,8 @@
       'key.like.disc_rule_%',
       'key.like.course_audience_%',
       'key.like.course_mode_%',
+      'key.like.course_terms_%',
+      'key.like.term_enroll_win_%',
       'key.like.exam_%',
       'key.like.tb:%',
       'key.like.custom_fee_%',
@@ -3822,7 +3825,8 @@
     const resCustomFees = { data: allCfgRows.filter(r => String(r.key || '').startsWith('custom_fee_')), error: resBatchCfg.error };
     const resLatePen = { data: allCfgRows.filter(r => String(r.key || '').startsWith('course_late_penalty_')), error: resBatchCfg.error };
     const resCustomLateRules = { data: allCfgRows.filter(r => String(r.key || '').startsWith('late_penalty_rule_')), error: resBatchCfg.error };
-    const resFees = { data: allCfgRows.filter(r => !String(r.key || '').startsWith('kiosk_cat_lock:') && !String(r.key || '').startsWith('course_disc_') && !String(r.key || '').startsWith('course_audience_') && !String(r.key || '').startsWith('course_mode_') && !String(r.key || '').startsWith('exam_') && !String(r.key || '').startsWith('tb:') && !String(r.key || '').startsWith('custom_fee_') && !String(r.key || '').startsWith('course_late_penalty_') && !String(r.key || '').startsWith('late_penalty_rule_')), error: resBatchCfg.error };
+    const resCourseTerms = { data: allCfgRows.filter(r => String(r.key || '').startsWith('course_terms_')), error: resBatchCfg.error };
+    const resFees = { data: allCfgRows.filter(r => !String(r.key || '').startsWith('kiosk_cat_lock:') && !String(r.key || '').startsWith('course_disc_') && !String(r.key || '').startsWith('course_audience_') && !String(r.key || '').startsWith('course_mode_') && !String(r.key || '').startsWith('course_terms_') && !String(r.key || '').startsWith('exam_') && !String(r.key || '').startsWith('tb:') && !String(r.key || '').startsWith('custom_fee_') && !String(r.key || '').startsWith('course_late_penalty_') && !String(r.key || '').startsWith('late_penalty_rule_')), error: resBatchCfg.error };
 
     if (!resSt.error && !resSt.data) {
       logout();
@@ -3878,6 +3882,33 @@
     _customFees = Array.isArray(resCustomFees.data) ? resCustomFees.data : [];
     _enrollWindow = _feeRules.online_enroll_schedule || null;
     if (_feeRules.online_enroll_schedule_new) _enrollWindowNew = _feeRules.online_enroll_schedule_new;
+    {
+      const actTermRaw = (_feeRules.active_academic_term && _feeRules.active_academic_term.name) || '';
+      const actM = String(actTermRaw).match(/(\d{4})[:\/\-]([1-5])/);
+      const winKey = actM ? `term_enroll_win_${actM[1]}_${actM[2]}` : '';
+      const winRow = winKey ? _feeRules[winKey] : null;
+      if (winRow && winRow.name) {
+        const p = String(winRow.name).split('|');
+        const gRetMode = String((_feeRules.online_enroll_schedule && _feeRules.online_enroll_schedule.mode) || 'SCHEDULED').split('|')[0];
+        if (gRetMode === 'SCHEDULED' && (p[0] || p[1])) {
+          _enrollWindow = { ...(_feeRules.online_enroll_schedule || {}), mode: 'SCHEDULED|00:00|00:00', start_date: p[0] || null, end_date: p[1] || null };
+        }
+        const gNewMode = String((_feeRules.online_enroll_schedule_new && _feeRules.online_enroll_schedule_new.mode) || 'SCHEDULED').split('|')[0];
+        if (gNewMode === 'SCHEDULED' && (p[2] || p[3])) {
+          _enrollWindowNew = { ...(_feeRules.online_enroll_schedule_new || {}), mode: 'SCHEDULED|00:00|00:00', start_date: p[2] || null, end_date: p[3] || null };
+        }
+      }
+    }
+    _courseTermsByYearCode = {};
+    if (Array.isArray(resCourseTerms.data)) {
+      resCourseTerms.data.forEach((r) => {
+        const m = String((r && r.key) || '').match(/^course_terms_(\d{4})_(.+)$/i);
+        if (!m) return;
+        const k = `${m[1]}_${String(m[2]).trim().toUpperCase()}`;
+        const arr = String(r.name || '').split(',').map(x => Number(x.trim())).filter(n => n >= 1 && n <= 5);
+        _courseTermsByYearCode[k] = arr;
+      });
+    }
     _courseDiscounts = {};
     _courseLatePenalties = {};
     _customLatePenaltyRules = Array.isArray(resCustomLateRules.data) ? resCustomLateRules.data : [];
@@ -4121,12 +4152,30 @@
     return 'OTHER';
   }
 
+  function isCourseOpenInActiveTerm(c) {
+    if (!c) return false;
+    const cat = detectCategory(c);
+    if (cat === 'EXAM' || cat === 'BOOKS') return true;
+    let actY = Number((_activeYearTerm && _activeYearTerm.yearBE) || (_dbTermMeta && _dbTermMeta.yearBE) || 0);
+    let actT = Number((_activeYearTerm && _activeYearTerm.term) || (_dbTermMeta && _dbTermMeta.term) || 0);
+    if ((!actY || !actT) && _feeRules && _feeRules.active_academic_term && _feeRules.active_academic_term.name) {
+      const m = String(_feeRules.active_academic_term.name).match(/(\d{4})[:\/\-]([1-5])/);
+      if (m) { actY = Number(m[1]); actT = Number(m[2]); }
+    }
+    if (!actY || !actT) return true;
+    const codeUp = String(c.code || c.id || '').trim().toUpperCase();
+    const key = `${actY}_${codeUp}`;
+    if (!Object.prototype.hasOwnProperty.call(_courseTermsByYearCode, key)) return true;
+    return _courseTermsByYearCode[key].includes(Number(actT));
+  }
+
   function renderEnrollCategories() {
     const box = document.getElementById('boxEnrollCategories');
     if (!box) return;
     const learnedCodes = new Set(_receipts.map(r => String(r.item_code || '').toUpperCase()).filter(Boolean));
-    const counts = { ALL: _courses.length, LEARNED: learnedCodes.size };
-    _courses.forEach((c) => {
+    const openCourses = _courses.filter(isCourseOpenInActiveTerm);
+    const counts = { ALL: openCourses.length, LEARNED: learnedCodes.size };
+    openCourses.forEach((c) => {
       const cat = detectCategory(c);
       counts[cat] = (counts[cat] || 0) + 1;
     });
@@ -4903,6 +4952,7 @@
     const filtered = _courses.filter(c => {
       const cat = detectCategory(c);
       if (_lockedCategories.has(cat)) return false;
+      if (!isCourseOpenInActiveTerm(c)) return false;
       if (_activeCat === 'LEARNED' && !learnedCodes.has(String(c.code || '').toUpperCase())) return false;
       if (_activeCat !== 'ALL' && _activeCat !== 'LEARNED' && cat !== _activeCat) return false;
       if (q && !((c.code || '') + ' ' + (c.name || '') + ' ' + translateStudentCourseName(c.name, _currentLang)).toLowerCase().includes(q)) return false;
@@ -7954,6 +8004,8 @@
     _customFees = [];
     if (global._activeOcaNoticeChannel) { try { if (_sb && typeof _sb.removeChannel === 'function') _sb.removeChannel(global._activeOcaNoticeChannel); } catch (_) {} global._activeOcaNoticeChannel = null; }
     _courseAudiences = {};
+    _courseModes = {};
+    _courseTermsByYearCode = {};
     _enrollWindow = null;
     _lockedCategories.clear();
     renderCartBar();
