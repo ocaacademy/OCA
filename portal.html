@@ -76,27 +76,27 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=758"></script>
-  <script src="js/oca-shared-utils.js?v=758"></script>
+  <script src="js/oca-pricing-engine.js?v=759"></script>
+  <script src="js/oca-shared-utils.js?v=759"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=758"></script>
-<script src="js/oca-student-notify.js?v=758"></script>
+<script src="js/oca-hover-popover.js?v=759"></script>
+<script src="js/oca-student-notify.js?v=759"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=758" defer></script>
-  <script src="js/oca-new-students-report.js?v=758" defer></script>
-  <script src="js/oca-idcard-draft.js?v=758" defer></script>
-  <script src="js/oca-external-exam-staff.js?v=758" defer></script>
-  <script src="js/oca-teacher-checkin-suite.js?v=758" defer></script>
+  <script src="js/oca-staff-leave.js?v=759" defer></script>
+  <script src="js/oca-new-students-report.js?v=759" defer></script>
+  <script src="js/oca-idcard-draft.js?v=759" defer></script>
+  <script src="js/oca-external-exam-staff.js?v=759" defer></script>
+  <script src="js/oca-teacher-checkin-suite.js?v=759" defer></script>
   <script src="js/oca-finance-report-builder.js?v=745" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=758"></script>
-  <script src="js/oca-offline-queue.js?v=758"></script>
-  <script src="js/oca-rls-guard.js?v=758"></script>
-  <script src="js/oca-backup-ops.js?v=758"></script>
-  <script src="js/oca-i18n-inner.js?v=758"></script>
-  <script src="js/oca-role-enhancements.js?v=758"></script>
-  <script src="js/oca-system-manual.js?v=758"></script>
-  <script src="js/oca-camera-capture.js?v=758"></script>
+  <script src="js/oca-watchdog.js?v=759"></script>
+  <script src="js/oca-offline-queue.js?v=759"></script>
+  <script src="js/oca-rls-guard.js?v=759"></script>
+  <script src="js/oca-backup-ops.js?v=759"></script>
+  <script src="js/oca-i18n-inner.js?v=759"></script>
+  <script src="js/oca-role-enhancements.js?v=759"></script>
+  <script src="js/oca-system-manual.js?v=759"></script>
+  <script src="js/oca-camera-capture.js?v=759"></script>
   <style>
     html {
       font-size: 16px !important;
@@ -851,8 +851,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=758">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=758">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=759">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=759">
 <style>
     #oca-app-root select.oca-input {
       height: 42px !important;
@@ -2764,8 +2764,8 @@ body.printing-report #printReportContainer {
     }
 </style>
   <!-- [SELECTIVELY EXTRACTED ~1,896 CSS lines -> css/oca-staff-extracted.css (v750)] -->
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=758">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=758">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=759">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=759">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -6994,7 +6994,7 @@ body.printing-report #printReportContainer {
     flex-shrink: 0 !important;
   }
 </style>
-  <link rel="stylesheet" href="css/oca-staff-extracted-part2.css?v=758">
+  <link rel="stylesheet" href="css/oca-staff-extracted-part2.css?v=759">
   <link rel="stylesheet" href="css/oca-modular-v261.css?v=276">
 </head>
 
@@ -7011,7 +7011,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '758';
+      var LATEST_VERSION = '759';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -20330,6 +20330,7 @@ body.printing-report #printReportContainer {
     const _ocaRealtimeSenderId = window._ocaRealtimeSenderId || (window._ocaRealtimeSenderId = 'tab_' + Math.random().toString(36).slice(2) + '_' + Date.now());
     window._ocaBackgroundTelemetry = window._ocaBackgroundTelemetry || [];
     function broadcastOcaDataSync(table, eventType = 'UPDATE', record = null) {
+      window._ocaLastSelfSyncTs = Date.now();
       try {
         if (!table || typeof _ocaRealtimeChannel === 'undefined' || !_ocaRealtimeChannel || typeof _ocaRealtimeChannel.send !== 'function') return;
         _ocaRealtimeChannel.send({
@@ -24228,11 +24229,10 @@ if (action === 'getDashboardStats') {
               }
             });
           }
-          // Find lowest available sequence number (allows reusing deleted numbers)
-          let seq = 1;
-          while (usedNumbers.has(seq)) {
-            seq++;
-          }
+          // Find highest used sequence number + 1 (never reuse deleted student IDs)
+          let maxSeq = 0;
+          usedNumbers.forEach(n => { if (n > maxSeq) maxSeq = n; });
+          const seq = maxSeq + 1;
           const nextStudentId = prefix + String(seq).padStart(4, '0');
           return {
             success: true,
@@ -25874,21 +25874,20 @@ if (action === 'getDashboardStats') {
               receiptNo: rcpt.receipt_no || '',
               buyerName: rcpt.buyer_name || '',
               buyerId: rcpt.student_id || '',
+              itemCode: rcpt.item_code || '',
               itemTitle: rcpt.item_name || 'ตำราเรียน',
               message: `ไม่สามารถจ่ายตำราได้: ใบเสร็จเลขที่ ${rcpt.receipt_no || '-'} ถูกยกเลิก (VOID) แล้ว`
             };
           }
-          // Auto-resolve exact course materials from courses table if material_type is generic or missing
+          // Auto-resolve exact course materials from courses table whenever item_code matches
           let effectiveMaterial = rcpt.material_type || '';
-          if (!effectiveMaterial || effectiveMaterial === 'หนังสือและสมุด' || effectiveMaterial === 'ตำราเรียน') {
-            if (rcpt.item_code) {
-              try {
-                const { data: cData } = await _supabase.from('courses').select('code, name, linked_book').eq('code', rcpt.item_code).limit(1);
-                if (cData && cData.length > 0 && cData[0].linked_book) {
-                  effectiveMaterial = cData[0].linked_book;
-                }
-              } catch (_) {}
-            }
+          if (rcpt.item_code) {
+            try {
+              const { data: cData } = await _supabase.from('courses').select('code, name, linked_book').eq('code', rcpt.item_code).limit(1);
+              if (cData && cData.length > 0 && cData[0].linked_book && (!effectiveMaterial || effectiveMaterial === 'หนังสือและสมุด' || effectiveMaterial === 'ตำราเรียน')) {
+                effectiveMaterial = cData[0].linked_book;
+              }
+            } catch (_) {}
           }
           // Parse extra purchased textbooks from edit_notes ([EXTRA_BOOKS:[...]]) or item_name
           let parsedExtraBooks = [];
@@ -25972,6 +25971,7 @@ if (action === 'getDashboardStats') {
               receiptNo: rcpt.receipt_no || '',
               buyerName: rcpt.buyer_name || '',
               buyerId: rcpt.student_id || '',
+              itemCode: rcpt.item_code || '',
               itemTitle: rcpt.item_name || 'ตำราเรียน',
               materialType: effectiveMaterial || rcpt.material_type || 'หนังสือและสมุด',
               editNotes: rcpt.edit_notes || '',
@@ -31766,6 +31766,7 @@ if (action === 'getDashboardStats') {
           if (hadPrevReturning) {
             clearEnrollProfileFieldsForSwitch();
             if (typeof resetEnrollAutoDetectMode === 'function') resetEnrollAutoDetectMode();
+      try { localStorage.removeItem('oca_staff_enroll_draft_v1'); } catch (_) {}
           }
           if (typeof showToast === 'function') {
             showToast(
@@ -32205,6 +32206,7 @@ if (action === 'getDashboardStats') {
                 clearEnrollSlipUpload();
                 document.getElementById('enrollForm')?.reset();
                 if (typeof resetEnrollAutoDetectMode === 'function') resetEnrollAutoDetectMode();
+      try { localStorage.removeItem('oca_staff_enroll_draft_v1'); } catch (_) {}
                 if (typeof initAcademicYearSelect === 'function') initAcademicYearSelect();
                 resetEnrollCameraAndPhotoState();
                 const dSelQ = document.getElementById('addrDistrict'); if (dSelQ) dSelQ.innerHTML = '<option value="">-- เลือกอำเภอ / เขต --</option>';
@@ -32279,6 +32281,7 @@ if (action === 'getDashboardStats') {
             if (selEnrollGenderEl) delete selEnrollGenderEl.dataset.userEdited;
             if (typeof populateEnrollGroupInstructorOptions === 'function') populateEnrollGroupInstructorOptions('');
             if (typeof resetEnrollAutoDetectMode === 'function') resetEnrollAutoDetectMode();
+      try { localStorage.removeItem('oca_staff_enroll_draft_v1'); } catch (_) {}
             if (typeof initAcademicYearSelect === 'function') initAcademicYearSelect();
             resetEnrollCameraAndPhotoState();
             calcNextStudentId();
@@ -32329,6 +32332,7 @@ if (action === 'getDashboardStats') {
       if (selEnrollGenderEl) delete selEnrollGenderEl.dataset.userEdited;
       if (typeof populateEnrollGroupInstructorOptions === 'function') populateEnrollGroupInstructorOptions('');
       if (typeof resetEnrollAutoDetectMode === 'function') resetEnrollAutoDetectMode();
+      try { localStorage.removeItem('oca_staff_enroll_draft_v1'); } catch (_) {}
       if (typeof initAcademicYearSelect === 'function') initAcademicYearSelect();
       resetEnrollCameraAndPhotoState();
       if (typeof clearEnrollSlipUpload === 'function') clearEnrollSlipUpload();
@@ -52604,7 +52608,7 @@ if (action === 'getDashboardStats') {
               '</div>' +
               matBox +
               '<div style="font-size:14px; font-weight:700; color:var(--text-main); margin-top:6px;">' +
-              '  หลักสูตร: ' + escapeHtml(res.itemTitle || '') +
+              '  หลักสูตร: ' + (res.itemCode ? '[' + escapeHtml(res.itemCode) + '] ' : '') + escapeHtml(res.itemTitle || '') +
               '</div>' +
               '<div style="font-size:13px; color:var(--text-main); margin-top:4px;">' +
               '  ผู้รับ: <strong>' + escapeHtml(res.buyerName || '') + '</strong> (รหัส: ' + toArabicDigits(res.buyerId || '-') + ')<br>' +
@@ -52627,7 +52631,7 @@ if (action === 'getDashboardStats') {
               '<div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:12px 14px; font-size:13px; line-height:1.6; color:var(--text-main);">' +
               '  <div><strong>ผู้รับ:</strong> ' + escapeHtml(res.buyerName || '-') + ' (รหัส: ' + toArabicDigits(res.buyerId || '-') + ')</div>' +
               '  <div><strong>เลขที่ใบเสร็จ:</strong> ' + toArabicDigits(res.receiptNo || '-') + '</div>' +
-              '  <div><strong>หลักสูตร:</strong> ' + escapeHtml(res.itemTitle || '-') + '</div>' +
+              '  <div><strong>หลักสูตร:</strong> ' + (res.itemCode ? '[' + escapeHtml(res.itemCode) + '] ' : '') + escapeHtml(res.itemTitle || '-') + '</div>' +
               '  <div style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(255,255,255,0.12);">' +
               '    <strong style="color:#fbbf24;">รายการอุปกรณ์ที่ต้องส่งมอบ:</strong>' +
               '    <div style="margin-left:6px; margin-top:4px; color:var(--text-main);">' + prevItemsHtml + '</div>' +
@@ -52675,7 +52679,7 @@ if (action === 'getDashboardStats') {
               '  <span><i class="fa-solid fa-triangle-exclamation" style="margin-right:6px;"></i> ระงับการจ่ายตำรา: นักศึกษาพักการเรียน / ดรอปเรียน</span>' +
               '</div>' +
               '<div style="font-size:14px; font-weight:700; color:var(--text-main); margin-top:8px;">' +
-              '  หลักสูตร: ' + escapeHtml(res.itemTitle || '') +
+              '  หลักสูตร: ' + (res.itemCode ? '[' + escapeHtml(res.itemCode) + '] ' : '') + escapeHtml(res.itemTitle || '') +
               '</div>' +
               '<div style="font-size:13px; color:var(--accent-crimson); margin-top:4px; line-height:1.5;">' +
               '  นักศึกษา: <strong>' + escapeHtml(res.buyerName || '') + '</strong> (รหัส: ' + toArabicDigits(res.buyerId || '-') + ')<br>' +
@@ -52698,7 +52702,7 @@ if (action === 'getDashboardStats') {
               '</div>' +
               matBox +
               '<div style="font-size:14px; font-weight:700; color:var(--text-main); margin-top:8px;">' +
-              '  หลักสูตร: ' + escapeHtml(res.itemTitle || '') +
+              '  หลักสูตร: ' + (res.itemCode ? '[' + escapeHtml(res.itemCode) + '] ' : '') + escapeHtml(res.itemTitle || '') +
               '</div>' +
               '<div style="font-size:13px; color:#bfdbfe; margin-top:4px; line-height:1.5;">' +
               '  ผู้รับ: <strong>' + escapeHtml(res.buyerName || '') + '</strong> (รหัส: ' + toArabicDigits(res.buyerId) + ')<br>' +
@@ -52724,7 +52728,7 @@ if (action === 'getDashboardStats') {
               '<div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:12px 14px; font-size:13px; line-height:1.6; color:var(--text-main);">' +
               '  <div><strong>ผู้รับ:</strong> ' + escapeHtml(res.buyerName || '-') + ' (รหัส: ' + toArabicDigits(res.buyerId || '-') + ')</div>' +
               '  <div><strong>เลขที่ใบเสร็จ:</strong> ' + toArabicDigits(res.receiptNo || '-') + '</div>' +
-              '  <div><strong>หลักสูตร:</strong> ' + escapeHtml(res.itemTitle || '-') + '</div>' +
+              '  <div><strong>หลักสูตร:</strong> ' + (res.itemCode ? '[' + escapeHtml(res.itemCode) + '] ' : '') + escapeHtml(res.itemTitle || '-') + '</div>' +
               '  <div><strong>ที่อยู่จัดส่ง:</strong> ' + escapeHtml(res.address || '-') + '</div>' +
               '  <div style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(255,255,255,0.12);">' +
               '    <strong style="color:#38bdf8;">รายการอุปกรณ์ที่ต้องจัดส่ง:</strong>' +
@@ -52781,7 +52785,7 @@ if (action === 'getDashboardStats') {
               '<div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:12px 14px; font-size:13px; line-height:1.6; color:var(--text-main);">' +
               '  <div><strong>ผู้รับ:</strong> ' + escapeHtml(res.buyerName || '-') + ' (รหัส: ' + toArabicDigits(res.buyerId || '-') + ')</div>' +
               '  <div><strong>เลขที่ใบเสร็จ:</strong> ' + toArabicDigits(res.receiptNo || '-') + '</div>' +
-              '  <div><strong>หลักสูตร:</strong> ' + escapeHtml(res.itemTitle || '-') + '</div>' +
+              '  <div><strong>หลักสูตร:</strong> ' + (res.itemCode ? '[' + escapeHtml(res.itemCode) + '] ' : '') + escapeHtml(res.itemTitle || '-') + '</div>' +
               '  <div style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(255,255,255,0.12);">' +
               '    <strong style="color:#fbbf24;">รายการอุปกรณ์ตามสิทธิ์:</strong>' +
               '    <div style="margin-left:6px; margin-top:4px; color:var(--text-main);">' + claimItemsHtml + '</div>' +
@@ -52858,7 +52862,7 @@ if (action === 'getDashboardStats') {
               '<div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:12px 14px; font-size:13px; line-height:1.6; color:var(--text-main);">' +
               '  <div><strong>ผู้รับ:</strong> ' + escapeHtml(res.buyerName || '-') + ' (รหัส: ' + toArabicDigits(res.buyerId || '-') + ')</div>' +
               '  <div><strong>เลขที่ใบเสร็จ:</strong> ' + toArabicDigits(res.receiptNo || '-') + '</div>' +
-              '  <div><strong>หลักสูตร:</strong> ' + escapeHtml(res.itemTitle || '-') + '</div>' +
+              '  <div><strong>หลักสูตร:</strong> ' + (res.itemCode ? '[' + escapeHtml(res.itemCode) + '] ' : '') + escapeHtml(res.itemTitle || '-') + '</div>' +
               '  <div style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(255,255,255,0.12);">' +
               '    <strong style="color:var(--accent-emerald);">รายการอุปกรณ์ที่ต้องส่งมอบ:</strong>' +
               '    <div style="margin-left:6px; margin-top:4px; color:var(--text-main);">' + succItemsHtml + '</div>' +
@@ -56447,13 +56451,21 @@ if (action === 'getDashboardStats') {
         const tm = String(r.term_label || r.item_name || rawNotes || '').match(/เทอม\s*(\d+)/);
         if (tm) termNum = Number(tm[1]) || 0;
       }
+      const hskCodeM = rawNotes.match(/\[HSK_CODE:([A-Z0-9,\s]+)\]/i);
+      const cleanSid = String(r.student_id || '').trim();
       const baseMeta = {
         date: dateYmd,
         yearBE: yearBE || getDynamicFallbackYearBE(),
         term: termNum || 0,
         receiptNo: String(r.receipt_no || r.id || '-'),
-        studentId: String(r.student_id || '-'),
+        studentId: (cleanSid && cleanSid !== '-') ? cleanSid : (hskCodeM ? hskCodeM[1].trim() : '-'),
         studentName: String(r.buyer_name || r.student_name || '-')
+      };
+      const cleanPipeExam = (raw) => {
+        const s = String(raw || '').replace(/\s*\+\s*HSKK[0-9A-Za-z]*/gi, '').trim();
+        if (!s.includes('|')) return { level: s, format: '', time: '', room: '' };
+        const p = s.split('|').map(x => x.trim());
+        return { level: p[1] || p[0] || '', format: p[2] || '', time: p[3] || '', room: p[4] || '' };
       };
       const out = [];
       const exMatch = rawNotes.match(/\[EXAM_ITEMS:(\[[^\]]*\])\]/);
@@ -56464,18 +56476,21 @@ if (action === 'getDashboardStats') {
             arr.forEach(ex => {
               const qty = Math.max(1, Number(ex.qty) || 1);
               const unit = Math.max(0, Number(ex.price) || 0);
-              const lvl = (typeof formatExamDisplayLevel === 'function')
+              const rawLvl = (typeof formatExamDisplayLevel === 'function')
                 ? formatExamDisplayLevel(ex)
-                : String(ex.level || ex.group || 'HSK');
+                : String(ex.level || ex.name || ex.group || '');
+              const cp = cleanPipeExam(rawLvl);
+              const cfg = (Array.isArray(window._ocaExamConfigs) ? window._ocaExamConfigs : []).find(c => c && cp.level && String(c.level || '').replace(/\s*\+\s*HSKK[0-9A-Za-z]*/gi, '').toUpperCase().includes(cp.level.toUpperCase()));
+              if (!cp.level && baseMeta.studentName === '-') return;
               out.push({
                 ...baseMeta,
-                level: lvl,
-                format: String(ex.format || 'Paper'),
+                level: cp.level || 'HSK',
+                format: String(ex.format || cp.format || (cfg && cfg.format) || 'Paper'),
                 price: qty * unit,
-                examDate: String(ex.examDate || ex.exam_date || ''),
-                time: String(ex.time || ''),
-                room: String(ex.room || ''),
-                admitCardDate: String(ex.admitCardDate || '')
+                examDate: String(ex.examDate || ex.exam_date || (cfg && cfg.examDate) || ''),
+                time: String(ex.time || cp.time || (cfg && cfg.time) || ''),
+                room: String(ex.room || cp.room || (cfg && cfg.room) || ''),
+                admitCardDate: String(ex.admitCardDate || (cfg && cfg.admitCardDate) || '')
               });
             });
             return out;
@@ -56502,14 +56517,16 @@ if (action === 'getDashboardStats') {
         return out;
       }
       if (rType === 'exam') {
+        const cpFb = cleanPipeExam(r.item_name || r.item_code || '');
+        if (baseMeta.studentName === '-' && (!cpFb.level || cpFb.level === 'ค่าสมัครสอบวัดระดับ ()')) return out;
         out.push({
           ...baseMeta,
-          level: String(r.item_name || r.item_code || 'HSK').trim(),
-          format: 'Paper',
+          level: cpFb.level || 'HSK',
+          format: cpFb.format || 'Paper',
           price: Math.max(0, Number(r.other_reg_fee || r.base_amount || r.grand_total || 0)),
           examDate: '',
-          time: '',
-          room: '',
+          time: cpFb.time || '',
+          room: cpFb.room || '',
           admitCardDate: ''
         });
       }
@@ -72867,7 +72884,7 @@ function openPublicRegisterView() {
       studentId = String(studentId || '').trim();
       if (!studentId) return;
       if (_restoringStudentIds.has(studentId)) return;
-      if (!(await showConfirmModal(`ยืนยันคืนสภาพนักศึกษา: ${studentName || studentId}?\nสถานะนักศึกษาจะกลับเป็น "พร้อมเรียน"`))) return;
+      if (!(await showConfirmModal(`ยืนยันคืนสภาพนักศึกษา: ${studentName || studentId}?\nสถานะนักศึกษาจะกลับเป็น "กำลังเรียน"`))) return;
       _restoringStudentIds.add(studentId);
       try {
         if (!_supabase) throw new Error('ไม่พบการเชื่อมต่อฐานข้อมูล Supabase');
@@ -72882,7 +72899,7 @@ function openPublicRegisterView() {
         if (stReadErr) throw new Error('ไม่สามารถอ่านข้อมูลนักศึกษาเดิมได้: ' + (stReadErr.message || stReadErr));
         curNotes = stRow?.notes || '';
         const newNotes = curNotes ? `${curNotes} | ${restoreNote}` : restoreNote;
-        let query = _supabase.from('students').update({ status: 'พร้อมเรียน', notes: newNotes });
+        let query = _supabase.from('students').update({ status: 'กำลังเรียน', notes: newNotes });
         if (isUuid) {
           query = query.eq('id', studentId);
         } else {
@@ -84080,7 +84097,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=758';
+      const swPath = basePath + 'sw.js?v=759';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -84175,14 +84192,15 @@ function openPublicRegisterView() {
           return;
         }
         window._ocaDeferredAutoReload = true;
-        {
-          const lang = String(window._currentSystemLang || 'th').toLowerCase();
-          const title = lang === 'en' ? 'Update Ready' : (lang === 'zh' ? '新版本已就绪' : 'มีเวอร์ชันใหม่พร้อมใช้งาน');
-          const sub = lang === 'en' ? 'Will auto-refresh when idle' : (lang === 'zh' ? '空闲时将自动更新' : 'จะอัปเดตอัตโนมัติเมื่อทำรายการเสร็จ');
-          if (typeof showStaffUpdateSlidePopup === 'function') {
-            showStaffUpdateSlidePopup(title, sub, 3000, 'fa-solid fa-arrows-rotate');
+        try {
+          if (sessionStorage.getItem('oca_sw_banner_shown_v') !== swVer) {
+            sessionStorage.setItem('oca_sw_banner_shown_v', swVer);
+            const lang = String(window._currentSystemLang || 'th').toLowerCase();
+            const title = lang === 'en' ? 'Update Ready' : (lang === 'zh' ? '新版本已就绪' : 'มีเวอร์ชันใหม่พร้อมใช้งาน');
+            const sub = lang === 'en' ? 'Will auto-refresh when idle' : (lang === 'zh' ? '空闲时将自动更新' : 'จะอัปเดตอัตโนมัติเมื่อทำรายการเสร็จ');
+            if (typeof showStaffUpdateSlidePopup === 'function') showStaffUpdateSlidePopup(title, sub, 3000, 'fa-solid fa-arrows-rotate');
           }
-        }
+        } catch (_) {}
         const deferTimer = setInterval(() => {
           if (!window._ocaDeferredAutoReload) { clearInterval(deferTimer); return; }
           if (!isUserBusyInForm()) {
@@ -84240,7 +84258,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (758):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (759):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
