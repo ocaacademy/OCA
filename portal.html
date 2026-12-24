@@ -76,27 +76,27 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=754"></script>
-  <script src="js/oca-shared-utils.js?v=754"></script>
+  <script src="js/oca-pricing-engine.js?v=755"></script>
+  <script src="js/oca-shared-utils.js?v=755"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=754"></script>
-<script src="js/oca-student-notify.js?v=754"></script>
+<script src="js/oca-hover-popover.js?v=755"></script>
+<script src="js/oca-student-notify.js?v=755"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=754" defer></script>
-  <script src="js/oca-new-students-report.js?v=754" defer></script>
-  <script src="js/oca-idcard-draft.js?v=754" defer></script>
-  <script src="js/oca-external-exam-staff.js?v=754" defer></script>
-  <script src="js/oca-teacher-checkin-suite.js?v=754" defer></script>
+  <script src="js/oca-staff-leave.js?v=755" defer></script>
+  <script src="js/oca-new-students-report.js?v=755" defer></script>
+  <script src="js/oca-idcard-draft.js?v=755" defer></script>
+  <script src="js/oca-external-exam-staff.js?v=755" defer></script>
+  <script src="js/oca-teacher-checkin-suite.js?v=755" defer></script>
   <script src="js/oca-finance-report-builder.js?v=745" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=754"></script>
-  <script src="js/oca-offline-queue.js?v=754"></script>
-  <script src="js/oca-rls-guard.js?v=754"></script>
-  <script src="js/oca-backup-ops.js?v=754"></script>
-  <script src="js/oca-i18n-inner.js?v=754"></script>
-  <script src="js/oca-role-enhancements.js?v=754"></script>
-  <script src="js/oca-system-manual.js?v=754"></script>
-  <script src="js/oca-camera-capture.js?v=754"></script>
+  <script src="js/oca-watchdog.js?v=755"></script>
+  <script src="js/oca-offline-queue.js?v=755"></script>
+  <script src="js/oca-rls-guard.js?v=755"></script>
+  <script src="js/oca-backup-ops.js?v=755"></script>
+  <script src="js/oca-i18n-inner.js?v=755"></script>
+  <script src="js/oca-role-enhancements.js?v=755"></script>
+  <script src="js/oca-system-manual.js?v=755"></script>
+  <script src="js/oca-camera-capture.js?v=755"></script>
   <style>
     html {
       font-size: 16px !important;
@@ -851,8 +851,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=754">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=754">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=755">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=755">
 <style>
     #oca-app-root select.oca-input {
       height: 42px !important;
@@ -2764,8 +2764,8 @@ body.printing-report #printReportContainer {
     }
 </style>
   <!-- [SELECTIVELY EXTRACTED ~1,896 CSS lines -> css/oca-staff-extracted.css (v750)] -->
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=754">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=754">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=755">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=755">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -6994,7 +6994,7 @@ body.printing-report #printReportContainer {
     flex-shrink: 0 !important;
   }
 </style>
-  <link rel="stylesheet" href="css/oca-staff-extracted-part2.css?v=754">
+  <link rel="stylesheet" href="css/oca-staff-extracted-part2.css?v=755">
   <link rel="stylesheet" href="css/oca-modular-v261.css?v=276">
 </head>
 
@@ -7011,7 +7011,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '754';
+      var LATEST_VERSION = '755';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -20405,17 +20405,20 @@ body.printing-report #printReportContainer {
       try {
         if (!u || !u.username || typeof _supabase === 'undefined' || !_supabase) return;
         if (typeof sessionStorage === 'undefined' || !sessionStorage.getItem('oca_staff_sb_auth')) return;
-        const safeUser = String(u.username).toLowerCase().trim().replace(/[^a-z0-9_.-]/g, '').slice(0, 40);
+        const safeUser = (typeof window.ocaEncodeStaffPushUserKey === 'function')
+          ? await window.ocaEncodeStaffPushUserKey(u.username)
+          : String(u.username).toLowerCase().trim().replace(/[^a-z0-9_.-]/g, '').slice(0, 40);
         if (!safeUser) return;
         const reg = ('serviceWorker' in navigator && navigator.serviceWorker.ready) ? await navigator.serviceWorker.ready : null;
         if (!reg || !reg.pushManager) return;
         if (!enableFlag) {
-          try {
-            const curSub = await reg.pushManager.getSubscription();
-            if (curSub) await curSub.unsubscribe();
-          } catch (_) {}
-          const { error: delErr } = await _supabase.from('fee_settings').delete().like('key', `staff_push_sub:${safeUser}:%`);
-          if (delErr) console.warn('[StaffWebPush] delete sub warning:', delErr.message);
+          if (typeof window.ocaCleanupCurrentStaffDevicePush === 'function') {
+            await window.ocaCleanupCurrentStaffDevicePush(u);
+          } else {
+            try { const curSub = await reg.pushManager.getSubscription(); if (curSub) await curSub.unsubscribe(); } catch (_) {}
+            const { error: delErr } = await _supabase.from('fee_settings').delete().like('key', `staff_push_sub:${safeUser}:%`);
+            if (delErr) console.warn('[StaffWebPush] delete sub warning:', delErr.message);
+          }
           return;
         }
         const { data: vapidRow, error: vErr } = await _supabase.from('fee_settings').select('name').eq('key', 'student_vapid_public_key').maybeSingle();
@@ -20427,6 +20430,7 @@ body.printing-report #printReportContainer {
             applicationServerKey: _staffUrlBase64ToUint8Array(String(vapidRow.name).trim())
           });
         }
+        const devHash = (typeof window.ocaComputePushDeviceHash === 'function') ? await window.ocaComputePushDeviceHash(sub.endpoint) : 'dev0';
         const subJson = JSON.stringify(sub.toJSON());
         const roleMode = String(u.role || 'Staff').trim().slice(0, 40);
         const nowIso = new Date().toISOString();
@@ -20434,7 +20438,7 @@ body.printing-report #printReportContainer {
         let idx = 0;
         for (let pos = 0; pos < subJson.length; pos += 80, idx++) {
           rows.push({
-            key: `staff_push_sub:${safeUser}:${idx}`,
+            key: `staff_push_sub:${safeUser}:${devHash}:${idx}`,
             name: subJson.slice(pos, pos + 80),
             amount: idx,
             mode: roleMode,
@@ -20445,19 +20449,15 @@ body.printing-report #printReportContainer {
           const { error: upErr } = await _supabase.from('fee_settings').upsert(rows, { onConflict: 'key' });
           if (upErr) throw upErr;
         }
-        const { data: oldRows, error: oldErr } = await _supabase.from('fee_settings').select('key').like('key', `staff_push_sub:${safeUser}:%`);
+        const { data: oldRows, error: oldErr } = await _supabase.from('fee_settings').select('key').like('key', `staff_push_sub:${safeUser}:${devHash}:%`);
         if (!oldErr && Array.isArray(oldRows)) {
-          const staleKeys = oldRows
-            .map(r => String(r && r.key || ''))
-            .filter(k => {
-              const p = Number(k.split(':').pop());
-              return !Number.isNaN(p) && p >= idx;
-            });
+          const staleKeys = oldRows.map(r => String(r && r.key || '')).filter(k => { const p = Number(k.split(':').pop()); return !Number.isNaN(p) && p >= idx; });
           if (staleKeys.length > 0) {
             const { error: stDelErr } = await _supabase.from('fee_settings').delete().in('key', staleKeys);
             if (stDelErr) console.warn('[StaffWebPush] stale chunk delete:', stDelErr.message);
           }
         }
+        if (typeof window.ocaPruneStaffPushDevices === 'function') await window.ocaPruneStaffPushDevices(safeUser, 3);
       } catch (err) {
         console.warn('[StaffWebPush] sync warning:', err && err.message ? err.message : err);
       }
@@ -20470,7 +20470,7 @@ body.printing-report #printReportContainer {
           syncStaffPhoneNotifyUi();
           return;
         }
-        const prefKey = 'staff_push_pref:' + String(u.username).toLowerCase().trim();
+        const prefKey = 'staff_push_pref:' + (typeof window.ocaEncodeStaffPushUserKey === 'function' ? await window.ocaEncodeStaffPushUserKey(u.username) : String(u.username).toLowerCase().trim());
         const { data, error } = await _supabase.from('fee_settings').select('name').eq('key', prefKey).maybeSingle();
         if (error) throw error;
         if (data && (data.name === '1' || data.name === '0')) {
@@ -20503,7 +20503,12 @@ body.printing-report #printReportContainer {
       if (!u || !u.username) return;
       const apkBridge = (typeof window !== 'undefined' && window.OcaAndroidBridge && typeof window.OcaAndroidBridge.showNotification === 'function') ? window.OcaAndroidBridge : null;
       const NotifApi = (typeof window !== 'undefined' && window.Notification) ? window.Notification : null;
-      if (!apkBridge && !NotifApi) { if (typeof showToast === 'function') showToast('ไม่รองรับการแจ้งเตือน', 'อุปกรณ์หรือเบราว์เซอร์นี้ไม่รองรับ Web Notification', 'warning'); return; }
+      if (!apkBridge && !NotifApi) {
+        const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+        const msg = isIos ? 'บน iPhone/iPad กรุณาเปิดผ่าน Safari → กดปุ่มแชร์ → เพิ่มไปยังหน้าจอโฮม (Add to Home Screen) ก่อนเปิดแจ้งเตือน' : 'อุปกรณ์หรือเบราว์เซอร์นี้ไม่รองรับ Web Notification';
+        if (typeof showToast === 'function') showToast('ไม่รองรับการแจ้งเตือน', msg, 'warning');
+        return;
+      }
       const hasPerm = apkBridge ? Boolean(typeof apkBridge.hasNotificationPermission === 'function' && apkBridge.hasNotificationPermission()) : (NotifApi.permission === 'granted');
       const nextOn = !isStaffPhoneNotifyEnabled() || !hasPerm;
       if (nextOn && !hasPerm) {
@@ -20522,7 +20527,7 @@ body.printing-report #printReportContainer {
       try { localStorage.setItem(getStaffPhoneNotifyCacheKey(u.username), val); } catch (_) {}
       try {
         if (typeof _supabase !== 'undefined' && _supabase && typeof sessionStorage !== 'undefined' && sessionStorage.getItem('oca_staff_sb_auth')) {
-          const prefKey = 'staff_push_pref:' + String(u.username).toLowerCase().trim();
+          const prefKey = 'staff_push_pref:' + (typeof window.ocaEncodeStaffPushUserKey === 'function' ? await window.ocaEncodeStaffPushUserKey(u.username) : String(u.username).toLowerCase().trim());
           const { error: upErr } = await _supabase.from('fee_settings').upsert([{
             key: prefKey,
             name: val,
@@ -61150,6 +61155,9 @@ if (action === 'getDashboardStats') {
       const deviceId = getOrCreateDeviceId();
       const deviceInfo = getDeviceInfo();
       if (!force && !(await showConfirmModal('คุณต้องการออกจากระบบบุคลากร ใช่หรือไม่?'))) return;
+      if (!force && user && user.username && typeof window.ocaCleanupCurrentStaffDevicePush === 'function') {
+        try { await window.ocaCleanupCurrentStaffDevicePush(user); } catch (_) {}
+      }
       window._ocaLastPinVerifiedAt = 0;
       if (!force && _staffAuthSyncChannel) {
         try { _staffAuthSyncChannel.postMessage({ type: 'LOGOUT', ts: Date.now() }); } catch (_) {}
@@ -77522,6 +77530,7 @@ function openPublicRegisterView() {
             _supabase.functions.invoke('send-staff-push', {
               body: {
                 category: 'teacher',
+                targetUsernames: [String(user.username || '').trim()],
                 title: `อาจารย์ลงเวลา${actTxt}`,
                 body: `${tName} (${Math.round(_teacherCurrentDistance || 0)} ม.)`.slice(0, 180)
               }
@@ -84071,7 +84080,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=754';
+      const swPath = basePath + 'sw.js?v=755';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -84231,7 +84240,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (754):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (755):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
