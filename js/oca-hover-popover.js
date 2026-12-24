@@ -81,21 +81,21 @@
 
   function buildShell(titleHtml, badgeText, bodyHtml) {
     return (
-      '<div style="padding:9px 12px; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; gap:8px;">' +
-      '  <div style="font-size:12.5px; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + titleHtml + '</div>' +
+      '<div class="oca-hp-hdr">' +
+      '  <div class="oca-hp-title">' + titleHtml + '</div>' +
       '  <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">' +
-      (badgeText ? '    <span style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; white-space:nowrap;">' + esc(badgeText) + '</span>' : '') +
-      '    <button type="button" onclick="window.OcaHoverPopover && window.OcaHoverPopover.hide()" aria-label="ปิด" style="background:transparent; border:none; color:#64748b; font-size:14px; font-weight:700; cursor:pointer; padding:0 2px; line-height:1;">✕</button>' +
+      (badgeText ? '    <span class="oca-hp-badge">' + esc(badgeText) + '</span>' : '') +
+      '    <button type="button" class="oca-hp-close" onclick="window.OcaHoverPopover && window.OcaHoverPopover.hide()" aria-label="ปิด">✕</button>' +
       '  </div>' +
       '</div>' +
-      '<div style="max-height:310px; overflow-y:auto; overflow-x:auto; overscroll-behavior:contain; padding:10px 12px; background:#ffffff; color:#0f172a; font-size:12px; line-height:1.5;">' +
+      '<div class="oca-hp-body" style="overscroll-behavior:contain;">' +
       bodyHtml +
       '</div>'
     );
   }
 
   function rowKV(label, val) {
-    return '<div style="display:flex; gap:8px; padding:3px 0; border-bottom:1px dashed #e2e8f0;"><span style="color:#64748b; min-width:96px; flex-shrink:0;">' + esc(label) + '</span><span style="color:#0f172a; font-weight:600; word-break:break-word;">' + esc(val || '-') + '</span></div>';
+    return '<div class="oca-hp-kv"><span class="oca-hp-k">' + esc(label) + '</span><span class="oca-hp-v">' + esc(val || '-') + '</span></div>';
   }
 
   function buildCoursePreview(codeRaw, data) {
@@ -350,7 +350,192 @@
       }
     }
 
+    // 13. Pending Card Queue row details (#tbodyPendingCardQueue — CR-80 pre-print check)
+    const cqCell = targetEl.closest('#tbodyPendingCardQueue td:nth-child(1), #tbodyPendingCardQueue td:nth-child(2), #tbodyPendingCardQueue td:nth-child(3)');
+    if (cqCell && !targetEl.closest('img')) {
+      const tr = cqCell.closest('tr');
+      const sid = extractStudentId(tr);
+      const html = sid ? buildCardQueueStudentPreview(sid, data) : null;
+      if (html) return { trigger: cqCell, html };
+    }
+
+    // 14. Analytics Reports (Report 1 Room Notice, Report 4 Attendance, Report 9 Deferral, Report 14 New Students)
+    const repCell = targetEl.closest('#tbodyRosterPreview td:nth-child(2), #tbodyRosterPreview td:nth-child(3), #subviewReportAttTrack tbody td:nth-child(2), #subviewReportAttTrack tbody td:nth-child(3), #tbodyReportDeferral td:nth-child(2), #tbodyReportDeferral td:nth-child(3), #subviewReportNewStudents tbody td:nth-child(2), #subviewReportNewStudents tbody td:nth-child(3)');
+    if (repCell) {
+      const tr = repCell.closest('tr');
+      const sid = extractStudentId(tr);
+      const html = sid ? buildRichStudentContactPreview(sid, data, 'ข้อมูลติดต่อด่วน') : null;
+      if (html) return { trigger: repCell, html };
+    }
+
+    // 15. Teacher Portal class roster (#tabTeacher tbody)
+    const tchCell = targetEl.closest('#tabTeacher tbody td:nth-child(1), #tabTeacher tbody td:nth-child(2), #tabTeacher tbody td:nth-child(3)');
+    if (tchCell) {
+      const tr = tchCell.closest('tr');
+      const sid = extractStudentId(tr);
+      const html = sid ? buildRichStudentContactPreview(sid, data, 'นักศึกษาในชั้นเรียน') : null;
+      if (html) return { trigger: tchCell, html };
+    }
+
+    // 16. Textbook Scanner Claim Logs (#tbodyClaimHistoryLogs) & Catalog (#tbodyTextbooksCatalog)
+    const claimCell = targetEl.closest('#tbodyClaimHistoryLogs td:nth-child(2), #tbodyClaimHistoryLogs td:nth-child(3), #tbodyClaimHistoryLogs td:nth-child(4)');
+    if (claimCell) {
+      const tr = claimCell.closest('tr');
+      const rcNo = extractReceiptNo(tr);
+      const sid = extractStudentId(tr);
+      const html = sid ? buildTextbookEntitlementPreview(sid, data) : (rcNo ? buildReceiptPreview(rcNo, data) : null);
+      if (html) return { trigger: claimCell, html };
+    }
+    const tbCell = targetEl.closest('#tbodyTextbooksCatalog td:nth-child(1), #tbodyTextbooksCatalog td:nth-child(2)');
+    if (tbCell) {
+      const tr = tbCell.closest('tr');
+      const html = buildTextbookCatalogPreview(tr, data);
+      if (html) return { trigger: tbCell, html };
+    }
+
+    // 17. HSK Exam Room Notice (#tbodyReportExamRooms) & HSK Result Shipping (#tbodyHskResultShipping)
+    const hskShipCell = targetEl.closest('#tbodyHskResultShipping td:nth-child(2), #tbodyHskResultShipping td:nth-child(3), #tbodyHskResultShipping td:nth-child(4), #tbodyHskResultShipping td:nth-child(6)');
+    if (hskShipCell) {
+      const tr = hskShipCell.closest('tr');
+      const html = buildHskRowSummaryPreview(tr, 'จัดส่งผลสอบ HSK / YCT');
+      if (html) return { trigger: hskShipCell, html };
+    }
+    const hskRoomCell = targetEl.closest('#tbodyReportExamRooms td:nth-child(2), #tbodyReportExamRooms td:nth-child(3), #tbodyReportExamRooms td:nth-child(4)');
+    if (hskRoomCell) {
+      const tr = hskRoomCell.closest('tr');
+      const sid = extractStudentId(tr);
+      const html = (sid && buildRichStudentContactPreview(sid, data, 'ผู้เข้าสอบ HSK / YCT')) || buildHskRowSummaryPreview(tr, 'ใบแจ้งห้องสอบ HSK / YCT');
+      if (html) return { trigger: hskRoomCell, html };
+    }
+
+    // 18. Financial Hub (Embedded Slip Queue, HSK Slip Queue & Daily Finance Summary)
+    const finSlipCard = targetEl.closest('#boxFinancialEmbeddedSlipsQueue [data-slip-id], #boxFinancialEmbeddedSlipsQueue .oca-slip-card-header, #boxHskCenterSlips [data-slip-id], #tbodyFinanceDaily td:nth-child(1), #tbodyFinanceDaily td:nth-child(2), #tbodyFinanceDaily td:nth-child(3)');
+    if (finSlipCard && !targetEl.closest('img') && !targetEl.closest('button')) {
+      const scope = finSlipCard.closest('tr') || finSlipCard;
+      const rcNo = extractReceiptNo(scope);
+      const sid = extractStudentId(scope);
+      const html = sid ? buildFinancialStudentCheckPreview(sid, data) : (rcNo ? buildReceiptPreview(rcNo, data) : null);
+      if (html) return { trigger: finSlipCard, html };
+    }
+
     return null;
+  }
+
+  function extractStudentId(el) {
+    if (!el) return '';
+    const txt = String(el.textContent || '');
+    const m = txt.match(/\b(\d{7})\b/);
+    return m ? m[1] : '';
+  }
+
+  function extractReceiptNo(el) {
+    if (!el) return '';
+    const txt = String(el.textContent || '');
+    const m = txt.match(/\b((?:RC|BK|EX|OR|INV|R)\d{2,}[-\w]*)\b/i);
+    return m ? m[1] : '';
+  }
+
+  function findStudentById(sid, data) {
+    const students = Array.isArray(data.students) ? data.students : [];
+    const target = String(sid || '').trim();
+    return students.find(x => String(x.studentId || x.student_id || (Array.isArray(x) ? x[0] : '')).trim() === target) || null;
+  }
+
+  function buildCardQueueStudentPreview(sid, data) {
+    const s = findStudentById(sid, data);
+    if (!s) return null;
+    const nameTh = s.fullName || s.rawName || (Array.isArray(s) ? s[1] : '-') || '-';
+    const nameEn = s.fullNameEn || s.englishName || s.name_en || '-';
+    const dob = s.birthDate || s.dob || '-';
+    const course = s.course || (Array.isArray(s) ? s[4] : '-') || '-';
+    const sched = s.schedule || (Array.isArray(s) ? s[5] : '-') || '-';
+    const phone = s.phone || s.phoneNumber || (Array.isArray(s) ? s[3] : '-') || '-';
+    const photo = s.photoUrl || s.photo_url || s.avatarUrl || '';
+    const photoHtml = (photo && /^https?:\/\//i.test(photo))
+      ? '<div style="text-align:center; margin-bottom:8px;"><img src="' + esc(photo) + '" alt="Photo" style="width:76px; height:96px; object-fit:cover; border-radius:8px; border:1px solid #CBD5E1;"></div>'
+      : '';
+    const body = photoHtml +
+      rowKV('ชื่อ-สกุล (TH)', nameTh) +
+      rowKV('ชื่อ-สกุล (EN)', nameEn) +
+      rowKV('วันเกิด', dob) +
+      rowKV('คอร์สเรียน', course) +
+      rowKV('รอบเวลา', sched) +
+      rowKV('เบอร์โทร', phone) +
+      rowKV('สถานะ', s.status || 'พร้อมเรียน');
+    return buildShell('<i class="fa-solid fa-id-card"></i> ตรวจข้อมูลบัตร CR-80: ' + esc(sid), 'ก่อนพิมพ์บัตร', body);
+  }
+
+  function buildRichStudentContactPreview(sid, data, badgeTxt) {
+    const s = findStudentById(sid, data);
+    if (!s) return null;
+    const receipts = Array.isArray(data.receipts) ? data.receipts : [];
+    const myRcpts = receipts.filter(r => String(r.buyerId || r.buyer_id || '').trim() === String(sid).trim());
+    const latestRc = myRcpts[0] || null;
+    const photo = s.photoUrl || s.photo_url || s.avatarUrl || '';
+    const name = s.fullName || s.rawName || (Array.isArray(s) ? s[1] : '-') || '-';
+    const phone = s.phone || s.phoneNumber || (Array.isArray(s) ? s[3] : '-') || '-';
+    const headHtml = (photo && /^https?:\/\//i.test(photo))
+      ? '<div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;"><img src="' + esc(photo) + '" alt="Avatar" style="width:52px; height:64px; object-fit:cover; border-radius:8px; border:1px solid #CBD5E1; flex-shrink:0;"><div><div style="font-weight:800;">' + esc(name) + '</div><div style="font-size:11px; opacity:0.8;">' + esc(s.fullNameEn || s.englishName || sid) + '</div></div></div>'
+      : '';
+    const body = headHtml +
+      (!headHtml ? rowKV('ชื่อ-นามสกุล', name) : '') +
+      rowKV('เบอร์โทร', phone) +
+      rowKV('LINE ID', s.lineId || '-') +
+      rowKV('คอร์ส / รอบ', (s.course || '-') + (s.schedule ? ' • ' + s.schedule : '')) +
+      rowKV('สถานะ', s.status || 'พร้อมเรียน') +
+      (latestRc ? rowKV('ใบเสร็จล่าสุด', (latestRc.receiptNo || latestRc.receipt_no || '-') + ' (' + fmtMoney(latestRc.grandTotal ?? latestRc.grand_total ?? 0) + ')') : '');
+    return buildShell('<i class="fa-solid fa-user-graduate"></i> นักศึกษา ' + esc(sid), badgeTxt || 'Quick View', body);
+  }
+
+  function buildTextbookEntitlementPreview(sid, data) {
+    const s = findStudentById(sid, data);
+    const receipts = Array.isArray(data.receipts) ? data.receipts : [];
+    const myRcpts = receipts.filter(r => String(r.buyerId || r.buyer_id || '').trim() === String(sid).trim()).slice(0, 6);
+    if (!s && myRcpts.length === 0) return null;
+    const listHtml = myRcpts.length > 0
+      ? '<div class="oca-hp-box">' + myRcpts.map(r => '<div style="padding:3px 0; border-bottom:1px dashed rgba(148,163,184,0.35);"><strong>' + esc(r.receiptNo || r.receipt_no || '-') + '</strong>: ' + esc(r.itemName || r.item_name || '-') + ' <span style="opacity:0.85;">[' + esc(r.claimStatus || r.claim_status || 'รอรับ') + ']</span></div>').join('') + '</div>'
+      : '<div class="oca-hp-box">ยังไม่มีรายการใบเสร็จตำราในระบบ</div>';
+    const body =
+      rowKV('นักศึกษา', s ? (s.fullName || s.rawName || sid) : sid) +
+      rowKV('วิธีรับตำรา', (s && s.deliveryMethod) || '-') +
+      listHtml;
+    return buildShell('<i class="fa-solid fa-book-bookmark"></i> สิทธิ์รับตำรา: ' + esc(sid), myRcpts.length + ' รายการ', body);
+  }
+
+  function buildTextbookCatalogPreview(tr, data) {
+    if (!tr || !tr.cells || tr.cells.length < 2) return null;
+    const bookName = String(tr.cells[0].textContent || tr.cells[1].textContent || '').trim();
+    if (!bookName) return null;
+    const courses = Array.isArray(data.courses) ? data.courses : [];
+    const linked = courses.filter(c => String(c.linked_book || '').toLowerCase().includes(bookName.slice(0, 12).toLowerCase())).slice(0, 6);
+    const cellSummary = Array.from(tr.cells).slice(0, 4).map(td => td.textContent.trim()).filter(Boolean).join(' • ');
+    const body =
+      rowKV('รายการตำรา', cellSummary) +
+      rowKV('คอร์สที่ใช้ตำรานี้', linked.length > 0 ? linked.map(c => c.code || c.name).join(', ') : 'ตรวจสอบในเมนูรายวิชาที่เปิดสอน');
+    return buildShell('<i class="fa-solid fa-boxes-stacked"></i> คลังตำราเรียน', linked.length ? (linked.length + ' คอร์ส') : 'คลัง', body);
+  }
+
+  function buildHskRowSummaryPreview(tr, titleTxt) {
+    if (!tr || !tr.cells || tr.cells.length < 3) return null;
+    const cells = Array.from(tr.cells).map(td => String(td.textContent || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    if (cells.length === 0) return null;
+    const body = cells.slice(0, 6).map((txt, i) => rowKV('ข้อมูล #' + (i + 1), txt)).join('');
+    return buildShell('<i class="fa-solid fa-certificate"></i> ' + esc(titleTxt), 'HSK / YCT', body);
+  }
+
+  function buildFinancialStudentCheckPreview(sid, data) {
+    const s = findStudentById(sid, data);
+    const receipts = Array.isArray(data.receipts) ? data.receipts : [];
+    const myRcpts = receipts.filter(r => String(r.buyerId || r.buyer_id || '').trim() === String(sid).trim());
+    const totalPaid = myRcpts.reduce((acc, r) => acc + Number(r.grandTotal ?? r.grand_total ?? 0), 0);
+    const stuType = myRcpts.length <= 1 ? 'นักศึกษาใหม่ / ยังไม่มีประวัติเดิม' : ('นักศึกษาเก่า (' + myRcpts.length + ' ใบเสร็จ)');
+    const body =
+      rowKV('ชื่อ-นามสกุล', s ? (s.fullName || s.rawName || sid) : sid) +
+      rowKV('ประเภทผู้เรียน', stuType) +
+      rowKV('ยอดชำระสะสม', fmtMoney(totalPaid)) +
+      rowKV('คอร์ส / รอบ', s ? ((s.course || '-') + (s.schedule ? ' • ' + s.schedule : '')) : '-') +
+      rowKV('เบอร์โทร', s ? (s.phone || s.phoneNumber || '-') : '-');
+    return buildShell('<i class="fa-solid fa-coins"></i> ตรวจประวัติการเงิน: ' + esc(sid), myRcpts.length + ' บิล', body);
   }
 
   function buildPortraitPreview(urlRaw, titleTxt, badgeTxt) {
