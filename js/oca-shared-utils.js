@@ -67,7 +67,8 @@
   ]);
 
   function validateThaiCitizenId(raw) {
-    const digits = String(raw || '').replace(/\D/g, '');
+    const norm = String(raw || '').replace(/[๐-๙]/g, (ch) => String(ch.charCodeAt(0) - 0x0E50));
+    const digits = norm.replace(/\D/g, '');
     if (!/^\d{13}$/.test(digits)) return false;
     const first = digits.charAt(0);
     if (first === '9') return false;
