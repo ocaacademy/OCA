@@ -4017,6 +4017,7 @@
         }
         ocaSyncDashboardToActiveAcademicYear(true);
         ocaUpdateFeesReadOnlyTermBanner();
+        if (typeof global._ocaReloadActiveCourseTerms === 'function') global._ocaReloadActiveCourseTerms(yBE);
       }
     } catch (_) {}
   }
@@ -4040,8 +4041,8 @@
           const ro = document.createElement('div');
           ro.id = 'boxFeesReadOnlyActiveTermBanner';
           ro.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; margin-bottom:14px; border-radius:10px; background:#F0F9FF; border:1px solid #7DD3FC; color:#0F172A; font-size:12.5px;';
-          ro.innerHTML = '<span><i class="fa-solid fa-calendar-check" style="color:#0369A1; margin-right:6px;"></i><strong id="lblFeesReadOnlyActiveTerm">กำลังเปิดรับสมัคร...</strong> <span style="color:#475569;">(ควบคุมรวมศูนย์ที่เมนู ตารางสอนและรอบเวลา)</span></span>' +
-            '<button type="button" class="oca-btn-secondary" style="padding:4px 12px; font-size:12px; font-weight:700;" onclick="if(typeof switchCourseSubView===\'function\')switchCourseSubView(\'schedules\')"><i class="fa-solid fa-arrow-right-arrow-left" style="margin-right:4px;"></i>ไปเปลี่ยนเทอมที่ ตารางสอนและรอบเวลา</button>';
+          ro.innerHTML = '<span><i class="fa-solid fa-calendar-check" style="color:#0369A1; margin-right:6px;"></i><strong id="lblFeesReadOnlyActiveTerm">กำลังเปิดรับสมัคร...</strong> <span style="color:#475569;">(ควบคุมรวมศูนย์ที่เมนู กำหนดเทอมการศึกษา)</span></span>' +
+            '<button type="button" class="oca-btn-secondary" style="padding:4px 12px; font-size:12px; font-weight:700;" onclick="if(typeof switchCourseSubView===\'function\')switchCourseSubView(\'schedules\')"><i class="fa-solid fa-arrow-right-arrow-left" style="margin-right:4px;"></i>ไปเปลี่ยนเทอมที่ กำหนดเทอมการศึกษา</button>';
           if (activeBox.parentNode) activeBox.parentNode.insertBefore(ro, activeBox);
         }
         if (schedBody && schedBody.parentNode === schedCard) {
@@ -4216,6 +4217,50 @@
   // =========================================================================
   const _ocaCourseTermsCache = {};
   const _ocaTermFeeWinsCache = {};
+  const _OCA_THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+  function _ocaThaiOrIsoToIso(val) {
+    const raw = String(val || '').trim();
+    if (!raw || raw === '-') return '';
+    const isoM = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoM) {
+      let y = parseInt(isoM[1], 10);
+      if (y > 2400) y -= 543;
+      return `${y}-${isoM[2]}-${isoM[3]}`;
+    }
+    const parts = raw.split(/\s+/);
+    if (parts.length >= 3) {
+      const d = parseInt(parts[0], 10);
+      const mi = _OCA_THAI_MONTHS.indexOf(parts[1]);
+      let y = parseInt(parts[2], 10);
+      if (y > 2400) y -= 543;
+      if (!isNaN(d) && mi >= 0 && !isNaN(y)) return `${y}-${String(mi + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+    return '';
+  }
+
+  function _ocaIsoToThaiShort(iso) {
+    const clean = _ocaThaiOrIsoToIso(iso);
+    if (!clean) return '';
+    const p = clean.split('-');
+    const y = parseInt(p[0], 10) + 543;
+    const mi = parseInt(p[1], 10) - 1;
+    const d = parseInt(p[2], 10);
+    return (mi >= 0 && mi < 12) ? `${d} ${_OCA_THAI_MONTHS[mi]} ${y}` : clean;
+  }
+
+  function ocaIsCourseOpenInTerm(course, yearBE, termNo) {
+    if (!course) return false;
+    const act = ocaResolveAuthoritativeActiveTerm();
+    const yr = String(yearBE || act.yearBE || '2570').trim();
+    const t = Number(termNo || act.term || 1);
+    const code = String(course.code || course.id || '').trim().toUpperCase();
+    if (!code) return true;
+    const key = `${yr}_${code}`;
+    if (!Object.prototype.hasOwnProperty.call(_ocaCourseTermsCache, key)) return true;
+    return _ocaCourseTermsCache[key].includes(t);
+  }
+  global.ocaIsCourseOpenInTerm = ocaIsCourseOpenInTerm;
 
   async function _loadCourseTermsForYear(yearBE) {
     const yr = String(yearBE || '2570').trim();
@@ -4231,6 +4276,13 @@
       });
     } catch (_) {}
   }
+  global._ocaReloadActiveCourseTerms = (yr) => {
+    _loadCourseTermsForYear(yr).then(() => {
+      if (typeof global.renderGroupedReceiptCourses === 'function' && Array.isArray(global.receiptCoursesList)) {
+        global.renderGroupedReceiptCourses(global.receiptCoursesList, document.getElementById('inpRcptCourseSearch')?.value || '');
+      }
+    });
+  };
 
   async function _saveCourseTermsRow(yearBE, code, termsArr) {
     if (typeof _supabase === 'undefined' || !_supabase) return;
@@ -4242,6 +4294,9 @@
     const { error } = await _supabase.from('fee_settings').upsert([{ key, name: uniq.join(',').slice(0, 90), amount: uniq.length, mode: 'COURSE_TERMS', updated_at: new Date().toISOString() }], { onConflict: 'key' });
     if (error) { global.showToast?.('บันทึกตารางคอร์สไม่สำเร็จ', error.message, 'error'); return; }
     global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key });
+    if (typeof global.renderGroupedReceiptCourses === 'function' && Array.isArray(global.receiptCoursesList)) {
+      global.renderGroupedReceiptCourses(global.receiptCoursesList, document.getElementById('inpRcptCourseSearch')?.value || '');
+    }
     const hint = document.getElementById('lblCourseTermMatrixHint');
     if (hint) hint.textContent = `✓ บันทึกอัตโนมัติ: ${cleanCode} เปิดสอนเทอม [${uniq.join(', ') || 'ยังไม่เปิด'}]`;
   }
@@ -4349,6 +4404,73 @@
     } catch (_) {}
   }
 
+  async function _syncDiscountAndPenaltyLiveRows(rec, opts) {
+    if (typeof _supabase === 'undefined' || !_supabase) return { error: null };
+    const safeRec = rec || {};
+    const dStart = safeRec.dStart || '';
+    const dEnd = safeRec.dEnd || '';
+    const pStart = safeRec.pStart || '';
+    const pEnd = safeRec.pEnd || '';
+    const dMode = (dStart || dEnd) ? 'period' : 'always';
+    const pMode = (pStart || pEnd) ? 'period' : 'always';
+    const setVal = (id, val) => { const el = document.getElementById(id); if (el) { el.value = val || ''; el.dispatchEvent(new Event('change', { bubbles: true })); } };
+    if (!opts || opts.syncDom !== false) {
+      setVal('cfgMode_discountNormal', dMode);
+      setVal('cfgStart_discountNormal', dStart);
+      setVal('cfgEnd_discountNormal', dEnd);
+      setVal('cfgStart_discountKids', dStart);
+      setVal('cfgEnd_discountKids', dEnd);
+      setVal('cfgMode_lateRegPenalty', pMode);
+      setVal('cfgStart_lateRegPenalty', pStart);
+      setVal('cfgEnd_lateRegPenalty', pEnd);
+      setVal('cfgStart_lateRegPenaltyKids', pStart);
+      setVal('cfgEnd_lateRegPenaltyKids', pEnd);
+    }
+    const items = (global.globalFeePresets && global.globalFeePresets.items) || {};
+    const readNum = (elIds, fallback) => {
+      for (const id of elIds) {
+        const el = document.getElementById(id);
+        if (el && el.value !== '' && !isNaN(Number(el.value))) return Math.max(0, Number(el.value));
+      }
+      const n = Number(fallback);
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    };
+    const disc1 = readNum(['inpRowDisc1', 'cfgGeneralDiscountKids'], items.discountKids ? items.discountKids.amount : 100);
+    const disc2 = readNum(['inpRowDisc2', 'cfgGeneralDiscountNormal'], items.discountNormal ? items.discountNormal.amount : 200);
+    const pen1 = readNum(['inpRowPen1', 'cfgGeneralLateRegPenaltyKids'], items.lateRegPenaltyKids ? items.lateRegPenaltyKids.amount : 100);
+    const pen2 = readNum(['inpRowPen2', 'cfgGeneralLateRegPenalty'], items.lateRegPenalty ? items.lateRegPenalty.amount : 200);
+    const adult3Amt = readNum(['inpDiscRuleAdult3'], items.disc_rule_adult3 ? items.disc_rule_adult3.amount : disc1);
+    const artAmt = readNum(['inpDiscRuleArt'], items.disc_rule_art ? items.disc_rule_art.amount : disc1);
+    const musicAmt = readNum(['inpDiscRuleMusic'], items.disc_rule_music ? items.disc_rule_music.amount : 0);
+    const nowIso = new Date().toISOString();
+    const batchRows = [
+      { key: 'discountNormal', name: 'ส่วนลด อัตรา 2', amount: disc2, mode: dMode, start_date: dStart || null, end_date: dEnd || null, updated_at: nowIso },
+      { key: 'discountKids', name: 'ส่วนลด อัตรา 1', amount: disc1, mode: dMode, start_date: dStart || null, end_date: dEnd || null, updated_at: nowIso },
+      { key: 'disc_rule_adult5', name: 'ส่วนลดผู้ใหญ่ 5 ชม.', amount: disc2, mode: dMode, start_date: dStart || null, end_date: dEnd || null, updated_at: nowIso },
+      { key: 'disc_rule_adult3', name: 'ส่วนลดผู้ใหญ่ 3 ชม.', amount: adult3Amt, mode: dMode, start_date: dStart || null, end_date: dEnd || null, updated_at: nowIso },
+      { key: 'disc_rule_kids', name: 'ส่วนลดคอร์สเด็ก', amount: disc1, mode: dMode, start_date: dStart || null, end_date: dEnd || null, updated_at: nowIso },
+      { key: 'disc_rule_art', name: 'ส่วนลดคอร์สศิลปะ', amount: artAmt, mode: dMode, start_date: dStart || null, end_date: dEnd || null, updated_at: nowIso },
+      { key: 'disc_rule_music', name: 'ส่วนลดคอร์สดนตรี', amount: musicAmt, mode: dMode, start_date: dStart || null, end_date: dEnd || null, updated_at: nowIso },
+      { key: 'lateRegPenalty', name: 'ค่าปรับ อัตรา 2', amount: pen2, mode: pMode, start_date: pStart || null, end_date: pEnd || null, updated_at: nowIso },
+      { key: 'lateRegPenaltyKids', name: 'ค่าปรับ อัตรา 1', amount: pen1, mode: pMode, start_date: pStart || null, end_date: pEnd || null, updated_at: nowIso },
+    ];
+    const { error: syncErr } = await _supabase.from('fee_settings').upsert(batchRows, { onConflict: 'key' });
+    if (!syncErr) {
+      if (global.globalFeePresets && typeof global.globalFeePresets === 'object') {
+        if (!global.globalFeePresets.items) global.globalFeePresets.items = {};
+        batchRows.forEach(r => {
+          global.globalFeePresets.items[r.key] = { amount: r.amount, name: r.name, mode: r.mode, startDate: r.start_date || '', endDate: r.end_date || '' };
+        });
+      }
+      if (typeof global.updateFeeMatrixRateBadges === 'function') global.updateFeeMatrixRateBadges();
+      if (typeof global.updateFeeSettingStatusPreview === 'function') {
+        global.updateFeeSettingStatusPreview('discountNormal');
+        global.updateFeeSettingStatusPreview('lateRegPenalty');
+      }
+    }
+    return { error: syncErr };
+  }
+
   async function _saveTermFeeWindowRow(yearBE, termNo, rec) {
     if (typeof _supabase === 'undefined' || !_supabase) return;
     const yr = String(yearBE || '2570').trim();
@@ -4359,25 +4481,7 @@
     if (error) { global.showToast?.('บันทึกช่วงวันที่ไม่สำเร็จ', error.message, 'error'); return; }
     const act = ocaResolveAuthoritativeActiveTerm();
     if (yr === String(act.yearBE) && String(termNo) === String(act.term)) {
-      const setVal = (id, val) => { const el = document.getElementById(id); if (el) { el.value = val || ''; el.dispatchEvent(new Event('change', { bubbles: true })); } };
-      setVal('cfgStart_discountNormal', rec.dStart);
-      setVal('cfgEnd_discountNormal', rec.dEnd);
-      setVal('cfgStart_discountKids', rec.dStart);
-      setVal('cfgEnd_discountKids', rec.dEnd);
-      setVal('cfgStart_lateRegPenalty', rec.pStart);
-      setVal('cfgEnd_lateRegPenalty', rec.pEnd);
-      setVal('cfgStart_lateRegPenaltyKids', rec.pStart);
-      setVal('cfgEnd_lateRegPenaltyKids', rec.pEnd);
-      // Persist directly to live discount/penalty fee_settings rows so Cashier & Student Portal stay 100% synced
-      const dMode = (rec.dStart || rec.dEnd) ? 'DATE_RANGE' : 'ALWAYS';
-      const pMode = (rec.pStart || rec.pEnd) ? 'DATE_RANGE' : 'ALWAYS';
-      const nowIso = new Date().toISOString();
-      const { error: syncErr } = await _supabase.from('fee_settings').upsert([
-        { key: 'discountNormal', name: 'ส่วนลด อัตรา 2', amount: Number(document.getElementById('inpRowDisc2')?.value || 0), mode: dMode, start_date: rec.dStart || null, end_date: rec.dEnd || null, updated_at: nowIso },
-        { key: 'discountKids', name: 'ส่วนลด อัตรา 1', amount: Number(document.getElementById('inpRowDisc1')?.value || 0), mode: dMode, start_date: rec.dStart || null, end_date: rec.dEnd || null, updated_at: nowIso },
-        { key: 'lateRegPenalty', name: 'ค่าปรับ อัตรา 2', amount: Number(document.getElementById('inpRowPen2')?.value || 0), mode: pMode, start_date: rec.pStart || null, end_date: rec.pEnd || null, updated_at: nowIso },
-        { key: 'lateRegPenaltyKids', name: 'ค่าปรับ อัตรา 1', amount: Number(document.getElementById('inpRowPen1')?.value || 0), mode: pMode, start_date: rec.pStart || null, end_date: rec.pEnd || null, updated_at: nowIso },
-      ], { onConflict: 'key' });
+      const { error: syncErr } = await _syncDiscountAndPenaltyLiveRows(rec);
       if (syncErr) global.showToast?.('ซิงก์ช่วงวันที่เข้าอัตรากลางไม่สำเร็จ', syncErr.message, 'warning');
     }
     global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key });
@@ -4459,7 +4563,7 @@
         '<div style="font-size:12px; font-weight:800; color:var(--text-muted); margin-bottom:6px;">1. อัตราค่าธรรมเนียมกลาง (ใช้ตลอดปี ไม่ต้องตั้งแยกเทอม)</div>',
         '<div class="oca-fee-rows-box">',
         '  <div class="oca-fee-row-item"><div style="font-weight:700;">ค่าแรกเข้า (นักศึกษาใหม่)</div><div style="display:flex; align-items:center; gap:6px;"><input type="number" id="inpRowRegFee" class="oca-input" min="0" style="width:105px; height:32px; text-align:right; font-weight:800;"><span>บาท</span></div><div style="text-align:right; font-weight:700; color:#047857;">ใช้ตลอดไป (ยกเว้นค่าปรับล่าช้า)</div></div>',
-        '  <div class="oca-fee-row-item"><div style="font-weight:700;">ค่าจัดส่งตำราเรียน</div><div style="display:flex; align-items:center; gap:6px;"><input type="number" id="inpRowShipFee" class="oca-input" min="0" style="width:105px; height:32px; text-align:right; font-weight:800;"><span>บาท</span></div><div style="text-align:right; font-size:12px; color:var(--text-muted);">ซิงก์กับระบบออกใบเสร็จ &amp; นักศึกษา</div></div>',
+        '  <div class="oca-fee-row-item"><div style="font-weight:700;">ค่าจัดส่งตำราเรียน</div><div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;"><input type="number" id="inpRowShipFee" class="oca-input" min="0" style="width:105px; height:32px; text-align:right; font-weight:800;"><span>บาท</span><select id="selRowShipCalcMode" class="oca-input" style="height:32px; width:auto; font-size:12px; font-weight:700;"><option value="per_item">คิดตามจำนวนเล่ม/ชุด</option><option value="per_order">เหมาจ่ายต่อบิล</option></select></div><div style="text-align:right; font-size:12px; color:var(--text-muted);">ซิงก์กับระบบออกใบเสร็จ &amp; นักศึกษา</div></div>',
         '</div>',
         '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">',
         '  <div style="font-size:12px; font-weight:800; color:var(--text-muted);">2. ส่วนลด &amp; ค่าปรับลงทะเบียนเกินกำหนด (กำหนดช่วงวันที่แยกเทอม 1–5)</div>',
@@ -4477,8 +4581,56 @@
       if (hostCard && hostCard.parentNode) {
         hostCard.parentNode.insertBefore(panel, hostCard);
         hostCard.style.display = 'none';
+        const extraHost = document.createElement('div');
+        extraHost.id = 'cardFeeMatrixAndCustomHost';
+        extraHost.className = 'oca-fee-row-panel';
+        extraHost.style.marginTop = '14px';
+        const customBox = document.getElementById('boxCustomGeneralFeeItems');
+        if (customBox) {
+          const customHdr = document.createElement('div');
+          customHdr.id = 'hdrCustomGeneralFeeHost';
+          customHdr.style.cssText = 'font-size:12.5px; font-weight:800; color:#B45309; margin-bottom:8px; display:none;';
+          customHdr.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="margin-right:6px;"></i>ค่าธรรมเนียมเพิ่มเติมเดิม (หากซ้ำกับค่าแรกเข้าให้ลบออกได้)';
+          extraHost.appendChild(customHdr);
+          extraHost.appendChild(customBox);
+        }
+        const matrixTbl = document.getElementById('tableFeeCourseDiscountMatrix');
+        const matrixCard = matrixTbl ? matrixTbl.closest('.oca-table-scroll-container')?.parentElement : null;
+        if (matrixCard) extraHost.appendChild(matrixCard);
+        const saveRow = document.createElement('div');
+        saveRow.style.cssText = 'display:flex; justify-content:flex-end; margin-top:12px; padding-top:10px; border-top:1px dashed var(--border-soft);';
+        saveRow.innerHTML = '<button type="button" class="oca-btn-gold-submit" style="padding:8px 20px; font-size:13px; display:inline-flex; align-items:center; gap:6px;" onclick="if(typeof saveGeneralFeeSettings===\'function\')saveGeneralFeeSettings()"><i class="fa-solid fa-floppy-disk"></i> บันทึกตารางจัดหมวดหมู่ส่วนลด &amp; ค่าปรับ</button>';
+        extraHost.appendChild(saveRow);
+        extraHost.querySelectorAll('th, td, label, span, option').forEach(el => {
+          if (el.childElementCount === 0 && el.textContent && /คอร์สเด็ก|คอร์สผู้ใหญ่/.test(el.textContent)) {
+            el.textContent = el.textContent.replace(/คอร์สเด็ก/g, 'อัตรา 1').replace(/คอร์สผู้ใหญ่/g, 'อัตรา 2');
+          }
+        });
+        hostCard.parentNode.insertBefore(extraHost, hostCard);
       }
-      const bindMirror = (rowId, targetId, dbKey, dbLabel) => {
+      const shipModeRow = document.getElementById('selRowShipCalcMode');
+      const shipModeOld = document.getElementById('cfgShippingCalcMode');
+      if (shipModeRow && shipModeOld) {
+        shipModeRow.value = shipModeOld.value === 'per_order' ? 'per_order' : 'per_item';
+        shipModeRow.addEventListener('change', async () => {
+          const modeVal = shipModeRow.value === 'per_order' ? 'per_order' : 'per_item';
+          shipModeOld.value = modeVal;
+          shipModeOld.dispatchEvent(new Event('change', { bubbles: true }));
+          if (typeof _supabase !== 'undefined' && _supabase) {
+            const dbMode = modeVal === 'per_order' ? 'per_order' : 'always';
+            const { error } = await _supabase.from('fee_settings').upsert([{ key: 'shippingFeeCalcMode', name: 'รูปแบบคำนวณค่าจัดส่ง', amount: 0, mode: dbMode, updated_at: new Date().toISOString() }], { onConflict: 'key' });
+            if (error) { global.showToast?.('บันทึกรูปแบบค่าจัดส่งไม่สำเร็จ', error.message, 'error'); return; }
+            if (global.globalFeePresets && typeof global.globalFeePresets === 'object') {
+              if (!global.globalFeePresets.items) global.globalFeePresets.items = {};
+              global.globalFeePresets.items.shippingFeeCalcMode = { amount: 0, name: 'รูปแบบคำนวณค่าจัดส่ง', mode: dbMode, startDate: '', endDate: '' };
+            }
+            global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: 'shippingFeeCalcMode' });
+            const stEl = document.getElementById('lblRowFeeSaveHint');
+            if (stEl) stEl.textContent = `✓ บันทึกอัตโนมัติ: รูปแบบค่าจัดส่ง = ${modeVal === 'per_order' ? 'เหมาจ่ายต่อบิล' : 'คิดตามจำนวนเล่ม/ชุด'}`;
+          }
+        });
+      }
+      const bindMirror = (rowId, targetId, dbKey, dbLabel, pairedKey, pairedLabel, pairedInputId) => {
         const rEl = document.getElementById(rowId);
         const tEl = document.getElementById(targetId);
         if (!rEl || !tEl) return;
@@ -4487,10 +4639,32 @@
           tEl.value = rEl.value;
           tEl.dispatchEvent(new Event('input', { bubbles: true }));
           tEl.dispatchEvent(new Event('change', { bubbles: true }));
+          if (pairedInputId) {
+            const pEl = document.getElementById(pairedInputId);
+            if (pEl) pEl.value = rEl.value;
+          }
           if (dbKey && typeof _supabase !== 'undefined' && _supabase) {
             const amt = Math.max(0, Number(rEl.value) || 0);
-            const { error } = await _supabase.from('fee_settings').upsert([{ key: dbKey, name: String(dbLabel || dbKey).slice(0, 90), amount: amt, updated_at: new Date().toISOString() }], { onConflict: 'key' });
+            const items = (global.globalFeePresets && global.globalFeePresets.items) || {};
+            const existing = items[dbKey] || {};
+            const isBaseFee = (dbKey === 'regFee' || dbKey === 'shippingFee');
+            const keepMode = isBaseFee ? 'always' : String(existing.mode || 'always').trim().toLowerCase();
+            const keepStart = isBaseFee ? null : (existing.startDate || existing.start_date || null);
+            const keepEnd = isBaseFee ? null : (existing.endDate || existing.end_date || null);
+            const nowIso = new Date().toISOString();
+            const rowsToSave = [{ key: dbKey, name: String(dbLabel || dbKey).slice(0, 90), amount: amt, mode: keepMode, start_date: keepStart, end_date: keepEnd, updated_at: nowIso }];
+            if (pairedKey) {
+              rowsToSave.push({ key: pairedKey, name: String(pairedLabel || pairedKey).slice(0, 90), amount: amt, mode: keepMode, start_date: keepStart, end_date: keepEnd, updated_at: nowIso });
+            }
+            const { error } = await _supabase.from('fee_settings').upsert(rowsToSave, { onConflict: 'key' });
             if (error) { global.showToast?.('บันทึกอัตราค่าธรรมเนียมไม่สำเร็จ', error.message, 'error'); return; }
+            if (global.globalFeePresets && typeof global.globalFeePresets === 'object') {
+              if (!global.globalFeePresets.items) global.globalFeePresets.items = {};
+              rowsToSave.forEach(r => {
+                global.globalFeePresets.items[r.key] = { amount: r.amount, name: r.name, mode: r.mode, startDate: r.start_date || '', endDate: r.end_date || '' };
+              });
+            }
+            if (typeof global.updateFeeMatrixRateBadges === 'function') global.updateFeeMatrixRateBadges();
             global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: dbKey });
             const stEl = document.getElementById('lblRowFeeSaveHint');
             if (stEl) stEl.textContent = `✓ บันทึกอัตโนมัติ: ${dbLabel} = ฿${amt.toLocaleString('en-US')} เรียบร้อย`;
@@ -4499,8 +4673,8 @@
       };
       bindMirror('inpRowRegFee', 'cfgGeneralRegFee', 'regFee', 'ค่าแรกเข้า (นักศึกษาใหม่)');
       bindMirror('inpRowShipFee', 'cfgGeneralShippingFee', 'shippingFee', 'ค่าจัดส่งตำราเรียน');
-      bindMirror('inpRowDisc1', 'cfgGeneralDiscountKids', 'discountKids', 'ส่วนลด อัตรา 1');
-      bindMirror('inpRowDisc2', 'cfgGeneralDiscountNormal', 'discountNormal', 'ส่วนลด อัตรา 2');
+      bindMirror('inpRowDisc1', 'cfgGeneralDiscountKids', 'discountKids', 'ส่วนลด อัตรา 1', 'disc_rule_kids', 'ส่วนลดคอร์สเด็ก', 'inpDiscRuleKids');
+      bindMirror('inpRowDisc2', 'cfgGeneralDiscountNormal', 'discountNormal', 'ส่วนลด อัตรา 2', 'disc_rule_adult5', 'ส่วนลดผู้ใหญ่ 5 ชม.', 'inpDiscRuleAdult5');
       bindMirror('inpRowPen1', 'cfgGeneralLateRegPenaltyKids', 'lateRegPenaltyKids', 'ค่าปรับ อัตรา 1');
       bindMirror('inpRowPen2', 'cfgGeneralLateRegPenalty', 'lateRegPenalty', 'ค่าปรับ อัตรา 2');
       document.getElementById('selRowFeeYear')?.addEventListener('change', async (e) => {
@@ -4512,7 +4686,13 @@
         const rEl = document.getElementById(rId); const tEl = document.getElementById(tId);
         if (rEl && tEl && document.activeElement !== rEl) rEl.value = tEl.value || '0';
       });
+      const smR = document.getElementById('selRowShipCalcMode');
+      const smO = document.getElementById('cfgShippingCalcMode');
+      if (smR && smO && document.activeElement !== smR) smR.value = smO.value === 'per_order' ? 'per_order' : 'per_item';
     }
+    const cBox = document.getElementById('boxCustomGeneralFeeItems');
+    const cHdr = document.getElementById('hdrCustomGeneralFeeHost');
+    if (cHdr && cBox) cHdr.style.display = cBox.children.length > 0 ? 'block' : 'none';
     const yr = document.getElementById('selRowFeeYear')?.value || act.yearBE || '2570';
     await _loadTermFeeWindowsForYear(yr);
     _renderTermFeeWindowTable();
@@ -4751,14 +4931,29 @@
     }
     // [v769] Group 2 Menu 1 (Item 26): 5-Term Online Enrollment Schedule (Returning vs New Student, 00:00 BKK Option A)
     const _ocaEnroll5Cache = {};
+    const _ocaEnrollLiveFallback = { ret: null, newSt: null };
     async function _loadEnroll5ForYear(yr) {
       if (typeof _supabase === 'undefined' || !_supabase) return;
       try {
-        const { data, error } = await _supabase.from('fee_settings').select('key, name').like('key', `term_enroll_win_${yr}_%`);
+        const { data, error } = await _supabase
+          .from('fee_settings')
+          .select('key, name, mode, start_date, end_date')
+          .or(`key.like.term_enroll_win_${yr}_%,key.in.(online_enroll_schedule,online_enroll_schedule_new)`);
         if (error || !Array.isArray(data)) return;
         data.forEach(r => {
-          const p = String(r.name || '').split('|');
-          _ocaEnroll5Cache[r.key] = { rS: p[0] || '', rE: p[1] || '', nS: p[2] || '', nE: p[3] || '' };
+          if (r.key === 'online_enroll_schedule') {
+            _ocaEnrollLiveFallback.ret = r;
+            const gSel = document.getElementById('selEnroll5GlobalMode');
+            const m0 = String(r.mode || 'SCHEDULED').split('|')[0];
+            if (gSel && document.activeElement !== gSel) gSel.value = ['ALWAYS_OPEN', 'FORCE_CLOSED'].includes(m0) ? m0 : 'SCHEDULED';
+            const nInp = document.getElementById('inpEnroll5Notice');
+            if (nInp && document.activeElement !== nInp && r.name) nInp.value = String(r.name).replace(/นักเรียน/g, 'นักศึกษา');
+          } else if (r.key === 'online_enroll_schedule_new') {
+            _ocaEnrollLiveFallback.newSt = r;
+          } else {
+            const p = String(r.name || '').split('|');
+            _ocaEnroll5Cache[r.key] = { rS: p[0] || '', rE: p[1] || '', nS: p[2] || '', nE: p[3] || '' };
+          }
         });
       } catch (_) {}
     }
@@ -4792,11 +4987,13 @@
       tbody.innerHTML = [1, 2, 3, 4, 5].map(t => {
         const key = `term_enroll_win_${yr}_${t}`;
         const isLive = (yr === String(act.yearBE) && String(t) === String(act.term));
-        const liveRet = (isLive && global.CACHED_ONLINE_ENROLL_SCHEDULE) ? global.CACHED_ONLINE_ENROLL_SCHEDULE : null;
+        const liveRet = (isLive && (_ocaEnrollLiveFallback.ret || global.CACHED_ONLINE_ENROLL_SCHEDULE)) || null;
+        const liveNew = (isLive && _ocaEnrollLiveFallback.newSt) || null;
         const rec = _ocaEnroll5Cache[key] || {
-          rS: liveRet ? String(liveRet.startDate || '').split('T')[0] : '',
-          rE: liveRet ? String(liveRet.endDate || '').split('T')[0] : '',
-          nS: '', nE: ''
+          rS: liveRet ? String(liveRet.start_date || liveRet.startDate || '').split('T')[0] : '',
+          rE: liveRet ? String(liveRet.end_date || liveRet.endDate || '').split('T')[0] : '',
+          nS: liveNew ? String(liveNew.start_date || liveNew.startDate || '').split('T')[0] : '',
+          nE: liveNew ? String(liveNew.end_date || liveNew.endDate || '').split('T')[0] : ''
         };
         const hasSet = Boolean(rec.rS || rec.rE || rec.nS || rec.nE);
         return `<tr class="${isLive ? 'is-live' : ''}" data-enr-term="${t}">
@@ -4869,32 +5066,47 @@
       try {
         const { data, error } = await _supabase.from('fee_settings').select('key, name, start_date').like('key', `round_open_date_${yr}_%`);
         if (error || !Array.isArray(data)) return;
-        data.forEach(r => { _ocaRoundOpen5Cache[r.key] = String(r.start_date || r.name || '').split('T')[0]; });
+        global._ocaRoundOpenDatesMap = global._ocaRoundOpenDatesMap || {};
+        data.forEach(r => {
+          const iso = _ocaThaiOrIsoToIso(r.start_date || r.name || '');
+          _ocaRoundOpen5Cache[r.key] = iso;
+          const mapKey = String(r.key || '').replace('round_open_date_', '');
+          if (iso && mapKey) global._ocaRoundOpenDatesMap[mapKey] = _ocaIsoToThaiShort(iso);
+        });
       } catch (_) {}
     }
     async function _saveRoundOpen5Cell(yr, t, schIds, dateVal) {
       if (typeof _supabase === 'undefined' || !_supabase) return;
-      const cleanDate = String(dateVal || '').trim();
+      const cleanIso = _ocaThaiOrIsoToIso(dateVal);
+      const thaiText = cleanIso ? _ocaIsoToThaiShort(cleanIso) : '';
       const nowIso = new Date().toISOString();
       const act = ocaResolveAuthoritativeActiveTerm();
       const isLive = (String(yr) === String(act.yearBE) && String(t) === String(act.term));
       const rows = [];
+      global._ocaRoundOpenDatesMap = global._ocaRoundOpenDatesMap || {};
       schIds.forEach(sid => {
         const yk = `round_open_date_${yr}_${t}_${sid}`;
-        _ocaRoundOpen5Cache[yk] = cleanDate;
-        rows.push({ key: yk.slice(0, 95), name: cleanDate || '-', start_date: cleanDate || null, amount: 0, mode: 'ROUND_OPEN_5T', updated_at: nowIso });
+        _ocaRoundOpen5Cache[yk] = cleanIso;
+        rows.push({ key: yk.slice(0, 95), name: thaiText, start_date: cleanIso || null, amount: 0, mode: 'always', updated_at: nowIso });
+        if (thaiText) global._ocaRoundOpenDatesMap[`${yr}_${t}_${sid}`] = thaiText;
+        else delete global._ocaRoundOpenDatesMap[`${yr}_${t}_${sid}`];
         if (isLive) {
-          rows.push({ key: `round_open_date_${sid}`.slice(0, 95), name: cleanDate || '-', start_date: cleanDate || null, amount: 0, mode: 'ROUND_OPEN', updated_at: nowIso });
-          rows.push({ key: `round_open_date_t${t}_${sid}`.slice(0, 95), name: cleanDate || '-', start_date: cleanDate || null, amount: 0, mode: 'ROUND_OPEN', updated_at: nowIso });
-          if (global._ocaRoundOpenDatesMap && typeof global._ocaRoundOpenDatesMap === 'object') {
-            global._ocaRoundOpenDatesMap[sid] = cleanDate;
-            global._ocaRoundOpenDatesMap[`t${t}_${sid}`] = cleanDate;
+          rows.push({ key: `round_open_date_${sid}`.slice(0, 95), name: thaiText, start_date: cleanIso || null, amount: 0, mode: 'always', updated_at: nowIso });
+          rows.push({ key: `round_open_date_t${t}_${sid}`.slice(0, 95), name: thaiText, start_date: cleanIso || null, amount: 0, mode: 'always', updated_at: nowIso });
+          if (thaiText) {
+            global._ocaRoundOpenDatesMap[sid] = thaiText;
+            global._ocaRoundOpenDatesMap[`t${t}_${sid}`] = thaiText;
+          } else {
+            delete global._ocaRoundOpenDatesMap[sid];
+            delete global._ocaRoundOpenDatesMap[`t${t}_${sid}`];
           }
         }
       });
+      try { localStorage.setItem('oca_round_open_dates_v1', JSON.stringify(global._ocaRoundOpenDatesMap)); } catch (_) {}
       const { error } = await _supabase.from('fee_settings').upsert(rows, { onConflict: 'key' });
       const st = document.getElementById('lblRoundOpen5Hint');
       if (error) { global.showToast?.('บันทึกวันเปิดเรียนรายรอบไม่สำเร็จ', error.message, 'error'); return; }
+      if (isLive && typeof global.onReceiptScheduleChanged === 'function') global.onReceiptScheduleChanged();
       if (st) st.textContent = `✓ บันทึกอัตโนมัติ: วันเปิดเรียนเทอม ${t}/${yr} เรียบร้อย${isLive ? ' (ซิงก์เข้าใบเสร็จทันที)' : ''}`;
       global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: `round_open_date_${yr}_${t}` });
     }
@@ -4920,11 +5132,13 @@
       tbody.innerHTML = groups.map((g, idx) => {
         const cells = [1, 2, 3, 4, 5].map(t => {
           const isLive = (yr === String(act.yearBE) && String(t) === String(act.term));
-          const firstId = g.ids[0];
-          const val = _ocaRoundOpen5Cache[`round_open_date_${yr}_${t}_${firstId}`]
-            || (isLive && global._ocaRoundOpenDatesMap && (global._ocaRoundOpenDatesMap[`t${t}_${firstId}`] || global._ocaRoundOpenDatesMap[firstId]))
-            || '';
-          return `<td style="text-align:center; padding:6px 4px;${isLive ? ' background:rgba(16,185,129,0.06);' : ''}"><input type="date" class="oca-input inp-ro5-date" data-gidx="${idx}" data-term="${t}" value="${esc(String(val).split('T')[0])}" style="height:30px; font-size:11.5px; width:124px;"></td>`;
+          const rawVal = g.ids.map(id =>
+            _ocaRoundOpen5Cache[`round_open_date_${yr}_${t}_${id}`]
+            || (global._ocaRoundOpenDatesMap && (global._ocaRoundOpenDatesMap[`${yr}_${t}_${id}`] || (isLive ? (global._ocaRoundOpenDatesMap[`t${t}_${id}`] || global._ocaRoundOpenDatesMap[id]) : '')))
+            || ''
+          ).find(Boolean) || '';
+          const isoVal = _ocaThaiOrIsoToIso(rawVal);
+          return `<td style="text-align:center; padding:6px 4px;${isLive ? ' background:rgba(16,185,129,0.06);' : ''}"><input type="date" class="oca-input inp-ro5-date" data-gidx="${idx}" data-term="${t}" value="${esc(isoVal)}" style="height:30px; font-size:11.5px; width:124px;"></td>`;
         }).join('');
         return `<tr><td style="font-weight:700; white-space:nowrap;">${esc(g.label)}</td>${cells}</tr>`;
       }).join('');
@@ -5040,6 +5254,143 @@
       _wrapLang.__ocaV772Wrapped = true;
       global.switchSystemLanguage = _wrapLang;
     }
+    async function ocaApply5TermConfigsForActiveTerm(yearBE, termNo) {
+      if (typeof _supabase === 'undefined' || !_supabase) return;
+      const yr = String(yearBE || '2570').trim();
+      const t = Number(termNo || 1);
+      if (!/^\d{4}$/.test(yr) || t < 1 || t > 5) return;
+      try {
+        const { data, error } = await _supabase
+          .from('fee_settings')
+          .select('key, name, amount, mode, start_date, end_date')
+          .or(`key.in.(term_fee_win_${yr}_${t},term_enroll_win_${yr}_${t},online_enroll_schedule,online_enroll_schedule_new),key.like.round_open_date_${yr}_${t}_%,key.like.course_terms_${yr}_%`);
+        if (error || !Array.isArray(data)) return;
+        const byKey = {};
+        const roundRows = [];
+        let courseRuleCount = 0;
+        data.forEach(r => {
+          if (!r || !r.key) return;
+          byKey[r.key] = r;
+          if (r.key.startsWith(`round_open_date_${yr}_${t}_`)) roundRows.push(r);
+          if (r.key.startsWith(`course_terms_${yr}_`)) {
+            const code = r.key.replace(`course_terms_${yr}_`, '').trim().toUpperCase();
+            if (code) {
+              _ocaCourseTermsCache[`${yr}_${code}`] = String(r.name || '').split(',').map(x => Number(x.trim())).filter(n => n >= 1 && n <= 5);
+              courseRuleCount += 1;
+            }
+          }
+        });
+        const activated = [];
+        const nowIso = new Date().toISOString();
+        const feeWin = byKey[`term_fee_win_${yr}_${t}`];
+        if (feeWin && feeWin.name) {
+          const p = String(feeWin.name).split('|');
+          const rec = { dStart: p[0] || '', dEnd: p[1] || '', pStart: p[2] || '', pEnd: p[3] || '' };
+          if (rec.dStart || rec.dEnd || rec.pStart || rec.pEnd) {
+            _ocaTermFeeWinsCache[feeWin.key] = rec;
+            const { error: fwErr } = await _syncDiscountAndPenaltyLiveRows(rec);
+            if (!fwErr) activated.push('ช่วงส่วนลด/ค่าปรับ');
+          }
+        }
+        const enrWin = byKey[`term_enroll_win_${yr}_${t}`];
+        if (enrWin && enrWin.name) {
+          const p = String(enrWin.name).split('|');
+          const rec = { rS: p[0] || '', rE: p[1] || '', nS: p[2] || '', nE: p[3] || '' };
+          if (rec.rS || rec.rE || rec.nS || rec.nE) {
+            _ocaEnroll5Cache[enrWin.key] = rec;
+            const curRet = byKey.online_enroll_schedule || {};
+            const curNew = byKey.online_enroll_schedule_new || {};
+            const gRet = String(curRet.mode || 'SCHEDULED').split('|')[0];
+            const gNew = String(curNew.mode || 'SCHEDULED').split('|')[0];
+            const retMode = (gRet === 'SCHEDULED' && (rec.rS || rec.rE)) ? 'SCHEDULED|00:00|00:00' : gRet;
+            const newMode = (gNew === 'SCHEDULED' && (rec.nS || rec.nE)) ? 'SCHEDULED|00:00|00:00' : gNew;
+            const retNotice = String(curRet.name || 'กำหนดการรับสมัครเรียนออนไลน์').replace(/นักเรียน/g, 'นักศึกษา').slice(0, 90);
+            const newNotice = String(curNew.name || 'กำหนดการรับสมัครนักศึกษาใหม่').replace(/นักเรียน/g, 'นักศึกษา').slice(0, 90);
+            const { error: enErr } = await _supabase.from('fee_settings').upsert([
+              { key: 'online_enroll_schedule', name: retNotice, mode: retMode, start_date: rec.rS || null, end_date: rec.rE || null, amount: 0, updated_at: nowIso },
+              { key: 'online_enroll_schedule_new', name: newNotice, mode: newMode, start_date: rec.nS || null, end_date: rec.nE || null, amount: 0, updated_at: nowIso }
+            ], { onConflict: 'key' });
+            if (!enErr) {
+              const cachedObj = { mode: retMode, startDate: rec.rS || '', endDate: rec.rE || '', noticeMsg: retNotice };
+              global.CACHED_ONLINE_ENROLL_SCHEDULE = cachedObj;
+              try { localStorage.setItem('oca_online_enroll_schedule', JSON.stringify(cachedObj)); } catch (_) {}
+              activated.push('วันเปิด-ปิดรับสมัครออนไลน์');
+            }
+          }
+        }
+        if (roundRows.length > 0) {
+          global._ocaRoundOpenDatesMap = global._ocaRoundOpenDatesMap || {};
+          const liveRows = [];
+          roundRows.forEach(r => {
+            const sid = r.key.replace(`round_open_date_${yr}_${t}_`, '');
+            const iso = _ocaThaiOrIsoToIso(r.start_date || r.name || '');
+            const thaiText = iso ? _ocaIsoToThaiShort(iso) : '';
+            _ocaRoundOpen5Cache[r.key] = iso;
+            if (thaiText) {
+              global._ocaRoundOpenDatesMap[`${yr}_${t}_${sid}`] = thaiText;
+              global._ocaRoundOpenDatesMap[sid] = thaiText;
+              global._ocaRoundOpenDatesMap[`t${t}_${sid}`] = thaiText;
+            }
+            liveRows.push({ key: `round_open_date_${sid}`.slice(0, 95), name: thaiText, start_date: iso || null, amount: 0, mode: 'always', updated_at: nowIso });
+            liveRows.push({ key: `round_open_date_t${t}_${sid}`.slice(0, 95), name: thaiText, start_date: iso || null, amount: 0, mode: 'always', updated_at: nowIso });
+          });
+          try { localStorage.setItem('oca_round_open_dates_v1', JSON.stringify(global._ocaRoundOpenDatesMap)); } catch (_) {}
+          if (liveRows.length > 0) {
+            const { error: roErr } = await _supabase.from('fee_settings').upsert(liveRows, { onConflict: 'key' });
+            if (!roErr) activated.push('วันเปิดเรียนรายรอบใบเสร็จ');
+          }
+        }
+        if (courseRuleCount > 0) activated.push('ผังคอร์สเปิดสอนประจำเทอม');
+        if (typeof global.renderGroupedReceiptCourses === 'function' && Array.isArray(global.receiptCoursesList)) {
+          global.renderGroupedReceiptCourses(global.receiptCoursesList, document.getElementById('inpRcptCourseSearch')?.value || '');
+        }
+        ocaUpdateFeesReadOnlyTermBanner();
+        _renderCourseTermMatrixRows();
+        _renderTermFeeWindowTable();
+        _renderEnroll5Table();
+        _renderRoundOpen5Table();
+        global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: 'active_academic_term' });
+        if (activated.length > 0) {
+          global.showToast?.(`ซิงก์ตั้งค่าล่วงหน้า เทอม ${t}/${yr} อัตโนมัติ`, activated.join(', '), 'success');
+        }
+      } catch (_) {}
+    }
+    global.ocaApply5TermConfigsForActiveTerm = ocaApply5TermConfigsForActiveTerm;
+
+    if (typeof global.renderGroupedReceiptCourses === 'function' && !global.renderGroupedReceiptCourses.__ocaCourseTermsWrapped) {
+      const _origRenderRcptCourses = global.renderGroupedReceiptCourses;
+      const _wrapRenderRcptCourses = function (courses, filterText) {
+        if (!Array.isArray(courses)) return _origRenderRcptCourses.apply(this, arguments);
+        const act = ocaResolveAuthoritativeActiveTerm();
+        const yr = document.getElementById('selRcptYear')?.value || act.yearBE;
+        const t = document.getElementById('selRcptTerm')?.value || act.term;
+        const curSel = document.getElementById('selRcptCourse')?.value || '';
+        const filtered = courses.filter(c => (curSel && String(c.id || c.code) === String(curSel)) || ocaIsCourseOpenInTerm(c, yr, t));
+        return _origRenderRcptCourses.call(this, filtered, filterText);
+      };
+      _wrapRenderRcptCourses.__ocaCourseTermsWrapped = true;
+      global.renderGroupedReceiptCourses = _wrapRenderRcptCourses;
+    }
+
+    if (typeof global.saveActiveGlobalTermSetting === 'function' && !global.saveActiveGlobalTermSetting.__oca5TermSyncWrapped) {
+      const _origSaveActiveTerm = global.saveActiveGlobalTermSetting;
+      const _wrapSaveActiveTerm = async function () {
+        const res = await _origSaveActiveTerm.apply(this, arguments);
+        const yr = document.getElementById('selActiveGlobalYearBE')?.value;
+        const t = document.getElementById('selActiveGlobalTerm')?.value;
+        if (yr && t) await ocaApply5TermConfigsForActiveTerm(yr, t);
+        return res;
+      };
+      _wrapSaveActiveTerm.__oca5TermSyncWrapped = true;
+      global.saveActiveGlobalTermSetting = _wrapSaveActiveTerm;
+    }
+
+    _loadCourseTermsForYear(ocaResolveAuthoritativeActiveTerm().yearBE).then(() => {
+      if (typeof global.renderGroupedReceiptCourses === 'function' && Array.isArray(global.receiptCoursesList)) {
+        global.renderGroupedReceiptCourses(global.receiptCoursesList, document.getElementById('inpRcptCourseSearch')?.value || '');
+      }
+    });
+
     setTimeout(() => { ocaMount5TermEnrollSchedule(); ocaMount5TermRoundOpenDates(); ocaMountHskExamLockShortcut(); _hideCheckerPill(); ocaMountTransferHubActionsTab(); ocaNormalizeStudentTerminologyUi(); ocaRenumberVisibleSidebarSubmenus(); }, 1350);
     setTimeout(() => { ocaNormalizeStudentTerminologyUi(); ocaRenumberVisibleSidebarSubmenus(); }, 3200);
     global.ocaMountCourseTermMatrix = ocaMountCourseTermMatrix;
