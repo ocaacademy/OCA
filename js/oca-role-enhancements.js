@@ -4574,6 +4574,7 @@
     const tabBar = tabBatch.parentElement;
     const bodyEl = viewIndiv.parentElement;
     if (!tabBar || !bodyEl) return;
+    tabBar.style.flexWrap = 'wrap';
     const tabBtn = document.createElement('button');
     tabBtn.type = 'button';
     tabBtn.id = 'btnTabStudentStatusActions';
@@ -4844,7 +4845,7 @@
         host.appendChild(panel);
         const curMode = String((global.CACHED_ONLINE_ENROLL_SCHEDULE && global.CACHED_ONLINE_ENROLL_SCHEDULE.mode) || 'SCHEDULED').split('|')[0];
         const mSel = document.getElementById('selEnroll5GlobalMode'); if (mSel) mSel.value = ['ALWAYS_OPEN', 'FORCE_CLOSED'].includes(curMode) ? curMode : 'SCHEDULED';
-        const nInp = document.getElementById('inpEnroll5Notice'); if (nInp && global.CACHED_ONLINE_ENROLL_SCHEDULE?.noticeMsg) nInp.value = global.CACHED_ONLINE_ENROLL_SCHEDULE.noticeMsg;
+        const nInp = document.getElementById('inpEnroll5Notice'); if (nInp && global.CACHED_ONLINE_ENROLL_SCHEDULE?.noticeMsg) nInp.value = String(global.CACHED_ONLINE_ENROLL_SCHEDULE.noticeMsg).replace(/นักเรียน/g, 'นักศึกษา');
         document.getElementById('selEnroll5TermYear')?.addEventListener('change', async (e) => { await _loadEnroll5ForYear(e.target.value); _renderEnroll5Table(); });
         const syncLiveOverride = async () => {
           const curAct = ocaResolveAuthoritativeActiveTerm();
@@ -4994,6 +4995,9 @@
     // [v772] Auto-renumber visible sidebar submenus sequentially (1..N) after RBAC / i18n
     function ocaRenumberVisibleSidebarSubmenus() {
       const hiddenIds = new Set(['btnSubReportChecker', 'btnSubReportDeferral']);
+      const hskRail = document.querySelector('#subcatHskCenter .oca-tree-rail');
+      const hskLockBtn = document.getElementById('btnSubHskExamLockToggle');
+      if (hskRail && hskLockBtn && hskRail.lastElementChild !== hskLockBtn) hskRail.appendChild(hskLockBtn);
       ['subcatReports', 'subcatHskCenter'].forEach((cid) => {
         const container = document.getElementById(cid);
         if (!container) return;
@@ -5013,6 +5017,7 @@
           num += 1;
         });
       });
+      if (typeof global.syncReportHubModuleCount === 'function') global.syncReportHubModuleCount();
     }
     global.ocaRenumberVisibleSidebarSubmenus = ocaRenumberVisibleSidebarSubmenus;
     if (typeof global.applyRolePermissions === 'function' && !global.applyRolePermissions.__ocaV772Wrapped) {
