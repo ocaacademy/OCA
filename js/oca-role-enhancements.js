@@ -4991,8 +4991,52 @@
       const p = document.getElementById('btnReportSubnavChecker');
       if (p) p.style.display = 'none';
     };
-    setTimeout(() => { ocaMount5TermEnrollSchedule(); ocaMount5TermRoundOpenDates(); ocaMountHskExamLockShortcut(); _hideCheckerPill(); ocaMountTransferHubActionsTab(); ocaNormalizeStudentTerminologyUi(); }, 1350);
-    setTimeout(ocaNormalizeStudentTerminologyUi, 3200);
+    // [v772] Auto-renumber visible sidebar submenus sequentially (1..N) after RBAC / i18n
+    function ocaRenumberVisibleSidebarSubmenus() {
+      const hiddenIds = new Set(['btnSubReportChecker', 'btnSubReportDeferral']);
+      ['subcatReports', 'subcatHskCenter'].forEach((cid) => {
+        const container = document.getElementById(cid);
+        if (!container) return;
+        let num = 1;
+        container.querySelectorAll('button.oca-sub-item-btn').forEach((btn) => {
+          if (hiddenIds.has(btn.id)) {
+            btn.style.setProperty('display', 'none', 'important');
+            return;
+          }
+          if (btn.style.display === 'none') return;
+          if (typeof global.getComputedStyle === 'function' && global.getComputedStyle(btn).display === 'none') return;
+          const span = btn.querySelector('span:not(.oca-cat-badge)');
+          if (!span) return;
+          const raw = String(span.textContent || '').replace(/^\d+\.\s*/, '').trim();
+          if (!raw) return;
+          span.textContent = `${num}. ${raw}`;
+          num += 1;
+        });
+      });
+    }
+    global.ocaRenumberVisibleSidebarSubmenus = ocaRenumberVisibleSidebarSubmenus;
+    if (typeof global.applyRolePermissions === 'function' && !global.applyRolePermissions.__ocaV772Wrapped) {
+      const _origRbac = global.applyRolePermissions;
+      const _wrapRbac = function () {
+        const r = _origRbac.apply(this, arguments);
+        setTimeout(ocaRenumberVisibleSidebarSubmenus, 120);
+        return r;
+      };
+      _wrapRbac.__ocaV772Wrapped = true;
+      global.applyRolePermissions = _wrapRbac;
+    }
+    if (typeof global.switchSystemLanguage === 'function' && !global.switchSystemLanguage.__ocaV772Wrapped) {
+      const _origLang = global.switchSystemLanguage;
+      const _wrapLang = function () {
+        const r = _origLang.apply(this, arguments);
+        setTimeout(ocaRenumberVisibleSidebarSubmenus, 120);
+        return r;
+      };
+      _wrapLang.__ocaV772Wrapped = true;
+      global.switchSystemLanguage = _wrapLang;
+    }
+    setTimeout(() => { ocaMount5TermEnrollSchedule(); ocaMount5TermRoundOpenDates(); ocaMountHskExamLockShortcut(); _hideCheckerPill(); ocaMountTransferHubActionsTab(); ocaNormalizeStudentTerminologyUi(); ocaRenumberVisibleSidebarSubmenus(); }, 1350);
+    setTimeout(() => { ocaNormalizeStudentTerminologyUi(); ocaRenumberVisibleSidebarSubmenus(); }, 3200);
     global.ocaMountCourseTermMatrix = ocaMountCourseTermMatrix;
     global.ocaMountRowBasedFeeSettings = ocaMountRowBasedFeeSettings;
     global.ocaMount5TermEnrollSchedule = ocaMount5TermEnrollSchedule;
