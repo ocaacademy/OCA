@@ -3481,6 +3481,33 @@
     });
   }
 
+  function getActiveTermPrefix3() {
+    let actY = Number((_activeYearTerm && _activeYearTerm.yearBE) || (_dbTermMeta && _dbTermMeta.yearBE) || 0);
+    let actT = Number((_activeYearTerm && _activeYearTerm.term) || (_dbTermMeta && _dbTermMeta.term) || 0);
+    if ((!actY || !actT) && _feeRules && _feeRules.active_academic_term && _feeRules.active_academic_term.name) {
+      const m = String(_feeRules.active_academic_term.name).match(/(\d{4})[:\/\-]([1-5])/);
+      if (m) { actY = Number(m[1]); actT = Number(m[2]); }
+    }
+    return (actY >= 2500 && actT >= 1) ? `${String(actY).slice(-2)}${actT}` : '';
+  }
+
+  function isActiveTermNewCohort() {
+    const sidStr = String((_student && _student.student_id) || '').trim();
+    const actPrefix = getActiveTermPrefix3();
+    if (/^\d{7}$/.test(sidStr) && actPrefix) {
+      return sidStr.slice(0, 3) >= actPrefix;
+    }
+    return !hasPaidTuitionHistory();
+  }
+
+  function isCurrentStudentNew() {
+    const sidStr = String((_student && _student.student_id) || '').trim();
+    const actPrefix = getActiveTermPrefix3();
+    const isOlderStudentId = /^\d{7}$/.test(sidStr) && Boolean(actPrefix) && (sidStr.slice(0, 3) < actPrefix);
+    const isNewStudent = !hasPaidTuitionHistory() && !isOlderStudentId;
+    return isNewStudent;
+  }
+
   function computeCheckoutBreakdown(itemsOrCourse, deliveryMethod, scheduleVal = '') {
     const items = Array.isArray(itemsOrCourse) ? itemsOrCourse : (itemsOrCourse ? [itemsOrCourse] : []);
     let tuitionBase = 0;
@@ -3504,12 +3531,8 @@
       const cat = detectCategory(c);
       return cat === 'EXAM' || cat === 'BOOKS';
     }));
-    const sidStr = String((_student && _student.student_id) || '').trim();
-    const actY = Number((_activeYearTerm && _activeYearTerm.yearBE) || (_dbTermMeta && _dbTermMeta.yearBE) || 0);
-    const actT = Number((_activeYearTerm && _activeYearTerm.term) || (_dbTermMeta && _dbTermMeta.term) || 0);
-    const actPrefix = (actY >= 2500 && actT >= 1) ? `${String(actY).slice(-2)}${actT}` : '';
-    const isOlderStudentId = /^\d{7}$/.test(sidStr) && actPrefix && (sidStr.slice(0, 3) < actPrefix);
-    const isNewStudent = !hasPaidTuitionHistory() && !isOlderStudentId;
+    const isNewStudent = isCurrentStudentNew();
+    const isExemptLateByNew = isNewStudent || isActiveTermNewCohort();
     const regFeeDefaultAmt = (_feeRules.regFee && Number(_feeRules.regFee.amount) > 0) ? Number(_feeRules.regFee.amount) : 300;
     let regFee = (!isEffNonTuition && isNewStudent && (!_feeRules.regFee || isFeeRuleActive(_feeRules.regFee))) ? regFeeDefaultAmt : 0;
     let otherFee = (!isEffNonTuition && isFeeRuleActive(_feeRules.otherRegFee)) ? Number(_feeRules.otherRegFee.amount) : 0;
@@ -3558,12 +3581,12 @@
       const cat = detectCategory(c);
       return cat !== 'BOOKS' && cat !== 'EXAM';
     });
-    const latePenalty = isNewStudent
+    const latePenalty = isExemptLateByNew
       ? 0
       : ((global.OcaPricingEngine && typeof global.OcaPricingEngine.resolveLatePenalty === 'function')
         ? global.OcaPricingEngine.resolveLatePenalty({
             isNonTuitionOnly: isEffNonTuition,
-            isNewStudent,
+            isNewStudent: isExemptLateByNew,
             tuitionItems,
             feeRules: _feeRules,
             courseLatePenalties: _courseLatePenalties,
@@ -5077,16 +5100,17 @@
   }
 
   function isEnrollmentWindowOpen() {
-    if (!_enrollWindow) return true;
-    const rawMode = String(_enrollWindow.mode || '').trim().toUpperCase();
+    const activeWin = isActiveTermNewCohort() ? _enrollWindowNew : _enrollWindow;
+    if (!activeWin) return true;
+    const rawMode = String(activeWin.mode || '').trim().toUpperCase();
     const modeParts = rawMode.split('|');
     const mode = modeParts[0] || '';
     if (mode === 'OFF' || mode === 'CLOSED' || mode === 'DISABLED' || mode === 'FORCE_CLOSED') return false;
     if (mode === 'RANGE' || mode === 'DATE_RANGE' || mode === 'DATERANGE' || mode === 'PERIOD' || mode === 'SCHEDULED') {
       const nowMs = Date.now();
       const todayBkk = getBangkokTodayIso();
-      const sRaw = _enrollWindow.start_date ? String(_enrollWindow.start_date).trim().split(/[T ]/)[0] : '';
-      const eRaw = _enrollWindow.end_date ? String(_enrollWindow.end_date).trim().split(/[T ]/)[0] : '';
+      const sRaw = activeWin.start_date ? String(activeWin.start_date).trim().split(/[T ]/)[0] : '';
+      const eRaw = activeWin.end_date ? String(activeWin.end_date).trim().split(/[T ]/)[0] : '';
       const sTime = '00:00';
       if (sRaw) {
         const sMs = Date.parse(`${sRaw}T${sTime}:00+07:00`);
@@ -5145,7 +5169,11 @@
       if (!guardHskProfileOrRedirect()) return;
     }
     if (!isEnrollmentWindowOpen()) {
-      showToast(t('errEnrollClosed'));
+      const winObj = isActiveTermNewCohort() ? _enrollWindowNew : _enrollWindow;
+      const customClosedMsg = (winObj && winObj.name && !/^กำหนดการรับสมัคร/.test(String(winObj.name).trim()))
+        ? String(winObj.name).trim()
+        : t('errEnrollClosed');
+      showToast(customClosedMsg);
       return;
     }
     if (_pendingSlips.length > 0) {
@@ -5750,7 +5778,7 @@
         t: term,
         dm: deliv,
         lm: isNonTuitionOrder ? '-' : (document.getElementById('selCheckoutMode')?.value || 'Onsite').trim(),
-        md: hasPaidTuitionHistory() ? 'returning' : 'new',
+        md: isCurrentStudentNew() ? 'new' : 'returning',
         bf: b.tuitionBase,
         rf: b.regFee,
         ob: b.otherFee,
