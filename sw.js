@@ -1,4 +1,4 @@
-const CACHE_NAME = '754';
+const CACHE_NAME = '755';
 const IMMUTABLE_MEDIA_CACHE = 'oca-static-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
@@ -338,4 +338,21 @@ self.addEventListener('notificationclick', (event) => {
       if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
     })
   );
+});
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil((async () => {
+    try {
+      const opts = (event.oldSubscription && event.oldSubscription.options)
+        ? event.oldSubscription.options
+        : { userVisibleOnly: true };
+      await self.registration.pushManager.subscribe(opts).catch(() => null);
+    } catch (_) {}
+    try {
+      const list = await self.clients.matchAll({ includeUncontrolled: true });
+      for (const c of list) {
+        try { c.postMessage({ type: 'OCA_PUSH_SUB_CHANGED', ts: Date.now() }); } catch (_) {}
+      }
+    } catch (_) {}
+  })());
 });
