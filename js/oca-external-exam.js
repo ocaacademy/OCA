@@ -15,6 +15,21 @@
   let _isSubmitting = false;
 
   function sb() { return global._supabase || null; }
+  let _anonUploadSb = null;
+  function anonStorageClient() {
+    if (_anonUploadSb) return _anonUploadSb;
+    try {
+      const url = global.SUPABASE_URL || 'https://bapsvgjgexjhqnykilse.supabase.co';
+      const key = global.SUPABASE_ANON_KEY || '';
+      if (url && key && global.supabase && typeof global.supabase.createClient === 'function') {
+        _anonUploadSb = global.supabase.createClient(url, key, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+        });
+        return _anonUploadSb;
+      }
+    } catch (_) {}
+    return sb();
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function toast(msg) {
     const el = document.getElementById('stToast');
@@ -401,12 +416,13 @@
         slipRef = vr && vr.transRef ? vr.transRef : '';
         slipSha256 = vr && vr.sha256 ? vr.sha256 : '';
       }
-      const idRes = await global.OcaIdCardDraft.uploadIdCardCopy(client, _idCardFile, { mode: 'anon' });
+      const upClient = anonStorageClient();
+      const idRes = await global.OcaIdCardDraft.uploadIdCardCopy(upClient, _idCardFile, { mode: 'anon' });
       const photoPath = `online_ext_hsk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
-      const { error: pUpErr } = await client.storage.from('student-photos').upload(photoPath, _photoFile, { contentType: _photoFile.type || 'image/jpeg', upsert: false });
+      const { error: pUpErr } = await upClient.storage.from('student-photos').upload(photoPath, _photoFile, { contentType: _photoFile.type || 'image/jpeg', upsert: false });
       if (pUpErr) throw pUpErr;
       const slipPath = `slips/slip_ext_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
-      const { error: sUpErr } = await client.storage.from('payment-slips').upload(slipPath, _slipFile, { contentType: _slipFile.type || 'image/jpeg', upsert: false });
+      const { error: sUpErr } = await upClient.storage.from('payment-slips').upload(slipPath, _slipFile, { contentType: _slipFile.type || 'image/jpeg', upsert: false });
       if (sUpErr) throw sUpErr;
 
       const resp = await callBridge({
@@ -502,8 +518,9 @@
         slipRef = vr && vr.transRef ? vr.transRef : '';
         slipSha256 = vr && vr.sha256 ? vr.sha256 : '';
       }
+      const upClient = anonStorageClient();
       const slipPath = `slips/slip_ext_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
-      const { error: upErr } = await client.storage.from('payment-slips').upload(slipPath, _resubSlipFile, { contentType: _resubSlipFile.type || 'image/jpeg', upsert: true });
+      const { error: upErr } = await upClient.storage.from('payment-slips').upload(slipPath, _resubSlipFile, { contentType: _resubSlipFile.type || 'image/jpeg', upsert: false });
       if (upErr) throw upErr;
       const resp = await callBridge({ action: 'hsk_ext_resubmit', ref_code: refCode, verify, slip_url: slipPath, slip_ref: slipRef, slip_sha256: slipSha256 });
       if (!resp.ok || !resp.data || !resp.data.success) throw new Error((resp.data && resp.data.message) || 'ส่งสลิปใหม่ไม่สำเร็จ');
