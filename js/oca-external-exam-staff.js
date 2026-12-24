@@ -1511,9 +1511,10 @@
     }
   }
 
-  // [v745] Exam Seat Quota Panel (#subviewCourseExams) + Kiosk Per-Level Lock Panel + Batch Print All Month Exam Rooms
+  // [v745/v757] Exam Seat Quota Panel (#subviewCourseExams) + Kiosk Per-Level Lock Panel + Batch Print All Month Exam Rooms
   let _examSeatMap = {};
   let _examSeatUsage = {};
+  let _examSeatLoadedOnce = false;
 
   function _stripHskk(s) {
     return String(s || '').replace(/\+HSKK[0-9A-Za-z]*/gi, '').trim();
@@ -1522,6 +1523,17 @@
   async function loadExamSeatConfigAndUsage() {
     if (typeof _supabase === 'undefined' || !_supabase || !global.currentLoggedInUser) return;
     try {
+      if (!Array.isArray(global._ocaExamConfigs) || global._ocaExamConfigs.length === 0) {
+        if (typeof global.loadExamConfigsFromDb === 'function') {
+          await global.loadExamConfigsFromDb(false);
+        }
+        if (!Array.isArray(global._ocaExamConfigs) || global._ocaExamConfigs.length === 0) {
+          const { data: cfgRows, error: cfgErr } = await _supabase.from('fee_settings').select('key, name, amount, mode').like('key', 'exam_cfg:%');
+          if (!cfgErr && Array.isArray(cfgRows) && cfgRows.length > 0 && typeof global.parseExamAndLockRowsFromFeeSettings === 'function') {
+            global.parseExamAndLockRowsFromFeeSettings(cfgRows);
+          }
+        }
+      }
       const [seatRes, useRes] = await Promise.all([
         _supabase.from('fee_settings').select('key, name, amount, mode').like('key', 'exam_seat:%'),
         _supabase.rpc('get_exam_seat_usage')
@@ -1535,7 +1547,9 @@
       }
       _examSeatMap = map;
       _examSeatUsage = (useRes && !useRes.error && useRes.data && typeof useRes.data === 'object') ? useRes.data : {};
-    } catch (_) {}
+    } catch (_) {} finally {
+      _examSeatLoadedOnce = true;
+    }
   }
 
   async function saveExamSeatSetting(suffix, label, maxSeats, locked) {
@@ -1601,8 +1615,11 @@
     // 2. #cardKioskExamLevelLocks in Kiosk Category Locks view
     const p2 = document.getElementById('gridKioskExamLevelLocks');
     if (p2) {
+      const emptyMsg = _examSeatLoadedOnce
+        ? 'ยังไม่มีรายการรอบสอบที่ตั้งค่าไว้ (เพิ่มได้ที่เมนู ตั้งค่ารอบสอบ)'
+        : 'กำลังโหลดรายการระดับสอบ...';
       p2.innerHTML = items.length === 0
-        ? '<div style="font-size:12px;color:#64748B;padding:8px;">กำลังโหลดรายการระดับสอบ...</div>'
+        ? `<div style="font-size:12px;color:#64748B;padding:8px;">${emptyMsg}</div>`
         : items.map((it) => {
           const isClosed = it.locked || it.isFull;
           return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;border:1.5px solid ${isClosed ? '#FCA5A5' : '#86EFAC'};background:${isClosed ? '#FEF2F2' : '#F0FDF4'};">
@@ -1661,6 +1678,18 @@
       }
     }
     loadExamSeatConfigAndUsage().then(renderHskSeatQuotaPanels);
+    ['loadKioskCategoryLocksFromDb', 'loadExamConfigsFromDb'].forEach((fnName) => {
+      const orig = global[fnName];
+      if (typeof orig === 'function' && !orig.__ocaSeatHooked) {
+        const wrapped = async function () {
+          const res = await orig.apply(this, arguments);
+          loadExamSeatConfigAndUsage().then(renderHskSeatQuotaPanels);
+          return res;
+        };
+        wrapped.__ocaSeatHooked = true;
+        global[fnName] = wrapped;
+      }
+    });
   }
 
   function printAllMonthExamRoomsNow() {
