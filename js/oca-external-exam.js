@@ -351,6 +351,21 @@
     _slipFile = f;
     const st = document.getElementById('lblExtSlipStatus');
     if (st) { st.textContent = 'แนบสลิปแล้ว: ' + (f.name || 'slip.jpg'); st.style.color = '#15803D'; }
+    try {
+      let pv = document.getElementById('imgExtSlipPreview');
+      if (!pv && inp && inp.parentNode) {
+        pv = document.createElement('img');
+        pv.id = 'imgExtSlipPreview';
+        pv.alt = 'Slip Preview';
+        pv.style.cssText = 'margin:8px auto 0; max-width:180px; max-height:220px; border-radius:8px; border:1px solid #86EFAC; display:block; object-fit:contain; background:#FFFFFF;';
+        inp.parentNode.appendChild(pv);
+      }
+      if (pv) {
+        const rd = new FileReader();
+        rd.onload = () => { pv.src = String(rd.result || ''); pv.classList.remove('st-hidden'); };
+        rd.readAsDataURL(f);
+      }
+    } catch (_) {}
     if (global.OcaIdCardDraft) await global.OcaIdCardDraft.saveMediaBlob('ext_hsk_slip', f, { name: f.name || 'slip.jpg' });
   }
 
@@ -412,9 +427,18 @@
       let slipSha256 = '';
       if (global.OcaSlipGuard && typeof global.OcaSlipGuard.verifySlipBeforeUpload === 'function') {
         const vr = await global.OcaSlipGuard.verifySlipBeforeUpload(_slipFile, client, { requireBankQr: true, checkAge: true, reserve: false, amount: recalcTotal() });
-        if (vr && vr.blocked) throw new Error(vr.reason || 'สลิปโอนเงินไม่ผ่านการตรวจสอบ');
-        slipRef = vr && vr.transRef ? vr.transRef : '';
-        slipSha256 = vr && vr.sha256 ? vr.sha256 : '';
+        const qrSoftCodes = new Set(['NO_QR_FOUND', 'IMAGE_DECODE_FAILED', 'INVALID_QR_CRC', 'INVALID_SLIP_QR']);
+        if (vr && vr.blocked) {
+          if (vr.code && qrSoftCodes.has(String(vr.code).toUpperCase()) && String(_slipFile.type || 'image/').startsWith('image/')) {
+            slipRef = 'MANUAL_QR_REVIEW_' + Date.now();
+            slipSha256 = (vr && vr.sha256) ? vr.sha256 : '';
+          } else {
+            throw new Error(vr.reason || 'สลิปโอนเงินไม่ผ่านการตรวจสอบ');
+          }
+        } else {
+          slipRef = vr && vr.transRef ? vr.transRef : '';
+          slipSha256 = vr && vr.sha256 ? vr.sha256 : '';
+        }
       }
       const upClient = anonStorageClient();
       const idRes = await global.OcaIdCardDraft.uploadIdCardCopy(upClient, _idCardFile, { mode: 'anon' });
