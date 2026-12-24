@@ -802,29 +802,33 @@
         if (it.idType === 'passport') upd.passport_no = idNo.toUpperCase();
         else upd.citizen_id = idNo.replace(/\D/g, '');
         if (regCode) upd.exam_reg_codes = [regCode];
-        const { error } = await _supabase.from('hsk_external_registrations').update(upd).eq('ref_code', it.refCode);
+        const { data: extUpdRows, error } = await _supabase.from('hsk_external_registrations').update(upd).eq('ref_code', it.refCode).select('ref_code');
         if (error) throw error;
+        if (!extUpdRows || !extUpdRows.length) throw new Error('ไม่สามารถบันทึกผู้สมัครภายนอกได้ (สิทธิ์หมดอายุหรือไม่พบรายการ)');
         if (it.receiptNo) {
           const { data: rcRow, error: rReadErr } = await _supabase.from('receipts').select('edit_notes').eq('receipt_no', it.receiptNo).maybeSingle();
           if (!rReadErr && rcRow) {
             let nextNotes = String(rcRow.edit_notes || '');
             if (regCode) nextNotes = nextNotes.replace(/\[HSK_CODE:[^\]]*\]/gi, '').trim() + ` [HSK_CODE:${regCode}]`;
-            const { error: rUpdErr } = await _supabase.from('receipts').update({ buyer_name: nameTh || it.fullNameTh, edit_notes: nextNotes.trim() }).eq('receipt_no', it.receiptNo);
+            const { data: rUpdRows, error: rUpdErr } = await _supabase.from('receipts').update({ buyer_name: nameTh || it.fullNameTh, edit_notes: nextNotes.trim() }).eq('receipt_no', it.receiptNo).select('receipt_no');
             if (rUpdErr) console.warn('[saveEditHskApplicant] receipt sync warn:', rUpdErr.message);
+            else if (!rUpdRows || !rUpdRows.length) console.warn('[saveEditHskApplicant] receipt sync matched 0 rows:', it.receiptNo);
           }
         }
       } else {
         const stUpd = { full_name: nameTh || it.fullNameTh, birth_date: dob || null, nationality: nat, phone_number: phone, line_id: lineId, email };
         if (/^[A-Za-z]/.test(idNo)) stUpd.passport_no = idNo.toUpperCase();
         else if (idNo) stUpd.citizen_id = idNo.replace(/\D/g, '');
-        const { error: stErr } = await _supabase.from('students').update(stUpd).eq('student_id', it.studentId);
+        const { data: stUpdRows, error: stErr } = await _supabase.from('students').update(stUpd).eq('student_id', it.studentId).select('student_id');
         if (stErr) throw stErr;
+        if (!stUpdRows || !stUpdRows.length) throw new Error('ไม่สามารถบันทึกประวัตินักศึกษาได้ (สิทธิ์หมดอายุหรือไม่พบรายการ)');
         if (it.receiptNo && regCode) {
           const { data: rcRow, error: rReadErr } = await _supabase.from('receipts').select('edit_notes').eq('receipt_no', it.receiptNo).maybeSingle();
           if (!rReadErr && rcRow) {
             const nextNotes = String(rcRow.edit_notes || '').replace(/\[HSK_CODE:[^\]]*\]/gi, '').trim() + ` [HSK_CODE:${regCode}]`;
-            const { error: rUpdErr } = await _supabase.from('receipts').update({ buyer_name: nameTh || it.fullNameTh, edit_notes: nextNotes.trim() }).eq('receipt_no', it.receiptNo);
+            const { data: rUpdRows, error: rUpdErr } = await _supabase.from('receipts').update({ buyer_name: nameTh || it.fullNameTh, edit_notes: nextNotes.trim() }).eq('receipt_no', it.receiptNo).select('receipt_no');
             if (rUpdErr) console.warn('[saveEditHskApplicant] oca receipt sync warn:', rUpdErr.message);
+            else if (!rUpdRows || !rUpdRows.length) console.warn('[saveEditHskApplicant] oca receipt sync matched 0 rows:', it.receiptNo);
           }
         }
       }
@@ -879,11 +883,13 @@
     if (btn) btn.disabled = true;
     try {
       if (it.isExternal) {
-        const { error: delExtErr } = await _supabase.from('hsk_external_registrations').delete().eq('ref_code', it.refCode);
+        const { data: delExtRows, error: delExtErr } = await _supabase.from('hsk_external_registrations').delete().eq('ref_code', it.refCode).select('ref_code');
         if (delExtErr) throw delExtErr;
+        if (!delExtRows || !delExtRows.length) throw new Error('ไม่สามารถลบใบสมัครภายนอกได้ (สิทธิ์หมดอายุหรือไม่พบรายการ)');
         if (it.receiptNo) {
-          const { error: delRcErr } = await _supabase.from('receipts').delete().eq('receipt_no', it.receiptNo).eq('receipt_type', 'exam');
+          const { data: delRcRows, error: delRcErr } = await _supabase.from('receipts').delete().eq('receipt_no', it.receiptNo).eq('receipt_type', 'exam').select('receipt_no');
           if (delRcErr) console.warn('[deleteHskApplicant] receipt delete warn:', delRcErr.message);
+          else if (!delRcRows || !delRcRows.length) console.warn('[deleteHskApplicant] receipt delete matched 0 rows:', it.receiptNo);
         }
         const shipKeys = [`hsk_ship_status:${it.refCode}`];
         if (it.receiptNo) shipKeys.push(`hsk_ship_status:${it.receiptNo}`);
@@ -903,16 +909,18 @@
         if (it.receiptNo) {
           if (it.receiptType === 'exam') {
             const nextNotes = `${String(it.editNotes || '')} [ยกเลิกใบเสร็จ HSK]`.trim();
-            const { error: vErr } = await _supabase.from('receipts').update({ claim_status: 'VOIDED', edit_notes: nextNotes }).eq('receipt_no', it.receiptNo);
+            const { data: vRows, error: vErr } = await _supabase.from('receipts').update({ claim_status: 'VOIDED', edit_notes: nextNotes }).eq('receipt_no', it.receiptNo).select('receipt_no');
             if (vErr) throw vErr;
+            if (!vRows || !vRows.length) throw new Error('ไม่สามารถยกเลิกใบเสร็จ HSK ได้ (สิทธิ์หมดอายุหรือไม่พบใบเสร็จ)');
           } else {
             const stripped = String(it.editNotes || '')
               .replace(/\[EXAM_ITEMS:\[[\s\S]*?\]\]/gi, '')
               .replace(/\[HSK_CODE:[^\]]*\]/gi, '')
               .replace(/\[HSK_SHIPPING:[^\]]*\]/gi, '')
               .trim();
-            const { error: sErr } = await _supabase.from('receipts').update({ edit_notes: stripped }).eq('receipt_no', it.receiptNo);
+            const { data: sRows, error: sErr } = await _supabase.from('receipts').update({ edit_notes: stripped }).eq('receipt_no', it.receiptNo).select('receipt_no');
             if (sErr) throw sErr;
+            if (!sRows || !sRows.length) throw new Error('ไม่สามารถถอดรายการสอบ HSK ได้ (สิทธิ์หมดอายุหรือไม่พบใบเสร็จ)');
           }
           const { error: shErr } = await _supabase.from('fee_settings').delete().eq('key', `hsk_ship_status:${it.receiptNo}`);
           if (shErr) console.warn('[deleteHskApplicant] oca ship status delete warn:', shErr.message);
