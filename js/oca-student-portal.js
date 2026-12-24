@@ -6735,12 +6735,15 @@
               sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidRow.name.trim()) });
             }
             if (!_student || String(_student.student_id || '').trim() !== sid) return;
+            const epStr = String(sub.endpoint || '').trim();
+            const epDigest = (global.crypto && global.crypto.subtle) ? await global.crypto.subtle.digest('SHA-256', new TextEncoder().encode(epStr)) : null;
+            const devHash = epDigest ? Array.from(new Uint8Array(epDigest)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 8) : '';
             const jsonStr = JSON.stringify(sub);
             const chunks = [];
             for (let i = 0; i < jsonStr.length; i += 85) chunks.push(jsonStr.slice(i, i + 85));
             const nowIso = new Date().toISOString();
             const upsertRows = chunks.map((chunk, idx) => ({
-              key: `student_push_sub:${sid}:${idx}`,
+              key: devHash ? `student_push_sub:${sid}:${devHash}:${idx}` : `student_push_sub:${sid}:${idx}`,
               name: chunk,
               amount: chunks.length,
               mode: 'PUSH_ACTIVE',
@@ -6752,12 +6755,34 @@
               console.warn('[push_sub]', subErr.message || subErr);
             } else {
               pushPersisted = true;
+              fetchWithTimeout(`${SUPABASE_URL}/functions/v1/send-student-push`, {
+                method: 'POST',
+                headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'upgrade_guest_push', subscription: { endpoint: epStr } })
+              }, 8000).catch(() => {});
             }
             if (!_student || String(_student.student_id || '').trim() !== sid) return;
-            const { data: oldRows, error: oldErr } = await _sb.from('fee_settings').select('key').like('key', `student_push_sub:${sid}:%`);
+            const { data: oldRows, error: oldErr } = await _sb.from('fee_settings').select('key, updated_at').like('key', `student_push_sub:${sid}:%`);
             if (!oldErr && Array.isArray(oldRows)) {
               const keep = new Set(upsertRows.map(r => r.key));
-              const stale = oldRows.map(r => r.key).filter(k => !keep.has(k));
+              const stale = [];
+              const devMap = new Map();
+              for (const r of oldRows) {
+                const k = String(r && r.key || '');
+                const parts = k.split(':');
+                if (parts.length === 3) { stale.push(k); continue; }
+                if (parts.length >= 4) {
+                  const dh = parts[2];
+                  if (dh === devHash) { if (!keep.has(k)) stale.push(k); continue; }
+                  const ts = Date.parse(r.updated_at || '') || 0;
+                  const prev = devMap.get(dh) || { ts: 0, keys: [] };
+                  prev.ts = Math.max(prev.ts, ts);
+                  prev.keys.push(k);
+                  devMap.set(dh, prev);
+                }
+              }
+              const sortedDevs = Array.from(devMap.entries()).sort((a, b) => b[1].ts - a[1].ts);
+              if (sortedDevs.length > 2) sortedDevs.slice(2).forEach(([, info]) => stale.push(...info.keys));
               if (stale.length) {
                 const { error: delErr } = await _sb.from('fee_settings').delete().in('key', stale);
                 if (delErr) console.warn('[push_sub cleanup]', delErr.message || delErr);
@@ -6855,6 +6880,14 @@
 
   // [v670] Auto-prompt notification permission once on first APK launch or first user tap (Web/PWA)
   function maybeAutoPromptStudentNotif(fromUserGesture = false) {
+    if (!maybeAutoPromptStudentNotif._swMsgBound && 'serviceWorker' in navigator && typeof navigator.serviceWorker.addEventListener === 'function') {
+      maybeAutoPromptStudentNotif._swMsgBound = true;
+      navigator.serviceWorker.addEventListener('message', (ev) => {
+        if (!ev || !ev.data || ev.data.type !== 'OCA_PUSH_SUB_CHANGED') return;
+        if (_student) enableNotifications(true).catch(() => {});
+        else registerGuestPushSubscription(false).catch(() => {});
+      });
+    }
     try { if (localStorage.getItem('oca_student_auto_notif_prompted') === '1') return; } catch (_) {}
     const apkBridge = getAndroidBridge();
     if (apkBridge) {
@@ -7722,28 +7755,15 @@
     revokePendingBlobUrl(_pendingAiPhoto);
     _pendingRegPhoto = null;
     _pendingAiPhoto = null;
-    _student = null;
-    updateStudentNavBadges();
-    _needsDobSetup = false;
-    _courses = [];
-    _schedules = [];
-    _receipts = [];
-    _receiptsLoaded = false;
-    _pendingSlips = [];
-    _notifs = [];
-    _latestRejectReason = '';
-    _activeYearTerm = { yearBE: 0, term: 0 };
-    _isSubmittingEnrollment = false;
-    _isRegisteringStudent = false;
+    const logoutSid = _student ? String(_student.student_id || '').trim() : '';
+    _student = null; updateStudentNavBadges();
+    _needsDobSetup = false; _courses = []; _schedules = []; _receipts = []; _receiptsLoaded = false;
+    _pendingSlips = []; _notifs = []; _latestRejectReason = ''; _activeYearTerm = { yearBE: 0, term: 0 };
+    _isSubmittingEnrollment = false; _isRegisteringStudent = false;
     const rejBanner = document.getElementById('boxHomeSlipRejectedBanner');
     if (rejBanner) { rejBanner.innerHTML = ''; rejBanner.classList.add('st-hidden'); }
-    _cart = [];
-    _checkoutItems = [];
-    _checkoutCourse = null;
-    _feeRules = {};
-    _courseDiscounts = {};
-    _courseLatePenalties = {};
-    _customLatePenaltyRules = [];
+    _cart = []; _checkoutItems = []; _checkoutCourse = null; _feeRules = {};
+    _courseDiscounts = {}; _courseLatePenalties = {}; _customLatePenaltyRules = [];
     _isSubmittingTopup = false; _pendingShortfall = null; _pendingTopupSlip = null; _pendingSlipMeta = null; _receiptsTotalCount = 0; _isCardFlipped = false;
     _customFees = [];
     if (global._activeOcaNoticeChannel) { try { if (_sb && typeof _sb.removeChannel === 'function') _sb.removeChannel(global._activeOcaNoticeChannel); } catch (_) {} global._activeOcaNoticeChannel = null; }
@@ -7767,8 +7787,25 @@
         _sb.auth.signOut().catch(() => {});
       }
     };
+    const pushCleanupPromise = (!fromStorageSync && logoutSid && _sb && 'serviceWorker' in navigator)
+      ? (async () => {
+        try {
+          const reg = await navigator.serviceWorker.ready;
+          const sub = (reg && reg.pushManager) ? await reg.pushManager.getSubscription() : null;
+          if (sub && sub.endpoint && global.crypto && global.crypto.subtle) {
+            const dig = await global.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(sub.endpoint).trim()));
+            const dh = Array.from(new Uint8Array(dig)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 8);
+            const { error: d1 } = await _sb.from('fee_settings').delete().like('key', `student_push_sub:${logoutSid}:${dh}:%`);
+            if (d1) console.warn('[push logout cleanup]', d1.message || d1);
+            try { await sub.unsubscribe(); } catch (_) {}
+          }
+        } catch (ex) { console.warn('[push logout warn]', ex && ex.message ? ex.message : ex); }
+      })()
+      : null;
     if (auditPromise) {
-      Promise.race([auditPromise, new Promise((r) => setTimeout(r, 450))]).then(doSignOut, doSignOut);
+      Promise.race([auditPromise, new Promise((r) => setTimeout(r, 450))]).then(() => (pushCleanupPromise ? pushCleanupPromise.finally(doSignOut) : doSignOut()), () => (pushCleanupPromise ? pushCleanupPromise.finally(doSignOut) : doSignOut()));
+    } else if (pushCleanupPromise) {
+      Promise.race([pushCleanupPromise, new Promise((r) => setTimeout(r, 500))]).then(doSignOut, doSignOut);
     } else {
       doSignOut();
     }
@@ -8397,7 +8434,7 @@
       { n: 4, title: 'กรณีสลิปถูกปฏิเสธ (ส่งสลิปใหม่)', items: ['สังเกตแถบแจ้งเตือนสีแดงบนหน้าหลักหรือกระดิ่งแจ้งเตือน อ่านเหตุผลจากเจ้าหน้าที่', 'กดปุ่มส่งสลิปใหม่ แนบสลิปที่ถูกต้องแล้วยืนยันส่งอีกครั้ง', 'สถานะจะเปลี่ยนกลับเป็น "รอตรวจสลิป" เพื่อรอเจ้าหน้าที่อนุมัติ'], tip: 'หากพบปัญหาการโอนเงิน ติดต่อ LINE @ocaacademy หรือโทร 02-216-2826' },
       { n: 5, title: 'บัตรนักศึกษาดิจิทัล & สถานะบัตรจริง', items: ['ไปที่เมนู "บัตรนักศึกษา" เพื่อดูหน้า-หลังบัตรและกดบันทึกรูป PNG', 'ตรวจสอบป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)'], tip: 'บัตรนักศึกษาจะไม่แสดงเลขบัตรประชาชน 13 หลักตามมาตรฐาน PDPA' },
       { n: 6, title: 'ดูตารางเรียน ใบเสร็จ (PNG / พิมพ์ A5) และพัสดุ', items: ['เมนู "ตารางเรียน" แสดงรอบเวลา ห้องเรียน และป้ายกลุ่มเรียนของคอร์สที่อนุมัติแล้วโดยไม่แสดงการ์ดซ้ำจากใบค่าธรรมเนียมย้ายคอร์ส (หากอยู่ในสถานะดรอปเรียน ระบบจะแสดงแถบแจ้งเตือนสีแดงชัดเจนบนหน้าหลักและตารางเรียน)', 'เมนู "การเงิน & พัสดุ" แสดงรายละเอียดรอบเวลา กลุ่ม อาจารย์ ห้องเรียน และวิธีรับตำราบนการ์ดสลิปที่รอตรวจ พร้อมเปิดดูใบเสร็จเพื่อบันทึกรูป PNG หรือกด "พิมพ์ใบเสร็จ (A5)" ได้ทันที', 'สแกน QR บนใบเสร็จที่สถาบันเพื่อรับตำราเรียนได้ 1 ครั้ง (One-Time Claim)'], tip: 'เมื่อเจ้าหน้าที่อัปเดตสถานะจัดส่งพัสดุ ระบบจะส่งแจ้งเตือนไปยังกระดิ่งทันที' },
-      { n: 7, title: 'ความหมายป้ายแจ้งเตือนบนเมนูซ้าย (Action Badges)', items: ['การเงิน & พัสดุ: ป้ายแดง (!) หมายถึงสลิปถูกปฏิเสธหรือยอดไม่ครบต้องส่งใหม่; ป้ายสีส้มแสดงจำนวนรายการรอตรวจหรือรอรับตำรา', 'ประวัติส่วนตัว & รูปโปรไฟล์: ป้ายสีส้มแสดงจำนวนข้อมูลสำคัญที่ยังกรอกไม่ครบ (หายอัตโนมัติเมื่อบันทึกครบ)', 'บัตรนักศึกษา: ป้ายสีเขียว (OK) หมายถึงบัตรแข็งพิมพ์เสร็จพร้อมรับที่สถาบัน; ป้ายสีส้ม (!) หมายถึงยังไม่ได้อัปโหลดรูปถ่ายทำบัตร', 'ข่าวประชาสัมพันธ์ก่อนเข้าสู่ระบบ: สามารถกดปุ่มเปิดรับข่าวประชาสัมพันธ์บนหน้าเข้าสู่ระบบเพื่อรับแจ้งเตือนบนมือถือได้แม้ยังไม่ได้ล็อกอิน (สำหรับ iPhone ต้องเพิ่มแอปลงหน้าจอโฮมก่อน)'], tip: 'ป้ายจะอัปเดตอัตโนมัติและล้างค่าทันทีเมื่อออกจากระบบ' }
+      { n: 7, title: 'ความหมายป้ายแจ้งเตือนบนเมนูซ้าย (Action Badges)', items: ['การเงิน & พัสดุ: ป้ายแดง (!) หมายถึงสลิปถูกปฏิเสธหรือยอดไม่ครบต้องส่งใหม่; ป้ายสีส้มแสดงจำนวนรายการรอตรวจหรือรอรับตำรา', 'ประวัติส่วนตัว & รูปโปรไฟล์: ป้ายสีส้มแสดงจำนวนข้อมูลสำคัญที่ยังกรอกไม่ครบ (หายอัตโนมัติเมื่อบันทึกครบ)', 'บัตรนักศึกษา: ป้ายสีเขียว (OK) หมายถึงบัตรแข็งพิมพ์เสร็จพร้อมรับที่สถาบัน; ป้ายสีส้ม (!) หมายถึงยังไม่ได้อัปโหลดรูปถ่ายทำบัตร', 'แจ้งเตือนบนมือถือ: รองรับเปิดรับแจ้งเตือนพร้อมกันได้สูงสุด 3 อุปกรณ์ต่อบัญชี (เช่น มือถือและแท็บเล็ต) โดยไม่ทับกัน หากกดออกจากระบบ ระบบจะตัดการเชื่อมต่อแจ้งเตือนเฉพาะเครื่องนั้นให้อัตโนมัติ (สำหรับ iPhone/iPad ต้องเพิ่มแอปลงหน้าจอโฮมก่อน)'], tip: 'ป้ายจะอัปเดตอัตโนมัติและล้างค่าทันทีเมื่อออกจากระบบ' }
     ],
     en: [
       { n: 1, title: 'First Login & Student ID Lookup', items: ['Enter your 7-digit Student ID and 8-digit birth date (DDMMYYYY in B.E., e.g. 15052540).', 'Legacy students without a birth date may enter 123456 once, then set their real birth date in Profile.', 'Use "Check Student ID" on the login screen if you forgot your ID.'], tip: 'For security, the portal signs out automatically after inactivity.' },
@@ -8406,7 +8443,7 @@
       { n: 4, title: 'Resubmitting a Rejected Slip', items: ['Read the rejection notice banner on Home or in the notification bell.', 'Re-upload a valid slip and submit again.', 'Your status automatically returns to "Pending Verification" for staff review.'], tip: 'For payment assistance, contact LINE @ocaacademy or call 02-216-2826.' },
       { n: 5, title: 'Digital ID Card & Physical Card Status', items: ['Open "Student Card" to view front/back or save as PNG.', 'Check your physical card badge (Preparing / Ready for Pickup / RFID Linked).'], tip: 'For PDPA privacy, citizen ID numbers are never printed on student cards.' },
       { n: 6, title: 'Schedule, Receipts (PNG / Print A5) & Shipping', items: ['View confirmed classes, schedules, rooms, and class group badges in "Schedule" without duplicate cards from transfer-fee receipts (if paused/dropped, a clear red status banner appears on Home and Schedule).', 'In "Finance & Shipping", pending slip cards show your chosen schedule, group, instructor, room, and delivery method; open any receipt to save as PNG or click "Print Receipt (A5)".', 'Show the receipt QR code at OCA to claim textbooks (One-Time Claim).'], tip: 'You receive a bell notification whenever staff updates your shipping status.' },
-      { n: 7, title: 'Sidebar Action Badges (What Each Color Means)', items: ['Finance & Shipping: Red ! means a slip was rejected or shortfall needs top-up; Amber number counts pending slips or unclaimed textbooks.', 'Profile & Photo: Amber number shows how many required fields are still missing (disappears automatically once saved).', 'Student ID Card: Green OK means your physical card is printed and ready for pickup; Amber ! means your portrait photo is still missing.', 'Pre-login Notice Alerts: Tap the notice alert button on the login screen to receive public academy announcements even before signing in (on iPhone, add the app to Home Screen first).'], tip: 'All badges update automatically and clear on sign-out.' }
+      { n: 7, title: 'Sidebar Action Badges (What Each Color Means)', items: ['Finance & Shipping: Red ! means a slip was rejected or shortfall needs top-up; Amber number counts pending slips or unclaimed textbooks.', 'Profile & Photo: Amber number shows how many required fields are still missing (disappears automatically once saved).', 'Student ID Card: Green OK means your physical card is printed and ready for pickup; Amber ! means your portrait photo is still missing.', 'Mobile Push Alerts: Up to 3 devices per account stay connected simultaneously (phone, tablet, computer), and signing out automatically unlinks alerts on that device only (on iPhone/iPad, add the app to Home Screen first).'], tip: 'All badges update automatically and clear on sign-out.' }
     ],
     zh: [
       { n: 1, title: '首次登录与查询学号', items: ['输入 7 位学号及 8 位佛历出生日期（如 15052540）。', '尚未登记生日的老学员可先输入 123456 登录，随后在个人资料中补全真实生日。', '忘记学号时，请点击登录页的“查询学号”按钮。'], tip: '为保障账号安全，长时间未操作将自动退出登录。' },
@@ -8415,7 +8452,7 @@
       { n: 4, title: '凭证被退回时重新提交', items: ['查看首页红色提示横幅或通知铃铛中的退回原因。', '重新上传正确的转账凭证并再次提交。', '状态会自动恢复为“等待审核”，由财务人员重新核验。'], tip: '如有疑问请联系 LINE @ocaacademy 或致电 02-216-2826。' },
       { n: 5, title: '电子学生证与实体卡进度', items: ['进入“学生证”可正反面翻转查看并保存 PNG 图片。', '实时查看实体卡状态（制作中 / 待领取 / 已绑定 RFID）。'], tip: '依据 PDPA 法规，学生证绝不印制身份证号码。' },
       { n: 6, title: '课表、收据（PNG / A5 打印）与物流', items: ['在“课表”查看已确认的课程、时间、教室与班组标签，自动去重转课手续费收据卡片（若处于休学状态，首页与课表会显示红色提示横幅）。', '在“财务与物流”中，待审核凭证卡片会显示所选时间、班组、教师、教室与领取方式；打开收据可保存图片或点击打印收据。', '凭收据上的二维码可在学院一次性领取教材。'], tip: '教务人员更新寄送状态后，系统会立即推送通知。' },
-      { n: 7, title: '侧边栏提醒角标说明', items: ['财务与物流：红色感叹号表示凭证被驳回或金额不足需补缴；黄色数字表示待审核或待领取教材数量。', '个人资料与照片：黄色数字表示尚未填写的必填项数量（保存齐全后自动消失）。', '学生证：绿色标识表示实体卡已制作完成可到校领取；黄色感叹号表示尚未上传证件照。', '登录前公告提醒：可在登录页点击开启公告通知按钮，未登录时也能接收学院公告（苹果手机请先添加到主屏幕）。'], tip: '角标随状态实时更新，退出登录时自动清空。' }
+      { n: 7, title: '侧边栏提醒角标说明', items: ['财务与物流：红色感叹号表示凭证被驳回或金额不足需补缴；黄色数字表示待审核或待领取教材数量。', '个人资料与照片：黄色数字表示尚未填写的必填项数量（保存齐全后自动消失）。', '学生证：绿色标识表示实体卡已制作完成可到校领取；黄色感叹号表示尚未上传证件照。', '手机推送提醒：每个账号最多支持 3 台设备同时接收通知（手机、平板、电脑互不覆盖），退出登录时自动解除当前设备推送绑定（苹果手机请先添加到主屏幕）。'], tip: '角标随状态实时更新，退出登录时自动清空。' }
     ]
   };
 
