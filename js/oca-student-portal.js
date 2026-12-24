@@ -309,7 +309,12 @@
       flipCardFront: 'พลิกดูด้านหน้าบัตร',
       cardQrTitle: 'QR ยืนยันตัวตนรับตำราเรียน',
       cardQrSub: 'สแกนเพื่อตรวจสอบสิทธิ์เข้าเรียนและรับหนังสือ (PDPA Safe)',
-      schedTitle: 'ตรวจสอบประวัตินักศึกษาและคอร์สที่ลงทะเบียน',
+      schedTitle: 'ตรวจสอบประวัตินักศึกษา',
+      termAcademicLbl: 'เทอมการศึกษา',
+      regDateLbl: 'วันที่ลงทะเบียนเรียน',
+      schedRoomPending: 'รอเจ้าหน้าที่จัดห้องเรียน',
+      chkShipAddrSave: 'บันทึกที่อยู่นี้',
+      chkShipAddrSaved: 'บันทึกที่อยู่ใหม่เรียบร้อยแล้ว',
       finTitle: 'ประวัติใบเสร็จรับเงิน & สถานะรับ/จัดส่งตำรา',
       aiTitle: 'รูปโปรไฟล์ & บัตรนักศึกษา (AI Studio)',
       aiDesc: 'ระบบจะใช้ AI (RMBG-1.4 / MODNet) ตัดพื้นหลังเป็นสีแดงเลือดหมู (#800000) มาตรฐานสถาบันให้อัตโนมัติ',
@@ -322,7 +327,7 @@
       chkSched: 'เลือกรอบเวลาเรียน',
       chkGroup: 'เลือกกลุ่มเรียน / อาจารย์ผู้สอน',
       chkGroupPlaceholder: '-- กรุณาเลือกกลุ่มเรียน / อาจารย์ผู้สอน --',
-      chkGroupWaitAssign: 'ให้สถาบันจัดกลุ่มให้ (รอเจ้าหน้าที่จัดกลุ่ม)',
+      chkGroupWaitAssign: 'กลุ่มอื่นๆ',
       chkGroupRequiredErr: 'กรุณาเลือกกลุ่มเรียนและอาจารย์ผู้สอนก่อนส่งสลิป',
       chkGroupPrevHint: 'กลุ่มเดิมที่เคยเรียน',
       chkGroupPrefix: 'กลุ่ม',
@@ -366,6 +371,7 @@
       termPrefix: 'ภาคเรียน',
       coursesUnit: 'คอร์ส',
       enrollBtn: '+ เลือกคอร์ส',
+      buyBookBtn: 'ซื้อตำราเรียน',
       recommendedBadge: 'แนะนำสำหรับคุณ',
       learnedBadge: 'เรียนแล้ว',
       cartDrawerTitle: 'ตะกร้าคอร์สเรียน',
@@ -448,7 +454,6 @@
       imgSaveFail: 'บันทึกรูปไม่สำเร็จ:',
       delivPickupShort: 'รับเอง',
       fldPassport: 'เลขพาสปอร์ต (Passport No.)',
-      fldIdCardCopy: 'แนบสำเนาบัตรประชาชน / พาสปอร์ต (บังคับ)',
       fldEthnicity: 'เชื้อชาติ',
       fldAge: 'อายุ (คำนวณอัตโนมัติ)',
       fldEmergRelation: 'ความสัมพันธ์ (ผู้ติดต่อฉุกเฉิน)',
@@ -463,9 +468,9 @@
       langLvlHsk5: 'ระดับเทียบเท่า HSK 5 ขึ้นไป',
       ageYearsUnit: 'ปี',
       mobTabHome: 'หน้าหลัก',
-      mobTabEnroll: 'เลือกคอร์ส',
+      mobTabEnroll: 'ลงทะเบียน',
       mobTabCard: 'บัตร',
-      mobTabSchedule: 'ตาราง',
+      mobTabSchedule: 'ประวัติเรียน',
       mobTabFinance: 'ใบเสร็จ',
       mobTabProfile: 'โปรไฟล์',
       btnReceiptQr: 'ใบเสร็จ & QR รับตำรา',
@@ -671,9 +676,9 @@
       btnRegSubmit: 'Confirm Registration & Choose Courses',
       menuBtn: 'Menu',
       tabHome: 'Home',
-      tabEnroll: 'Courses & Payment',
+      tabEnroll: 'Register & Upload Slip',
       tabCard: 'Student ID Card',
-      tabSchedule: 'Schedule',
+      tabSchedule: 'Academic History',
       tabFinance: 'Receipts & Shipping',
       tabProfile: 'Profile & AI Photo',
       legacyBanner: 'You signed in with default code 123456. Please update your actual Date of Birth in Profile.',
@@ -688,7 +693,12 @@
       flipCardFront: 'Flip to Front of Card',
       cardQrTitle: 'Textbook Claim Verification QR',
       cardQrSub: 'Scan at academy counter to verify enrollment & claim books (PDPA Safe)',
-      schedTitle: 'Current Course Schedule',
+      schedTitle: 'Academic History & Class Schedule',
+      termAcademicLbl: 'Academic Term',
+      regDateLbl: 'Registration Date',
+      schedRoomPending: 'Room pending staff assignment',
+      chkShipAddrSave: 'Save Address',
+      chkShipAddrSaved: 'New shipping address saved',
       finTitle: 'Official Receipts & Textbook Delivery',
       aiTitle: 'Profile Photo & ID Card (AI Studio)',
       aiDesc: 'AI (RMBG-1.4 / MODNet) automatically replaces background with OCA Crimson (#800000).',
@@ -701,7 +711,7 @@
       chkSched: 'Select Class Schedule',
       chkGroup: 'Select Class Group / Instructor',
       chkGroupPlaceholder: '-- Please select a class group / instructor --',
-      chkGroupWaitAssign: 'Let Academy assign group (Staff assignment)',
+      chkGroupWaitAssign: 'Other Group',
       chkGroupRequiredErr: 'Please select a class group and instructor before submitting your slip.',
       chkGroupPrevHint: 'Previous group',
       chkGroupPrefix: 'Group',
@@ -745,6 +755,7 @@
       termPrefix: 'Term',
       coursesUnit: 'courses',
       enrollBtn: '+ Select Course',
+      buyBookBtn: 'Buy Textbook',
       recommendedBadge: 'Recommended',
       learnedBadge: 'Completed',
       cartDrawerTitle: 'Course Cart',
@@ -827,7 +838,6 @@
       imgSaveFail: 'Failed to save image:',
       delivPickupShort: 'Self-pickup',
       fldPassport: 'Passport No.',
-      fldIdCardCopy: 'Attach ID Card / Passport Copy (Required)',
       fldEthnicity: 'Ethnicity',
       fldAge: 'Age (Auto)',
       fldEmergRelation: 'Emergency Relation',
@@ -842,9 +852,9 @@
       langLvlHsk5: 'Equivalent to HSK 5 or Above',
       ageYearsUnit: 'yrs',
       mobTabHome: 'Home',
-      mobTabEnroll: 'Courses',
+      mobTabEnroll: 'Register',
       mobTabCard: 'ID Card',
-      mobTabSchedule: 'Schedule',
+      mobTabSchedule: 'History',
       mobTabFinance: 'Receipts',
       mobTabProfile: 'Profile',
       btnReceiptQr: 'Receipt & Book QR',
@@ -1050,9 +1060,9 @@
       btnRegSubmit: '确认注册并前往选课',
       menuBtn: '菜单',
       tabHome: '首页',
-      tabEnroll: '选课与缴费',
+      tabEnroll: '报名与上传水单',
       tabCard: '电子学生证',
-      tabSchedule: '我的课表',
+      tabSchedule: '学籍与课表查询',
       tabFinance: '收据与物流',
       tabProfile: '个人资料与AI证件照',
       legacyBanner: '您正在使用初始密码 123456 登录，请前往个人资料设置真实出生日期以确保安全。',
@@ -1067,7 +1077,12 @@
       flipCardFront: '翻转查看正面',
       cardQrTitle: '教材领取核验二维码',
       cardQrSub: '现场扫码核验上课资格与领取教材（已隐去隐私证件号）',
-      schedTitle: '当前在读课程表',
+      schedTitle: '学籍与课表查询',
+      termAcademicLbl: '学期',
+      regDateLbl: '报名日期',
+      schedRoomPending: '待教务安排教室',
+      chkShipAddrSave: '保存地址',
+      chkShipAddrSaved: '新寄送地址已保存',
       finTitle: '电子收据记录与教材物流状态',
       aiTitle: '个人头像与学生证照片 (AI Studio)',
       aiDesc: '系统使用 AI (RMBG-1.4 / MODNet) 自动抠图并替换为书院标准暗红底色 (#800000)。',
@@ -1080,7 +1095,7 @@
       chkSched: '选择上课时间',
       chkGroup: '选择班组 / 授课教师',
       chkGroupPlaceholder: '-- 请选择班组与授课教师 --',
-      chkGroupWaitAssign: '由学院安排班组（等待教务分班）',
+      chkGroupWaitAssign: '其他班组',
       chkGroupRequiredErr: '提交转账凭证前请先选择班组与授课教师',
       chkGroupPrevHint: '曾就读班组',
       chkGroupPrefix: '班组',
@@ -1124,6 +1139,7 @@
       termPrefix: '学期',
       coursesUnit: '门课程',
       enrollBtn: '+ 选择课程',
+      buyBookBtn: '购买教材',
       recommendedBadge: '为您推荐',
       learnedBadge: '已修课程',
       cartDrawerTitle: '选课购物车',
@@ -1206,7 +1222,6 @@
       imgSaveFail: '图片保存失败：',
       delivPickupShort: '书院自取',
       fldPassport: '护照号 (Passport No.)',
-      fldIdCardCopy: '上传身份证 / 护照复印件（必填）',
       fldEthnicity: '民族 / 族裔',
       fldAge: '年龄（自动计算）',
       fldEmergRelation: '紧急联系人关系',
@@ -1221,9 +1236,9 @@
       langLvlHsk5: '相当于 HSK 5 级及以上',
       ageYearsUnit: '岁',
       mobTabHome: '首页',
-      mobTabEnroll: '选课',
+      mobTabEnroll: '报名',
       mobTabCard: '学生证',
-      mobTabSchedule: '课表',
+      mobTabSchedule: '学籍',
       mobTabFinance: '收据',
       mobTabProfile: '资料',
       btnReceiptQr: '收据与领书二维码',
@@ -1548,15 +1563,9 @@
     return '';
   }
 
-  function showToast(msg, type) {
+  function showToast(msg) {
     const el = document.getElementById('stToast');
     if (!el) return;
-    const tone = String(type || '').toLowerCase();
-    const isErr = tone === 'error' || /ไม่สำเร็จ|ผิดพลาด|ล้มเหลว|error|failed/i.test(String(msg || ''));
-    const isWarn = !isErr && (tone === 'warning' || tone === 'warn' || /กรุณา|เตือน|warning|ช้า/i.test(String(msg || '')));
-    const isInfo = !isErr && !isWarn && tone === 'info';
-    el.setAttribute('data-toast-tone', isErr ? 'error' : (isWarn ? 'warning' : (isInfo ? 'info' : 'success')));
-    el.style.borderLeft = isErr ? '4px solid #DC2626' : (isWarn ? '4px solid #D97706' : (isInfo ? '4px solid #0284C7' : '4px solid #059669'));
     el.textContent = msg;
     el.classList.remove('st-hidden');
     clearTimeout(el._t);
@@ -1565,7 +1574,7 @@
     el._t = setTimeout(() => {
       el.classList.remove('st-toast-show');
       el._ht = setTimeout(() => el.classList.add('st-hidden'), 260);
-    }, isErr ? 5000 : 3800);
+    }, 3800);
   }
 
   let _activeStudentDialogConfirm = null;
@@ -2136,10 +2145,14 @@
       const c = String(rawVal || '').replace(/\s+/g, '').toUpperCase();
       return /^[A-Z0-9]{6,20}$/.test(c) && !/^([A-Z0-9])\1{5,}$/.test(c);
     }
+    const normRaw = String(rawVal || '')
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .replace(/[๐-๙]/g, (ch) => String(ch.charCodeAt(0) - 0x0E50))
+      .replace(/[０-９]/g, (ch) => String(ch.charCodeAt(0) - 0xFF10));
     if (global.OcaSharedUtils && typeof global.OcaSharedUtils.validateThaiCitizenId === 'function') {
-      return global.OcaSharedUtils.validateThaiCitizenId(rawVal);
+      return global.OcaSharedUtils.validateThaiCitizenId(normRaw);
     }
-    const d = String(rawVal || '').replace(/\D/g, '');
+    const d = normRaw.replace(/\D/g, '');
     if (!/^\d{13}$/.test(d) || d.charAt(0) === '9' || /^(\d)\1{11}$/.test(d.slice(0, 12))) return false;
     let sum = 0;
     for (let i = 0; i < 12; i++) sum += parseInt(d.charAt(i), 10) * (13 - i);
@@ -2168,7 +2181,11 @@
       fb.classList.remove('st-hidden');
       return;
     }
-    const digits = raw.replace(/\D/g, '');
+    const normInput = raw
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .replace(/[๐-๙]/g, (ch) => String(ch.charCodeAt(0) - 0x0E50))
+      .replace(/[０-９]/g, (ch) => String(ch.charCodeAt(0) - 0xFF10));
+    const digits = normInput.replace(/\D/g, '');
     if (digits.length < 13) {
       inp.style.borderColor = '';
       fb.textContent = '';
@@ -3420,9 +3437,14 @@
       const cat = detectCategory(c);
       return cat === 'EXAM' || cat === 'BOOKS';
     }));
-    const stuCurCourse = String((_student && _student.current_course) || '').trim();
-    const isNewStudent = !hasPaidTuitionHistory() && (!stuCurCourse || stuCurCourse === 'รอเลือกคอร์ส' || stuCurCourse === '-');
-    let regFee = (!isEffNonTuition && isNewStudent && isFeeRuleActive(_feeRules.regFee)) ? Number(_feeRules.regFee.amount) : 0;
+    const sidStr = String((_student && _student.student_id) || '').trim();
+    const actY = Number((_activeYearTerm && _activeYearTerm.yearBE) || (_dbTermMeta && _dbTermMeta.yearBE) || 0);
+    const actT = Number((_activeYearTerm && _activeYearTerm.term) || (_dbTermMeta && _dbTermMeta.term) || 0);
+    const actPrefix = (actY >= 2500 && actT >= 1) ? `${String(actY).slice(-2)}${actT}` : '';
+    const isOlderStudentId = /^\d{7}$/.test(sidStr) && actPrefix && (sidStr.slice(0, 3) < actPrefix);
+    const isNewStudent = !hasPaidTuitionHistory() && !isOlderStudentId;
+    const regFeeDefaultAmt = (_feeRules.regFee && Number(_feeRules.regFee.amount) > 0) ? Number(_feeRules.regFee.amount) : 300;
+    let regFee = (!isEffNonTuition && isNewStudent && (!_feeRules.regFee || isFeeRuleActive(_feeRules.regFee))) ? regFeeDefaultAmt : 0;
     let otherFee = (!isEffNonTuition && isFeeRuleActive(_feeRules.otherRegFee)) ? Number(_feeRules.otherRegFee.amount) : 0;
     if (!isEffNonTuition && Array.isArray(_customFees) && _customFees.length > 0) {
       _customFees.forEach((cf) => {
@@ -3469,32 +3491,28 @@
       const cat = detectCategory(c);
       return cat !== 'BOOKS' && cat !== 'EXAM';
     });
-    const isCourseMusic = (c) => {
-      if (!c) return false;
-      const txt = `${c.code || ''} ${c.name || ''} ${c.level || ''}`;
-      return /กู่เจิง|ผีผา|เอ้อร์หู|ดนตรี|MUSIC|GUZHENG|PIPA|ERHU/i.test(txt) || detectCategory(c) === 'MUSIC';
-    };
-    const latePenalty = (global.OcaPricingEngine && typeof global.OcaPricingEngine.resolveLatePenalty === 'function')
-      ? global.OcaPricingEngine.resolveLatePenalty({
-          isNonTuitionOnly: isEffNonTuition,
-          isNewStudent,
-          tuitionItems,
-          feeRules: _feeRules,
-          courseLatePenalties: _courseLatePenalties,
-          customLatePenaltyRules: _customLatePenaltyRules,
-          isCourseKidsFn: isCourseKids,
-          isCourseMusicFn: isCourseMusic
-        })
-      : (!isEffNonTuition ? tuitionItems.reduce((acc, c) => {
-          if (isNewStudent || isCourseMusic(c)) return acc;
-          const lp = _courseLatePenalties['course_late_penalty_' + c.id] || _courseLatePenalties['course_late_penalty_' + c.code];
-          const lpMode = String((lp && lp.name) || '').trim().toLowerCase();
-          if (lpMode === 'none') return acc;
-          if (lp && Number(lp.amount || 0) > 0 && isFeeRuleActive(lp)) return acc + Number(lp.amount);
-          if (lpMode === 'kids') return acc + baseKidsLate;
-          if (lpMode === 'adult') return acc + baseAdultLate;
-          return acc + (isCourseKids(c) ? baseKidsLate : baseAdultLate);
-        }, 0) : 0);
+    const latePenalty = isNewStudent
+      ? 0
+      : ((global.OcaPricingEngine && typeof global.OcaPricingEngine.resolveLatePenalty === 'function')
+        ? global.OcaPricingEngine.resolveLatePenalty({
+            isNonTuitionOnly: isEffNonTuition,
+            isNewStudent,
+            tuitionItems,
+            feeRules: _feeRules,
+            courseLatePenalties: _courseLatePenalties,
+            customLatePenaltyRules: _customLatePenaltyRules,
+            isCourseKidsFn: isCourseKids
+          })
+        : (!isEffNonTuition ? tuitionItems.reduce((acc, c) => {
+            if (detectCategory(c) === 'MUSIC') return acc;
+            const lp = _courseLatePenalties['course_late_penalty_' + c.id] || _courseLatePenalties['course_late_penalty_' + c.code];
+            const lpMode = String((lp && lp.name) || '').trim().toLowerCase();
+            if (lpMode === 'none') return acc;
+            if (lp && Number(lp.amount || 0) > 0 && isFeeRuleActive(lp)) return acc + Number(lp.amount);
+            if (lpMode === 'kids') return acc + baseKidsLate;
+            if (lpMode === 'adult') return acc + baseAdultLate;
+            return acc + (isCourseKids(c) ? baseKidsLate : baseAdultLate);
+          }, 0) : 0));
     const hasExamItem = items.some((c) => detectCategory(c) === 'EXAM');
     const hskShipRule = _feeRules.hsk_result_shipping_fee || null;
     const hskShipEnabled = Boolean(hskShipRule && String(hskShipRule.mode || 'always').toLowerCase() !== 'disabled');
@@ -4046,7 +4064,7 @@
       counts[cat] = (counts[cat] || 0) + 1;
     });
     const labels = {
-      th: { ALL: 'ทั้งหมด', LEARNED: 'คอร์สที่เรียนแล้ว', BOOKS: 'ซื้อตำราเรียน', EXAM: 'สอบวัดความรู้ภาษาจีน', KIDS: 'คอร์สเด็ก', BEG: 'คอร์สขั้นต้น', INT: 'คอร์สขั้นกลาง', ADV: 'คอร์สขั้นสูง', CONVO: 'คอร์สสนทนา', HSK: 'ติวสอบวัดระดับ HSK', ART: 'ศิลป์ (วาดภาพ/เขียนอักษร)', MUSIC: 'ดนตรีจีน' },
+      th: { ALL: 'ทั้งหมด', LEARNED: 'คอร์สที่เรียนแล้ว', BOOKS: 'ซื้อตำราเรียน', EXAM: 'สอบวัดความรู้ภาษาจีน', KIDS: 'คอร์สเด็ก', BEG: 'คอร์สขั้นต้น', INT: 'คอร์สขั้นกลาง', ADV: 'คอร์สขั้นสูง', CONVO: 'คอร์สสนทนา', HSK: 'ติวสอบวัดระดับ HSK', ART: 'ศิลป์ (วาดภาพ/เขียนอักษร)', MUSIC: 'ดนตรีจีน', OTHER: 'คอร์สทั่วไป/อื่นๆ' },
       en: { ALL: 'All Courses', LEARNED: 'Completed', BOOKS: 'Textbooks', EXAM: 'Proficiency Exam', KIDS: 'Kids', BEG: 'Beginner', INT: 'Intermediate', ADV: 'Advanced', CONVO: 'Conversation', HSK: 'HSK Prep', ART: 'Chinese Art', MUSIC: 'Chinese Music', OTHER: 'Other Courses' },
       zh: { ALL: '全部课程', LEARNED: '已学课程', BOOKS: '购买教材', EXAM: '汉语水平测试', KIDS: '少儿汉语', BEG: '初级课程', INT: '中级课程', ADV: '高级课程', CONVO: '口语会话', HSK: 'HSK 辅导', ART: '书画艺术', MUSIC: '中国民乐', OTHER: '综合课程' }
     };
@@ -4416,10 +4434,44 @@
 
   function toggleEditCheckoutAddress() {
     const inp = document.getElementById('inpCheckoutShippingAddr');
+    const rowSave = document.getElementById('rowSaveCheckoutShippingAddr');
     if (!inp) return;
     inp.classList.remove('st-hidden');
+    if (rowSave) rowSave.classList.remove('st-hidden');
     if (!inp.value && _student && _student.address) inp.value = String(_student.address).trim();
     inp.focus();
+  }
+
+  async function saveCheckoutAddressNow() {
+    const inp = document.getElementById('inpCheckoutShippingAddr');
+    const prevEl = document.getElementById('lblCheckoutShippingAddrPreview');
+    const rowSave = document.getElementById('rowSaveCheckoutShippingAddr');
+    const btn = document.getElementById('btnSaveCheckoutShippingAddr');
+    const newAddr = String((inp && inp.value) || '').trim();
+    if (newAddr.length < 10) {
+      showToast(t('chkShipAddrMissing'));
+      if (inp) inp.focus();
+      return;
+    }
+    const sid = String((_student && _student.student_id) || '').trim();
+    if (!_sb || !sid) return;
+    if (btn) btn.disabled = true;
+    try {
+      const { error } = await _sb.from('students').update({ address: newAddr }).eq('student_id', sid);
+      if (error) throw error;
+      _student.address = newAddr;
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: _needsDobSetup }));
+      const profAddrEl = document.getElementById('profAddress');
+      if (profAddrEl) profAddrEl.value = newAddr;
+      if (prevEl) { prevEl.style.color = '#334155'; prevEl.textContent = newAddr; }
+      if (inp) inp.classList.add('st-hidden');
+      if (rowSave) rowSave.classList.add('st-hidden');
+      showToast(t('chkShipAddrSaved'));
+    } catch (err) {
+      showToast((err && err.message) ? err.message : t('errSaveFailed'));
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   function goProfileForShippingAddress() {
@@ -4498,28 +4550,41 @@
       if (!up) return null;
       return _courses.find(c => {
         const cc = String(c.code || c.id || '').trim().toUpperCase();
-        return cc === up && !_lockedCategories.has(detectCategory(c));
+        return cc === up && c.is_active !== false;
       }) || null;
+    };
+
+    const extractCodeFromRec = (r) => {
+      const direct = String((r && r.item_code) || '').trim().toUpperCase();
+      if (direct && !/^(B\d|BOOK|FEE|CARD|SHIP|HSK|YCT)/i.test(direct)) return direct;
+      const mName = String((r && r.item_name) || '').toUpperCase().match(/\b([A-Z]{1,3}\d{3,4}[A-Z]?)\b/);
+      return (mName && !/^(B\d|HSK|YCT)/i.test(mName[1])) ? mName[1] : '';
     };
 
     const tuitionReceipts = _receipts.filter(r => {
       const rType = String(r.receipt_type || '').trim().toLowerCase();
       if (rType && rType !== 'tuition') return false;
-      const codeUp = String(r.item_code || '').trim().toUpperCase();
-      if (!codeUp) return false;
-      return !/^(B\d|BOOK|FEE|CARD|SHIP)/i.test(codeUp);
+      return Boolean(extractCodeFromRec(r));
     });
 
     let lastCode = '';
-    let lastTermLabel = '';
+    let lastReceiptObj = null;
     if (tuitionReceipts.length > 0) {
-      lastCode = String(tuitionReceipts[0].item_code || '').trim().toUpperCase();
-      const lr = tuitionReceipts[0];
-      if (lr.year_be && lr.term) lastTermLabel = `เทอม ${lr.term}/${lr.year_be}`;
+      lastReceiptObj = tuitionReceipts[0];
+      lastCode = extractCodeFromRec(lastReceiptObj);
     } else if (_student && _student.current_course) {
       const mCur = String(_student.current_course || '').toUpperCase().match(/\b([A-Z]{1,3}\d{3,4}[A-Z]?)\b/);
       if (mCur) lastCode = mCur[1];
-      if (_student.year_be && _student.term) lastTermLabel = `เทอม ${_student.term}/${_student.year_be}`;
+    }
+    let lastTermLabel = '';
+    if (lastReceiptObj && (lastReceiptObj.term || lastReceiptObj.year_be)) {
+      const lt = String(lastReceiptObj.term || '').replace(/[^0-9]/g, '');
+      const ly = String(lastReceiptObj.year_be || '').replace(/[^0-9]/g, '');
+      if (lt && ly) {
+        lastTermLabel = _currentLang === 'en' ? `Term ${lt}/${ly}` : (_currentLang === 'zh' ? `第 ${lt} 学期 / ${ly}` : `เทอม ${lt}/${ly}`);
+      } else if (ly) {
+        lastTermLabel = _currentLang === 'en' ? `Year ${ly}` : (_currentLang === 'zh' ? `${ly} 学年` : `ปี ${ly}`);
+      }
     }
 
     if (lastCode) {
@@ -4604,7 +4669,10 @@
             </div>
             <div class="oca-pathway-flow">
               <div class="oca-pathway-node">
-                <div style="font-size:10.5px;font-weight:700;color:#64748B;"><i class="fa-solid fa-circle-check" style="color:#059669;"></i> ${esc(t('pathwayCompletedLbl'))}</div>
+                <div style="font-size:10.5px;font-weight:700;color:#64748B;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                  <span><i class="fa-solid fa-circle-check" style="color:#059669;"></i> ${esc(t('pathwayCompletedLbl'))}</span>
+                  ${pw.lastTermLabel ? `<span style="background:#ECFDF5;color:#065F46;border:1px solid #6EE7B7;font-size:10px;font-weight:800;padding:1px 7px;border-radius:999px;white-space:nowrap;">${esc(pw.lastTermLabel)}</span>` : ''}
+                </div>
                 <div style="font-size:14px;font-weight:900;font-family:monospace;">${esc(pw.lastCode)}</div>
                 <div style="font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(lName)}">${esc(lName)}</div>
               </div>
@@ -4842,7 +4910,7 @@
                     <button type="button" class="${inCart ? 'st-btn-gold' : 'st-btn-info'} oca-course-cart-btn" style="padding:6px 10px;font-size:11.5px;border-radius:10px;" onclick="OcaStudentPortal.toggleCartItem('${esc(cKey)}')" title="${esc(inCart ? t('btnInCart') : t('btnAddCart'))}">
                       <i class="fa-solid ${inCart ? 'fa-check' : 'fa-cart-plus'}"></i><span class="oca-cart-btn-txt"> ${esc(inCart ? t('btnInCart') : t('btnAddCart'))}</span>
                     </button>
-                    <button type="button" class="oca-course-enroll-btn" onclick="OcaStudentPortal.openCheckout('${esc(cKey)}')">${esc(t('enrollBtn'))}</button>
+                    <button type="button" class="oca-course-enroll-btn" onclick="OcaStudentPortal.openCheckout('${esc(cKey)}')">${esc(cat === 'BOOKS' ? t('buyBookBtn') : t('enrollBtn'))}</button>
                   </div>`}
               <strong class="oca-course-price">฿${Number(c.price || 0).toLocaleString('en-US')}</strong>
             </div>
@@ -4872,7 +4940,7 @@
                 <button type="button" class="${inCart ? 'st-btn-gold' : 'st-btn-info'} oca-course-cart-btn" style="padding:6px 10px;font-size:11.5px;border-radius:10px;" onclick="OcaStudentPortal.toggleCartItem('${esc(cKey)}')" title="${esc(inCart ? t('btnInCart') : t('btnAddCart'))}">
                   <i class="fa-solid ${inCart ? 'fa-check' : 'fa-cart-plus'}"></i><span class="oca-cart-btn-txt"> ${esc(inCart ? t('btnInCart') : t('btnAddCart'))}</span>
                 </button>
-                <button type="button" class="oca-course-enroll-btn" onclick="OcaStudentPortal.openCheckout('${esc(cKey)}')">${esc(t('enrollBtn'))}</button>
+                <button type="button" class="oca-course-enroll-btn" onclick="OcaStudentPortal.openCheckout('${esc(cKey)}')">${esc(cat === 'BOOKS' ? t('buyBookBtn') : t('enrollBtn'))}</button>
               </div>
               <strong class="oca-course-price">฿${Number(c.price || 0).toLocaleString('en-US')}</strong>
             </div>
@@ -5167,10 +5235,8 @@
   function formatCheckoutGroupOptionLabel(g, seatInfo) {
     const sec = String((g && g.section) || 'A').trim();
     const lec = String((g && g.lecturerName) || '').trim();
-    const rm = String((g && g.room) || '').trim();
     const gPart = `${t('chkGroupPrefix')} ${sec}`;
     const lecPart = lec ? ` — ${t('chkGroupTeacherPrefix')}${lec}` : '';
-    const rmPart = rm ? (_currentLang === 'zh' ? `（${t('chkGroupRoomPrefix')} ${rm}）` : ` (${t('chkGroupRoomPrefix')} ${rm})`) : '';
     let seatPart = '';
     if (seatInfo && seatInfo.capacity > 0) {
       if (seatInfo.status === 'full') seatPart = ` • ${t('seatFullTxt')} (${seatInfo.enrolled}/${seatInfo.capacity})`;
@@ -5179,7 +5245,7 @@
     } else if (seatInfo && seatInfo.enrolled > 0) {
       seatPart = ` • ${seatInfo.enrolled} ${t('seatUnit')}`;
     }
-    return `${gPart}${lecPart}${rmPart}${seatPart}`;
+    return `${gPart}${lecPart}${seatPart}`;
   }
 
   function parseCheckoutSelectedGroup() {
@@ -5261,24 +5327,24 @@
     const prevSelected = preserveCurrent ? String(sel.value || '') : '';
     const schedId = getCheckoutSelectedScheduleId();
     const groups = getCheckoutGroupsForSelection(items, schedId);
-    const waitObj = { section: 'WAIT_ASSIGN', lecturerName: 'รอเจ้าหน้าที่จัดกลุ่ม', room: '' };
-    const waitOptHtml = `<option value="${esc(JSON.stringify(waitObj))}">${esc(t('chkGroupWaitAssign'))}</option>`;
+    const waitObj = { section: 'WAIT_ASSIGN', lecturerName: 'กลุ่มอื่นๆ', room: '' };
+    const otherOptHtml = `<option value="${esc(JSON.stringify(waitObj))}">${esc(t('chkGroupWaitAssign'))}</option>`;
     const primaryTuitionForSeats = items.find((c) => { const cat = detectCategory(c); return cat !== 'BOOKS' && cat !== 'EXAM'; });
     const seatCourseCode = primaryTuitionForSeats ? String(primaryTuitionForSeats.code || primaryTuitionForSeats.id || '').trim() : '';
     const seatSchedVal = (document.getElementById('selCheckoutSched')?.value || '').trim();
     const realOptsHtml = groups.map((g) => `<option value="${esc(JSON.stringify(g))}">${esc(formatCheckoutGroupOptionLabel(g, seatCourseCode ? getCheckoutGroupSeatInfo(seatCourseCode, seatSchedVal, g) : null))}</option>`).join('');
     if (groups.length === 1) {
-      sel.innerHTML = realOptsHtml + waitOptHtml;
+      sel.innerHTML = realOptsHtml;
       sel.selectedIndex = 0;
     } else if (groups.length > 1) {
-      sel.innerHTML = `<option value="">${esc(t('chkGroupPlaceholder'))}</option>` + realOptsHtml + waitOptHtml;
+      sel.innerHTML = `<option value="">${esc(t('chkGroupPlaceholder'))}</option>` + realOptsHtml + otherOptHtml;
       const prevSec = getStudentPreviousGroupSection();
       const matchedPrev = prevSec ? groups.find((g) => String(g.section || '').toUpperCase() === prevSec) : null;
       if (matchedPrev) sel.value = JSON.stringify(matchedPrev);
       else sel.value = '';
     } else {
-      sel.innerHTML = `<option value="">${esc(t('chkGroupPlaceholder'))}</option>` + waitOptHtml;
-      sel.value = JSON.stringify(waitObj);
+      sel.innerHTML = otherOptHtml;
+      sel.selectedIndex = 0;
     }
     if (prevSelected && Array.from(sel.options).some((o) => o.value === prevSelected)) {
       sel.value = prevSelected;
@@ -5421,11 +5487,9 @@
       return;
     }
     const isExamOnlyPre = items.every((c) => detectCategory(c) === 'EXAM');
-    const examDelivSelPre = document.getElementById('selCheckoutExamDelivery')?.value || 'รับเอง';
-    const needsShipAddrPre = (!isExamOnlyPre && isStudentShippingDelivery(document.getElementById('selCheckoutDelivery')?.value || 'รับเอง')) || (isExamOnlyPre && examDelivSelPre === 'จัดส่งผลสอบ');
     const delivPre = document.getElementById('selCheckoutDelivery')?.value || 'รับเอง';
     let finalShipAddr = String((_student && _student.address) || '').trim();
-    if (needsShipAddrPre) {
+    if (!isExamOnlyPre && isStudentShippingDelivery(delivPre)) {
       const shipInp = document.getElementById('inpCheckoutShippingAddr');
       if (shipInp && !shipInp.classList.contains('st-hidden') && shipInp.value.trim()) {
         finalShipAddr = shipInp.value.trim();
@@ -5486,14 +5550,16 @@
         slipReserved = Boolean(gRes && gRes.reserved);
       }
       const deliv = document.getElementById('selCheckoutDelivery')?.value || 'รับเอง';
-      if (needsShipAddrPre && finalShipAddr && finalShipAddr !== String((_student && _student.address) || '').trim()) {
-        const { error: addrErr } = await _sb.from('students').update({ address: finalShipAddr }).eq('student_id', sid);
+      const typedCheckoutAddr = String(document.getElementById('inpCheckoutShippingAddr')?.value || '').trim();
+      const effectiveNewAddr = typedCheckoutAddr.length >= 10 ? typedCheckoutAddr : finalShipAddr;
+      if (effectiveNewAddr && effectiveNewAddr.length >= 10 && effectiveNewAddr !== String((_student && _student.address) || '').trim()) {
+        const { error: addrErr } = await _sb.from('students').update({ address: effectiveNewAddr }).eq('student_id', sid);
         if (addrErr) throw addrErr;
         if (!_student || String(_student.student_id || '').trim() !== sid) return;
-        _student.address = finalShipAddr;
+        _student.address = effectiveNewAddr;
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: _needsDobSetup }));
         const profAddrEl = document.getElementById('profAddress');
-        if (profAddrEl) profAddrEl.value = finalShipAddr;
+        if (profAddrEl) profAddrEl.value = effectiveNewAddr;
       }
       const selSchedVal = (document.getElementById('selCheckoutSched')?.value || '').trim();
       const b = computeCheckoutBreakdown(items, deliv, selSchedVal);
@@ -5973,16 +6039,39 @@
       const topBadgeHtml = isDropSt
         ? `<span style="background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;font-size:11.5px;font-weight:800;padding:3px 10px;border-radius:999px;"><i class="fa-solid fa-circle-pause"></i> ${esc(t('statusDroppedBadge'))}</span>`
         : `<span style="background:#022C22;color:#FDE68A;font-size:11.5px;font-weight:800;padding:3px 10px;border-radius:999px;"><i class="fa-solid fa-star"></i> ${esc(t('currentCourseBadge'))}</span>`;
+      const rcTermNum = String(latestRc.term || activeT || '').replace(/[^0-9]/g, '');
+      const rcYearBE = String(latestRc.year_be || activeY || '').replace(/[^0-9]/g, '');
+      const termLabelText = (rcTermNum && rcYearBE)
+        ? (_currentLang === 'en' ? `Term ${rcTermNum}/${rcYearBE}` : (_currentLang === 'zh' ? `第 ${rcTermNum} 学期 / ${rcYearBE}` : `เทอม ${rcTermNum}/${rcYearBE}`))
+        : '';
+      const rawRegIso = latestRc.created_at || latestRc.receipt_date || (_student && _student.created_at) || '';
+      let regDateText = '';
+      if (rawRegIso) {
+        const dObj = new Date(rawRegIso);
+        if (!isNaN(dObj.getTime())) {
+          const dd = String(dObj.getDate()).padStart(2, '0');
+          const mm = String(dObj.getMonth() + 1).padStart(2, '0');
+          const yyBE = dObj.getFullYear() + 543;
+          regDateText = `${dd}/${mm}/${yyBE}`;
+        }
+      }
+      const roomBadgeHtml = roomName
+        ? `<span style="background:#E0F2FE;color:#0369A1;border:1px solid #7DD3FC;font-size:11.5px;font-weight:800;padding:2px 9px;border-radius:999px;white-space:nowrap;"><i class="fa-solid fa-door-open"></i> ${esc(_currentLang === 'en' ? 'Room' : (_currentLang === 'zh' ? '教室' : 'ห้อง'))} ${esc(roomName)}</span>`
+        : `<span style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;"><i class="fa-regular fa-clock"></i> ${esc(t('schedRoomPending'))}</span>`;
       cardsHtml.push(`
         <div class="st-schedule-active-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${topBadgeHtml}${grpBadgeHtml}</div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${topBadgeHtml}${grpBadgeHtml}${roomBadgeHtml}</div>
             ${latestRc.receipt_no ? `<span style="background:#DCFCE7;color:#166534;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;">#${esc(latestRc.receipt_no)}</span>` : ''}
           </div>
-          <div data-i18n-locked="true" style="font-size:16.5px;font-weight:800;">${esc(translateStudentCourseName(displayCourse, _currentLang))}</div>
-          <div data-i18n-locked="true" class="st-accent-text" style="font-size:13.5px;font-weight:700;"><i class="fa-regular fa-clock"></i> ${esc(translateStudentScheduleLabel(displaySched, _currentLang))} • ${esc(displayMode)}${roomName ? ` • ${esc(_currentLang === 'en' ? 'Room' : (_currentLang === 'zh' ? '教室' : 'ห้อง'))} ${esc(roomName)}` : ''}</div>
+          <div data-i18n-locked="true" style="font-size:16.5px;font-weight:800;margin-top:4px;">${esc(translateStudentCourseName(displayCourse, _currentLang))}</div>
+          <div data-i18n-locked="true" class="st-accent-text" style="font-size:13.5px;font-weight:700;"><i class="fa-regular fa-clock"></i> ${esc(translateStudentScheduleLabel(displaySched, _currentLang))} • ${esc(displayMode)}</div>
           ${lecturerName ? `<div class="st-muted-text" style="font-size:13px;"><i class="fa-solid fa-chalkboard-user"></i> <strong>${esc(t('lecturerLbl'))}:</strong> ${esc(lecturerName)}</div>` : ''}
-          ${cardDates ? `<div class="st-muted-text" style="font-size:12.5px;"><i class="fa-solid fa-calendar-check"></i> <strong>${esc(t('termPeriodLbl'))}:</strong> ${esc(translateThaiShortDate(cardDates, _currentLang))}</div>` : ''}
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 14px;margin-top:6px;padding-top:8px;border-top:1px dashed rgba(148,163,184,0.35);">
+            ${termLabelText ? `<div class="st-muted-text" style="font-size:12.5px;"><i class="fa-solid fa-graduation-cap" style="color:#0369A1;"></i> <strong>${esc(t('termAcademicLbl'))}:</strong> ${esc(termLabelText)}</div>` : ''}
+            ${regDateText ? `<div class="st-muted-text" style="font-size:12.5px;"><i class="fa-regular fa-calendar-plus" style="color:#047857;"></i> <strong>${esc(t('regDateLbl'))}:</strong> ${esc(regDateText)}</div>` : ''}
+            ${cardDates ? `<div class="st-muted-text" style="font-size:12.5px;"><i class="fa-solid fa-calendar-check" style="color:#D97706;"></i> <strong>${esc(t('termPeriodLbl'))}:</strong> ${esc(translateThaiShortDate(cardDates, _currentLang))}</div>` : ''}
+          </div>
         </div>
       `);
     });
@@ -8640,20 +8729,9 @@
     if (modal) modal.classList.add('st-hidden');
   }
   function removeFamilyProfile(sid) {
-    const target = loadFamilyProfiles().find(p => p.sid === String(sid || ''));
-    const label = target ? `${target.name || ''} (${target.sid})` : String(sid || '');
-    showStudentDialog({
-      mode: 'confirm',
-      title: 'ยืนยันการลบบัญชีที่บันทึกไว้',
-      message: `ต้องการลบบัญชี ${label} ออกจากรายการสลับบัญชีบนเครื่องนี้ใช่หรือไม่?`,
-      confirmLabel: 'ลบออกจากรายการ',
-      onConfirm: () => {
-        const list = loadFamilyProfiles().filter(p => p.sid !== String(sid || ''));
-        try { localStorage.setItem(FAMILY_PROFILES_KEY, JSON.stringify(list)); } catch (_) {}
-        openFamilySwitcher();
-        showToast('ลบบัญชีออกจากรายการแล้ว', 'success');
-      }
-    });
+    const list = loadFamilyProfiles().filter(p => p.sid !== String(sid || ''));
+    try { localStorage.setItem(FAMILY_PROFILES_KEY, JSON.stringify(list)); } catch (_) {}
+    openFamilySwitcher();
   }
   function switchToFamilyProfile(sid) {
     closeFamilySwitcher();
@@ -8762,6 +8840,7 @@
     buildTrackingUrl,
     copyTrackingNumber,
     toggleEditCheckoutAddress,
+    saveCheckoutAddressNow,
     goProfileForShippingAddress,
     openCardReplaceModal: function () {
       const feeRule = _feeRules && _feeRules.cardFee;
