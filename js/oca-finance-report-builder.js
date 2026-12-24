@@ -1207,6 +1207,10 @@
 
   async function deleteCustomFee(key) {
     if (typeof _supabase === 'undefined' || !_supabase || !key) return;
+    if (typeof global.requireSecurityPinVerification === 'function') {
+      const ok = await global.requireSecurityPinVerification('ยืนยันการลบหัวข้อค่าใช้จ่าย', `ลบหัวข้อค่าใช้จ่ายเพิ่มเติม (${key}) ออกจากระบบ`);
+      if (!ok) return;
+    }
     const { error } = await _supabase.from('fee_settings').delete().eq('key', key);
     if (error) {
       if (typeof global.showToast === 'function') global.showToast('ลบไม่สำเร็จ', error.message, 'error');
