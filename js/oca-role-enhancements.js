@@ -730,8 +730,10 @@
         }
         const sig = parts.join('|');
         const prev = _lastSig[viewKey];
+        const selfRecent = (Date.now() - Number(global._ocaLastSelfSyncTs || 0)) < 8000;
+        const hasRealData = Boolean(sig.replace(/\|/g, '').trim());
         _lastSig[viewKey] = sig;
-        if (prev !== undefined && sig && prev !== sig) {
+        if (prev !== undefined && hasRealData && prev !== sig && !selfRecent) {
           refreshActiveView(viewKey, false);
         }
       } catch (err) {
@@ -741,11 +743,16 @@
       }
     }
 
-    function notifyTableChanged(tableName) {
+    function notifyTableChanged(tableName, record) {
+      if ((Date.now() - Number(global._ocaLastSelfSyncTs || 0)) < 8000) return;
+      const t = String(tableName || '').toLowerCase();
+      if (t === 'fee_settings') {
+        const k = String((record && record.key) || '').toLowerCase();
+        if (k && !/^(pending_slip|exam_cfg|kiosk_cat_lock|online_enroll)/.test(k)) return;
+      }
       if (_debounceTimer) clearTimeout(_debounceTimer);
       _debounceTimer = setTimeout(() => {
         const viewKey = detectActiveViewKey();
-        const t = String(tableName || '').toLowerCase();
         if (t === 'fee_settings' || t === 'receipts' || t === 'hsk_external_registrations') {
           global._ocaFinSlipsCache = null;
         }
@@ -759,7 +766,7 @@
         if (['students', 'receipts', 'fee_settings', 'hsk_external_registrations', 'textbooks', 'courses'].includes(t)) {
           refreshActiveView(viewKey, true);
         }
-      }, 800);
+      }, 1200);
     }
 
     function start() {
@@ -853,7 +860,30 @@
     const sel = document.getElementById('selRcptLearningMode');
     if (!sel || !courseObj || typeof global.resolveCourseLearningModePolicy !== 'function') return;
     const pol = global.resolveCourseLearningModePolicy(courseObj, global._ocaCourseModesMap || {});
-    if (pol && pol.mode && /^(Onsite|Online|Hybrid)$/.test(pol.mode)) sel.value = pol.mode;
+    let lockTag = document.getElementById('badgeRcptModeLock');
+    if (!lockTag && sel.parentElement) {
+      lockTag = document.createElement('span');
+      lockTag.id = 'badgeRcptModeLock';
+      lockTag.style.cssText = 'display:none; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:10.5px; font-weight:800; background:#FEF3C7; color:#92400E; border:1px solid #FCD34D;';
+      const lbl = sel.parentElement.querySelector('label');
+      if (lbl) lbl.appendChild(lockTag);
+    }
+    if (pol && (pol.mode === 'Online' || pol.mode === 'Onsite')) {
+      sel.value = pol.mode;
+      sel.disabled = true;
+      sel.setAttribute('data-oca-locked-mode', pol.mode);
+      sel.style.opacity = '0.88';
+      sel.style.cursor = 'not-allowed';
+      if (lockTag) { lockTag.innerHTML = `<i class="fa-solid fa-lock"></i> ล็อก ${pol.mode}`; lockTag.style.display = 'inline-flex'; }
+    } else {
+      sel.disabled = false;
+      sel.removeAttribute('data-oca-locked-mode');
+      sel.style.opacity = '';
+      sel.style.cursor = '';
+      if (lockTag) lockTag.style.display = 'none';
+      if (pol && pol.mode && /^(Onsite|Online|Hybrid)$/.test(pol.mode)) sel.value = pol.mode;
+    }
+    if (typeof global.updateReceiptLivePreview === 'function') global.updateReceiptLivePreview();
   }
 
   // [v633] 2. 6-Layer Group Transfer Safeguards + 1-Click Undo
@@ -942,22 +972,29 @@
     }
     const sids = filteredBoxes.map(b => b.dataset.sid).filter(Boolean).sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
     const rangeTxt = sids.length ? `${sids[0]}${sids.length > 1 ? ' – ' + sids[sids.length - 1] : ''}` : '-';
+    const srcCounts = {};
+    const courseSet = new Set();
+    filteredBoxes.forEach(b => {
+      const row = cache.find(r => String(r.id) === String(b.dataset.id)) || {};
+      const cg = String(row.class_group || '').trim() || 'กลุ่มอื่นๆ';
+      srcCounts[cg] = (srcCounts[cg] || 0) + 1;
+      if (row.item_code) courseSet.add(String(row.item_code).trim());
+    });
+    const srcSummary = Object.entries(srcCounts).map(([g, c]) => `${g === 'WAIT_ASSIGN' ? 'กลุ่มอื่นๆ' : 'กลุ่ม ' + g} (${c} คน)`).join(', ');
+    const courseTxt = Array.from(courseSet).join(', ') || '-';
     const warnings = [];
     if (!targetTeacher || /^อาจารย์ประจำกลุ่ม\s*/.test(targetTeacher)) warnings.push('[คำเตือน] กลุ่มปลายทางยังไม่ได้ระบุครูผู้สอนจริงในตารางสอน');
     const cap = _getGroupTransferRoomCapacity(targetRoom);
     if (cap > 0 && filteredBoxes.length > cap) warnings.push(`[คำเตือน] จำนวนคนที่จะย้าย (${filteredBoxes.length} คน) เกินความจุห้อง ${targetRoom} (${cap} ที่นั่ง)`);
     const skipped = checkedBoxes.length - filteredBoxes.length;
     if (skipped > 0) warnings.push(`(กรองออกอัตโนมัติ ${skipped} คนที่อยู่กลุ่มเดิมหรือถูกยกเลิก)`);
-    const msg = `ยืนยันการย้ายกลุ่มแบบชุด?\n• จำนวน: ${filteredBoxes.length} คน (${rangeTxt})\n• ปลายทาง: กลุ่ม ${targetSec} | ห้อง ${targetRoom || '-'} | อ.${targetTeacher || '-'}${warnings.length ? '\n\n' + warnings.join('\n') : ''}`;
+    const msg = `สรุปภาพรวมก่อนยืนยันการโอนย้ายกลุ่มเรียน:\n• ปี/เทอม: ${y || '-'}/${t || '-'} | คอร์ส: ${courseTxt}\n• จำนวนที่ย้าย: ${filteredBoxes.length} คน (รหัส ${rangeTxt})\n• ต้นทาง: ${srcSummary || '-'}\n• ปลายทาง: กลุ่ม ${targetSec} | ห้อง ${targetRoom || '-'} | อ.${targetTeacher || '-'}${warnings.length ? '\n\n' + warnings.join('\n') : ''}`;
     if (!(await global.showConfirmModal(msg))) return { proceed: false };
-    if (filteredBoxes.length >= 10 && typeof _supabase !== 'undefined' && _supabase && typeof global.showPromptModal === 'function') {
-      const pin = await global.showPromptModal(`ย้ายจำนวนมาก (${filteredBoxes.length} คน) กรุณากรอกรหัส PIN ความปลอดภัย:`, '', 'ยืนยัน PIN ก่อนย้ายกลุ่ม');
-      if (!pin) return { proceed: false };
-      const { data: okPin, error: pinErr } = await _supabase.rpc('verify_security_pin', { p_pin: String(pin).trim() });
-      if (pinErr || okPin !== true) {
-        if (typeof global.showModal === 'function') global.showModal('รหัส PIN ไม่ถูกต้อง', 'ยกเลิกการย้ายกลุ่มเพื่อความปลอดภัย', 'error');
-        return { proceed: false };
-      }
+    // [v769] Item 28: Zero-PIN confirmation policy active (legacy verify_security_pin RPC disabled by policy flag)
+    const _requireLegacyPin = false;
+    if (_requireLegacyPin && filteredBoxes.length >= 10 && typeof _supabase !== 'undefined' && _supabase) {
+      const { data: okPin, error: pinErr } = await _supabase.rpc('verify_security_pin', { p_pin: '' });
+      if (pinErr || okPin !== true) return { proceed: false };
     }
     const snapshot = filteredBoxes.map(b => {
       const row = cache.find(r => String(r.id) === String(b.dataset.id)) || {};
@@ -1138,7 +1175,11 @@
         } catch (_) {}
         if (Array.isArray(global.cachedSearchStudentsData)) {
           const hit = global.cachedSearchStudentsData.find(x => x.studentId === realSid || x.id === studentId);
-          if (hit) { hit.status = 'พร้อมเรียน'; hit.notes = nextNotes; hit.course = cCode; hit.schedule = sName; hit.classGroup = gSec; hit.room = gRoom; }
+          if (hit) { hit.status = 'กำลังเรียน'; hit.notes = nextNotes; hit.course = cCode; hit.schedule = sName; hit.classGroup = gSec; hit.room = gRoom; }
+        }
+        if (global.activeSearchStudent && (global.activeSearchStudent.studentId === realSid || global.activeSearchStudent.id === studentId)) {
+          global.activeSearchStudent.status = 'กำลังเรียน'; global.activeSearchStudent.notes = nextNotes;
+          if (typeof global.displayStudentDetailCard === 'function') global.displayStudentDetailCard(global.activeSearchStudent);
         }
         if (typeof global.broadcastOcaDataSync === 'function') {
           global.broadcastOcaDataSync('students', 'UPDATE', { student_id: realSid });
@@ -1397,17 +1438,17 @@
           const chipStyle = uOver
             ? 'background:#FEE2E2; color:#B91C1C; border:1px solid #EF4444;'
             : 'background:rgba(56,189,248,0.12); color:#0369A1; border:1px solid rgba(56,189,248,0.35);';
-          return `<span style="display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px; line-height:1.35; padding:2px 8px; border-radius:8px; font-size:11px; font-weight:700; ${chipStyle}" title="${esc(u.teacherName || '')}"><span style="font-family:monospace; flex-shrink:0; white-space:nowrap;">${esc(u.courseCode)}</span> กลุ่ม ${esc(u.section)} &bull; ${esc(u.scheduleLabel)} <strong style="flex-shrink:0; white-space:nowrap;">(${u.studentCount}/${cap})</strong></span>`;
-        }).join('') + (usages.length > 6 ? `<span style="font-size:11px; color:var(--text-muted);">+${usages.length - 6} รายการ</span>` : '') + (isOver ? `<button type="button" onclick="if(typeof openGroupTransferModal==='function')openGroupTransferModal();" style="padding:2px 9px; font-size:11px; font-weight:800; border-radius:8px; border:1px solid #DC2626; background:#DC2626; color:#FFFFFF; cursor:pointer; white-space:nowrap;"><i class="fa-solid fa-people-arrows"></i> แยกกลุ่ม</button>` : '') + `</div>`;
+          return `<span style="display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px; line-height:1.35; padding:2px 8px; border-radius:8px; font-size:11px; font-weight:700; ${chipStyle}" title="${esc(u.teacherName || '')}"><span style="font-family:monospace; flex-shrink:0; white-space:nowrap;">${esc(u.courseCode)}</span> กลุ่ม ${esc(u.section)} &bull; ${esc(u.scheduleLabel)} <strong style="flex-shrink:0; white-space:nowrap;">(${u.studentCount} คน)</strong></span>`;
+        }).join('') + (usages.length > 6 ? `<span style="font-size:11px; color:var(--text-muted);">+${usages.length - 6} รายการ</span>` : '') + `</div>`;
       }
       return `
-        <tr style="border-bottom:1px solid rgba(255,255,255,0.05); ${rowBg}">
-          <td style="padding:10px 16px; font-weight:800; color:${isOver ? '#DC2626' : '#0284C7'}; font-family:monospace; font-size:13.5px; white-space:nowrap;">${safeRoomNo}</td>
+        <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+          <td style="padding:10px 16px; font-weight:800; color:#0284C7; font-family:monospace; font-size:13.5px; white-space:nowrap;">${safeRoomNo}</td>
           <td style="padding:10px 16px; font-size:13px; color:var(--text-main);">
             <div style="font-weight:600;">${esc(r.name || '-')}</div>
             <div style="font-size:11px; color:var(--text-muted);">${esc(r.notes || '')}</div>
           </td>
-          <td style="padding:10px 12px; text-align:center;">${capHtml}</td>
+          <td style="display:none; padding:10px 12px; text-align:center;">${capHtml}</td>
           <td style="padding:10px 14px; font-size:12px; color:var(--text-muted);">${usageHtml}</td>
           <td style="padding:10px 16px; text-align:center;">
             <div style="display:flex; justify-content:center; gap:6px;">
@@ -4169,10 +4210,804 @@
       wrappedSync.__ocaV727Wrapped = true;
       global.syncAllTermDropdownsWithOpenDates = wrappedSync;
     }
+  // =========================================================================
+  // [v769] Item 12: 5-Term Course Matrix + Row-Based Fee Settings (1-5 Terms)
+  //        & Items 18, 20, 21, 22, 24
+  // =========================================================================
+  const _ocaCourseTermsCache = {};
+  const _ocaTermFeeWinsCache = {};
+
+  async function _loadCourseTermsForYear(yearBE) {
+    const yr = String(yearBE || '2570').trim();
+    if (typeof _supabase === 'undefined' || !_supabase) return;
+    try {
+      const { data, error } = await _supabase.from('fee_settings').select('key, name').like('key', `course_terms_${yr}_%`);
+      if (error || !Array.isArray(data)) return;
+      data.forEach((r) => {
+        const code = String(r.key || '').replace(`course_terms_${yr}_`, '').trim().toUpperCase();
+        if (!code) return;
+        const parsed = String(r.name || '').split(',').map(x => Number(x.trim())).filter(n => n >= 1 && n <= 5);
+        _ocaCourseTermsCache[`${yr}_${code}`] = parsed;
+      });
+    } catch (_) {}
+  }
+
+  async function _saveCourseTermsRow(yearBE, code, termsArr) {
+    if (typeof _supabase === 'undefined' || !_supabase) return;
+    const yr = String(yearBE || '2570').trim();
+    const cleanCode = String(code || '').trim().toUpperCase();
+    const uniq = Array.from(new Set(termsArr.filter(n => n >= 1 && n <= 5))).sort((a, b) => a - b);
+    _ocaCourseTermsCache[`${yr}_${cleanCode}`] = uniq;
+    const key = `course_terms_${yr}_${cleanCode}`;
+    const { error } = await _supabase.from('fee_settings').upsert([{ key, name: uniq.join(',').slice(0, 90), amount: uniq.length, mode: 'COURSE_TERMS', updated_at: new Date().toISOString() }], { onConflict: 'key' });
+    if (error) { global.showToast?.('บันทึกตารางคอร์สไม่สำเร็จ', error.message, 'error'); return; }
+    global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key });
+    const hint = document.getElementById('lblCourseTermMatrixHint');
+    if (hint) hint.textContent = `✓ บันทึกอัตโนมัติ: ${cleanCode} เปิดสอนเทอม [${uniq.join(', ') || 'ยังไม่เปิด'}]`;
+  }
+
+  function _renderCourseTermMatrixRows() {
+    const tbody = document.getElementById('tbodyCourseTermMatrix');
+    const sumEl = document.getElementById('boxCourseTermMatrixSummary');
+    if (!tbody) return;
+    const act = ocaResolveAuthoritativeActiveTerm();
+    const yr = String(document.getElementById('selCourseTermMatrixYear')?.value || act.yearBE || '2570').trim();
+    const q = String(document.getElementById('inpCourseTermMatrixSearch')?.value || '').trim().toLowerCase();
+    const allCourses = (Array.isArray(global.cachedCoursesList) ? global.cachedCoursesList : []).filter(c => c && c.is_active !== false);
+    const sorted = allCourses.slice().sort((a, b) => String(a.code || a.id || '').localeCompare(String(b.code || b.id || ''), 'en', { numeric: true, sensitivity: 'base' }));
+    const getTerms = (code) => {
+      const k = `${yr}_${String(code || '').trim().toUpperCase()}`;
+      return Array.isArray(_ocaCourseTermsCache[k]) ? _ocaCourseTermsCache[k] : [1, 2, 3, 4, 5];
+    };
+    if (sumEl) {
+      sumEl.innerHTML = [1, 2, 3, 4, 5].map(t => {
+        const cnt = sorted.filter(c => getTerms(c.code || c.id).includes(t)).length;
+        const isLive = (yr === String(act.yearBE) && String(t) === String(act.term));
+        return `<span class="oca-term-pill${isLive ? ' live' : ''}">เทอม ${t}${isLive ? ' (LIVE)' : ''}: ${cnt} คอร์ส</span>`;
+      }).join('');
+    }
+    const filtered = q ? sorted.filter(c => `${c.code || ''} ${c.name || ''}`.toLowerCase().includes(q)) : sorted;
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">ไม่พบรายวิชาที่ตรงกับคำค้นหา</td></tr>';
+      return;
+    }
+    tbody.innerHTML = filtered.map(c => {
+      const code = String(c.code || c.id || '').trim().toUpperCase();
+      const tList = getTerms(code);
+      const allOn = tList.length === 5;
+      return `<tr>
+        <td style="font-family:monospace; font-weight:800; color:var(--accent-sky, #0369A1); white-space:nowrap;">${esc(code)}</td>
+        <td><div style="font-weight:700; color:var(--text-main);">${esc(c.name || code)}</div></td>
+        ${[1, 2, 3, 4, 5].map(t => `<td style="text-align:center;"><input type="checkbox" class="chk-ctm-cell" data-code="${esc(code)}" data-term="${t}" ${tList.includes(t) ? 'checked' : ''} style="width:16px; height:16px; accent-color:#047857; cursor:pointer;" aria-label="${esc(code)} เทอม ${t}"></td>`).join('')}
+        <td style="text-align:center;"><input type="checkbox" class="chk-ctm-all" data-code="${esc(code)}" ${allOn ? 'checked' : ''} style="width:16px; height:16px; accent-color:#D97706; cursor:pointer;" aria-label="ทุกเทอม ${esc(code)}"></td>
+      </tr>`;
+    }).join('');
+    tbody.querySelectorAll('.chk-ctm-cell').forEach(cb => {
+      cb.addEventListener('change', async (ev) => {
+        const code = ev.currentTarget.dataset.code;
+        const t = Number(ev.currentTarget.dataset.term);
+        const cur = getTerms(code).slice();
+        const idx = cur.indexOf(t);
+        if (ev.currentTarget.checked && idx < 0) cur.push(t);
+        if (!ev.currentTarget.checked && idx >= 0) cur.splice(idx, 1);
+        await _saveCourseTermsRow(yr, code, cur);
+        _renderCourseTermMatrixRows();
+      });
+    });
+    tbody.querySelectorAll('.chk-ctm-all').forEach(cb => {
+      cb.addEventListener('change', async (ev) => {
+        const code = ev.currentTarget.dataset.code;
+        await _saveCourseTermsRow(yr, code, ev.currentTarget.checked ? [1, 2, 3, 4, 5] : []);
+        _renderCourseTermMatrixRows();
+      });
+    });
+  }
+
+  async function ocaMountCourseTermMatrix() {
+    const catView = document.getElementById('subviewCourseCatalog');
+    if (!catView) return;
+    let card = document.getElementById('cardCourseTermMatrix');
+    const act = ocaResolveAuthoritativeActiveTerm();
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'cardCourseTermMatrix';
+      card.className = 'oca-term-matrix-card';
+      const yNow = Number(act.yearBE || 2570);
+      card.innerHTML = [
+        '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border-soft);">',
+        '  <div><div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><strong style="font-size:15px;"><i class="fa-solid fa-table-cells" style="color:var(--color-gold); margin-right:6px;"></i>ตารางกำหนดคอร์สเรียนเปิดสอนรายเทอม (เทอม 1–5)</strong><span class="oca-term-live-badge">Auto-Save</span></div><div style="font-size:12px; color:var(--text-muted); margin-top:2px;">ติ๊กเลือกเทอม 1–5 รายรหัสคอร์สล่วงหน้าได้ทันที โดยไม่กระทบเทอมที่กำลังเปิดรับสมัครอยู่</div></div>',
+        `  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><select id="selCourseTermMatrixYear" class="oca-input" style="height:34px; width:auto; font-weight:700; font-size:12.5px;"><option value="${yNow}" selected>ปีการศึกษา ${yNow}</option><option value="${yNow + 1}">ปีการศึกษา ${yNow + 1}</option><option value="${yNow - 1}">ปีการศึกษา ${yNow - 1}</option></select><input type="search" id="inpCourseTermMatrixSearch" class="oca-input" placeholder="ค้นหารหัส / ชื่อคอร์ส..." style="height:34px; width:210px; font-size:12.5px;"></div>`,
+        '</div>',
+        '<div id="boxCourseTermMatrixSummary" style="display:flex; flex-wrap:wrap; gap:6px; margin:10px 0;"></div>',
+        '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:360px; overflow:auto; border:1px solid var(--border-soft); border-radius:10px;">',
+        '  <table class="oca-fee-term-table"><thead><tr><th style="text-align:left;">รหัสคอร์ส</th><th style="text-align:left;">ชื่อรายวิชา</th><th style="text-align:center;">เทอม 1</th><th style="text-align:center;">เทอม 2</th><th style="text-align:center;">เทอม 3</th><th style="text-align:center;">เทอม 4</th><th style="text-align:center;">เทอม 5</th><th style="text-align:center;">ทุกเทอม</th></tr></thead><tbody id="tbodyCourseTermMatrix"></tbody></table>',
+        '</div>',
+        '<div id="lblCourseTermMatrixHint" style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">ติ๊กช่องสี่เหลี่ยมเพื่อกำหนดเทอมที่เปิดสอน (บันทึกอัตโนมัติทันที)</div>'
+      ].join('');
+      catView.appendChild(card);
+      document.getElementById('selCourseTermMatrixYear')?.addEventListener('change', async (e) => {
+        await _loadCourseTermsForYear(e.target.value);
+        _renderCourseTermMatrixRows();
+      });
+      document.getElementById('inpCourseTermMatrixSearch')?.addEventListener('input', _renderCourseTermMatrixRows);
+    }
+    const yr = document.getElementById('selCourseTermMatrixYear')?.value || act.yearBE || '2570';
+    await _loadCourseTermsForYear(yr);
+    _renderCourseTermMatrixRows();
+  }
+
+  async function _loadTermFeeWindowsForYear(yearBE) {
+    const yr = String(yearBE || '2570').trim();
+    if (typeof _supabase === 'undefined' || !_supabase) return;
+    try {
+      const { data, error } = await _supabase.from('fee_settings').select('key, name').like('key', `term_fee_win_${yr}_%`);
+      if (error || !Array.isArray(data)) return;
+      data.forEach((r) => {
+        const parts = String(r.name || '').split('|');
+        _ocaTermFeeWinsCache[r.key] = { dStart: parts[0] || '', dEnd: parts[1] || '', pStart: parts[2] || '', pEnd: parts[3] || '' };
+      });
+    } catch (_) {}
+  }
+
+  async function _saveTermFeeWindowRow(yearBE, termNo, rec) {
+    if (typeof _supabase === 'undefined' || !_supabase) return;
+    const yr = String(yearBE || '2570').trim();
+    const key = `term_fee_win_${yr}_${termNo}`;
+    _ocaTermFeeWinsCache[key] = rec;
+    const payload = `${rec.dStart || ''}|${rec.dEnd || ''}|${rec.pStart || ''}|${rec.pEnd || ''}`.slice(0, 90);
+    const { error } = await _supabase.from('fee_settings').upsert([{ key, name: payload, amount: 0, mode: 'TERM_FEE_WIN', updated_at: new Date().toISOString() }], { onConflict: 'key' });
+    if (error) { global.showToast?.('บันทึกช่วงวันที่ไม่สำเร็จ', error.message, 'error'); return; }
+    const act = ocaResolveAuthoritativeActiveTerm();
+    if (yr === String(act.yearBE) && String(termNo) === String(act.term)) {
+      const setVal = (id, val) => { const el = document.getElementById(id); if (el) { el.value = val || ''; el.dispatchEvent(new Event('change', { bubbles: true })); } };
+      setVal('cfgStart_discountNormal', rec.dStart);
+      setVal('cfgEnd_discountNormal', rec.dEnd);
+      setVal('cfgStart_discountKids', rec.dStart);
+      setVal('cfgEnd_discountKids', rec.dEnd);
+      setVal('cfgStart_lateRegPenalty', rec.pStart);
+      setVal('cfgEnd_lateRegPenalty', rec.pEnd);
+      setVal('cfgStart_lateRegPenaltyKids', rec.pStart);
+      setVal('cfgEnd_lateRegPenaltyKids', rec.pEnd);
+      // Persist directly to live discount/penalty fee_settings rows so Cashier & Student Portal stay 100% synced
+      const dMode = (rec.dStart || rec.dEnd) ? 'DATE_RANGE' : 'ALWAYS';
+      const pMode = (rec.pStart || rec.pEnd) ? 'DATE_RANGE' : 'ALWAYS';
+      const nowIso = new Date().toISOString();
+      const { error: syncErr } = await _supabase.from('fee_settings').upsert([
+        { key: 'discountNormal', name: 'ส่วนลด อัตรา 2', amount: Number(document.getElementById('inpRowDisc2')?.value || 0), mode: dMode, start_date: rec.dStart || null, end_date: rec.dEnd || null, updated_at: nowIso },
+        { key: 'discountKids', name: 'ส่วนลด อัตรา 1', amount: Number(document.getElementById('inpRowDisc1')?.value || 0), mode: dMode, start_date: rec.dStart || null, end_date: rec.dEnd || null, updated_at: nowIso },
+        { key: 'lateRegPenalty', name: 'ค่าปรับ อัตรา 2', amount: Number(document.getElementById('inpRowPen2')?.value || 0), mode: pMode, start_date: rec.pStart || null, end_date: rec.pEnd || null, updated_at: nowIso },
+        { key: 'lateRegPenaltyKids', name: 'ค่าปรับ อัตรา 1', amount: Number(document.getElementById('inpRowPen1')?.value || 0), mode: pMode, start_date: rec.pStart || null, end_date: rec.pEnd || null, updated_at: nowIso },
+      ], { onConflict: 'key' });
+      if (syncErr) global.showToast?.('ซิงก์ช่วงวันที่เข้าอัตรากลางไม่สำเร็จ', syncErr.message, 'warning');
+    }
+    global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key });
+    const stEl = document.getElementById('lblRowFeeSaveHint');
+    if (stEl) stEl.textContent = `✓ บันทึกอัตโนมัติ: ช่วงวันส่วนลด/ค่าปรับ เทอม ${termNo}/${yr} เรียบร้อย`;
+  }
+
+  function _renderTermFeeWindowTable() {
+    const tbody = document.getElementById('tbodyRowFeeTermSchedule');
+    if (!tbody) return;
+    const act = ocaResolveAuthoritativeActiveTerm();
+    const yr = String(document.getElementById('selRowFeeYear')?.value || act.yearBE || '2570').trim();
+    tbody.innerHTML = [1, 2, 3, 4, 5].map(t => {
+      const key = `term_fee_win_${yr}_${t}`;
+      const isLive = (yr === String(act.yearBE) && String(t) === String(act.term));
+      const rec = _ocaTermFeeWinsCache[key] || {
+        dStart: isLive ? (document.getElementById('cfgStart_discountNormal')?.value || '') : '',
+        dEnd: isLive ? (document.getElementById('cfgEnd_discountNormal')?.value || '') : '',
+        pStart: isLive ? (document.getElementById('cfgStart_lateRegPenalty')?.value || '') : '',
+        pEnd: isLive ? (document.getElementById('cfgEnd_lateRegPenalty')?.value || '') : '',
+      };
+      const configured = Boolean(rec.dStart || rec.dEnd || rec.pStart || rec.pEnd);
+      return `<tr class="${isLive ? 'is-live' : ''}" data-ft-term="${t}">
+        <td style="font-weight:800; white-space:nowrap;">เทอม ${t} ${isLive ? '<span class="oca-term-live-badge" style="margin-left:4px;">LIVE</span>' : ''}</td>
+        <td style="white-space:nowrap;"><div style="display:inline-flex; align-items:center; gap:5px;"><input type="date" class="oca-input inp-ft-ds" value="${esc(rec.dStart)}" style="height:32px; font-size:12px; width:132px;"><span>–</span><input type="date" class="oca-input inp-ft-de" value="${esc(rec.dEnd)}" style="height:32px; font-size:12px; width:132px;"></div></td>
+        <td style="white-space:nowrap;"><div style="display:inline-flex; align-items:center; gap:5px;"><input type="date" class="oca-input inp-ft-ps" value="${esc(rec.pStart)}" style="height:32px; font-size:12px; width:132px;"><span>–</span><input type="date" class="oca-input inp-ft-pe" value="${esc(rec.pEnd)}" style="height:32px; font-size:12px; width:132px;"></div></td>
+        <td style="text-align:center; white-space:nowrap;"><span style="padding:2px 9px; border-radius:999px; font-size:11px; font-weight:700; background:${configured ? 'rgba(16,185,129,0.16)' : 'rgba(148,163,184,0.16)'}; color:${configured ? '#047857' : 'var(--text-muted)'};">${configured ? 'ตั้งค่าแล้ว' : 'ยังไม่ตั้ง'}</span></td>
+      </tr>`;
+    }).join('');
+    tbody.querySelectorAll('tr[data-ft-term]').forEach(tr => {
+      const t = Number(tr.dataset.ftTerm);
+      tr.querySelectorAll('input[type="date"]').forEach(inp => {
+        inp.addEventListener('change', async () => {
+          const rec = {
+            dStart: tr.querySelector('.inp-ft-ds')?.value || '',
+            dEnd: tr.querySelector('.inp-ft-de')?.value || '',
+            pStart: tr.querySelector('.inp-ft-ps')?.value || '',
+            pEnd: tr.querySelector('.inp-ft-pe')?.value || '',
+          };
+          await _saveTermFeeWindowRow(yr, t, rec);
+          _renderTermFeeWindowTable();
+        });
+      });
+    });
+  }
+
+  async function ocaMountRowBasedFeeSettings() {
+    const feeView = document.getElementById('subviewCourseFees');
+    if (!feeView) return;
+    // Hide legacy cards 1, 3, 4 (Item 21) & remove kids/adult labels (Item 24)
+    ['cfgGeneralTuitionFee', 'cfgGeneralOtherRegFee', 'cfgGeneralDiscountOther'].forEach(id => {
+      const inp = document.getElementById(id);
+      const card = inp && (inp.closest('[style*="border-radius"]') || inp.parentElement?.parentElement);
+      if (card) card.style.display = 'none';
+    });
+    const renameLbl = (sel, txt) => { const el = document.querySelector(sel); if (el) el.textContent = txt; };
+    renameLbl('label[for="cfgGeneralDiscountKids"] span', 'ส่วนลด (อัตรา 1 ฿)');
+    renameLbl('label[for="cfgGeneralDiscountNormal"] span', 'ส่วนลด (อัตรา 2 ฿)');
+    renameLbl('label[for="cfgGeneralLateRegPenaltyKids"] span', 'ค่าปรับ (อัตรา 1 ฿)');
+    renameLbl('label[for="cfgGeneralLateRegPenalty"] span', 'ค่าปรับ (อัตรา 2 ฿)');
+    feeView.querySelectorAll('th, td, label, span, option').forEach(el => {
+      if (el.childElementCount === 0 && el.textContent && /คอร์สเด็ก|คอร์สผู้ใหญ่/.test(el.textContent)) {
+        el.textContent = el.textContent.replace(/คอร์สเด็ก/g, 'อัตรา 1').replace(/คอร์สผู้ใหญ่/g, 'อัตรา 2');
+      }
+    });
+
+    const act = ocaResolveAuthoritativeActiveTerm();
+    let panel = document.getElementById('cardFeeSettingsRowView');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'cardFeeSettingsRowView';
+      panel.className = 'oca-fee-row-panel';
+      const yNow = Number(act.yearBE || 2570);
+      panel.innerHTML = [
+        '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border-soft); margin-bottom:12px;">',
+        '  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><strong style="font-size:15.5px;"><i class="fa-solid fa-sliders" style="color:var(--color-gold); margin-right:6px;"></i>ตั้งค่าอัตราค่าธรรมเนียม ส่วนลด และค่าปรับ (แบบแถว)</strong><span class="oca-term-live-badge">Auto-Save</span></div>',
+        `  <select id="selRowFeeYear" class="oca-input" style="height:34px; width:auto; font-weight:700; font-size:12.5px;"><option value="${yNow}" selected>ปีการศึกษา ${yNow}</option><option value="${yNow + 1}">ปีการศึกษา ${yNow + 1}</option><option value="${yNow - 1}">ปีการศึกษา ${yNow - 1}</option></select>`,
+        '</div>',
+        '<div style="font-size:12px; font-weight:800; color:var(--text-muted); margin-bottom:6px;">1. อัตราค่าธรรมเนียมกลาง (ใช้ตลอดปี ไม่ต้องตั้งแยกเทอม)</div>',
+        '<div class="oca-fee-rows-box">',
+        '  <div class="oca-fee-row-item"><div style="font-weight:700;">ค่าแรกเข้า (นักศึกษาใหม่)</div><div style="display:flex; align-items:center; gap:6px;"><input type="number" id="inpRowRegFee" class="oca-input" min="0" style="width:105px; height:32px; text-align:right; font-weight:800;"><span>บาท</span></div><div style="text-align:right; font-weight:700; color:#047857;">ใช้ตลอดไป (ยกเว้นค่าปรับล่าช้า)</div></div>',
+        '  <div class="oca-fee-row-item"><div style="font-weight:700;">ค่าจัดส่งตำราเรียน</div><div style="display:flex; align-items:center; gap:6px;"><input type="number" id="inpRowShipFee" class="oca-input" min="0" style="width:105px; height:32px; text-align:right; font-weight:800;"><span>บาท</span></div><div style="text-align:right; font-size:12px; color:var(--text-muted);">ซิงก์กับระบบออกใบเสร็จ &amp; นักศึกษา</div></div>',
+        '</div>',
+        '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">',
+        '  <div style="font-size:12px; font-weight:800; color:var(--text-muted);">2. ส่วนลด &amp; ค่าปรับลงทะเบียนเกินกำหนด (กำหนดช่วงวันที่แยกเทอม 1–5)</div>',
+        '  <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px; font-size:12px; font-weight:700;">',
+        '    <span style="display:inline-flex; align-items:center; gap:4px; color:#047857;">ส่วนลด: <input type="number" id="inpRowDisc1" class="oca-input" min="0" style="width:74px; height:30px; text-align:right; font-weight:800;"> / <input type="number" id="inpRowDisc2" class="oca-input" min="0" style="width:74px; height:30px; text-align:right; font-weight:800;"> ฿</span>',
+        '    <span style="display:inline-flex; align-items:center; gap:4px; color:#B45309;">ค่าปรับ: <input type="number" id="inpRowPen1" class="oca-input" min="0" style="width:74px; height:30px; text-align:right; font-weight:800;"> / <input type="number" id="inpRowPen2" class="oca-input" min="0" style="width:74px; height:30px; text-align:right; font-weight:800;"> ฿</span>',
+        '  </div>',
+        '</div>',
+        '<div class="oca-table-scroll-container oca-custom-scrollbar" style="overflow-x:auto; border:1px solid var(--border-soft); border-radius:10px;">',
+        '  <table class="oca-fee-term-table"><thead><tr><th style="text-align:left;">เทอม</th><th style="text-align:left;">ช่วงวันที่ส่วนลด (เริ่ม – สิ้นสุด)</th><th style="text-align:left;">ช่วงวันที่ค่าปรับ (เริ่ม – สิ้นสุด)</th><th style="text-align:center;">สถานะ</th></tr></thead><tbody id="tbodyRowFeeTermSchedule"></tbody></table>',
+        '</div>',
+        '<div id="lblRowFeeSaveHint" style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">ยกเว้นค่าปรับอัตโนมัติสำหรับนักศึกษาใหม่และคอร์สดนตรีจีน • ตั้งช่วงวันเทอม 2–5 ล่วงหน้าได้โดยไม่กระทบเทอมที่เปิดอยู่</div>'
+      ].join('');
+      const hostCard = document.getElementById('cardGeneralFeeSettings');
+      if (hostCard && hostCard.parentNode) {
+        hostCard.parentNode.insertBefore(panel, hostCard);
+        hostCard.style.display = 'none';
+      }
+      const bindMirror = (rowId, targetId, dbKey, dbLabel) => {
+        const rEl = document.getElementById(rowId);
+        const tEl = document.getElementById(targetId);
+        if (!rEl || !tEl) return;
+        rEl.value = tEl.value || '0';
+        rEl.addEventListener('change', async () => {
+          tEl.value = rEl.value;
+          tEl.dispatchEvent(new Event('input', { bubbles: true }));
+          tEl.dispatchEvent(new Event('change', { bubbles: true }));
+          if (dbKey && typeof _supabase !== 'undefined' && _supabase) {
+            const amt = Math.max(0, Number(rEl.value) || 0);
+            const { error } = await _supabase.from('fee_settings').upsert([{ key: dbKey, name: String(dbLabel || dbKey).slice(0, 90), amount: amt, updated_at: new Date().toISOString() }], { onConflict: 'key' });
+            if (error) { global.showToast?.('บันทึกอัตราค่าธรรมเนียมไม่สำเร็จ', error.message, 'error'); return; }
+            global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: dbKey });
+            const stEl = document.getElementById('lblRowFeeSaveHint');
+            if (stEl) stEl.textContent = `✓ บันทึกอัตโนมัติ: ${dbLabel} = ฿${amt.toLocaleString('en-US')} เรียบร้อย`;
+          }
+        });
+      };
+      bindMirror('inpRowRegFee', 'cfgGeneralRegFee', 'regFee', 'ค่าแรกเข้า (นักศึกษาใหม่)');
+      bindMirror('inpRowShipFee', 'cfgGeneralShippingFee', 'shippingFee', 'ค่าจัดส่งตำราเรียน');
+      bindMirror('inpRowDisc1', 'cfgGeneralDiscountKids', 'discountKids', 'ส่วนลด อัตรา 1');
+      bindMirror('inpRowDisc2', 'cfgGeneralDiscountNormal', 'discountNormal', 'ส่วนลด อัตรา 2');
+      bindMirror('inpRowPen1', 'cfgGeneralLateRegPenaltyKids', 'lateRegPenaltyKids', 'ค่าปรับ อัตรา 1');
+      bindMirror('inpRowPen2', 'cfgGeneralLateRegPenalty', 'lateRegPenalty', 'ค่าปรับ อัตรา 2');
+      document.getElementById('selRowFeeYear')?.addEventListener('change', async (e) => {
+        await _loadTermFeeWindowsForYear(e.target.value);
+        _renderTermFeeWindowTable();
+      });
+    } else {
+      [['inpRowRegFee', 'cfgGeneralRegFee'], ['inpRowShipFee', 'cfgGeneralShippingFee'], ['inpRowDisc1', 'cfgGeneralDiscountKids'], ['inpRowDisc2', 'cfgGeneralDiscountNormal'], ['inpRowPen1', 'cfgGeneralLateRegPenaltyKids'], ['inpRowPen2', 'cfgGeneralLateRegPenalty']].forEach(([rId, tId]) => {
+        const rEl = document.getElementById(rId); const tEl = document.getElementById(tId);
+        if (rEl && tEl && document.activeElement !== rEl) rEl.value = tEl.value || '0';
+      });
+    }
+    const yr = document.getElementById('selRowFeeYear')?.value || act.yearBE || '2570';
+    await _loadTermFeeWindowsForYear(yr);
+    _renderTermFeeWindowTable();
+  }
+
+  function exportDeferralSummaryCsv() {
+    const tbody = document.getElementById('tbodyReportDeferral');
+    if (!tbody) return;
+    const rows = Array.from(tbody.querySelectorAll('tr')).map(tr => Array.from(tr.querySelectorAll('td')).map(td => String(td.textContent || '').replace(/\s+/g, ' ').trim())).filter(r => r.length > 1);
+    if (!rows.length) { global.showToast?.('ไม่มีข้อมูลสำหรับส่งออก', 'ไม่พบรายการดรอปเรียนในช่วงที่เลือก', 'warning'); return; }
+    const y = document.getElementById('selReportDeferralYear')?.value || 'ALL';
+    const t = document.getElementById('selReportDeferralTerm')?.value || 'ALL';
+    const header = ['ลำดับ', 'รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'คอร์สเรียน', 'ปี/เทอม', 'สถานะ / หมายเหตุ'];
+    const csvEsc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = '\uFEFF' + [header.map(csvEsc).join(','), ...rows.map(r => r.map(csvEsc).join(','))].join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    a.download = `OCA_Deferral_Report_${y}_${t}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    global.showToast?.('ส่งออกรายงานดรอปเรียน CSV แล้ว', `${rows.length} รายการ`, 'success');
+  }
+  global.exportDeferralSummaryCsv = exportDeferralSummaryCsv;
+
+  function ocaMountTransferHubSubmenu() {
+    const regRail = document.querySelector('#catRegistration .oca-tree-rail');
+    if (!regRail) return;
+    if (!document.getElementById('btnSubNavTransferHub')) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'btnSubNavTransferHub';
+      b.className = 'oca-menu-item-btn';
+      b.innerHTML = '<i class="fa-solid fa-right-left" style="width:20px; text-align:center; color:#F59E0B;"></i><span>เปลี่ยนคอร์สและเลื่อนภาคการเรียน</span>';
+      b.addEventListener('click', () => {
+        if (typeof global.switchNav === 'function') global.switchNav('search');
+        setTimeout(() => { if (typeof global.openGroupTransferModal === 'function') global.openGroupTransferModal(); ocaMountTransferHubActionsTab(); }, 180);
+      });
+      regRail.appendChild(b);
+    }
+    if (!document.getElementById('btnSubNavDeferralSummary')) {
+      const bd = document.createElement('button');
+      bd.type = 'button';
+      bd.id = 'btnSubNavDeferralSummary';
+      bd.className = 'oca-sub-item-btn';
+      bd.style.paddingLeft = '30px';
+      bd.innerHTML = '<i class="fa-solid fa-clock-rotate-left" style="width:16px; text-align:center; color:#D97706;"></i><span>สรุปจำนวนนักศึกษาดรอปเรียน</span>';
+      bd.addEventListener('click', () => {
+        if (typeof global.navigateToReportSubTab === 'function') {
+          global.navigateToReportSubTab('deferral', document.getElementById('btnSubReportDeferral'));
+        }
+      });
+      regRail.appendChild(bd);
+    }
+  }
+
+  function ocaMountTransferHubActionsTab() {
+    const tabBatch = document.getElementById('btnTabBatchTransfer');
+    const viewIndiv = document.getElementById('viewIndividualTransfer');
+    if (!tabBatch || !viewIndiv || document.getElementById('btnTabStudentStatusActions')) return;
+    const tabBar = tabBatch.parentElement;
+    const bodyEl = viewIndiv.parentElement;
+    if (!tabBar || !bodyEl) return;
+    const tabBtn = document.createElement('button');
+    tabBtn.type = 'button';
+    tabBtn.id = 'btnTabStudentStatusActions';
+    tabBtn.style.cssText = 'padding:8px 16px; font-size:12.5px; font-weight:700; border-radius:8px; cursor:pointer; background:transparent; color:var(--text-muted); border:1px solid rgba(255,255,255,0.18); display:inline-flex; align-items:center; gap:6px;';
+    tabBtn.innerHTML = '<i class="fa-solid fa-user-gear"></i> ย้ายคอร์ส / ดรอปเรียน / คืนสภาพ';
+    tabBar.appendChild(tabBtn);
+
+    const defBtn = document.createElement('button');
+    defBtn.type = 'button';
+    defBtn.id = 'btnHubJumpDeferralSummary';
+    defBtn.style.cssText = 'margin-left:auto; padding:6px 12px; font-size:12px; font-weight:700; border-radius:8px; cursor:pointer; background:rgba(217,119,6,0.12); color:#B45309; border:1px solid rgba(217,119,6,0.35); display:inline-flex; align-items:center; gap:5px;';
+    defBtn.innerHTML = '<i class="fa-solid fa-chart-column"></i> สรุปจำนวนนักศึกษาดรอปเรียน';
+    defBtn.addEventListener('click', () => {
+      if (typeof global.closeGroupTransferModal === 'function') global.closeGroupTransferModal();
+      if (typeof global.navigateToReportSubTab === 'function') global.navigateToReportSubTab('deferral', document.getElementById('btnSubReportDeferral'));
+    });
+    tabBar.appendChild(defBtn);
+
+    const panel = document.createElement('div');
+    panel.id = 'viewStudentStatusActions';
+    panel.style.display = 'none';
+    panel.innerHTML = [
+      '<div style="background:var(--bg-subcard); border:1px solid var(--border-soft); border-radius:10px; padding:14px; margin-bottom:12px;">',
+      '  <div style="font-size:13px; font-weight:800; color:var(--text-main); margin-bottom:6px;"><i class="fa-solid fa-magnifying-glass" style="color:var(--color-gold); margin-right:6px;"></i>ค้นหานักศึกษาเพื่อย้ายคอร์ส / ดรอปเรียน / คืนสภาพ</div>',
+      '  <div style="display:flex; gap:8px; flex-wrap:wrap;"><input type="search" id="inpHubActionStudentSearch" class="oca-input" placeholder="พิมพ์รหัสนักศึกษา หรือชื่อ-นามสกุล..." style="flex:1; min-width:220px; height:36px;"><button type="button" id="btnHubActionStudentSearch" class="oca-btn-gold-submit" style="height:36px; padding:0 16px; font-size:12.5px;">ค้นหา</button></div>',
+      '</div>',
+      '<div id="boxHubActionStudentResults" class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:360px; overflow:auto; border:1px solid var(--border-soft); border-radius:10px; padding:10px; color:var(--text-muted); font-size:12.5px;">พิมพ์รหัสนักศึกษาหรือชื่อเพื่อค้นหารายการ</div>'
+    ].join('');
+    bodyEl.appendChild(panel);
+
+    const renderResults = async () => {
+      const box = document.getElementById('boxHubActionStudentResults');
+      const q = String(document.getElementById('inpHubActionStudentSearch')?.value || '').trim().toLowerCase();
+      if (!box) return;
+      let list = Array.isArray(global.cachedSearchStudentsData) ? global.cachedSearchStudentsData : [];
+      if (q && list.length > 0) {
+        list = list.filter(s => String(s.studentId || s.student_id || '').toLowerCase().includes(q) || String(s.fullName || s.full_name || '').toLowerCase().includes(q));
+      }
+      if ((!list || list.length === 0) && q && typeof _supabase !== 'undefined' && _supabase) {
+        const cleanQ = q.replace(/[,()%'"\\]/g, '');
+        if (cleanQ) {
+          const { data, error } = await _supabase.from('students').select('student_id, full_name, status, current_course').or(`student_id.ilike.%${cleanQ}%,full_name.ilike.%${cleanQ}%`).limit(25);
+          if (!error && Array.isArray(data)) list = data;
+        }
+      }
+      const sliced = list.slice(0, 30);
+      if (!sliced.length) { box.innerHTML = '<div style="text-align:center; padding:18px;">ไม่พบนักศึกษาที่ตรงกับคำค้นหา</div>'; return; }
+      box.innerHTML = sliced.map(s => {
+        const sid = String(s.studentId || s.student_id || '').trim();
+        const nm = String(s.fullName || s.full_name || '-').trim();
+        const crs = String(s.course || s.current_course || '').trim();
+        const stRaw = String(s.status || '').trim();
+        const isDrop = stRaw.toUpperCase() === 'DROPPED' || stRaw.includes('ดรอป');
+        const stBadge = isDrop
+          ? '<span style="background:#FEE2E2;color:#991B1B;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;">ดรอปเรียน</span>'
+          : `<span style="background:#DCFCE7;color:#166534;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;">${esc(stRaw || 'กำลังเรียน')}</span>`;
+        const actBtn = isDrop
+          ? `<button type="button" data-hub-act="restore" data-sid="${esc(sid)}" data-name="${esc(nm)}" style="background:#047857;color:#FFFFFF;border:none;border-radius:7px;padding:5px 10px;font-size:11.5px;font-weight:800;cursor:pointer;">คืนสภาพ</button>`
+          : `<button type="button" data-hub-act="drop" data-sid="${esc(sid)}" data-name="${esc(nm)}" data-crs="${esc(crs)}" style="background:#DC2626;color:#FFFFFF;border:none;border-radius:7px;padding:5px 10px;font-size:11.5px;font-weight:800;cursor:pointer;">ดรอปเรียน</button>`;
+        return `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-bottom:1px solid var(--border-soft);">
+          <div><strong style="font-family:monospace;color:var(--text-main);">${esc(sid)}</strong> <span style="font-weight:700;color:var(--text-main);margin-left:6px;">${esc(nm)}</span> ${stBadge}${crs ? ` <span class="oca-course-code-pill" style="margin-left:4px;">${esc(crs)}</span>` : ''}</div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" data-hub-act="transfer" data-sid="${esc(sid)}" style="background:#0369A1;color:#FFFFFF;border:none;border-radius:7px;padding:5px 10px;font-size:11.5px;font-weight:800;cursor:pointer;">ย้ายคอร์ส</button>
+            ${actBtn}
+          </div>
+        </div>`;
+      }).join('');
+      box.querySelectorAll('button[data-hub-act]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const act = btn.dataset.hubAct;
+          const sid = btn.dataset.sid;
+          const nm = btn.dataset.name;
+          const crs = btn.dataset.crs || '';
+          if (act === 'transfer' && typeof global.openTransferCourseModal === 'function') global.openTransferCourseModal(sid);
+          else if (act === 'drop' && typeof global.confirmDropStudent === 'function') global.confirmDropStudent(sid, nm, crs);
+          else if (act === 'restore' && typeof global.restoreDroppedStudent === 'function') global.restoreDroppedStudent(sid, nm);
+        });
+      });
+    };
+    document.getElementById('btnHubActionStudentSearch')?.addEventListener('click', renderResults);
+    document.getElementById('inpHubActionStudentSearch')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); renderResults(); } });
+
+    const setTabActive = (showActions) => {
+      const vb = document.getElementById('viewBatchTransfer');
+      const vi = document.getElementById('viewIndividualTransfer');
+      if (showActions) {
+        if (vb) vb.style.display = 'none';
+        if (vi) vi.style.display = 'none';
+        panel.style.display = 'block';
+        tabBtn.style.background = 'linear-gradient(135deg, #E5B80B 0%, #C49200 100%)';
+        tabBtn.style.color = '#031B14';
+        tabBtn.style.borderColor = '#FCD34D';
+        renderResults();
+      } else {
+        panel.style.display = 'none';
+        tabBtn.style.background = 'transparent';
+        tabBtn.style.color = 'var(--text-muted)';
+        tabBtn.style.borderColor = 'rgba(255,255,255,0.18)';
+      }
+    };
+    tabBtn.addEventListener('click', () => setTabActive(true));
+    if (typeof global.switchGroupTransferTab === 'function' && !global.switchGroupTransferTab.__ocaV769Wrapped) {
+      const _origGT = global.switchGroupTransferTab;
+      const _wrapGT = function () { setTabActive(false); return _origGT.apply(this, arguments); };
+      _wrapGT.__ocaV769Wrapped = true;
+      global.switchGroupTransferTab = _wrapGT;
+    }
+  }
+
+  function ocaNormalizeStudentTerminologyUi() {
+    const root = document.getElementById('oca-app-root');
+    if (!root || typeof document.createTreeWalker === 'undefined') return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const p = node.parentElement;
+        if (!p || /^(SCRIPT|STYLE|CODE|TEXTAREA|OPTION)$/i.test(p.tagName)) return NodeFilter.FILTER_REJECT;
+        return node.nodeValue && node.nodeValue.includes('นักเรียน') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const targets = [];
+    while (walker.nextNode()) targets.push(walker.currentNode);
+    targets.forEach(n => { n.nodeValue = n.nodeValue.replace(/นักเรียน/g, 'นักศึกษา'); });
+    root.querySelectorAll('[title*="นักเรียน"],[placeholder*="นักเรียน"]').forEach(el => {
+      if (el.title && el.title.includes('นักเรียน')) el.title = el.title.replace(/นักเรียน/g, 'นักศึกษา');
+      if (el.placeholder && el.placeholder.includes('นักเรียน')) el.placeholder = el.placeholder.replace(/นักเรียน/g, 'นักศึกษา');
+    });
+  }
+
     ocaCentralizeActiveTermAndFeesUi();
     ocaBootstrapAuthoritativeActiveTerm();
     ocaSyncDashboardToActiveAcademicYear(false);
     ocaApplyFinSlipsTermFilter();
+    ocaMountTransferHubSubmenu();
+    // [v769] Item 28: Zero-PIN Confirmation Popup for ALL Staff delete/critical actions (with activity details)
+    if (typeof global.requireSecurityPinVerification === 'function' && !global.requireSecurityPinVerification.__ocaZeroPinWrapped) {
+      const _zeroPinConfirm = function (actionTitle, actionDesc) {
+        return new Promise((resolve) => {
+          const modal = document.getElementById('modalVerifySecurityPin');
+          const titleEl = document.getElementById('lblVerifyPinTitle');
+          const descEl = document.getElementById('lblVerifyPinDesc');
+          const inpEl = document.getElementById('inpVerifySecurityPin');
+          const errEl = document.getElementById('lblVerifyPinError');
+          const btnOk = document.getElementById('btnConfirmVerifyPin');
+          const btnCancel = document.getElementById('btnCancelVerifyPin');
+          const btnClose = document.getElementById('btnCloseVerifyPinModal');
+          if (!modal || !btnOk) { resolve(false); return; }
+          if (titleEl) titleEl.textContent = actionTitle || 'ยืนยันการดำเนินการ';
+          if (descEl) descEl.textContent = actionDesc || 'กรุณาตรวจสอบรายละเอียดกิจกรรมที่ต้องการลบ/ดำเนินการก่อนกดยืนยัน';
+          const inpWrap = inpEl ? (inpEl.closest('.oca-pass-wrap') || inpEl.parentElement) : null;
+          if (inpWrap) inpWrap.style.display = 'none';
+          if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
+          btnOk.textContent = 'ยืนยันดำเนินการ';
+          let settled = false;
+          const cleanup = (ok) => {
+            if (settled) return;
+            settled = true;
+            modal.style.display = 'none';
+            btnOk.onclick = null;
+            if (btnCancel) btnCancel.onclick = null;
+            if (btnClose) btnClose.onclick = null;
+            document.removeEventListener('keydown', onEsc);
+            resolve(ok);
+          };
+          const onEsc = (e) => { if (e.key === 'Escape') cleanup(false); };
+          btnOk.onclick = () => cleanup(true);
+          if (btnCancel) btnCancel.onclick = () => cleanup(false);
+          if (btnClose) btnClose.onclick = () => cleanup(false);
+          document.addEventListener('keydown', onEsc);
+          modal.style.display = 'flex';
+        });
+      };
+      _zeroPinConfirm.__ocaZeroPinWrapped = true;
+      global.requireSecurityPinVerification = _zeroPinConfirm;
+    }
+    // [v769] Group 2 Menu 1 (Item 26): 5-Term Online Enrollment Schedule (Returning vs New Student, 00:00 BKK Option A)
+    const _ocaEnroll5Cache = {};
+    async function _loadEnroll5ForYear(yr) {
+      if (typeof _supabase === 'undefined' || !_supabase) return;
+      try {
+        const { data, error } = await _supabase.from('fee_settings').select('key, name').like('key', `term_enroll_win_${yr}_%`);
+        if (error || !Array.isArray(data)) return;
+        data.forEach(r => {
+          const p = String(r.name || '').split('|');
+          _ocaEnroll5Cache[r.key] = { rS: p[0] || '', rE: p[1] || '', nS: p[2] || '', nE: p[3] || '' };
+        });
+      } catch (_) {}
+    }
+    async function _saveEnroll5Row(yr, t, rec) {
+      if (typeof _supabase === 'undefined' || !_supabase) return;
+      const key = `term_enroll_win_${yr}_${t}`;
+      _ocaEnroll5Cache[key] = rec;
+      const nowIso = new Date().toISOString();
+      const payload = `${rec.rS || ''}|${rec.rE || ''}|${rec.nS || ''}|${rec.nE || ''}`.slice(0, 90);
+      const rows = [{ key, name: payload, amount: 0, mode: 'TERM_ENROLL_WIN', updated_at: nowIso }];
+      const act = ocaResolveAuthoritativeActiveTerm();
+      const globalMode = document.getElementById('selEnroll5GlobalMode')?.value || 'SCHEDULED';
+      const notice = (document.getElementById('inpEnroll5Notice')?.value || '').trim().slice(0, 90);
+      if (String(yr) === String(act.yearBE) && String(t) === String(act.term)) {
+        const retMode = (globalMode === 'SCHEDULED' && (rec.rS || rec.rE)) ? 'SCHEDULED|00:00|00:00' : globalMode;
+        const newMode = (globalMode === 'SCHEDULED' && (rec.nS || rec.nE)) ? 'SCHEDULED|00:00|00:00' : globalMode;
+        rows.push({ key: 'online_enroll_schedule', name: notice || 'กำหนดการรับสมัครเรียนออนไลน์', mode: retMode, start_date: rec.rS || null, end_date: rec.rE || null, amount: 0, updated_at: nowIso });
+        rows.push({ key: 'online_enroll_schedule_new', name: notice || 'กำหนดการรับสมัครนักศึกษาใหม่', mode: newMode, start_date: rec.nS || null, end_date: rec.nE || null, amount: 0, updated_at: nowIso });
+      }
+      const { error } = await _supabase.from('fee_settings').upsert(rows, { onConflict: 'key' });
+      const st = document.getElementById('lblEnroll5SaveHint');
+      if (error) { global.showToast?.('บันทึกช่วงเวลารับสมัครไม่สำเร็จ', error.message, 'error'); return; }
+      if (st) st.textContent = `✓ บันทึกอัตโนมัติ: วันเปิด-ปิดรับสมัคร เทอม ${t}/${yr} เรียบร้อย`;
+      global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: 'online_enroll_schedule' });
+    }
+    function _renderEnroll5Table() {
+      const tbody = document.getElementById('tbodyEnroll5Terms');
+      if (!tbody) return;
+      const act = ocaResolveAuthoritativeActiveTerm();
+      const yr = String(document.getElementById('selEnroll5TermYear')?.value || act.yearBE || '2570').trim();
+      tbody.innerHTML = [1, 2, 3, 4, 5].map(t => {
+        const key = `term_enroll_win_${yr}_${t}`;
+        const isLive = (yr === String(act.yearBE) && String(t) === String(act.term));
+        const liveRet = (isLive && global.CACHED_ONLINE_ENROLL_SCHEDULE) ? global.CACHED_ONLINE_ENROLL_SCHEDULE : null;
+        const rec = _ocaEnroll5Cache[key] || {
+          rS: liveRet ? String(liveRet.startDate || '').split('T')[0] : '',
+          rE: liveRet ? String(liveRet.endDate || '').split('T')[0] : '',
+          nS: '', nE: ''
+        };
+        const hasSet = Boolean(rec.rS || rec.rE || rec.nS || rec.nE);
+        return `<tr class="${isLive ? 'is-live' : ''}" data-enr-term="${t}">
+          <td style="font-weight:800; white-space:nowrap;">เทอม ${t} ${isLive ? '<span class="oca-term-live-badge" style="margin-left:4px;">LIVE</span>' : ''}</td>
+          <td style="white-space:nowrap;"><div style="display:inline-flex; align-items:center; gap:4px;"><input type="date" class="oca-input inp-enr-rs" value="${esc(rec.rS)}" style="height:31px; font-size:12px; width:126px;"><span>–</span><input type="date" class="oca-input inp-enr-re" value="${esc(rec.rE)}" style="height:31px; font-size:12px; width:126px;"></div></td>
+          <td style="white-space:nowrap;"><div style="display:inline-flex; align-items:center; gap:4px;"><input type="date" class="oca-input inp-enr-ns" value="${esc(rec.nS)}" style="height:31px; font-size:12px; width:126px;"><span>–</span><input type="date" class="oca-input inp-enr-ne" value="${esc(rec.nE)}" style="height:31px; font-size:12px; width:126px;"></div></td>
+          <td style="text-align:center; white-space:nowrap;"><span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:${hasSet ? 'rgba(16,185,129,0.16)' : 'rgba(148,163,184,0.16)'}; color:${hasSet ? '#047857' : 'var(--text-muted)'};">${hasSet ? (isLive ? 'ใช้งานอยู่' : 'ตั้งล่วงหน้าแล้ว') : 'ยังไม่ตั้ง'}</span></td>
+        </tr>`;
+      }).join('');
+      tbody.querySelectorAll('tr[data-enr-term]').forEach(tr => {
+        const t = Number(tr.dataset.enrTerm);
+        tr.querySelectorAll('input[type="date"]').forEach(inp => {
+          inp.addEventListener('change', async () => {
+            await _saveEnroll5Row(yr, t, {
+              rS: tr.querySelector('.inp-enr-rs')?.value || '',
+              rE: tr.querySelector('.inp-enr-re')?.value || '',
+              nS: tr.querySelector('.inp-enr-ns')?.value || '',
+              nE: tr.querySelector('.inp-enr-ne')?.value || ''
+            });
+            _renderEnroll5Table();
+          });
+        });
+      });
+    }
+    async function ocaMount5TermEnrollSchedule() {
+      const host = document.getElementById('cardOnlineEnrollSchedule');
+      if (!host) return;
+      const act = ocaResolveAuthoritativeActiveTerm();
+      let panel = document.getElementById('cardEnrollSchedule5Terms');
+      if (!panel) {
+        Array.from(host.children).forEach(ch => { ch.style.display = 'none'; });
+        panel = document.createElement('div');
+        panel.id = 'cardEnrollSchedule5Terms';
+        const yNow = Number(act.yearBE || 2570);
+        panel.innerHTML = [
+          '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border-soft); margin-bottom:10px;">',
+          '  <div><div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><strong style="font-size:15px;"><i class="fa-solid fa-calendar-check" style="color:var(--color-gold); margin-right:6px;"></i>กำหนดวันเปิด-ปิดรับสมัครออนไลน์ 5 เทอม (แยกนักศึกษาเก่า / นักศึกษาใหม่)</strong><span class="oca-term-live-badge">Auto-Save</span></div><div style="font-size:12px; color:var(--text-muted); margin-top:2px;">ตั้งค่าครั้งเดียวครบ 5 เทอมในปีการศึกษา • ตัดรอบเที่ยงคืน (00:00 น.) ทุกช่อง • น.ศ.เก่าคุมเมนูลงทะเบียนและแนบสลิป / น.ศ.ใหม่คุมปุ่มลงทะเบียนใหม่หน้า Login</div></div>',
+          `  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><select id="selEnroll5TermYear" class="oca-input" style="height:34px; width:auto; font-weight:700; font-size:12.5px;"><option value="${yNow}" selected>ปีการศึกษา ${yNow}</option><option value="${yNow + 1}">ปีการศึกษา ${yNow + 1}</option><option value="${yNow - 1}">ปีการศึกษา ${yNow - 1}</option></select><select id="selEnroll5GlobalMode" class="oca-input" style="height:34px; width:auto; font-size:12.5px; font-weight:700;"><option value="SCHEDULED">ตามตาราง 5 เทอม (ปกติ)</option><option value="ALWAYS_OPEN">เปิดรับสมัครตลอดเวลา</option><option value="FORCE_CLOSED">ปิดรับสมัครชั่วคราวทั้งหมด</option></select></div>`,
+          '</div>',
+          '<div style="margin-bottom:10px;"><input type="text" id="inpEnroll5Notice" class="oca-input" style="height:34px; font-size:12.5px;" placeholder="ข้อความประกาศเมื่ออยู่นอกช่วงเวลารับสมัคร (ไม่บังคับ)"></div>',
+          '<div class="oca-table-scroll-container oca-custom-scrollbar" style="overflow-x:auto; border:1px solid var(--border-soft); border-radius:10px;">',
+          '  <table class="oca-fee-term-table"><thead><tr><th style="text-align:left;">เทอม</th><th style="text-align:left;">นักศึกษาเก่า (ลงทะเบียนและแนบสลิป)</th><th style="text-align:left;">นักศึกษาใหม่ (ปุ่มลงทะเบียนใหม่หน้า Login)</th><th style="text-align:center;">สถานะ</th></tr></thead><tbody id="tbodyEnroll5Terms"></tbody></table>',
+          '</div>',
+          '<div id="lblEnroll5SaveHint" style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">ตัดรอบเวลาเที่ยงคืน 00:00 น. (เปิด 00:00 น. วันแรก และปิด 00:00 น. คืนวันสุดท้าย) • ตั้งล่วงหน้าเทอม 2–5 ได้โดยไม่กระทบเทอมที่เปิดอยู่</div>'
+        ].join('');
+        host.appendChild(panel);
+        const curMode = String((global.CACHED_ONLINE_ENROLL_SCHEDULE && global.CACHED_ONLINE_ENROLL_SCHEDULE.mode) || 'SCHEDULED').split('|')[0];
+        const mSel = document.getElementById('selEnroll5GlobalMode'); if (mSel) mSel.value = ['ALWAYS_OPEN', 'FORCE_CLOSED'].includes(curMode) ? curMode : 'SCHEDULED';
+        const nInp = document.getElementById('inpEnroll5Notice'); if (nInp && global.CACHED_ONLINE_ENROLL_SCHEDULE?.noticeMsg) nInp.value = global.CACHED_ONLINE_ENROLL_SCHEDULE.noticeMsg;
+        document.getElementById('selEnroll5TermYear')?.addEventListener('change', async (e) => { await _loadEnroll5ForYear(e.target.value); _renderEnroll5Table(); });
+        const syncLiveOverride = async () => {
+          const curAct = ocaResolveAuthoritativeActiveTerm();
+          const curYr = String(document.getElementById('selEnroll5TermYear')?.value || curAct.yearBE || '2570');
+          const tLive = Number(curAct.term || 1);
+          const rec = _ocaEnroll5Cache[`term_enroll_win_${curYr}_${tLive}`] || { rS: '', rE: '', nS: '', nE: '' };
+          await _saveEnroll5Row(curYr, tLive, rec);
+        };
+        document.getElementById('selEnroll5GlobalMode')?.addEventListener('change', syncLiveOverride);
+        document.getElementById('inpEnroll5Notice')?.addEventListener('change', syncLiveOverride);
+      }
+      const yr = String(document.getElementById('selEnroll5TermYear')?.value || act.yearBE || '2570');
+      await _loadEnroll5ForYear(yr);
+      _renderEnroll5Table();
+    }
+
+    // [v769] Group 2 Menu 2 (Item 13 upgrade): 5-Term Per-Round Open Dates Table for Receipts
+    const _ocaRoundOpen5Cache = {};
+    async function _loadRoundOpen5ForYear(yr) {
+      if (typeof _supabase === 'undefined' || !_supabase) return;
+      try {
+        const { data, error } = await _supabase.from('fee_settings').select('key, name, start_date').like('key', `round_open_date_${yr}_%`);
+        if (error || !Array.isArray(data)) return;
+        data.forEach(r => { _ocaRoundOpen5Cache[r.key] = String(r.start_date || r.name || '').split('T')[0]; });
+      } catch (_) {}
+    }
+    async function _saveRoundOpen5Cell(yr, t, schIds, dateVal) {
+      if (typeof _supabase === 'undefined' || !_supabase) return;
+      const cleanDate = String(dateVal || '').trim();
+      const nowIso = new Date().toISOString();
+      const act = ocaResolveAuthoritativeActiveTerm();
+      const isLive = (String(yr) === String(act.yearBE) && String(t) === String(act.term));
+      const rows = [];
+      schIds.forEach(sid => {
+        const yk = `round_open_date_${yr}_${t}_${sid}`;
+        _ocaRoundOpen5Cache[yk] = cleanDate;
+        rows.push({ key: yk.slice(0, 95), name: cleanDate || '-', start_date: cleanDate || null, amount: 0, mode: 'ROUND_OPEN_5T', updated_at: nowIso });
+        if (isLive) {
+          rows.push({ key: `round_open_date_${sid}`.slice(0, 95), name: cleanDate || '-', start_date: cleanDate || null, amount: 0, mode: 'ROUND_OPEN', updated_at: nowIso });
+          rows.push({ key: `round_open_date_t${t}_${sid}`.slice(0, 95), name: cleanDate || '-', start_date: cleanDate || null, amount: 0, mode: 'ROUND_OPEN', updated_at: nowIso });
+          if (global._ocaRoundOpenDatesMap && typeof global._ocaRoundOpenDatesMap === 'object') {
+            global._ocaRoundOpenDatesMap[sid] = cleanDate;
+            global._ocaRoundOpenDatesMap[`t${t}_${sid}`] = cleanDate;
+          }
+        }
+      });
+      const { error } = await _supabase.from('fee_settings').upsert(rows, { onConflict: 'key' });
+      const st = document.getElementById('lblRoundOpen5Hint');
+      if (error) { global.showToast?.('บันทึกวันเปิดเรียนรายรอบไม่สำเร็จ', error.message, 'error'); return; }
+      if (st) st.textContent = `✓ บันทึกอัตโนมัติ: วันเปิดเรียนเทอม ${t}/${yr} เรียบร้อย${isLive ? ' (ซิงก์เข้าใบเสร็จทันที)' : ''}`;
+      global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: `round_open_date_${yr}_${t}` });
+    }
+    function _renderRoundOpen5Table() {
+      const tbody = document.getElementById('tbodyRoundOpen5Terms');
+      if (!tbody) return;
+      const act = ocaResolveAuthoritativeActiveTerm();
+      const yr = String(document.getElementById('selRoundOpen5Year')?.value || act.yearBE || '2570').trim();
+      const list = Array.isArray(global.cachedSchedulesList) ? global.cachedSchedulesList : [];
+      const groupsMap = new Map();
+      list.forEach(s => {
+        const label = String(s.day_time || s.name || s.id || '').trim();
+        if (!label) return;
+        const norm = label.replace(/\s+/g, ' ').toLowerCase();
+        if (!groupsMap.has(norm)) groupsMap.set(norm, { label, ids: [] });
+        groupsMap.get(norm).ids.push(String(s.id || label).trim());
+      });
+      const groups = Array.from(groupsMap.values());
+      if (!groups.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px; color:var(--text-muted);">กำลังโหลดรอบเวลาเรียน...</td></tr>';
+        return;
+      }
+      tbody.innerHTML = groups.map((g, idx) => {
+        const cells = [1, 2, 3, 4, 5].map(t => {
+          const isLive = (yr === String(act.yearBE) && String(t) === String(act.term));
+          const firstId = g.ids[0];
+          const val = _ocaRoundOpen5Cache[`round_open_date_${yr}_${t}_${firstId}`]
+            || (isLive && global._ocaRoundOpenDatesMap && (global._ocaRoundOpenDatesMap[`t${t}_${firstId}`] || global._ocaRoundOpenDatesMap[firstId]))
+            || '';
+          return `<td style="text-align:center; padding:6px 4px;${isLive ? ' background:rgba(16,185,129,0.06);' : ''}"><input type="date" class="oca-input inp-ro5-date" data-gidx="${idx}" data-term="${t}" value="${esc(String(val).split('T')[0])}" style="height:30px; font-size:11.5px; width:124px;"></td>`;
+        }).join('');
+        return `<tr><td style="font-weight:700; white-space:nowrap;">${esc(g.label)}</td>${cells}</tr>`;
+      }).join('');
+      tbody.querySelectorAll('.inp-ro5-date').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const g = groups[Number(inp.dataset.gidx)];
+          const t = Number(inp.dataset.term);
+          if (g) _saveRoundOpen5Cell(yr, t, g.ids, inp.value);
+        });
+      });
+    }
+    async function ocaMount5TermRoundOpenDates() {
+      const host = document.getElementById('boxPerRoundOpenDates');
+      if (!host) return;
+      const act = ocaResolveAuthoritativeActiveTerm();
+      let panel = document.getElementById('cardRoundOpenDates5Terms');
+      if (!panel) {
+        const oldGrid = document.getElementById('gridRoundOpenDates');
+        const oldTermSel = document.getElementById('selRoundOpenDateTerm');
+        if (oldGrid) oldGrid.style.display = 'none';
+        if (oldTermSel) oldTermSel.style.display = 'none';
+        host.querySelectorAll('button[onclick*="saveRoundOpenDatesFromUI"]').forEach(b => { b.style.display = 'none'; });
+        panel = document.createElement('div');
+        panel.id = 'cardRoundOpenDates5Terms';
+        const yNow = Number(act.yearBE || 2570);
+        const ths = [1, 2, 3, 4, 5].map(t => `<th style="text-align:center;">เทอม ${t}${String(t) === String(act.term) ? ' <span class="oca-term-live-badge" style="font-size:9.5px; padding:1px 5px;">LIVE</span>' : ''}</th>`).join('');
+        panel.innerHTML = [
+          '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">',
+          '  <span class="oca-term-live-badge">Auto-Save 5 เทอม</span>',
+          `  <select id="selRoundOpen5Year" class="oca-input" style="height:32px; width:auto; font-weight:700; font-size:12px;"><option value="${yNow}" selected>ปีการศึกษา ${yNow}</option><option value="${yNow + 1}">ปีการศึกษา ${yNow + 1}</option><option value="${yNow - 1}">ปีการศึกษา ${yNow - 1}</option></select>`,
+          '</div>',
+          '<div class="oca-table-scroll-container oca-custom-scrollbar" style="overflow-x:auto; border:1px solid var(--border-soft); border-radius:10px;">',
+          `  <table class="oca-fee-term-table"><thead><tr><th style="text-align:left;">รอบเวลาเรียน (ยุบรอบที่ตรงกัน)</th>${ths}</tr></thead><tbody id="tbodyRoundOpen5Terms"></tbody></table>`,
+          '</div>',
+          '<div id="lblRoundOpen5Hint" style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">เลือกวันที่เพื่อบันทึกอัตโนมัติ (วันเปิดเรียนของเทอม LIVE จะถูกดึงไปแสดงในใบเสร็จอัตโนมัติ)</div>'
+        ].join('');
+        if (oldGrid && oldGrid.parentNode) oldGrid.parentNode.insertBefore(panel, oldGrid);
+        else host.appendChild(panel);
+        document.getElementById('selRoundOpen5Year')?.addEventListener('change', async (e) => { await _loadRoundOpen5ForYear(e.target.value); _renderRoundOpen5Table(); });
+      }
+      const yr = String(document.getElementById('selRoundOpen5Year')?.value || act.yearBE || '2570');
+      await _loadRoundOpen5ForYear(yr);
+      _renderRoundOpen5Table();
+    }
+    // [v769] Item 31: Move HSK/YCT Kiosk exam lock control into HSK Center sidebar group (full per-level modal)
+    function ocaMountHskExamLockShortcut() {
+      const rail = document.querySelector('#subcatHskCenter .oca-tree-rail');
+      if (!rail || document.getElementById('btnSubHskExamLockToggle')) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'btnSubHskExamLockToggle';
+      b.className = 'oca-sub-item-btn';
+      b.innerHTML = '<i class="fa-solid fa-lock" style="width:14px; text-align:center; color:#D97706;"></i><span>ล็อก/ปลดล็อกระดับสอบ HSK/YCT</span>';
+      b.addEventListener('click', () => {
+        if (global.OcaExternalExamStaff && typeof global.OcaExternalExamStaff.openHskLevelLocksModal === 'function') {
+          global.OcaExternalExamStaff.openHskLevelLocksModal();
+        } else if (typeof global.toggleKioskCategoryLock === 'function') {
+          global.toggleKioskCategoryLock('exam');
+        }
+      });
+      rail.appendChild(b);
+    }
+    // [v769] Item 32: Ensure report subnav checker pill stays hidden too
+    const _hideCheckerPill = () => {
+      const p = document.getElementById('btnReportSubnavChecker');
+      if (p) p.style.display = 'none';
+    };
+    setTimeout(() => { ocaMount5TermEnrollSchedule(); ocaMount5TermRoundOpenDates(); ocaMountHskExamLockShortcut(); _hideCheckerPill(); ocaMountTransferHubActionsTab(); ocaNormalizeStudentTerminologyUi(); }, 1350);
+    setTimeout(ocaNormalizeStudentTerminologyUi, 3200);
+    global.ocaMountCourseTermMatrix = ocaMountCourseTermMatrix;
+    global.ocaMountRowBasedFeeSettings = ocaMountRowBasedFeeSettings;
+    global.ocaMount5TermEnrollSchedule = ocaMount5TermEnrollSchedule;
+    global.ocaMount5TermRoundOpenDates = ocaMount5TermRoundOpenDates;
+    if (typeof global.switchCourseSubView === 'function' && !global.switchCourseSubView.__ocaV769Wrapped) {
+      const _origSub = global.switchCourseSubView;
+      const _wrapSub = function () {
+        const r = _origSub.apply(this, arguments);
+        setTimeout(() => { ocaMountCourseTermMatrix(); ocaMountRowBasedFeeSettings(); ocaMount5TermEnrollSchedule(); ocaMount5TermRoundOpenDates(); }, 220);
+        return r;
+      };
+      _wrapSub.__ocaV769Wrapped = true;
+      global.switchCourseSubView = _wrapSub;
+    }
+    setTimeout(() => { ocaMountCourseTermMatrix(); ocaMountRowBasedFeeSettings(); }, 1200);
   }
 
   global.ocaSyncDashboardToActiveAcademicYear = ocaSyncDashboardToActiveAcademicYear;
