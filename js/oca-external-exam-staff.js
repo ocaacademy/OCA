@@ -1213,14 +1213,25 @@
         if (String(studentId || '').startsWith('EX') || (info && info.extHsk)) {
           try {
             if (typeof _supabase !== 'undefined' && _supabase) {
-              const { error } = await _supabase.from('hsk_external_registrations').update({
+              const refCode = String(studentId || '').trim().toUpperCase();
+              const { data: extUpdRows, error } = await _supabase.from('hsk_external_registrations').update({
                 status: 'APPROVED',
                 receipt_no: (rcPayload && rcPayload.receiptNo) || null,
                 updated_at: new Date().toISOString()
-              }).eq('ref_code', String(studentId || '').trim().toUpperCase());
-              if (error) console.warn('[OcaExternalExamStaff] approve update warn:', error.message);
+              }).eq('ref_code', refCode).select('ref_code');
+              if (error || !Array.isArray(extUpdRows) || extUpdRows.length === 0) {
+                console.error('[OcaExternalExamStaff] approve update failed/0-row:', error || '0 rows updated', refCode);
+                if (typeof global.showToast === 'function') {
+                  global.showToast('คำเตือน: อัปเดตสถานะผู้สมัครสอบ HSK ภายนอกไม่สำเร็จ', `ออกใบเสร็จแล้วแต่รายการ ${refCode} อาจยังค้างสถานะ PENDING กรุณาตรวจสอบ`, 'warning', 7000);
+                }
+              }
             }
-          } catch (_) {}
+          } catch (extErr) {
+            console.error('[OcaExternalExamStaff] approve update error:', extErr);
+            if (typeof global.showToast === 'function') {
+              global.showToast('คำเตือน: อัปเดตสถานะผู้สมัครสอบ HSK ภายนอกไม่สำเร็จ', `เกิดข้อผิดพลาดระหว่างอัปเดตสถานะ ${String(studentId || '').trim().toUpperCase()}`, 'warning', 7000);
+            }
+          }
           return;
         }
         return origUpdSt.apply(this, arguments);
