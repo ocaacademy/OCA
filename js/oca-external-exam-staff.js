@@ -353,7 +353,7 @@
       '<input id="inpHskCenterSearch" class="oca-input" type="text" placeholder="ค้นหาชื่อ / รหัส / เลขบัตร / เบอร์โทร..." style="flex:1; width:auto; min-width:200px;" oninput="window.OcaExternalExamStaff.renderHskCenterHistory()" />',
       '</div>',
       '<div id="boxHskCenterKpis" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;"></div>',
-      '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:540px; overflow:auto;"><table style="width:100%; border-collapse:collapse; font-size:12.5px;"><thead><tr><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">#</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ปี/เทอม</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ประเภท / รหัส</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;">ข้อมูลผู้สมัคร (ครบ 7 หัวข้อ &amp; วันเกิด YYYY-MM-DD)</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ระดับสอบ</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;text-align:right;">ยอดเงิน</th></tr></thead><tbody id="tbodyHskCenterHistory"></tbody></table></div>',
+      '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:540px; overflow:auto;"><table style="width:100%; border-collapse:collapse; font-size:12.5px;"><thead><tr><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">#</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ปี/เทอม</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ประเภท / รหัส</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;">ข้อมูลผู้สมัคร (ครบ 7 หัวข้อ &amp; วันเกิด YYYY-MM-DD)</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ระดับสอบ</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;text-align:right;">ยอดเงิน</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;text-align:center;">จัดการ</th></tr></thead><tbody id="tbodyHskCenterHistory"></tbody></table></div>',
       '</div>',
       '<div id="hskPanelSlips" style="display:none; background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;"><div id="boxHskCenterSlips"><div style="padding:18px; text-align:center; color:#64748B;"><i class="fa-solid fa-spinner fa-spin"></i> กำลังโหลดรายการสลิป HSK / YCT...</div></div></div>',
       '<div id="hskPanelShipping" style="display:none; background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;">',
@@ -660,8 +660,288 @@
     return s;
   }
 
+  let _hskFilteredCache = [];
+  let _hskAppPopTimer = null;
+
+  function hideApplicantHoverPopover() {
+    if (_hskAppPopTimer) clearTimeout(_hskAppPopTimer);
+    _hskAppPopTimer = setTimeout(() => {
+      const pop = document.getElementById('ocaHskApplicantPopover');
+      if (pop) pop.style.display = 'none';
+    }, 180);
+  }
+
+  async function showApplicantHoverPopover(anchorEl, idx) {
+    const it = _hskFilteredCache[idx];
+    if (!it || !anchorEl) return;
+    if (_hskAppPopTimer) { clearTimeout(_hskAppPopTimer); _hskAppPopTimer = null; }
+    let pop = document.getElementById('ocaHskApplicantPopover');
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.id = 'ocaHskApplicantPopover';
+      pop.style.cssText = 'position:fixed;z-index:99998;display:none;width:360px;max-width:92vw;background:#FFFFFF;color:#0F172A;border:1.5px solid #CBD5E1;border-radius:14px;padding:12px 14px;box-shadow:0 18px 42px rgba(15,23,42,0.24);font-size:12px;line-height:1.45;';
+      pop.addEventListener('mouseenter', () => { if (_hskAppPopTimer) { clearTimeout(_hskAppPopTimer); _hskAppPopTimer = null; } });
+      pop.addEventListener('mouseleave', () => { pop.style.display = 'none'; });
+      document.body.appendChild(pop);
+    }
+    const avatarUrl = it.isExternal && it.photoPath ? await resolvePublicPhotoUrl(it.photoPath, 'student-photos') : (it.photoUrl || '');
+    const imgHtml = avatarUrl
+      ? `<img src="${esc(avatarUrl)}" alt="Photo" style="width:62px;height:78px;object-fit:cover;border-radius:8px;border:1px solid #CBD5E1;flex-shrink:0;background:#F8FAFC;">`
+      : '<div style="width:62px;height:78px;border-radius:8px;border:1px dashed #CBD5E1;background:#F8FAFC;display:flex;align-items:center;justify-content:center;color:#94A3B8;flex-shrink:0;"><i class="fa-solid fa-user fa-lg"></i></div>';
+    pop.innerHTML = `<div style="display:flex;gap:10px;align-items:flex-start;">
+      ${imgHtml}
+      <div style="min-width:0;flex:1;">
+        <div style="font-weight:800;font-size:13px;color:#0F172A;">${esc(it.fullNameTh || it.studentName)}</div>
+        ${it.fullNameEn ? `<div style="font-size:11px;color:#475569;font-weight:700;">${esc(String(it.fullNameEn).toUpperCase())}</div>` : ''}
+        <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+          ${it.examRegCode ? formatHskCodeBadgeHtml(it.examRegCode) : ''}
+          <span style="font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:${it.isExternal ? '#FEF3C7' : '#DCFCE7'};color:${it.isExternal ? '#92400E' : '#166534'};">${esc(it.applicantType)}</span>
+        </div>
+        <div style="font-size:11px;color:#475569;margin-top:3px;">รหัสอ้างอิง: <strong>${esc(it.studentId)}</strong></div>
+      </div>
+    </div>
+    <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #CBD5E1;display:grid;gap:2px;">
+      <div><strong>ระดับสอบ:</strong> ${esc(_formatExamLevelClean(it.level))}</div>
+      <div><strong>บัตร/พาสปอร์ต:</strong> ${esc(it.idNo)} • <strong>เกิด:</strong> ${esc(it.dobIso)}</div>
+      <div><strong>สัญชาติ:</strong> ${esc(it.nationality)} • <strong>เรียนจีน:</strong> ${esc(it.chineseStudyDuration)}</div>
+      <div><strong>ติดต่อ:</strong> ${esc(it.phone)} • LINE: ${esc(it.lineId)}</div>
+      <div><strong>อีเมล:</strong> ${esc(it.email)}</div>
+      ${it.isExternal ? `<div><strong>รับผลสอบ:</strong> ${esc(it.resultDelivery || 'รับเอง')}${it.shippingAddress ? ` (${esc(it.shippingAddress)})` : ''}</div>` : ''}
+      ${it.receiptNo ? `<div><strong>ใบเสร็จ:</strong> ${esc(it.receiptNo)}</div>` : ''}
+    </div>
+    <div style="margin-top:8px;display:flex;gap:6px;justify-content:flex-end;">
+      ${it.studentId ? `<button type="button" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(it.studentId)}')" style="padding:4px 9px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid #0284C7;background:#E0F2FE;color:#0369A1;cursor:pointer;">ดูสำเนาบัตร</button>` : ''}
+      <button type="button" onclick="window.OcaExternalExamStaff.openEditHskApplicantModal(${idx})" style="padding:4px 9px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid #D97706;background:#FEF3C7;color:#92400E;cursor:pointer;"><i class="fa-solid fa-pen"></i> แก้ไข</button>
+    </div>`;
+    pop.style.display = 'block';
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = Math.min(360, pop.offsetWidth || 340);
+    const popH = pop.offsetHeight || 220;
+    let left = Math.max(10, Math.min(window.innerWidth - popW - 10, rect.left));
+    let top = rect.bottom + 6;
+    if (top + popH > window.innerHeight - 10) top = Math.max(10, rect.top - popH - 6);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+
+  let _editingHskIdx = -1;
+  function openEditHskApplicantModal(idx) {
+    const it = _hskFilteredCache[idx];
+    if (!it) return;
+    _editingHskIdx = idx;
+    let modal = document.getElementById('modalEditHskApplicant');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modalEditHskApplicant';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;';
+      modal.innerHTML = `<div style="background:#FFFFFF;color:#0F172A;border-radius:16px;max-width:600px;width:100%;max-height:92vh;overflow:auto;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,0.35);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h3 style="margin:0;font-size:17px;font-weight:800;color:#0F3D2E;"><i class="fa-solid fa-user-pen" style="margin-right:6px;"></i>แก้ไขข้อมูลผู้สมัครสอบ HSK / YCT</h3>
+          <button type="button" onclick="document.getElementById('modalEditHskApplicant').style.display='none'" style="border:none;background:transparent;font-size:20px;cursor:pointer;color:#64748B;">&times;</button>
+        </div>
+        <div id="boxEditHskFields" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
+          <button type="button" onclick="document.getElementById('modalEditHskApplicant').style.display='none'" style="padding:8px 16px;border-radius:8px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-weight:700;cursor:pointer;">ยกเลิก</button>
+          <button type="button" id="btnSaveEditHskApplicant" onclick="window.OcaExternalExamStaff.saveEditHskApplicant()" style="padding:8px 18px;border-radius:8px;border:none;background:#047857;color:#FFFFFF;font-weight:800;cursor:pointer;"><i class="fa-solid fa-floppy-disk"></i> บันทึกการแก้ไข</button>
+        </div>
+      </div>`;
+      document.body.appendChild(modal);
+    }
+    const fld = (id, lbl, val, extra = '') => `<label style="display:block;font-size:12px;font-weight:700;color:#334155;">${lbl}<input id="${id}" type="text" value="${esc(val || '')}" ${extra} style="width:100%;margin-top:3px;padding:7px 10px;border:1px solid #CBD5E1;border-radius:8px;font-size:12.5px;color:#0F172A;box-sizing:border-box;"></label>`;
+    const box = document.getElementById('boxEditHskFields');
+    box.innerHTML = [
+      fld('edHskNameTh', 'ชื่อ-นามสกุล (ภาษาไทย)', it.fullNameTh || it.studentName),
+      fld('edHskNameEn', 'ชื่อ-นามสกุล (อังกฤษ — พิมพ์ใหญ่)', String(it.fullNameEn || '').toUpperCase(), 'oninput="this.value=this.value.toUpperCase()"'),
+      fld('edHskRegCode', 'รหัสผู้สมัครสอบ (เช่น H30001)', it.examRegCode || ''),
+      fld('edHskIdNo', 'เลขบัตรประชาชน / พาสปอร์ต', it.idNo === '-' ? '' : it.idNo),
+      fld('edHskDob', 'วันเกิด (YYYY-MM-DD)', it.dobIso === '-' ? '' : it.dobIso, 'placeholder="2000-01-31"'),
+      fld('edHskNationality', 'สัญชาติ', it.nationality === '-' ? '' : it.nationality),
+      fld('edHskPhone', 'เบอร์โทรศัพท์', it.phone === '-' ? '' : it.phone),
+      fld('edHskLine', 'LINE ID', it.lineId === '-' ? '' : it.lineId),
+      fld('edHskEmail', 'อีเมล', it.email === '-' ? '' : it.email),
+      fld('edHskDuration', 'ระยะเวลาเรียนภาษาจีน', it.chineseStudyDuration === '-' ? '' : it.chineseStudyDuration),
+      it.isExternal ? `<label style="display:block;font-size:12px;font-weight:700;color:#334155;">วิธีรับผลสอบ<select id="edHskDelivery" style="width:100%;margin-top:3px;padding:7px 10px;border:1px solid #CBD5E1;border-radius:8px;font-size:12.5px;color:#0F172A;"><option value="รับเอง" ${it.resultDelivery !== 'จัดส่งผลสอบ' ? 'selected' : ''}>รับด้วยตนเอง</option><option value="จัดส่งผลสอบ" ${it.resultDelivery === 'จัดส่งผลสอบ' ? 'selected' : ''}>จัดส่งผลสอบทางไปรษณีย์</option></select></label>` : '',
+      it.isExternal ? fld('edHskShipAddr', 'ที่อยู่จัดส่งผลสอบ', it.shippingAddress || '') : ''
+    ].join('');
+    modal.style.display = 'flex';
+  }
+
+  async function saveEditHskApplicant() {
+    const it = _hskFilteredCache[_editingHskIdx];
+    if (!it || typeof _supabase === 'undefined' || !_supabase) return;
+    const g = (id) => String(document.getElementById(id)?.value || '').trim();
+    const nameTh = g('edHskNameTh');
+    const nameEn = g('edHskNameEn').toUpperCase();
+    const regCode = g('edHskRegCode').toUpperCase();
+    const idNo = g('edHskIdNo');
+    const dob = g('edHskDob');
+    const nat = g('edHskNationality');
+    const phone = g('edHskPhone');
+    const lineId = g('edHskLine');
+    const email = g('edHskEmail');
+    const duration = g('edHskDuration');
+    const btn = document.getElementById('btnSaveEditHskApplicant');
+    if (btn) btn.disabled = true;
+    try {
+      if (it.isExternal) {
+        const delivery = g('edHskDelivery') || it.resultDelivery || 'รับเอง';
+        const shipAddr = g('edHskShipAddr');
+        const upd = {
+          full_name_th: nameTh || it.fullNameTh,
+          full_name_en: nameEn,
+          birth_date: dob || null,
+          nationality: nat,
+          phone_number: phone,
+          line_id: lineId,
+          email,
+          chinese_study_duration: duration,
+          result_delivery_method: delivery,
+          shipping_address: shipAddr,
+          updated_at: new Date().toISOString()
+        };
+        if (it.idType === 'passport') upd.passport_no = idNo.toUpperCase();
+        else upd.citizen_id = idNo.replace(/\D/g, '');
+        if (regCode) upd.exam_reg_codes = [regCode];
+        const { error } = await _supabase.from('hsk_external_registrations').update(upd).eq('ref_code', it.refCode);
+        if (error) throw error;
+        if (it.receiptNo) {
+          const { data: rcRow, error: rReadErr } = await _supabase.from('receipts').select('edit_notes').eq('receipt_no', it.receiptNo).maybeSingle();
+          if (!rReadErr && rcRow) {
+            let nextNotes = String(rcRow.edit_notes || '');
+            if (regCode) nextNotes = nextNotes.replace(/\[HSK_CODE:[^\]]*\]/gi, '').trim() + ` [HSK_CODE:${regCode}]`;
+            const { error: rUpdErr } = await _supabase.from('receipts').update({ buyer_name: nameTh || it.fullNameTh, edit_notes: nextNotes.trim() }).eq('receipt_no', it.receiptNo);
+            if (rUpdErr) console.warn('[saveEditHskApplicant] receipt sync warn:', rUpdErr.message);
+          }
+        }
+      } else {
+        const stUpd = { full_name: nameTh || it.fullNameTh, birth_date: dob || null, nationality: nat, phone_number: phone, line_id: lineId, email };
+        if (/^[A-Za-z]/.test(idNo)) stUpd.passport_no = idNo.toUpperCase();
+        else if (idNo) stUpd.citizen_id = idNo.replace(/\D/g, '');
+        const { error: stErr } = await _supabase.from('students').update(stUpd).eq('student_id', it.studentId);
+        if (stErr) throw stErr;
+        if (it.receiptNo && regCode) {
+          const { data: rcRow, error: rReadErr } = await _supabase.from('receipts').select('edit_notes').eq('receipt_no', it.receiptNo).maybeSingle();
+          if (!rReadErr && rcRow) {
+            const nextNotes = String(rcRow.edit_notes || '').replace(/\[HSK_CODE:[^\]]*\]/gi, '').trim() + ` [HSK_CODE:${regCode}]`;
+            const { error: rUpdErr } = await _supabase.from('receipts').update({ buyer_name: nameTh || it.fullNameTh, edit_notes: nextNotes.trim() }).eq('receipt_no', it.receiptNo);
+            if (rUpdErr) console.warn('[saveEditHskApplicant] oca receipt sync warn:', rUpdErr.message);
+          }
+        }
+      }
+      const actor = typeof global.getAuditActor === 'function' ? global.getAuditActor() : { username: 'Staff', fullName: 'Staff', role: 'Staff' };
+      const { error: audErr } = await _supabase.from('security_audit_logs').insert([{
+        action: 'EDIT_HSK_APPLICANT', username: actor.username, full_name: actor.fullName, role: actor.role || 'Staff',
+        details: `แก้ไขผู้สมัครสอบ HSK ${it.studentId} (${nameTh}) รหัสสอบ=${regCode || '-'}`, status: 'SUCCESS'
+      }]);
+      if (audErr) console.warn('[EDIT_HSK_APPLICANT] audit warn:', audErr.message);
+      if (typeof global.broadcastOcaDataSync === 'function') global.broadcastOcaDataSync('hsk_external_registrations');
+      document.getElementById('modalEditHskApplicant').style.display = 'none';
+      if (typeof global.showToast === 'function') global.showToast('บันทึกข้อมูลผู้สมัครสอบแล้ว', `${nameTh} (${regCode || it.studentId})`, 'success');
+      await loadHskCenterData();
+    } catch (err) {
+      if (typeof global.showToast === 'function') global.showToast('บันทึกไม่สำเร็จ', err.message || String(err), 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  let _deletingHskIdx = -1;
+  function confirmDeleteHskApplicant(idx) {
+    const it = _hskFilteredCache[idx];
+    if (!it) return;
+    _deletingHskIdx = idx;
+    let modal = document.getElementById('modalConfirmDeleteHskApplicant');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modalConfirmDeleteHskApplicant';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.7);display:flex;align-items:center;justify-content:center;padding:16px;';
+      modal.innerHTML = `<div style="background:#FFFFFF;color:#0F172A;border:2px solid #DC2626;border-radius:16px;max-width:480px;width:100%;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,0.38);">
+        <h3 style="margin:0 0 8px;font-size:17px;font-weight:800;color:#B91C1C;"><i class="fa-solid fa-triangle-exclamation" style="margin-right:6px;"></i>ยืนยันการลบข้อมูลผู้สมัครสอบ HSK / YCT</h3>
+        <div id="boxDeleteHskSummary" style="font-size:13px;color:#334155;line-height:1.55;background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:12px;margin-bottom:14px;"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" onclick="document.getElementById('modalConfirmDeleteHskApplicant').style.display='none'" style="padding:8px 16px;border-radius:8px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-weight:700;cursor:pointer;">ยกเลิก</button>
+          <button type="button" id="btnConfirmDeleteHskExec" onclick="window.OcaExternalExamStaff.executeDeleteHskApplicant()" style="padding:8px 18px;border-radius:8px;border:none;background:#DC2626;color:#FFFFFF;font-weight:800;cursor:pointer;"><i class="fa-solid fa-trash-can"></i> ยืนยันลบข้อมูล HSK ทั้งหมด</button>
+        </div>
+      </div>`;
+      document.body.appendChild(modal);
+    }
+    const listTxt = it.isExternal
+      ? `<li>ใบสมัครบุคคลภายนอก <strong>${esc(it.refCode)}</strong></li>${it.receiptNo ? `<li>ใบเสร็จสอบ HSK เลขที่ <strong>${esc(it.receiptNo)}</strong></li>` : ''}<li>สถานะจัดส่งผลสอบ &amp; ไฟล์รูปถ่าย/สำเนาบัตร/สลิปที่เกี่ยวข้อง</li>`
+      : `${it.receiptNo ? `<li>${it.receiptType === 'exam' ? 'ยกเลิก (VOID) ใบเสร็จสอบ HSK เลขที่' : 'ถอดรายการสอบ HSK ออกจากใบเสร็จรวมเลขที่'} <strong>${esc(it.receiptNo)}</strong></li>` : ''}<li>สถานะจัดส่งผลสอบ HSK</li><li style="color:#065F46;font-weight:700;">ไม่ลบประวัตินักศึกษาหรือคอร์สเรียนปกติของสถาบัน OCA</li>`;
+    document.getElementById('boxDeleteHskSummary').innerHTML = `<div><strong>ผู้สมัคร:</strong> ${esc(it.fullNameTh || it.studentName)}</div><div><strong>ประเภท:</strong> ${esc(it.applicantType)} • <strong>รหัสสอบ:</strong> ${esc(it.examRegCode || '-')}</div><div style="margin-top:8px;font-weight:700;color:#991B1B;">รายการข้อมูล HSK ที่จะถูกลบทั้งหมด:</div><ul style="margin:4px 0 0 18px;padding:0;">${listTxt}</ul>`;
+    modal.style.display = 'flex';
+  }
+
+  async function executeDeleteHskApplicant() {
+    const it = _hskFilteredCache[_deletingHskIdx];
+    if (!it || typeof _supabase === 'undefined' || !_supabase) return;
+    const btn = document.getElementById('btnConfirmDeleteHskExec');
+    if (btn) btn.disabled = true;
+    try {
+      if (it.isExternal) {
+        const { error: delExtErr } = await _supabase.from('hsk_external_registrations').delete().eq('ref_code', it.refCode);
+        if (delExtErr) throw delExtErr;
+        if (it.receiptNo) {
+          const { error: delRcErr } = await _supabase.from('receipts').delete().eq('receipt_no', it.receiptNo).eq('receipt_type', 'exam');
+          if (delRcErr) console.warn('[deleteHskApplicant] receipt delete warn:', delRcErr.message);
+        }
+        const shipKeys = [`hsk_ship_status:${it.refCode}`];
+        if (it.receiptNo) shipKeys.push(`hsk_ship_status:${it.receiptNo}`);
+        const { error: shErr } = await _supabase.from('fee_settings').delete().in('key', shipKeys);
+        if (shErr) console.warn('[deleteHskApplicant] ship status delete warn:', shErr.message);
+        const rmPairs = [
+          ['student-photos', it.photoPath],
+          ['student-id-cards', it.idCardPath],
+          ['payment-slips', it.slipPath]
+        ];
+        for (const [bkt, pth] of rmPairs) {
+          if (pth && !String(pth).startsWith('http')) {
+            try { const { error: rmErr } = await _supabase.storage.from(bkt).remove([String(pth)]); if (rmErr) console.warn('[deleteHskApplicant] storage rm warn:', rmErr.message); } catch (_) {}
+          }
+        }
+      } else {
+        if (it.receiptNo) {
+          if (it.receiptType === 'exam') {
+            const nextNotes = `${String(it.editNotes || '')} [ยกเลิกใบเสร็จ HSK]`.trim();
+            const { error: vErr } = await _supabase.from('receipts').update({ claim_status: 'VOIDED', edit_notes: nextNotes }).eq('receipt_no', it.receiptNo);
+            if (vErr) throw vErr;
+          } else {
+            const stripped = String(it.editNotes || '')
+              .replace(/\[EXAM_ITEMS:\[[\s\S]*?\]\]/gi, '')
+              .replace(/\[HSK_CODE:[^\]]*\]/gi, '')
+              .replace(/\[HSK_SHIPPING:[^\]]*\]/gi, '')
+              .trim();
+            const { error: sErr } = await _supabase.from('receipts').update({ edit_notes: stripped }).eq('receipt_no', it.receiptNo);
+            if (sErr) throw sErr;
+          }
+          const { error: shErr } = await _supabase.from('fee_settings').delete().eq('key', `hsk_ship_status:${it.receiptNo}`);
+          if (shErr) console.warn('[deleteHskApplicant] oca ship status delete warn:', shErr.message);
+        }
+      }
+      const actor = typeof global.getAuditActor === 'function' ? global.getAuditActor() : { username: 'Staff', fullName: 'Staff', role: 'Staff' };
+      const { error: audErr } = await _supabase.from('security_audit_logs').insert([{
+        action: 'DELETE_HSK_APPLICANT', username: actor.username, full_name: actor.fullName, role: actor.role || 'Staff',
+        details: `ลบข้อมูลผู้สมัครสอบ HSK ทั้งหมด: ${it.studentId} (${it.fullNameTh || it.studentName}) รหัส=${it.examRegCode || '-'} ใบเสร็จ=${it.receiptNo || '-'}`, status: 'SUCCESS'
+      }]);
+      if (audErr) console.warn('[DELETE_HSK_APPLICANT] audit warn:', audErr.message);
+      document.getElementById('modalConfirmDeleteHskApplicant').style.display = 'none';
+      if (typeof global.broadcastOcaDataSync === 'function') {
+        global.broadcastOcaDataSync('hsk_external_registrations');
+        global.broadcastOcaDataSync('receipts');
+      }
+      if (typeof global.showToast === 'function') global.showToast('ลบข้อมูลผู้สมัครสอบ HSK แล้ว', `${it.fullNameTh || it.studentName} (${it.examRegCode || it.studentId})`, 'success');
+      await loadHskCenterData();
+      loadExamSeatConfigAndUsage().then(renderHskSeatQuotaPanels);
+    } catch (err) {
+      if (typeof global.showToast === 'function') global.showToast('ลบข้อมูลไม่สำเร็จ', err.message || String(err), 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   function renderHskCenterHistory() {
     const rows = getHskCenterFilteredRows();
+    _hskFilteredCache = rows;
     const kpiBox = document.getElementById('boxHskCenterKpis');
     const totalAmt = rows.reduce((s, r) => s + Number(r.price || 0), 0);
     const uniqueCnt = countUniqueExamApplicants(rows);
@@ -681,11 +961,12 @@
       <tr style="border-bottom:1px solid #E2E8F0;">
         <td style="padding:8px; text-align:center;">${idx + 1}</td>
         <td style="padding:8px; font-family:monospace; white-space:nowrap;">${esc(it.yearBE || '-')}/${esc(it.term || '-')}</td>
-        <td style="padding:8px; white-space:nowrap;">${it.examRegCode ? `<div style="margin-bottom:3px;">${formatHskCodeBadgeHtml(it.examRegCode)}</div>` : ''}<strong>${esc(it.studentId)}</strong><br><span style="font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:999px; background:${it.isExternal ? '#FEF3C7' : '#DCFCE7'}; color:${it.isExternal ? '#92400E' : '#166534'};">${esc(it.applicantType)}</span></td>
-        <td style="padding:8px;"><strong>${esc(it.studentName)}</strong><div style="font-size:11px; color:#64748B;">บัตร/พาสปอร์ต: ${esc(it.idNo)} • วันเกิด: ${esc(it.dobIso)} • สัญชาติ: ${esc(it.nationality)} ${it.studentId ? `<button type="button" style="margin-left:4px; font-size:10.5px; padding:1px 6px; border-radius:4px; border:1px solid #0284C7; background:#E0F2FE; color:#0369A1; cursor:pointer;" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(it.studentId)}')">ดูสำเนาบัตร</button>` : ''}</div><div style="font-size:11px; color:#64748B;">โทร: ${esc(it.phone)} • LINE: ${esc(it.lineId)} • Mail: ${esc(it.email)} • เรียนจีน: ${esc(it.chineseStudyDuration)}</div></td>
+        <td style="padding:8px; white-space:nowrap; cursor:pointer;" onmouseenter="window.OcaExternalExamStaff.showApplicantHoverPopover(this,${idx})" onmouseleave="window.OcaExternalExamStaff.hideApplicantHoverPopover()">${it.examRegCode ? `<div style="margin-bottom:3px;">${formatHskCodeBadgeHtml(it.examRegCode)}</div>` : ''}<strong>${esc(it.studentId)}</strong><br><span style="font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:999px; background:${it.isExternal ? '#FEF3C7' : '#DCFCE7'}; color:${it.isExternal ? '#92400E' : '#166534'};">${esc(it.applicantType)}</span></td>
+        <td style="padding:8px;" onmouseenter="window.OcaExternalExamStaff.showApplicantHoverPopover(this,${idx})" onmouseleave="window.OcaExternalExamStaff.hideApplicantHoverPopover()"><strong style="cursor:pointer; border-bottom:1px dotted #64748B;">${esc(it.studentName)}</strong><div style="font-size:11px; color:#64748B;">บัตร/พาสปอร์ต: ${esc(it.idNo)} • วันเกิด: ${esc(it.dobIso)} • สัญชาติ: ${esc(it.nationality)} ${it.studentId ? `<button type="button" style="margin-left:4px; font-size:10.5px; padding:1px 6px; border-radius:4px; border:1px solid #0284C7; background:#E0F2FE; color:#0369A1; cursor:pointer;" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(it.studentId)}')">ดูสำเนาบัตร</button>` : ''}</div><div style="font-size:11px; color:#64748B;">โทร: ${esc(it.phone)} • LINE: ${esc(it.lineId)} • Mail: ${esc(it.email)} • เรียนจีน: ${esc(it.chineseStudyDuration)}</div></td>
         <td style="padding:8px; font-weight:700;">${esc(_formatExamLevelClean(it.level))}</td>
         <td style="padding:8px; text-align:right; font-weight:800; color:#047857; white-space:nowrap;">฿${Number(it.price || 0).toLocaleString()}${it.receiptNo ? `<br><button type="button" style="margin-top:4px; font-size:11px; padding:2px 8px; border-radius:6px; border:1px solid #047857; background:#ECFDF5; color:#065F46; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="window.openReceiptDetailViewer && window.openReceiptDetailViewer('${esc(it.receiptNo)}','receipt')"><i class="fa-solid fa-print"></i> ใบเสร็จ ${esc(it.receiptNo)}</button>` : ''}</td>
-      </tr>`).join('') : '<tr><td colspan="6" style="padding:20px; text-align:center; color:#64748B;">ยังไม่มีข้อมูลผู้สมัครสอบในช่วงที่เลือก</td></tr>';
+        <td style="padding:8px; text-align:center; white-space:nowrap;"><button type="button" onclick="window.OcaExternalExamStaff.openEditHskApplicantModal(${idx})" title="แก้ไขข้อมูลผู้สมัครสอบ" style="padding:4px 8px; font-size:11px; font-weight:700; border-radius:6px; border:1px solid #D97706; background:#FEF3C7; color:#92400E; cursor:pointer; margin-right:4px;"><i class="fa-solid fa-pen"></i> แก้ไข</button><button type="button" onclick="window.OcaExternalExamStaff.confirmDeleteHskApplicant(${idx})" title="ลบข้อมูลผู้สมัครสอบ HSK ทั้งหมด" style="padding:4px 8px; font-size:11px; font-weight:700; border-radius:6px; border:1px solid #DC2626; background:#FEE2E2; color:#B91C1C; cursor:pointer;"><i class="fa-solid fa-trash-can"></i> ลบ</button></td>
+      </tr>`).join('') : '<tr><td colspan="7" style="padding:20px; text-align:center; color:#64748B;">ยังไม่มีข้อมูลผู้สมัครสอบในช่วงที่เลือก</td></tr>';
   }
 
   function exportHskCenterCsv() {
@@ -849,7 +1130,7 @@
       const activeRc = mergedRcRows.filter((r) => !String(r.edit_notes || '').includes('VOID') && !String(r.edit_notes || '').includes('ยกเลิก'));
       const ocaSids = Array.from(new Set(activeRc.map((r) => r.student_id).filter(Boolean)));
       if (ocaSids.length > 0) {
-        const { data: stRows } = await _supabase.from('students').select('student_id, citizen_id, passport_no, birth_date, nationality, email, line_id, phone_number, notes').in('student_id', ocaSids.slice(0, 500));
+        const { data: stRows } = await _supabase.from('students').select('student_id, full_name, citizen_id, passport_no, birth_date, nationality, email, line_id, phone_number, photo_url, notes').in('student_id', ocaSids.slice(0, 500));
         _stMetaCache = new Map((stRows || []).map((r) => [String(r.student_id), r]));
       }
       const items = [];
@@ -881,7 +1162,8 @@
             const price = Math.max(0, Number(ex.price || 0)) * qty;
             items.push({
               isExternal: false, applicantType: 'น.ศ. OCA (รวมคอร์ส)', studentId: r.student_id,
-              studentName: r.buyer_name || '-', fullNameEn: ext.full_name_en || '',
+              studentName: r.buyer_name || '-', fullNameTh: st.full_name || r.buyer_name || '', fullNameEn: ext.full_name_en || '', photoUrl: st.photo_url || '',
+              receiptType: r.receipt_type || '', editNotes: r.edit_notes || '',
               idNo: st.passport_no || st.citizen_id || '-', dobIso: formatHskDobIso(st.birth_date || ''),
               nationality: st.nationality || '-', email: st.email || '-', lineId: st.line_id || '-',
               phone: st.phone_number || '-', chineseStudyDuration: ext.chinese_study_duration || '-',
@@ -892,7 +1174,8 @@
         } else {
           items.push({
             isExternal: false, applicantType: 'น.ศ. OCA', studentId: r.student_id,
-            studentName: r.buyer_name || '-', fullNameEn: ext.full_name_en || '',
+            studentName: r.buyer_name || '-', fullNameTh: st.full_name || r.buyer_name || '', fullNameEn: ext.full_name_en || '', photoUrl: st.photo_url || '',
+            receiptType: r.receipt_type || '', editNotes: r.edit_notes || '',
             idNo: st.passport_no || st.citizen_id || '-', dobIso: formatHskDobIso(st.birth_date || ''),
             nationality: st.nationality || '-', email: st.email || '-', lineId: st.line_id || '-',
             phone: st.phone_number || '-', chineseStudyDuration: ext.chinese_study_duration || '-',
@@ -911,7 +1194,10 @@
           items.push({
             isExternal: true, applicantType: 'บุคคลภายนอก', refCode: row.ref_code, studentId: row.ref_code,
             studentName: `${row.full_name_th}${row.full_name_en ? ' (' + row.full_name_en + ')' : ''}`,
-            fullNameEn: row.full_name_en || '', idNo: row.passport_no || row.citizen_id || '-',
+            fullNameTh: row.full_name_th || '', fullNameEn: row.full_name_en || '',
+            idType: row.id_type || 'citizen', resultDelivery: row.result_delivery_method || 'รับเอง', shippingAddress: row.shipping_address || '',
+            photoPath: row.photo_path || '', idCardPath: row.id_card_path || '', slipPath: row.slip_url || '',
+            idNo: row.passport_no || row.citizen_id || '-',
             dobIso: formatHskDobIso(row.birth_date || ''), nationality: row.nationality || '-',
             email: row.email || '-', lineId: row.line_id || '-', phone: row.phone_number || '-',
             chineseStudyDuration: row.chinese_study_duration || '-', level: ex.name || 'HSK/YCT',
@@ -1783,6 +2069,12 @@
     loadHskCenterData,
     renderHskCenterHistory,
     exportHskCenterCsv,
+    showApplicantHoverPopover,
+    hideApplicantHoverPopover,
+    openEditHskApplicantModal,
+    saveEditHskApplicant,
+    confirmDeleteHskApplicant,
+    executeDeleteHskApplicant,
     decideExternalHskSlip,
     openExternalHskRejectModal,
     confirmExternalHskReject,
