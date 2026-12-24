@@ -292,9 +292,9 @@
       btnRegSubmit: 'ยืนยันลงทะเบียนและไปเลือกคอร์สเรียน',
       menuBtn: 'เมนู',
       tabHome: 'หน้าหลัก',
-      tabEnroll: 'เลือกคอร์ส & แนบสลิป',
+      tabEnroll: 'ลงทะเบียนและแนบสลิป',
       tabCard: 'บัตรนักศึกษา',
-      tabSchedule: 'ตารางเรียน',
+      tabSchedule: 'ตรวจสอบประวัตินักศึกษา',
       tabFinance: 'การเงิน & พัสดุ',
       tabProfile: 'ประวัติส่วนตัว & รูปโปรไฟล์',
       legacyBanner: 'คุณเข้าสู่ระบบด้วยรหัสเริ่มต้น 123456 กรุณาตั้งวันเดือนปีเกิดจริงของคุณในหน้าประวัติส่วนตัวเพื่อความปลอดภัย',
@@ -309,7 +309,7 @@
       flipCardFront: 'พลิกดูด้านหน้าบัตร',
       cardQrTitle: 'QR ยืนยันตัวตนรับตำราเรียน',
       cardQrSub: 'สแกนเพื่อตรวจสอบสิทธิ์เข้าเรียนและรับหนังสือ (PDPA Safe)',
-      schedTitle: 'ตารางเรียนคอร์สปัจจุบัน',
+      schedTitle: 'ตรวจสอบประวัตินักศึกษาและคอร์สที่ลงทะเบียน',
       finTitle: 'ประวัติใบเสร็จรับเงิน & สถานะรับ/จัดส่งตำรา',
       aiTitle: 'รูปโปรไฟล์ & บัตรนักศึกษา (AI Studio)',
       aiDesc: 'ระบบจะใช้ AI (RMBG-1.4 / MODNet) ตัดพื้นหลังเป็นสีแดงเลือดหมู (#800000) มาตรฐานสถาบันให้อัตโนมัติ',
@@ -388,7 +388,7 @@
       noSlipPending: 'ไม่มีสลิปรอตรวจสอบ',
       slipPendingCount: 'มีสลิปรอตรวจสอบ',
       itemsUnit: 'รายการ',
-      noScheduleMsg: 'ยังไม่มีข้อมูลคอร์สปัจจุบัน กรุณาเลือกคอร์สในแท็บ "เลือกคอร์ส & แนบสลิป"',
+      noScheduleMsg: 'ยังไม่มีข้อมูลคอร์สปัจจุบัน กรุณาเลือกคอร์สในแท็บ "ลงทะเบียนและแนบสลิป"',
       noReceiptsMsg: 'ยังไม่มีประวัติใบเสร็จรับเงิน',
       noNotifsMsg: 'ยังไม่มีการแจ้งเตือนหรือประกาศใหม่',
       btnDownloadCard: 'บันทึกรูปบัตร (PNG)',
@@ -3411,7 +3411,8 @@
       const cat = detectCategory(c);
       return cat === 'EXAM' || cat === 'BOOKS';
     }));
-    const isNewStudent = !hasPaidTuitionHistory();
+    const stuCurCourse = String((_student && _student.current_course) || '').trim();
+    const isNewStudent = !hasPaidTuitionHistory() && (!stuCurCourse || stuCurCourse === 'รอเลือกคอร์ส' || stuCurCourse === '-');
     let regFee = (!isEffNonTuition && isNewStudent && isFeeRuleActive(_feeRules.regFee)) ? Number(_feeRules.regFee.amount) : 0;
     let otherFee = (!isEffNonTuition && isFeeRuleActive(_feeRules.otherRegFee)) ? Number(_feeRules.otherRegFee.amount) : 0;
     if (!isEffNonTuition && Array.isArray(_customFees) && _customFees.length > 0) {
@@ -3459,16 +3460,24 @@
       const cat = detectCategory(c);
       return cat !== 'BOOKS' && cat !== 'EXAM';
     });
+    const isCourseMusic = (c) => {
+      if (!c) return false;
+      const txt = `${c.code || ''} ${c.name || ''} ${c.level || ''}`;
+      return /กู่เจิง|ผีผา|เอ้อร์หู|ดนตรี|MUSIC|GUZHENG|PIPA|ERHU/i.test(txt) || detectCategory(c) === 'MUSIC';
+    };
     const latePenalty = (global.OcaPricingEngine && typeof global.OcaPricingEngine.resolveLatePenalty === 'function')
       ? global.OcaPricingEngine.resolveLatePenalty({
           isNonTuitionOnly: isEffNonTuition,
+          isNewStudent,
           tuitionItems,
           feeRules: _feeRules,
           courseLatePenalties: _courseLatePenalties,
           customLatePenaltyRules: _customLatePenaltyRules,
-          isCourseKidsFn: isCourseKids
+          isCourseKidsFn: isCourseKids,
+          isCourseMusicFn: isCourseMusic
         })
       : (!isEffNonTuition ? tuitionItems.reduce((acc, c) => {
+          if (isNewStudent || isCourseMusic(c)) return acc;
           const lp = _courseLatePenalties['course_late_penalty_' + c.id] || _courseLatePenalties['course_late_penalty_' + c.code];
           const lpMode = String((lp && lp.name) || '').trim().toLowerCase();
           if (lpMode === 'none') return acc;
@@ -4028,7 +4037,7 @@
       counts[cat] = (counts[cat] || 0) + 1;
     });
     const labels = {
-      th: { ALL: 'ทั้งหมด', LEARNED: 'คอร์สที่เรียนแล้ว', BOOKS: 'ซื้อตำราเรียน', EXAM: 'สอบวัดความรู้ภาษาจีน', KIDS: 'คอร์สเด็ก', BEG: 'คอร์สขั้นต้น', INT: 'คอร์สขั้นกลาง', ADV: 'คอร์สขั้นสูง', CONVO: 'คอร์สสนทนา', HSK: 'ติวสอบวัดระดับ HSK', ART: 'ศิลป์ (วาดภาพ/เขียนอักษร)', MUSIC: 'ดนตรีจีน', OTHER: 'คอร์สทั่วไป/อื่นๆ' },
+      th: { ALL: 'ทั้งหมด', LEARNED: 'คอร์สที่เรียนแล้ว', BOOKS: 'ซื้อตำราเรียน', EXAM: 'สอบวัดความรู้ภาษาจีน', KIDS: 'คอร์สเด็ก', BEG: 'คอร์สขั้นต้น', INT: 'คอร์สขั้นกลาง', ADV: 'คอร์สขั้นสูง', CONVO: 'คอร์สสนทนา', HSK: 'ติวสอบวัดระดับ HSK', ART: 'ศิลป์ (วาดภาพ/เขียนอักษร)', MUSIC: 'ดนตรีจีน' },
       en: { ALL: 'All Courses', LEARNED: 'Completed', BOOKS: 'Textbooks', EXAM: 'Proficiency Exam', KIDS: 'Kids', BEG: 'Beginner', INT: 'Intermediate', ADV: 'Advanced', CONVO: 'Conversation', HSK: 'HSK Prep', ART: 'Chinese Art', MUSIC: 'Chinese Music', OTHER: 'Other Courses' },
       zh: { ALL: '全部课程', LEARNED: '已学课程', BOOKS: '购买教材', EXAM: '汉语水平测试', KIDS: '少儿汉语', BEG: '初级课程', INT: '中级课程', ADV: '高级课程', CONVO: '口语会话', HSK: 'HSK 辅导', ART: '书画艺术', MUSIC: '中国民乐', OTHER: '综合课程' }
     };
@@ -4493,11 +4502,15 @@
     });
 
     let lastCode = '';
+    let lastTermLabel = '';
     if (tuitionReceipts.length > 0) {
       lastCode = String(tuitionReceipts[0].item_code || '').trim().toUpperCase();
+      const lr = tuitionReceipts[0];
+      if (lr.year_be && lr.term) lastTermLabel = `เทอม ${lr.term}/${lr.year_be}`;
     } else if (_student && _student.current_course) {
       const mCur = String(_student.current_course || '').toUpperCase().match(/\b([A-Z]{1,3}\d{3,4}[A-Z]?)\b/);
       if (mCur) lastCode = mCur[1];
+      if (_student.year_be && _student.term) lastTermLabel = `เทอม ${_student.term}/${_student.year_be}`;
     }
 
     if (lastCode) {
@@ -4522,7 +4535,7 @@
         }
       }
       if (nextCourse) {
-        return { mode: 'returning', lastCode, lastCourse, nextCourse, altCourse };
+        return { mode: 'returning', lastCode, lastCourse, lastTermLabel, nextCourse, altCourse };
       }
     }
 
@@ -5399,9 +5412,11 @@
       return;
     }
     const isExamOnlyPre = items.every((c) => detectCategory(c) === 'EXAM');
+    const examDelivSelPre = document.getElementById('selCheckoutExamDelivery')?.value || 'รับเอง';
+    const needsShipAddrPre = (!isExamOnlyPre && isStudentShippingDelivery(document.getElementById('selCheckoutDelivery')?.value || 'รับเอง')) || (isExamOnlyPre && examDelivSelPre === 'จัดส่งผลสอบ');
     const delivPre = document.getElementById('selCheckoutDelivery')?.value || 'รับเอง';
     let finalShipAddr = String((_student && _student.address) || '').trim();
-    if (!isExamOnlyPre && isStudentShippingDelivery(delivPre)) {
+    if (needsShipAddrPre) {
       const shipInp = document.getElementById('inpCheckoutShippingAddr');
       if (shipInp && !shipInp.classList.contains('st-hidden') && shipInp.value.trim()) {
         finalShipAddr = shipInp.value.trim();
@@ -5462,7 +5477,7 @@
         slipReserved = Boolean(gRes && gRes.reserved);
       }
       const deliv = document.getElementById('selCheckoutDelivery')?.value || 'รับเอง';
-      if (!isExamOnlyPre && isStudentShippingDelivery(deliv) && finalShipAddr && finalShipAddr !== String((_student && _student.address) || '').trim()) {
+      if (needsShipAddrPre && finalShipAddr && finalShipAddr !== String((_student && _student.address) || '').trim()) {
         const { error: addrErr } = await _sb.from('students').update({ address: finalShipAddr }).eq('student_id', sid);
         if (addrErr) throw addrErr;
         if (!_student || String(_student.student_id || '').trim() !== sid) return;
