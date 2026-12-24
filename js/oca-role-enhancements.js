@@ -699,7 +699,8 @@
             sb.from('hsk_external_registrations').select('updated_at').order('updated_at', { ascending: false }).limit(1)
           ]);
           const gSig = `${(pRow && pRow[0] && pRow[0].updated_at) || ''}|${(eRow && eRow[0] && eRow[0].updated_at) || ''}`;
-          if (_lastGlobalSlipSig && gSig !== '|' && gSig !== _lastGlobalSlipSig) {
+          const selfRecent = (Date.now() - Number(global._ocaLastSelfSyncTs || 0)) < 6000;
+          if (_lastGlobalSlipSig && gSig !== '|' && gSig !== _lastGlobalSlipSig && !selfRecent) {
             global._ocaFinSlipsCache = null;
             if (typeof global.loadPendingSlipsQueue === 'function') global.loadPendingSlipsQueue();
             if (global.OcaExternalExamStaff && typeof global.OcaExternalExamStaff.loadHskCenterData === 'function') {
@@ -1120,7 +1121,7 @@
         const officer = (typeof global.getAuditActor === 'function') ? global.getAuditActor() : { username: 'Staff', fullName: 'Staff' };
         const restoreNote = `[กลับมาจากดรอป ${dateStr}: เทอม ${y}/${t} | ${cCode} | กลุ่ม ${gSec}${gRoom ? ' (' + gRoom + ')' : ''}] โดย ${officer.username || officer.fullName}`;
         const nextNotes = [stRow.notes || '', restoreNote].filter(Boolean).join(' | ');
-        const { error: uErr } = await _supabase.from('students').update({ status: 'พร้อมเรียน', current_course: cCode, current_schedule: sName, year_be: y, term: t, notes: nextNotes }).eq('student_id', realSid);
+        const { error: uErr } = await _supabase.from('students').update({ status: 'กำลังเรียน', current_course: cCode, current_schedule: sName, year_be: y, term: t, notes: nextNotes }).eq('student_id', realSid);
         if (uErr) throw uErr;
         if (lastRc && lastRc.id) {
           const { error: rErr } = await _supabase.from('receipts').update({ year_be: y, term: t, item_code: cCode, schedule: sName, class_group: gSec, room: gRoom, teacher_name: gTeacher || null }).eq('id', lastRc.id);
