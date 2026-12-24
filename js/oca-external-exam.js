@@ -19,8 +19,8 @@
   function anonStorageClient() {
     if (_anonUploadSb) return _anonUploadSb;
     try {
-      const url = global.SUPABASE_URL || 'https://bapsvgjgexjhqnykilse.supabase.co';
-      const key = global.SUPABASE_ANON_KEY || '';
+      const url = (global.OcaSharedUtils && global.OcaSharedUtils.CONFIG && global.OcaSharedUtils.CONFIG.SUPABASE_URL) || global.SUPABASE_URL || 'https://bapsvgjgexjhqnykilse.supabase.co';
+      const key = (global.OcaSharedUtils && global.OcaSharedUtils.CONFIG && global.OcaSharedUtils.CONFIG.SUPABASE_ANON_KEY) || global.SUPABASE_ANON_KEY || 'sb_publishable_LLxdgD2RTMYpl8ygAK3v9w_vRAbqpWQ';
       if (url && key && global.supabase && typeof global.supabase.createClient === 'function') {
         _anonUploadSb = global.supabase.createClient(url, key, {
           auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
@@ -64,8 +64,8 @@
   }
 
   async function callBridge(payload) {
-    const url = (global.SUPABASE_URL || 'https://bapsvgjgexjhqnykilse.supabase.co') + '/functions/v1/student-auth-bridge';
-    const key = global.SUPABASE_ANON_KEY || '';
+    const url = ((global.OcaSharedUtils && global.OcaSharedUtils.CONFIG && global.OcaSharedUtils.CONFIG.SUPABASE_URL) || global.SUPABASE_URL || 'https://bapsvgjgexjhqnykilse.supabase.co') + '/functions/v1/student-auth-bridge';
+    const key = (global.OcaSharedUtils && global.OcaSharedUtils.CONFIG && global.OcaSharedUtils.CONFIG.SUPABASE_ANON_KEY) || global.SUPABASE_ANON_KEY || 'sb_publishable_LLxdgD2RTMYpl8ygAK3v9w_vRAbqpWQ';
     const hdrs = { 'Content-Type': 'application/json' };
     if (key) hdrs.apikey = key;
     const res = await fetch(url, { method: 'POST', headers: hdrs, body: JSON.stringify(payload || {}) });
