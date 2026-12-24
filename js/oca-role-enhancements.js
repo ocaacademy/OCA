@@ -4544,7 +4544,7 @@
       b.type = 'button';
       b.id = 'btnSubNavTransferHub';
       b.className = 'oca-menu-item-btn';
-      b.innerHTML = '<i class="fa-solid fa-right-left" style="width:20px; text-align:center; color:#F59E0B;"></i><span>เปลี่ยนคอร์สและเลื่อนภาคการเรียน</span>';
+      b.innerHTML = '<svg class="oca-duotone-svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="8" fill="#022c22"/><path d="M10 15h17l-4.5-4.5" fill="none" stroke="#E5D3B3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 25H13l4.5 4.5" fill="none" stroke="#D4B996" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span style="white-space:normal; line-height:1.25;">เปลี่ยนคอร์สและเลื่อนภาคการเรียน</span>';
       b.addEventListener('click', () => {
         if (typeof global.switchNav === 'function') global.switchNav('search');
         setTimeout(() => { if (typeof global.openGroupTransferModal === 'function') global.openGroupTransferModal(); ocaMountTransferHubActionsTab(); }, 180);
@@ -4557,7 +4557,7 @@
       bd.id = 'btnSubNavDeferralSummary';
       bd.className = 'oca-sub-item-btn';
       bd.style.paddingLeft = '30px';
-      bd.innerHTML = '<i class="fa-solid fa-clock-rotate-left" style="width:16px; text-align:center; color:#D97706;"></i><span>สรุปจำนวนนักศึกษาดรอปเรียน</span>';
+      bd.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" style="margin-right:2px; flex-shrink:0;"><rect width="24" height="24" rx="5" fill="#022c22"/><circle cx="12" cy="12" r="6.8" fill="none" stroke="#D4B996" stroke-width="1.9"/><polyline points="12,8 12,12 15,14" stroke="#E5D3B3" stroke-width="1.9" stroke-linecap="round" fill="none"/></svg><span style="white-space:normal; line-height:1.25;">สรุปจำนวนนักศึกษาดรอปเรียน</span>';
       bd.addEventListener('click', () => {
         if (typeof global.navigateToReportSubTab === 'function') {
           global.navigateToReportSubTab('deferral', document.getElementById('btnSubReportDeferral'));
@@ -4976,7 +4976,7 @@
       b.type = 'button';
       b.id = 'btnSubHskExamLockToggle';
       b.className = 'oca-sub-item-btn';
-      b.innerHTML = '<i class="fa-solid fa-lock" style="width:14px; text-align:center; color:#D97706;"></i><span>ล็อก/ปลดล็อกระดับสอบ HSK/YCT</span>';
+      b.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" style="margin-right:2px; flex-shrink:0;"><rect width="24" height="24" rx="5" fill="#022c22"/><rect x="6.5" y="11" width="11" height="8" rx="2" fill="#D4B996"/><path d="M8.5 11V8.5a3.5 3.5 0 0 1 7 0V11" fill="none" stroke="#E5D3B3" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="15" r="1.2" fill="#022c22"/></svg><span style="white-space:normal; line-height:1.25;">ล็อก/ปลดล็อกระดับสอบ HSK/YCT</span>';
       b.addEventListener('click', () => {
         if (global.OcaExternalExamStaff && typeof global.OcaExternalExamStaff.openHskLevelLocksModal === 'function') {
           global.OcaExternalExamStaff.openHskLevelLocksModal();
