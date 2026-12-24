@@ -260,7 +260,7 @@
       : `idcard_${sidClean || 'stu'}_${Date.now()}_${rand}.jpg`;
     const { error } = await sb.storage.from(BUCKET_ID_CARDS).upload(path, compressed, {
       contentType: 'image/jpeg',
-      upsert: true
+      upsert: mode !== 'anon'
     });
     if (error) throw error;
     return { path, bucket: BUCKET_ID_CARDS };
