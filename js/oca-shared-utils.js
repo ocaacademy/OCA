@@ -243,8 +243,21 @@
       objPath = s.match(/\/(?:payment-slips|student-photos)\/((?:slips\/|student_slip_)[^?#]+)/i)[1];
     }
     if (objPath && supabaseClient && supabaseClient.storage) {
-      const signed = await resolvePrivateStorageUrl(supabaseClient, CONFIG.BUCKETS.PAYMENT_SLIPS, objPath, 3600);
+      let signed = await resolvePrivateStorageUrl(supabaseClient, CONFIG.BUCKETS.PAYMENT_SLIPS, objPath, 3600);
+      if (!signed && supabaseClient.auth && typeof supabaseClient.auth.refreshSession === 'function') {
+        const cacheKey = CONFIG.BUCKETS.PAYMENT_SLIPS + '/' + String(objPath).trim().replace(/^\/+/, '');
+        const cached = _signedSlipCache.get(cacheKey);
+        if (cached && cached.missing) _signedSlipCache.delete(cacheKey);
+        try {
+          const { error: refErr } = await supabaseClient.auth.refreshSession();
+          if (!refErr) signed = await resolvePrivateStorageUrl(supabaseClient, CONFIG.BUCKETS.PAYMENT_SLIPS, objPath, 3600);
+        } catch (refEx) {
+          console.warn('[resolvePrivateSlipUrl] session refresh warn:', refEx && refEx.message ? refEx.message : refEx);
+        }
+      }
       if (signed) return signed;
+      console.warn('[resolvePrivateSlipUrl] signed URL unavailable for private slip:', objPath);
+      return '';
     }
     return typeof publicFallbackFn === 'function' ? publicFallbackFn(relPathOrUrl) : s;
   }
