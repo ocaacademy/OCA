@@ -123,9 +123,17 @@
     return 0;
   }
 
+  function isMusicCourse(c) {
+    if (!c) return false;
+    const txt = String((c.code || '') + ' ' + (c.name || '') + ' ' + (c.level || '')).trim();
+    return /กู่เจิง|ผีผา|เอ้อร์หู|ดนตรี|MUSIC|GUZHENG|PIPA|ERHU/i.test(txt);
+  }
+
   function resolveLatePenalty(opts) {
     const p = opts || {};
     if (p.isNonTuitionOnly) return 0;
+    // [v761] New students are always exempt from late registration penalty (charged entry fee only)
+    if (p.isNewStudent === true) return 0;
     const items = Array.isArray(p.tuitionItems) ? p.tuitionItems : [];
     if (!items.length) return 0;
     const rules = p.feeRules || {};
@@ -152,7 +160,10 @@
     }
     const courseLateMap = p.courseLatePenalties || {};
     const isKidsFn = typeof p.isCourseKidsFn === 'function' ? p.isCourseKidsFn : (() => false);
+    const isMusicFn = typeof p.isCourseMusicFn === 'function' ? p.isCourseMusicFn : isMusicCourse;
     return items.reduce((acc, c) => {
+      // [v761] Chinese music courses are always exempt from late registration penalty
+      if (isMusicFn(c)) return acc;
       const cQty = Math.max(1, Number(c && c.qty) || 1);
       const lp = courseLateMap['course_late_penalty_' + c.id] || courseLateMap['course_late_penalty_' + c.code];
       const lpMode = String((lp && lp.name) || '').trim().toLowerCase();
