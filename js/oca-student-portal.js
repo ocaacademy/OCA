@@ -13,6 +13,8 @@
 
   const SUPABASE_URL = (global.OcaSharedUtils && global.OcaSharedUtils.CONFIG && global.OcaSharedUtils.CONFIG.SUPABASE_URL) || 'https://bapsvgjgexjhqnykilse.supabase.co';
   const SUPABASE_ANON_KEY = (global.OcaSharedUtils && global.OcaSharedUtils.CONFIG && global.OcaSharedUtils.CONFIG.SUPABASE_ANON_KEY) || 'sb_publishable_LLxdgD2RTMYpl8ygAK3v9w_vRAbqpWQ';
+  if (!global.SUPABASE_URL) global.SUPABASE_URL = SUPABASE_URL;
+  if (!global.SUPABASE_ANON_KEY) global.SUPABASE_ANON_KEY = SUPABASE_ANON_KEY;
   const SESSION_KEY = 'oca_student_session';
   const STUDENT_AUTH_KEY = 'oca_student_sb_auth';
   const STUDENT_HANDOFF_KEY = 'oca_sw_update_handoff_student';
@@ -1686,7 +1688,9 @@
         }
       });
       if (error) console.warn('[StaffPush] invoke warning:', error.message || error);
-    } catch (_) {}
+    } catch (pushEx) {
+      console.warn('[StaffPush] exception:', pushEx && pushEx.message ? pushEx.message : pushEx);
+    }
   }
 
   function normalizeDobIso(raw) {
@@ -2970,7 +2974,12 @@
               }));
             } catch (_) {}
             if (_sb && _sb.auth && typeof _sb.auth.setSession === 'function') {
-              await _sb.auth.setSession({ access_token: bj.access_token, refresh_token: bj.refresh_token || '' }).catch(() => {});
+              try {
+                const { error: sessErr } = await _sb.auth.setSession({ access_token: bj.access_token, refresh_token: bj.refresh_token || '' });
+                if (sessErr) console.warn('[reg setSession]', sessErr.message || sessErr);
+              } catch (sessEx) {
+                console.warn('[reg setSession] exception:', sessEx && sessEx.message ? sessEx.message : sessEx);
+              }
             }
           }
         }
@@ -2986,17 +2995,26 @@
         // are enforced strictly server-side inside student-auth-bridge (service_role). Zero anon DB fallback is allowed.
         throw new Error(t('errRegServiceUnavailable') || 'ไม่สามารถเชื่อมต่อระบบลงทะเบียนได้ชั่วคราว กรุณาลองใหม่อีกครั้ง');
       }
+      const regUploadWarnings = [];
       if (_pendingRegPhoto && _pendingRegPhoto.blob) {
         try {
           const pPath = `student_ai_${newSid}_${Date.now()}.jpg`;
           const { error: upErr } = await _sb.storage.from('student-photos').upload(pPath, _pendingRegPhoto.blob, { contentType: 'image/jpeg', cacheControl: '604800', upsert: true });
-          if (!upErr) {
+          if (upErr) {
+            console.warn('[reg photo upload]', upErr.message || upErr);
+            regUploadWarnings.push('รูปถ่ายโปรไฟล์');
+          } else {
             const pubUrl = _sb.storage.from('student-photos').getPublicUrl(pPath)?.data?.publicUrl;
             if (pubUrl) {
-              const { error: phErr } = await _sb.from('students').update({ photo_url: pubUrl }).eq('student_id', newSid);
-              if (phErr) {
-                const { error: rpcPhErr } = await _sb.rpc('student_portal_update_profile', { p_student_id: newSid, p_photo_url: pubUrl });
-                if (!rpcPhErr) _student.photo_url = pubUrl;
+              const { data: phRows, error: phErr } = await _sb.from('students').update({ photo_url: pubUrl }).eq('student_id', newSid).select('student_id');
+              if (phErr || !phRows || !phRows.length) {
+                const { data: rpcPhData, error: rpcPhErr } = await _sb.rpc('student_portal_update_profile', { p_student_id: newSid, p_photo_url: pubUrl });
+                if (!rpcPhErr && (!rpcPhData || rpcPhData.success !== false)) {
+                  _student.photo_url = pubUrl;
+                } else {
+                  console.warn('[reg photo db]', (rpcPhErr && rpcPhErr.message) || (rpcPhData && rpcPhData.message) || '0 rows updated');
+                  regUploadWarnings.push('รูปถ่ายโปรไฟล์');
+                }
               } else {
                 _student.photo_url = pubUrl;
               }
@@ -3004,6 +3022,7 @@
           }
         } catch (phEx) {
           console.warn('[reg photo]', phEx && phEx.message ? phEx.message : phEx);
+          regUploadWarnings.push('รูปถ่ายโปรไฟล์');
         }
         _pendingRegPhoto = null;
       }
@@ -3014,6 +3033,7 @@
           _hasIdCardCopy = true;
         } catch (idEx) {
           console.warn('[reg idcard]', idEx && idEx.message ? idEx.message : idEx);
+          regUploadWarnings.push('สำเนาบัตรประชาชน/พาสปอร์ต');
         }
         _pendingRegIdCard = null;
       }
@@ -3027,6 +3047,9 @@
       const sidLbl = document.getElementById('lblRegSuccessSid');
       if (sidLbl) sidLbl.textContent = newSid;
       document.getElementById('modalRegSuccessSid')?.classList.remove('st-hidden');
+      if (regUploadWarnings.length > 0) {
+        showToast(`ลงทะเบียนสำเร็จ (${newSid}) แต่อัปโหลด ${regUploadWarnings.join(' และ ')} ไม่สำเร็จ — กรุณาอัปโหลดซ้ำในหน้าประวัติส่วนตัว`);
+      }
     } catch (err) {
       if (errEl) {
         errEl.textContent = err.message || String(err);
@@ -3982,9 +4005,32 @@
       });
       let seatUsageMap = {};
       try {
-        const useRes = await _sb.rpc('get_exam_seat_usage');
-        if (useRes && !useRes.error && useRes.data && typeof useRes.data === 'object') seatUsageMap = useRes.data;
-      } catch (_) {}
+        let hasJwt = false;
+        if (_sb && _sb.auth && typeof _sb.auth.getSession === 'function') {
+          const { data: sessData } = await _sb.auth.getSession();
+          hasJwt = Boolean(sessData && sessData.session && sessData.session.access_token);
+        }
+        let rpcFailed = !hasJwt;
+        if (hasJwt) {
+          const useRes = await _sb.rpc('get_exam_seat_usage');
+          if (useRes && useRes.error) {
+            console.warn('[ExamSeatUsage] RPC warning:', useRes.error.message || useRes.error);
+            rpcFailed = true;
+          } else if (useRes && useRes.data && typeof useRes.data === 'object') {
+            seatUsageMap = useRes.data;
+          }
+        }
+        if (rpcFailed) {
+          const brRes = await callStudentAuthBridge({ action: 'exam_seat_usage' }, 6000);
+          if (brRes && brRes.ok && brRes.data && brRes.data.success && brRes.data.usage && typeof brRes.data.usage === 'object') {
+            seatUsageMap = brRes.data.usage;
+          } else if (brRes && !brRes.ok) {
+            console.warn('[ExamSeatUsage] bridge fallback warning:', brRes.status, brRes.data && brRes.data.message);
+          }
+        }
+      } catch (seatEx) {
+        console.warn('[ExamSeatUsage] exception:', seatEx && seatEx.message ? seatEx.message : seatEx);
+      }
       const existingCodes = new Set(_courses.map(c => String(c.code || '').toUpperCase()));
       resExams.data.forEach((r) => {
         if (!r || !r.key || !r.key.startsWith('exam_cfg:')) return;
@@ -4581,6 +4627,21 @@
     inp.focus();
   }
 
+  async function persistStudentAddressAuthoritative(sid, newAddr) {
+    if (!_sb || !sid) throw new Error('ไม่สามารถบันทึกที่อยู่ได้ (เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่)');
+    try {
+      const { data: rpcRes, error: rpcErr } = await _sb.rpc('student_portal_update_profile', { p_student_id: sid, p_address: newAddr });
+      if (!rpcErr && rpcRes && rpcRes.success !== false) return true;
+      if (rpcErr) console.warn('[persistStudentAddress] RPC warn:', rpcErr.message || rpcErr);
+    } catch (rpcEx) {
+      console.warn('[persistStudentAddress] RPC ex:', rpcEx && rpcEx.message ? rpcEx.message : rpcEx);
+    }
+    const { data: uRows, error: uErr } = await _sb.from('students').update({ address: newAddr }).eq('student_id', sid).select('student_id');
+    if (uErr) throw uErr;
+    if (!uRows || !uRows.length) throw new Error('ไม่สามารถบันทึกที่อยู่ได้ (เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่)');
+    return true;
+  }
+
   async function saveCheckoutAddressNow() {
     const inp = document.getElementById('inpCheckoutShippingAddr');
     const prevEl = document.getElementById('lblCheckoutShippingAddrPreview');
@@ -4596,8 +4657,7 @@
     if (!_sb || !sid) return;
     if (btn) btn.disabled = true;
     try {
-      const { error } = await _sb.from('students').update({ address: newAddr }).eq('student_id', sid);
-      if (error) throw error;
+      await persistStudentAddressAuthoritative(sid, newAddr);
       _student.address = newAddr;
       sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: _needsDobSetup }));
       const profAddrEl = document.getElementById('profAddress');
@@ -5703,8 +5763,7 @@
       const typedCheckoutAddr = String(document.getElementById('inpCheckoutShippingAddr')?.value || '').trim();
       const effectiveNewAddr = typedCheckoutAddr.length >= 10 ? typedCheckoutAddr : finalShipAddr;
       if (effectiveNewAddr && effectiveNewAddr.length >= 10 && effectiveNewAddr !== String((_student && _student.address) || '').trim()) {
-        const { error: addrErr } = await _sb.from('students').update({ address: effectiveNewAddr }).eq('student_id', sid);
-        if (addrErr) throw addrErr;
+        await persistStudentAddressAuthoritative(sid, effectiveNewAddr);
         if (!_student || String(_student.student_id || '').trim() !== sid) return;
         _student.address = effectiveNewAddr;
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: _needsDobSetup }));
@@ -5857,8 +5916,14 @@
         if (rstErr) {
           console.warn('[submitEnrollment] reset SLIP_REJECTED status warning:', rstErr.message || rstErr);
         } else {
-          _student.status = 'PENDING_PAYMENT_VERIFICATION';
-          sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: _needsDobSetup }));
+          const { data: rstChk } = await _sb.from('students').select('status').eq('student_id', sid).maybeSingle();
+          if (!_student || String(_student.student_id || '').trim() !== sid) return;
+          if (!rstChk || String(rstChk.status || '').trim().toUpperCase() !== 'PENDING_PAYMENT_VERIFICATION') {
+            console.warn('[submitEnrollment] reset SLIP_REJECTED matched 0 rows (check session/RLS):', sid);
+          } else {
+            _student.status = 'PENDING_PAYMENT_VERIFICATION';
+            sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: _needsDobSetup }));
+          }
         }
       }
 
@@ -6372,8 +6437,9 @@
       const { error: rpcErr } = await _sb.rpc('student_portal_update_profile', { p_student_id: sid, p_photo_url: pubUrl });
       if (rpcErr) {
         if (!_student || String(_student.student_id || '').trim() !== sid) return;
-        const { error: updErr } = await _sb.from('students').update({ photo_url: pubUrl }).eq('student_id', sid);
+        const { data: updRows, error: updErr } = await _sb.from('students').update({ photo_url: pubUrl }).eq('student_id', sid).select('student_id');
         if (updErr) throw updErr;
+        if (!updRows || !updRows.length) throw new Error('ไม่สามารถบันทึกรูปโปรไฟล์ได้ (เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่)');
       }
       if (!_student || String(_student.student_id || '').trim() !== sid) return;
       _student.photo_url = pubUrl;
