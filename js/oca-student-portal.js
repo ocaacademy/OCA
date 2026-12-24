@@ -476,7 +476,7 @@
       btnReceiptQr: 'ใบเสร็จ & QR รับตำรา',
       btnTrackParcel: 'ติดตามพัสดุ',
       btnSwitchAccount: 'สลับบัญชี',
-      familySwitcherTitle: 'สลับบัญชีนักเรียนในครอบครัว',
+      familySwitcherTitle: 'สลับบัญชีนักศึกษาในครอบครัว',
       familySwitcherEmpty: 'ยังไม่มีบัญชีที่บันทึกไว้บนเครื่องนี้',
       familyAddAnother: 'เข้าสู่ระบบด้วยรหัสอื่น',
       pdpaConsentLabel: 'ข้าพเจ้ายินยอมให้สถาบันวัฒนธรรมตะวันออก (OCA) เก็บ ใช้ และประมวลผลข้อมูลส่วนบุคคลและภาพถ่ายเพื่อการลงทะเบียนเรียน ออกบัตรนักศึกษา และออกใบเสร็จตามกฎหมาย PDPA *',
@@ -2467,7 +2467,70 @@
     if (!_sb || !_student || !global.OcaIdCardDraft) return;
     await global.OcaIdCardDraft.openIdCardSignedPreview(_sb, String(_student.student_id || '').trim());
   }
+  let _enrollWindowNew = null;
+  async function loadNewStudentEnrollWindowPreLogin() {
+    try {
+      if (!_sb) return;
+      const { data, error } = await _sb.from('fee_settings')
+        .select('key,name,mode,start_date,end_date')
+        .or('key.in.(online_enroll_schedule,online_enroll_schedule_new,active_academic_term),key.like.term_enroll_win_%');
+      if (!error && Array.isArray(data)) {
+        const byKey = {};
+        data.forEach(r => { if (r && r.key) byKey[r.key] = r; });
+        if (byKey.online_enroll_schedule) _enrollWindow = byKey.online_enroll_schedule;
+        if (byKey.online_enroll_schedule_new) _enrollWindowNew = byKey.online_enroll_schedule_new;
+        const actRow = byKey.active_academic_term;
+        if (actRow && actRow.name) {
+          const m = String(actRow.name).match(/(\d{4})[\/\-]([1-5])/);
+          if (m && byKey[`term_enroll_win_${m[1]}_${m[2]}`]) {
+            const p = String(byKey[`term_enroll_win_${m[1]}_${m[2]}`].name || '').split('|');
+            const gRetMode = String((byKey.online_enroll_schedule && byKey.online_enroll_schedule.mode) || 'SCHEDULED').split('|')[0];
+            if (gRetMode === 'SCHEDULED' && (p[0] || p[1])) {
+              _enrollWindow = { ...(byKey.online_enroll_schedule || {}), mode: 'SCHEDULED|00:00|00:00', start_date: p[0] || null, end_date: p[1] || null };
+            }
+            const gNewMode = String((byKey.online_enroll_schedule_new && byKey.online_enroll_schedule_new.mode) || 'SCHEDULED').split('|')[0];
+            if (gNewMode === 'SCHEDULED' && (p[2] || p[3])) {
+              _enrollWindowNew = { ...(byKey.online_enroll_schedule_new || {}), mode: 'SCHEDULED|00:00|00:00', start_date: p[2] || null, end_date: p[3] || null };
+            }
+          }
+        }
+      }
+      const btn = document.getElementById('btnOpenNewReg');
+      if (btn && !isNewStudentWindowOpen()) {
+        btn.style.opacity = '0.68';
+        btn.title = (_enrollWindowNew && _enrollWindowNew.name) || 'ยังไม่เปิดรับสมัครนักศึกษาใหม่ในขณะนี้';
+      }
+    } catch (_) {}
+  }
+  function isNewStudentWindowOpen() {
+    if (!_enrollWindowNew) return true;
+    const rawMode = String(_enrollWindowNew.mode || '').trim().toUpperCase();
+    const mode = rawMode.split('|')[0] || '';
+    if (mode === 'OFF' || mode === 'CLOSED' || mode === 'DISABLED' || mode === 'FORCE_CLOSED') return false;
+    if (mode === 'RANGE' || mode === 'DATE_RANGE' || mode === 'DATERANGE' || mode === 'PERIOD' || mode === 'SCHEDULED') {
+      const nowMs = Date.now();
+      const todayBkk = getBangkokTodayIso();
+      const sRaw = _enrollWindowNew.start_date ? String(_enrollWindowNew.start_date).trim().split(/[T ]/)[0] : '';
+      const eRaw = _enrollWindowNew.end_date ? String(_enrollWindowNew.end_date).trim().split(/[T ]/)[0] : '';
+      if (sRaw) {
+        const sMs = Date.parse(`${sRaw}T00:00:00+07:00`);
+        if (!isNaN(sMs) ? (nowMs < sMs) : (todayBkk < sRaw)) return false;
+      }
+      if (eRaw) {
+        const eStartMs = Date.parse(`${eRaw}T00:00:00+07:00`);
+        if (!isNaN(eStartMs) ? (nowMs >= (eStartMs + 86400000)) : (todayBkk > eRaw)) return false;
+      }
+    }
+    return true;
+  }
   function openRegisterView() {
+    if (!isNewStudentWindowOpen()) {
+      const msg = (_enrollWindowNew && _enrollWindowNew.name && _enrollWindowNew.name !== 'กำหนดการรับสมัครนักศึกษาใหม่')
+        ? _enrollWindowNew.name
+        : 'ขณะนี้อยู่นอกช่วงเวลาเปิดรับลงทะเบียนนักศึกษาใหม่ กรุณาติดต่อสำนักงานสถาบัน';
+      showToast(msg, 'error');
+      return;
+    }
     pushStudentHistoryGuard('register');
     try { sessionStorage.setItem(PREAUTH_VIEW_KEY, 'register'); } catch (_) {}
     showOnlyView('viewStudentRegister');
@@ -3615,7 +3678,7 @@
     const staticKeys = [
       'regFee', 'otherRegFee', 'shippingFee', 'shippingFeeCalcMode', 'discountNormal', 'discountKids', 'discount_kids',
       'discountOther', 'lateRegPenalty', 'lateRegPenaltyKids', 'shipping_fee', 'textbook_shipping',
-      'idle_timeout_minutes', 'cfg_cashier_payee', 'online_enroll_schedule'
+      'idle_timeout_minutes', 'cfg_cashier_payee', 'online_enroll_schedule', 'online_enroll_schedule_new'
     ];
     const orExpr = [
       `key.in.(${staticKeys.join(',')})`,
@@ -3811,6 +3874,7 @@
     }
     _customFees = Array.isArray(resCustomFees.data) ? resCustomFees.data : [];
     _enrollWindow = _feeRules.online_enroll_schedule || null;
+    if (_feeRules.online_enroll_schedule_new) _enrollWindowNew = _feeRules.online_enroll_schedule_new;
     _courseDiscounts = {};
     _courseLatePenalties = {};
     _customLatePenaltyRules = Array.isArray(resCustomLateRules.data) ? resCustomLateRules.data : [];
@@ -4956,17 +5020,15 @@
     const rawMode = String(_enrollWindow.mode || '').trim().toUpperCase();
     const modeParts = rawMode.split('|');
     const mode = modeParts[0] || '';
-    const sTime = (modeParts[1] || '00:00').trim();
-    const eTime = (modeParts[2] || '23:59').trim();
     if (mode === 'OFF' || mode === 'CLOSED' || mode === 'DISABLED' || mode === 'FORCE_CLOSED') return false;
     if (mode === 'RANGE' || mode === 'DATE_RANGE' || mode === 'DATERANGE' || mode === 'PERIOD' || mode === 'SCHEDULED') {
       const nowMs = Date.now();
       const todayBkk = getBangkokTodayIso();
-      const sRaw = _enrollWindow.start_date ? String(_enrollWindow.start_date).trim() : '';
-      const eRaw = _enrollWindow.end_date ? String(_enrollWindow.end_date).trim() : '';
+      const sRaw = _enrollWindow.start_date ? String(_enrollWindow.start_date).trim().split(/[T ]/)[0] : '';
+      const eRaw = _enrollWindow.end_date ? String(_enrollWindow.end_date).trim().split(/[T ]/)[0] : '';
+      const sTime = '00:00';
       if (sRaw) {
-        const sIso = (sRaw.includes('T') || sRaw.includes(' ')) ? sRaw : `${sRaw}T${sTime}:00+07:00`;
-        const sMs = Date.parse(sIso);
+        const sMs = Date.parse(`${sRaw}T${sTime}:00+07:00`);
         if (!isNaN(sMs)) {
           if (nowMs < sMs) return false;
         } else if (todayBkk < sRaw) {
@@ -4974,10 +5036,9 @@
         }
       }
       if (eRaw) {
-        const eIso = (eRaw.includes('T') || eRaw.includes(' ')) ? eRaw : `${eRaw}T${eTime}:59+07:00`;
-        const eMs = Date.parse(eIso);
-        if (!isNaN(eMs)) {
-          if (nowMs > eMs) return false;
+        const eStartMs = Date.parse(`${eRaw}T00:00:00+07:00`);
+        if (!isNaN(eStartMs)) {
+          if (nowMs >= (eStartMs + 86400000)) return false;
         } else if (todayBkk > eRaw) {
           return false;
         }
@@ -8543,28 +8604,28 @@
     th: [
       { n: 1, title: 'เข้าสู่ระบบครั้งแรก / ลืมรหัส น.ศ.', items: ['กรอกรหัสนักศึกษา 7 หลัก และวันเดือนปีเกิด 8 หลัก (เช่น 15052540)', 'นักศึกษาเก่าที่ยังไม่มีวันเกิดในระบบ ให้กรอก 123456 เพื่อเข้าแล้วไปตั้งวันเกิดจริงในหน้าประวัติส่วนตัว', 'หากจำรหัสนักศึกษาไม่ได้ ให้กดปุ่ม "ตรวจสอบรหัสนักศึกษา" บนหน้าเข้าสู่ระบบ'], tip: 'เพื่อความปลอดภัย ระบบจะออกจากระบบอัตโนมัติเมื่อไม่ได้ใช้งาน' },
       { n: 2, title: 'กรอกประวัติส่วนตัวและอัปโหลดรูปโปรไฟล์', items: ['ไปที่เมนู "ประวัติส่วนตัว & รูปโปรไฟล์"', 'ตรวจสอบชื่อ-สกุล (ภาษาอังกฤษแปลงเป็นตัวพิมพ์ใหญ่อัตโนมัติ) เลขบัตรประชาชน 13 หลักจริง (รองรับบัตรพิเศษขึ้นต้นเลข 0) หรือพาสปอร์ต วันเกิด สัญชาติ อีเมล LINE ID เบอร์โทรศัพท์ ระยะเวลาที่เรียนภาษาจีน ที่อยู่จัดส่ง และข้อมูลติดต่อฉุกเฉินให้ครบ (ระบบบังคับครบทั้ง 11 รายการก่อนสมัครสอบ HSK/YCT และนำทางไปหน้าประวัติให้อัตโนมัติหากยังไม่ครบ)', 'แนบสำเนาบัตรประชาชน / พาสปอร์ต (บังคับสำหรับนักศึกษาใหม่ ส่วนนักศึกษาเก่าที่ยังไม่มีระบบจะแจ้งเตือนให้แนบเพิ่มให้ครบ; หลังบันทึกแล้วจะแสดงภาพตัวอย่างขนาดพอดีค้างไว้ในหน้าประวัติ ชี้เมาส์เพื่อขยายหรือคลิกดูเต็มจอได้) และอัปโหลดรูปหน้าตรงพื้นหลังเรียบ / สีขาว / สีฟ้า เพื่อออกบัตรจริง (CR-80) และบัตรเข้าห้องสอบ'], tip: 'ระบบบันทึกแบบร่างในเครื่องให้อัตโนมัติเมื่อสลับแอปไปถ่ายรูปหรือสแกนโอนเงิน และจะล้างออกทันทีหลังยืนยันสมัครสำเร็จ' },
-      { n: 3, title: 'เลือกคอร์สเรียน ต่อคอร์ส และแนบสลิปโอนเงิน', items: ['ไปที่เมนู "เลือกคอร์ส & แนบสลิป" หรือกดการ์ด "ก้าวถัดไปแนะนำ" บนหน้าหลัก (ลงทะเบียนคอร์สเรียนได้ครั้งละ 1 คอร์ส และเพิ่มตำราหรือสอบร่วมตะกร้าได้; รอบสอบ HSK/YCT อยู่ใต้หมวด "สอบวัดความรู้ภาษาจีน" และบุคคลภายนอกสมัครสอบได้จากปุ่มหน้าเข้าสู่ระบบ)', 'เลือกรอบเวลาเรียน กลุ่มเรียน/อาจารย์ผู้สอน/ห้องเรียน พร้อมดูสถานะที่นั่งคงเหลือของแต่ละห้อง (บังคับเลือกก่อนส่งสลิป) และวิธีรับตำราเรียน (รูปแบบการเรียนจะกำหนดตามรหัสคอร์สอัตโนมัติ)', 'หากเลือกจัดส่งพัสดุ ระบบจะแสดงและบังคับตรวจสอบที่อยู่จัดส่งก่อนส่งสลิป', 'สแกน QR ชำระเงินหรือกดคัดลอกเลขที่บัญชีธนาคารตามยอดสุทธิ แนบภาพสลิปโอนเงินต้นฉบับที่มี QR Code ชัดเจนจากแอปธนาคาร (นักศึกษา 1 คน ต่อ 1 สลิป ต่อ 1 ใบเสร็จ; สำหรับสมัครสอบ HSK/YCT เลือกรับผลสอบเองหรือจัดส่งผลสอบเหมาจ่ายต่อ 1 ใบเสร็จได้) แล้วกดยืนยันส่งใบสมัคร'], tip: 'ระบบปฏิเสธอัตโนมัติหากใช้รูปอื่นที่ไม่มี QR สลิปธนาคาร, ใช้รูป QR จ่ายเงินแทนสลิป, สลิปหมดอายุ หรือใช้สลิปซ้ำกับผู้อื่น' },
+      { n: 3, title: 'ลงทะเบียนและแนบสลิป ต่อคอร์ส & ซื้อตำราเรียน', items: ['ไปที่เมนู "ลงทะเบียนและแนบสลิป" หรือกดการ์ด "เส้นทางการเรียนต่อของคุณ" บนหน้าหลักซึ่งระบุเทอมล่าสุดของคอร์สที่เคยเรียน (รอบสอบ HSK/YCT อยู่ใต้หมวด "สอบวัดความรู้ภาษาจีน"; หากเป็นหมวดตำรา ปุ่มจะแสดงว่า "ซื้อตำราเรียน"; ระบบเปิด-ปิดรับสมัครแยกนักศึกษาเก่าและนักศึกษาใหม่โดยตัดรอบเวลาเที่ยงคืน 00:00 น.)', 'เลือกรอบเวลาเรียนและกลุ่มเรียน (หากคอร์สมีมากกว่า 1 กลุ่มจะมีตัวเลือก "กลุ่มอื่นๆ" ให้เลือก และจะไม่แสดงเลขห้องเรียนตอนสมัครจนกว่าเจ้าหน้าที่จะจัดห้องหลังปิดรับสมัคร)', 'หากเลือกจัดส่งพัสดุ สามารถแก้ไขและกดบันทึกที่อยู่ได้ทันทีในหน้าชำระเงินก่อนส่งสลิป', 'สแกน QR ชำระเงินหรือกดคัดลอกเลขที่บัญชีธนาคารตามยอดสุทธิ (นักศึกษาใหม่มีค่าแรกเข้าและยกเว้นค่าปรับล่าช้า ส่วนคอร์สดนตรีจีนยกเว้นค่าปรับล่าช้า) แนบภาพสลิปโอนเงินต้นฉบับที่มี QR Code ชัดเจนแล้วกดยืนยันส่งใบสมัคร'], tip: 'ระบบปฏิเสธอัตโนมัติหากใช้รูปอื่นที่ไม่มี QR สลิปธนาคาร, ใช้รูป QR จ่ายเงินแทนสลิป, สลิปหมดอายุ หรือใช้สลิปซ้ำกับผู้อื่น' },
       { n: 4, title: 'กรณีสลิปถูกปฏิเสธ (ส่งสลิปใหม่)', items: ['สังเกตแถบแจ้งเตือนสีแดงบนหน้าหลักหรือกระดิ่งแจ้งเตือน อ่านเหตุผลจากเจ้าหน้าที่', 'กดปุ่มส่งสลิปใหม่ แนบสลิปที่ถูกต้องแล้วยืนยันส่งอีกครั้ง', 'สถานะจะเปลี่ยนกลับเป็น "รอตรวจสลิป" เพื่อรอเจ้าหน้าที่อนุมัติ'], tip: 'หากพบปัญหาการโอนเงิน ติดต่อ LINE @ocaacademy หรือโทร 02-216-2826' },
       { n: 5, title: 'บัตรนักศึกษาดิจิทัล & สถานะบัตรจริง', items: ['ไปที่เมนู "บัตรนักศึกษา" เพื่อดูหน้า-หลังบัตรและกดบันทึกรูป PNG', 'ตรวจสอบป้ายสถานะบัตรจริง (รอจัดทำ / พร้อมรับที่สถาบัน / ผูกบัตร RFID แล้ว)'], tip: 'บัตรนักศึกษาจะไม่แสดงเลขบัตรประชาชน 13 หลักตามมาตรฐาน PDPA' },
-      { n: 6, title: 'ดูตารางเรียน ใบเสร็จ (PNG / พิมพ์ A5) และพัสดุ', items: ['เมนู "ตารางเรียน" แสดงรอบเวลา ห้องเรียน และป้ายกลุ่มเรียนของคอร์สที่อนุมัติแล้วโดยไม่แสดงการ์ดซ้ำจากใบค่าธรรมเนียมย้ายคอร์ส (หากอยู่ในสถานะดรอปเรียน ระบบจะแสดงแถบแจ้งเตือนสีแดงชัดเจนบนหน้าหลักและตารางเรียน)', 'เมนู "การเงิน & พัสดุ" แสดงรายละเอียดรอบเวลา กลุ่ม อาจารย์ ห้องเรียน และวิธีรับตำราบนการ์ดสลิปที่รอตรวจ พร้อมเปิดดูใบเสร็จเพื่อบันทึกรูป PNG หรือกด "พิมพ์ใบเสร็จ (A5)" ได้ทันที', 'สแกน QR บนใบเสร็จที่สถาบันเพื่อรับตำราเรียนได้ 1 ครั้ง (One-Time Claim)'], tip: 'เมื่อเจ้าหน้าที่อัปเดตสถานะจัดส่งพัสดุ ระบบจะส่งแจ้งเตือนไปยังกระดิ่งทันที' },
+      { n: 6, title: 'ตรวจสอบประวัตินักศึกษา ใบเสร็จ (PNG / พิมพ์ A5) และพัสดุ', items: ['เมนู "ตรวจสอบประวัตินักศึกษา" แสดงเทอมการศึกษา วันที่ลงทะเบียนเรียน รอบเวลา ป้ายกลุ่มเรียน และเลขห้องเรียนที่เจ้าหน้าที่กำหนดหลังปิดรับสมัคร (หากอยู่ในสถานะดรอปเรียน ระบบจะแสดงแถบแจ้งเตือนสีแดงชัดเจน)', 'เมนู "การเงิน & พัสดุ" แสดงรายละเอียดรอบเวลา กลุ่ม อาจารย์ และวิธีรับตำราบนการ์ดสลิปที่รอตรวจ พร้อมเปิดดูใบเสร็จเพื่อบันทึกรูป PNG หรือกด "พิมพ์ใบเสร็จ (A5)" ได้ทันที', 'สแกน QR บนใบเสร็จที่สถาบันเพื่อรับตำราเรียนได้ 1 ครั้ง (One-Time Claim)'], tip: 'เมื่อเจ้าหน้าที่อัปเดตสถานะจัดส่งพัสดุ ระบบจะส่งแจ้งเตือนไปยังกระดิ่งทันที' },
       { n: 7, title: 'ความหมายป้ายแจ้งเตือนบนเมนูซ้าย (Action Badges)', items: ['การเงิน & พัสดุ: ป้ายแดง (!) หมายถึงสลิปถูกปฏิเสธหรือยอดไม่ครบต้องส่งใหม่; ป้ายสีส้มแสดงจำนวนรายการรอตรวจหรือรอรับตำรา', 'ประวัติส่วนตัว & รูปโปรไฟล์: ป้ายสีส้มแสดงจำนวนข้อมูลสำคัญที่ยังกรอกไม่ครบ (หายอัตโนมัติเมื่อบันทึกครบ)', 'บัตรนักศึกษา: ป้ายสีเขียว (OK) หมายถึงบัตรแข็งพิมพ์เสร็จพร้อมรับที่สถาบัน; ป้ายสีส้ม (!) หมายถึงยังไม่ได้อัปโหลดรูปถ่ายทำบัตร', 'แจ้งเตือนบนมือถือ: รองรับเปิดรับแจ้งเตือนพร้อมกันได้สูงสุด 3 อุปกรณ์ต่อบัญชี (เช่น มือถือและแท็บเล็ต) โดยไม่ทับกัน หากกดออกจากระบบ ระบบจะตัดการเชื่อมต่อแจ้งเตือนเฉพาะเครื่องนั้นให้อัตโนมัติ (สำหรับ iPhone/iPad ต้องเพิ่มแอปลงหน้าจอโฮมก่อน)'], tip: 'ป้ายจะอัปเดตอัตโนมัติและล้างค่าทันทีเมื่อออกจากระบบ' }
     ],
     en: [
       { n: 1, title: 'First Login & Student ID Lookup', items: ['Enter your 7-digit Student ID and 8-digit birth date (DDMMYYYY in B.E., e.g. 15052540).', 'Legacy students without a birth date may enter 123456 once, then set their real birth date in Profile.', 'Use "Check Student ID" on the login screen if you forgot your ID.'], tip: 'For security, the portal signs out automatically after inactivity.' },
       { n: 2, title: 'Complete Profile & Upload Photo', items: ['Open "Profile & Photo" in the menu.', 'Verify your name (English name converts to UPPERCASE automatically), real 13-digit Thai Citizen ID (0-prefix special IDs supported) or Passport No., birth date, nationality, email, LINE ID, phone, Chinese study duration, shipping address, and emergency contact (all 11 HSK/YCT items are required before applying for HSK/YCT exams, with a direct redirect if incomplete).', 'Attach a copy of your National ID / Passport (mandatory for new students; returning students see a reminder to upload it; once saved, a proportional preview stays visible in your profile with hover/click zoom) and a clear portrait photo (plain / white / blue background) for your physical CR-80 student ID card and exam ticket.'], tip: 'Your form draft and attached photos stay saved on your device when switching apps to scan/pay or take photos, and clear automatically after submitting.' },
-      { n: 3, title: 'Select Courses, Renew & Upload Payment Slip', items: ['Go to "Courses & Slip" or tap the recommended next course card on Home (1 tuition course per checkout; HSK/YCT exam rounds are under "Proficiency Exam", and external candidates apply via the login screen button).', 'Choose your schedule, class group with instructor, classroom, and live seat availability (required before submitting your slip), and textbook delivery method (learning mode is set by course code).', 'When choosing parcel delivery, verify or enter a complete shipping address before submitting.', 'Scan the QR code or copy the displayed bank account number, upload the original bank transfer slip with a clear QR code (strict 1 student : 1 slip : 1 receipt), and submit.'], tip: 'Non-slip photos, PromptPay receive QRs, expired slips, and duplicate slips are automatically blocked.' },
+      { n: 3, title: 'Register & Slip, Renew & Buy Textbooks', items: ['Go to "Register & Slip" or tap your recommended pathway card on Home showing the latest term of your previous course (HSK/YCT exam rounds are under "Proficiency Exam"; the button displays "Buy Textbook" for textbook orders; returning and new student registration windows are managed separately with 00:00 midnight cutoffs).', 'Choose your schedule and class group ("Other Group" appears only when a course has more than 1 group; classroom numbers stay hidden until staff assigns rooms after registration closes).', 'When choosing parcel delivery, you can edit and save your shipping address directly on the checkout screen before submitting your slip.', 'Scan the QR code or copy the bank account number (new students pay the registration fee with no late penalty; Chinese Music courses are exempt from late penalties) and upload a clear original bank transfer slip.'], tip: 'Non-slip photos, PromptPay receive QRs, expired slips, and duplicate slips are automatically blocked.' },
       { n: 4, title: 'Resubmitting a Rejected Slip', items: ['Read the rejection notice banner on Home or in the notification bell.', 'Re-upload a valid slip and submit again.', 'Your status automatically returns to "Pending Verification" for staff review.'], tip: 'For payment assistance, contact LINE @ocaacademy or call 02-216-2826.' },
       { n: 5, title: 'Digital ID Card & Physical Card Status', items: ['Open "Student Card" to view front/back or save as PNG.', 'Check your physical card badge (Preparing / Ready for Pickup / RFID Linked).'], tip: 'For PDPA privacy, citizen ID numbers are never printed on student cards.' },
-      { n: 6, title: 'Schedule, Receipts (PNG / Print A5) & Shipping', items: ['View confirmed classes, schedules, rooms, and class group badges in "Schedule" without duplicate cards from transfer-fee receipts (if paused/dropped, a clear red status banner appears on Home and Schedule).', 'In "Finance & Shipping", pending slip cards show your chosen schedule, group, instructor, room, and delivery method; open any receipt to save as PNG or click "Print Receipt (A5)".', 'Show the receipt QR code at OCA to claim textbooks (One-Time Claim).'], tip: 'You receive a bell notification whenever staff updates your shipping status.' },
+      { n: 6, title: 'Academic History, Receipts (PNG / Print A5) & Shipping', items: ['View academic term, registration date, schedules, class group badges, and staff-assigned classroom numbers (shown once registration closes) in "Academic History".', 'In "Finance & Shipping", pending slip cards show your chosen schedule, group, instructor, and delivery method; open any receipt to save as PNG or click "Print Receipt (A5)".', 'Show the receipt QR code at OCA to claim textbooks (One-Time Claim).'], tip: 'You receive a bell notification whenever staff updates your shipping status.' },
       { n: 7, title: 'Sidebar Action Badges (What Each Color Means)', items: ['Finance & Shipping: Red ! means a slip was rejected or shortfall needs top-up; Amber number counts pending slips or unclaimed textbooks.', 'Profile & Photo: Amber number shows how many required fields are still missing (disappears automatically once saved).', 'Student ID Card: Green OK means your physical card is printed and ready for pickup; Amber ! means your portrait photo is still missing.', 'Mobile Push Alerts: Up to 3 devices per account stay connected simultaneously (phone, tablet, computer), and signing out automatically unlinks alerts on that device only (on iPhone/iPad, add the app to Home Screen first).'], tip: 'All badges update automatically and clear on sign-out.' }
     ],
     zh: [
       { n: 1, title: '首次登录与查询学号', items: ['输入 7 位学号及 8 位佛历出生日期（如 15052540）。', '尚未登记生日的老学员可先输入 123456 登录，随后在个人资料中补全真实生日。', '忘记学号时，请点击登录页的“查询学号”按钮。'], tip: '为保障账号安全，长时间未操作将自动退出登录。' },
       { n: 2, title: '完善个人资料与上传证件照', items: ['进入“个人资料与头像”菜单。', '核对姓名（英文姓名自动转换为大写）、真实13位身份证号（支持0开头特殊证件）或护照号、出生日期、国籍、邮箱、LINE ID、电话、中文学习时长、收件地址及紧急联系人（报考 HSK/YCT 前须补齐全部 11 项资料，缺失时将提示并一键跳转）。', '上传身份证或护照复印件照片（新生必填，老生如未上传将提示补齐；保存后将在个人资料页持续显示缩略预览图，支持悬停或点击放大）以及清晰的正面证件照（纯色 / 白色 / 蓝色背景）用于制作实体学生证及准考证。'], tip: '切换应用扫码支付或拍照时，本机自动保存填写草稿与已选图片，确认提交后自动清除。' },
-      { n: 3, title: '选课、续报并上传转账凭证', items: ['进入“选课与上传凭证”或点击首页的推荐续报卡片（每次限选 1 门课程；考试场次归类在“汉语水平测试”下，校外考生可通过登录页按钮独立报名）。', '选择上课时间、班组（含授课教师、教室与实时剩余席位，提交凭证前必选）及教材领取方式（授课模式由课程代码自动匹配）。', '选择邮寄教材时，系统会展示并要求核对完整收件地址后再提交。', '扫码转账或复制页面显示的收款账号，上传银行应用生成的带清晰二维码原图转账水单（每位学员限用一张独立水单开具一张收据）并提交审核。'], tip: '系统自动拦截非水单图片、收款二维码、过期水单以及已被他人使用的重复水单。' },
+      { n: 3, title: '选课报名与上传凭证、续报与购买教材', items: ['进入“选课报名与上传凭证”或点击首页的“学习进阶路径”卡片（标注上一课程最近学期；考试场次归类在“汉语水平测试”下；教材分类按钮显示“购买教材”；新老生报名窗口独立控制并统一于 00:00 零点截止）。', '选择上课时间与班组（仅当课程超过 1 个班组时才显示“其他班组”；报名阶段不显示教室号，待截止后由教务统一分配显示）。', '选择邮寄教材时，可在结算页面直接修改并保存收件地址。', '扫码转账或复制收款账号（新生收取入学费并免除逾期滞纳金；中国乐器课程免除滞纳金），上传清晰的银行转账水单原图提交审核。'], tip: '系统自动拦截非水单图片、收款二维码、过期水单以及已被他人使用的重复水单。' },
       { n: 4, title: '凭证被退回时重新提交', items: ['查看首页红色提示横幅或通知铃铛中的退回原因。', '重新上传正确的转账凭证并再次提交。', '状态会自动恢复为“等待审核”，由财务人员重新核验。'], tip: '如有疑问请联系 LINE @ocaacademy 或致电 02-216-2826。' },
       { n: 5, title: '电子学生证与实体卡进度', items: ['进入“学生证”可正反面翻转查看并保存 PNG 图片。', '实时查看实体卡状态（制作中 / 待领取 / 已绑定 RFID）。'], tip: '依据 PDPA 法规，学生证绝不印制身份证号码。' },
-      { n: 6, title: '课表、收据（PNG / A5 打印）与物流', items: ['在“课表”查看已确认的课程、时间、教室与班组标签，自动去重转课手续费收据卡片（若处于休学状态，首页与课表会显示红色提示横幅）。', '在“财务与物流”中，待审核凭证卡片会显示所选时间、班组、教师、教室与领取方式；打开收据可保存图片或点击打印收据。', '凭收据上的二维码可在学院一次性领取教材。'], tip: '教务人员更新寄送状态后，系统会立即推送通知。' },
+      { n: 6, title: '查看学籍与课表记录、收据（PNG / A5 打印）与物流', items: ['在“查看学籍与课表记录”查看学期、报名日期、上课时间、班组及报名截止后由教务分配的教室号（若处于休学状态将显示红色提示横幅）。', '在“财务与物流”中，待审核凭证卡片会显示所选时间、班组、教师与领取方式；打开收据可保存图片或点击打印收据。', '凭收据上的二维码可在学院一次性领取教材。'], tip: '教务人员更新寄送状态后，系统会立即推送通知。' },
       { n: 7, title: '侧边栏提醒角标说明', items: ['财务与物流：红色感叹号表示凭证被驳回或金额不足需补缴；黄色数字表示待审核或待领取教材数量。', '个人资料与照片：黄色数字表示尚未填写的必填项数量（保存齐全后自动消失）。', '学生证：绿色标识表示实体卡已制作完成可到校领取；黄色感叹号表示尚未上传证件照。', '手机推送提醒：每个账号最多支持 3 台设备同时接收通知（手机、平板、电脑互不覆盖），退出登录时自动解除当前设备推送绑定（苹果手机请先添加到主屏幕）。'], tip: '角标随状态实时更新，退出登录时自动清空。' }
     ]
   };
@@ -8910,4 +8971,5 @@
     global.__ocaPendingEnterLogin = false;
     enterLoginFromWelcome();
   }
+  loadNewStudentEnrollWindowPreLogin();
 })(window);
