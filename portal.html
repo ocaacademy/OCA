@@ -76,26 +76,26 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=751"></script>
-  <script src="js/oca-shared-utils.js?v=751"></script>
+  <script src="js/oca-pricing-engine.js?v=752"></script>
+  <script src="js/oca-shared-utils.js?v=752"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=751"></script>
-<script src="js/oca-student-notify.js?v=751"></script>
+<script src="js/oca-hover-popover.js?v=752"></script>
+<script src="js/oca-student-notify.js?v=752"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=751" defer></script>
-  <script src="js/oca-new-students-report.js?v=751" defer></script>
-  <script src="js/oca-idcard-draft.js?v=751" defer></script>
-  <script src="js/oca-external-exam-staff.js?v=751" defer></script>
+  <script src="js/oca-staff-leave.js?v=752" defer></script>
+  <script src="js/oca-new-students-report.js?v=752" defer></script>
+  <script src="js/oca-idcard-draft.js?v=752" defer></script>
+  <script src="js/oca-external-exam-staff.js?v=752" defer></script>
   <script src="js/oca-finance-report-builder.js?v=745" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=751"></script>
-  <script src="js/oca-offline-queue.js?v=751"></script>
-  <script src="js/oca-rls-guard.js?v=751"></script>
-  <script src="js/oca-backup-ops.js?v=751"></script>
-  <script src="js/oca-i18n-inner.js?v=751"></script>
-  <script src="js/oca-role-enhancements.js?v=751"></script>
-  <script src="js/oca-system-manual.js?v=751"></script>
-  <script src="js/oca-camera-capture.js?v=751"></script>
+  <script src="js/oca-watchdog.js?v=752"></script>
+  <script src="js/oca-offline-queue.js?v=752"></script>
+  <script src="js/oca-rls-guard.js?v=752"></script>
+  <script src="js/oca-backup-ops.js?v=752"></script>
+  <script src="js/oca-i18n-inner.js?v=752"></script>
+  <script src="js/oca-role-enhancements.js?v=752"></script>
+  <script src="js/oca-system-manual.js?v=752"></script>
+  <script src="js/oca-camera-capture.js?v=752"></script>
   <style>
     html {
       font-size: 16px !important;
@@ -850,8 +850,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=751">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=751">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=752">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=752">
 <style>
     #oca-app-root select.oca-input {
       height: 42px !important;
@@ -2763,8 +2763,8 @@ body.printing-report #printReportContainer {
     }
 </style>
   <!-- [SELECTIVELY EXTRACTED ~1,896 CSS lines -> css/oca-staff-extracted.css (v750)] -->
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=751">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=751">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=752">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=752">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -6993,7 +6993,7 @@ body.printing-report #printReportContainer {
     flex-shrink: 0 !important;
   }
 </style>
-  <link rel="stylesheet" href="css/oca-staff-extracted-part2.css?v=751">
+  <link rel="stylesheet" href="css/oca-staff-extracted-part2.css?v=752">
   <link rel="stylesheet" href="css/oca-modular-v261.css?v=276">
 </head>
 
@@ -7010,7 +7010,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '751';
+      var LATEST_VERSION = '752';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -24289,6 +24289,7 @@ if (action === 'getDashboardStats') {
               const existing = existingCidRows[0];
               if (params.isCourseRenewal === true || params.allowExistingReuse === true) {
                 let reusePhotoUrl = existing.photo_url || '';
+                let reusePhotoErrMsg = '';
                 const rawReusePhoto = params.photoBase64 || params.photo || params.photoDataUri || '';
                 if (rawReusePhoto) {
                   if (rawReusePhoto.startsWith('http')) {
@@ -24296,7 +24297,10 @@ if (action === 'getDashboardStats') {
                   } else if (rawReusePhoto.startsWith('data:image/')) {
                     try {
                       reusePhotoUrl = await uploadStudentPhotoToStorage(rawReusePhoto, existing.student_id);
-                    } catch (_) {}
+                    } catch (phErr) {
+                      reusePhotoErrMsg = (phErr && phErr.message) ? phErr.message : 'อัปโหลดรูปไม่สำเร็จ';
+                      console.warn('[registerStudent reuse photo]', reusePhotoErrMsg);
+                    }
                   }
                 }
                 const reusePayload = {
@@ -24335,7 +24339,8 @@ if (action === 'getDashboardStats') {
                   reusedExisting: true,
                   studentId: existing.student_id,
                   existingStudentId: existing.student_id,
-                  message: `ใช้รหัสนักศึกษาเดิม ${existing.student_id} (${existing.full_name}) ต่อคอร์สเรียบร้อยแล้ว`
+                  photoWarning: reusePhotoErrMsg || undefined,
+                  message: `ใช้รหัสนักศึกษาเดิม ${existing.student_id} (${existing.full_name}) ต่อคอร์สเรียบร้อยแล้ว` + (reusePhotoErrMsg ? ` (หมายเหตุ: อัปโหลดรูปใหม่ไม่สำเร็จ: ${reusePhotoErrMsg})` : '')
                 };
               }
               const dupCidErrMsg = 'เลขบัตรประชาชน / เลขพาสปอร์ตนี้มีรหัสนักศึกษาในระบบแล้ว (' + existing.student_id + ' - ' + existing.full_name + ') นักเรียน 1 คนมีได้ 1 รหัสเท่านั้น กรุณาใช้รหัสเดิมต่อคอร์ส';
@@ -26295,7 +26300,7 @@ if (action === 'getDashboardStats') {
                     }
                   }
                 }
-              } catch (_) {}
+              } catch (shipErr) { console.warn('[Shipping stock warning]', shipErr); }
             }
             if (!updateObj.tracking_number) {
               updateObj.tracking_number = 'SHIPPED';
@@ -26328,9 +26333,9 @@ if (action === 'getDashboardStats') {
                   const { error: batchUpdErr } = await _supabase.from('receipts').upsert(upsertRows, { onConflict: 'receipt_no' });
                   if (batchUpdErr) console.warn('[PENDING_PRINT batch upsert error]', batchUpdErr.message);
                   if (typeof invalidateOcaReportCaches === 'function') invalidateOcaReportCaches('receipts');
-                  return { success: !batchUpdErr, updatedCount: curShipRows.length, status: params.status };
+                  return { success: !batchUpdErr, error: batchUpdErr ? batchUpdErr.message : undefined, updatedCount: curShipRows.length, status: params.status };
                 }
-              } catch (_) {}
+              } catch (shipErr) { console.warn('[Shipping status/stock warning]', shipErr); }
             }
           } else if (params.status === 'PRINTED' && targetIds.length > 0) {
             try {
@@ -27134,41 +27139,36 @@ if (action === 'getDashboardStats') {
           let isSoftDeleted = false;
           if (studentRecord) {
             const stIdToDel = studentRecord.id || null;
-            const primaryDelBuilder = stIdToDel ? _supabase.from('students').delete().eq('id', stIdToDel) : _supabase.from('students').delete().eq('student_id', sId);
+            const primaryDelBuilder = stIdToDel ? _supabase.from('students').delete().eq('id', stIdToDel).select('student_id') : _supabase.from('students').delete().eq('student_id', sId).select('student_id');
             try {
-              const { error: delErr } = await primaryDelBuilder;
+              const { data: delRows, error: delErr } = await primaryDelBuilder;
               if (delErr) {
                 const errStr = JSON.stringify(delErr) + ' ' + (delErr.message || '') + ' ' + (delErr.code || '');
                 if (delErr.code === '57014' || /57014|timeout|statement_timeout|foreign\s*key|violat/i.test(errStr)) {
                   console.warn('deleteStudent hard delete failed (timeout/FK), executing soft-delete fallback:', delErr);
-                  const softPayload = {
-                    status: 'DELETED',
-                    notes: (studentRecord && studentRecord.notes ? studentRecord.notes + ' ' : '') + '[DELETED_ARCHIVE]',
-                    updated_at: new Date().toISOString()
-                  };
-                  const softBuilder = stIdToDel ? _supabase.from('students').update(softPayload).eq('id', stIdToDel) : _supabase.from('students').update(softPayload).eq('student_id', sId);
-                  const { error: softErr } = await softBuilder;
+                  const softPayload = { status: 'DELETED', notes: (studentRecord && studentRecord.notes ? studentRecord.notes + ' ' : '') + '[DELETED_ARCHIVE]', updated_at: new Date().toISOString() };
+                  const softBuilder = stIdToDel ? _supabase.from('students').update(softPayload).eq('id', stIdToDel).select('student_id') : _supabase.from('students').update(softPayload).eq('student_id', sId).select('student_id');
+                  const { data: softRows, error: softErr } = await softBuilder;
                   if (softErr) throw softErr;
+                  if (!Array.isArray(softRows) || softRows.length === 0) throw new Error('ไม่สามารถลบข้อมูลนักศึกษาได้ (สิทธิ์ RLS ไม่เพียงพอหรือไม่พบข้อมูล)');
                   deletedStudent = true;
                   isSoftDeleted = true;
                 } else {
                   throw delErr;
                 }
               } else {
+                if (!Array.isArray(delRows) || delRows.length === 0) throw new Error('ไม่สามารถลบข้อมูลนักศึกษาได้ (สิทธิ์ RLS ไม่เพียงพอหรือไม่พบข้อมูล)');
                 deletedStudent = true;
               }
             } catch (delCatchErr) {
               const errStr = String(delCatchErr && (delCatchErr.message || delCatchErr.code || delCatchErr));
               if (delCatchErr.code === '57014' || /57014|timeout|statement_timeout/i.test(errStr)) {
                 console.warn('deleteStudent caught timeout exception, executing soft-delete fallback:', delCatchErr);
-                const softPayload = {
-                  status: 'DELETED',
-                  notes: (studentRecord && studentRecord.notes ? studentRecord.notes + ' ' : '') + '[DELETED_ARCHIVE]',
-                  updated_at: new Date().toISOString()
-                };
-                const softBuilder = stIdToDel ? _supabase.from('students').update(softPayload).eq('id', stIdToDel) : _supabase.from('students').update(softPayload).eq('student_id', sId);
-                const { error: softErr } = await softBuilder;
+                const softPayload = { status: 'DELETED', notes: (studentRecord && studentRecord.notes ? studentRecord.notes + ' ' : '') + '[DELETED_ARCHIVE]', updated_at: new Date().toISOString() };
+                const softBuilder = stIdToDel ? _supabase.from('students').update(softPayload).eq('id', stIdToDel).select('student_id') : _supabase.from('students').update(softPayload).eq('student_id', sId).select('student_id');
+                const { data: softRows, error: softErr } = await softBuilder;
                 if (softErr) throw softErr;
+                if (!Array.isArray(softRows) || softRows.length === 0) throw new Error('ไม่สามารถลบข้อมูลนักศึกษาได้ (สิทธิ์ RLS ไม่เพียงพอหรือไม่พบข้อมูล)');
                 deletedStudent = true;
                 isSoftDeleted = true;
               } else {
@@ -83395,10 +83395,14 @@ function openPublicRegisterView() {
       try {
         const isNonCourseOrder = (rcPayloadFinal.type === 'book' || rcPayloadFinal.type === 'exam');
         const stUpd = { status: 'พร้อมเรียน', ...(!isNonCourseOrder && info.course ? { current_course: info.course } : {}), ...(!isNonCourseOrder && info.schedule ? { current_schedule: info.schedule } : {}), ...(info.address ? { address: info.address } : {}), ...(info.phone ? { phone_number: info.phone } : {}), ...(info.email && info.email.includes('@') ? { email: info.email.trim() } : {}), ...(yearBE ? { year_be: Number(yearBE) } : {}), ...(term ? { term: Number(term) } : {}) };
-        const { error: stUpdErr } = await _supabase.from('students').update(stUpd).eq('student_id', studentId);
-        if (stUpdErr) console.warn('[approvePendingSlip] students update warning:', stUpdErr.message || stUpdErr);
+        const { error: stUpdErr, data: stUpdRows } = await _supabase.from('students').update(stUpd).eq('student_id', studentId).select('student_id');
+        if (stUpdErr || !Array.isArray(stUpdRows) || stUpdRows.length === 0) {
+          console.error('[approvePendingSlip] students update failed/0-row:', stUpdErr || '0 rows updated', studentId);
+          if (typeof showToast === 'function') showToast('คำเตือน: อัปเดตสถานะนักศึกษาไม่สำเร็จ', `ออกใบเสร็จแล้วแต่สถานะนักศึกษาอาจยังไม่เป็นพร้อมเรียน กรุณาตรวจสอบรหัส ${studentId}`, 'warning', 7000);
+        }
       } catch (stWarnErr) {
-        console.warn('[approvePendingSlip] students update error:', stWarnErr);
+        console.error('[approvePendingSlip] students update error:', stWarnErr);
+        if (typeof showToast === 'function') showToast('คำเตือน: อัปเดตสถานะนักศึกษาไม่สำเร็จ', `ออกใบเสร็จแล้วแต่เกิดข้อผิดพลาดระหว่างอัปเดตสถานะ กรุณาตรวจสอบรหัส ${studentId}`, 'warning', 7000);
       }
     }
     async function approvePendingSlip(studentId, varianceOpts = null) {
@@ -84058,7 +84062,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=751';
+      const swPath = basePath + 'sw.js?v=752';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -84218,7 +84222,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (751):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (752):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
