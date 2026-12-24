@@ -1548,9 +1548,15 @@
     return '';
   }
 
-  function showToast(msg) {
+  function showToast(msg, type) {
     const el = document.getElementById('stToast');
     if (!el) return;
+    const tone = String(type || '').toLowerCase();
+    const isErr = tone === 'error' || /ไม่สำเร็จ|ผิดพลาด|ล้มเหลว|error|failed/i.test(String(msg || ''));
+    const isWarn = !isErr && (tone === 'warning' || tone === 'warn' || /กรุณา|เตือน|warning|ช้า/i.test(String(msg || '')));
+    const isInfo = !isErr && !isWarn && tone === 'info';
+    el.setAttribute('data-toast-tone', isErr ? 'error' : (isWarn ? 'warning' : (isInfo ? 'info' : 'success')));
+    el.style.borderLeft = isErr ? '4px solid #DC2626' : (isWarn ? '4px solid #D97706' : (isInfo ? '4px solid #0284C7' : '4px solid #059669'));
     el.textContent = msg;
     el.classList.remove('st-hidden');
     clearTimeout(el._t);
@@ -1559,7 +1565,7 @@
     el._t = setTimeout(() => {
       el.classList.remove('st-toast-show');
       el._ht = setTimeout(() => el.classList.add('st-hidden'), 260);
-    }, 3800);
+    }, isErr ? 5000 : 3800);
   }
 
   let _activeStudentDialogConfirm = null;
@@ -8634,9 +8640,20 @@
     if (modal) modal.classList.add('st-hidden');
   }
   function removeFamilyProfile(sid) {
-    const list = loadFamilyProfiles().filter(p => p.sid !== String(sid || ''));
-    try { localStorage.setItem(FAMILY_PROFILES_KEY, JSON.stringify(list)); } catch (_) {}
-    openFamilySwitcher();
+    const target = loadFamilyProfiles().find(p => p.sid === String(sid || ''));
+    const label = target ? `${target.name || ''} (${target.sid})` : String(sid || '');
+    showStudentDialog({
+      mode: 'confirm',
+      title: 'ยืนยันการลบบัญชีที่บันทึกไว้',
+      message: `ต้องการลบบัญชี ${label} ออกจากรายการสลับบัญชีบนเครื่องนี้ใช่หรือไม่?`,
+      confirmLabel: 'ลบออกจากรายการ',
+      onConfirm: () => {
+        const list = loadFamilyProfiles().filter(p => p.sid !== String(sid || ''));
+        try { localStorage.setItem(FAMILY_PROFILES_KEY, JSON.stringify(list)); } catch (_) {}
+        openFamilySwitcher();
+        showToast('ลบบัญชีออกจากรายการแล้ว', 'success');
+      }
+    });
   }
   function switchToFamilyProfile(sid) {
     closeFamilySwitcher();
