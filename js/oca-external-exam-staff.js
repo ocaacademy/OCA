@@ -1509,7 +1509,7 @@
   }
 
   async function loadExamSeatConfigAndUsage() {
-    if (typeof _supabase === 'undefined' || !_supabase) return;
+    if (typeof _supabase === 'undefined' || !_supabase || !global.currentLoggedInUser) return;
     try {
       const [seatRes, useRes] = await Promise.all([
         _supabase.from('fee_settings').select('key, name, amount, mode').like('key', 'exam_seat:%'),
