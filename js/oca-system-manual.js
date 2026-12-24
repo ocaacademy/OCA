@@ -99,8 +99,8 @@
           steps: [
             'Search student by name, ID, phone, or tap their MIFARE RFID card on the USB reader. Use the Student Type filter and badges (New / Returning) to distinguish first-time students from returning students keeping their lifelong ID. A line under the count shows how many listed students have a tuition receipt for the selected year (matches the Dashboard) and how many do not yet. Student detail cards show a persistent ID/passport copy preview with hover zoom and quick upload/replace; the HSK/YCT Finance card also splits OCA students vs External applicants (including combo receipts).',
             'Open profile to edit contact details, check receipts, or view student avatar hover preview.',
-            'To drop a student, use Drop Student (optionally set a keep-until deadline); the student ID badge changes to Dropped automatically. When transferring to a higher-priced course, the tuition price difference is auto-filled for receipt issuance.',
-            'When a dropped student returns in a new term, use Restore: the original enrolled course is locked automatically while staff can pick the new schedule, class group, and classroom.'
+            'To drop a student, open "Change Course & Advance Term" under Registration (individual transfer, drop, restore, and "Dropped Student Summary" with CSV export are consolidated there); batch transfer displays a full overview summary before confirmation, and all staff delete actions use confirmation popups with activity details instead of PINs.',
+            'When a dropped student returns in a new term, use Restore: status always returns to Active ("กำลังเรียน"), while the original enrolled course is locked and staff can pick the new schedule, class group, and classroom.'
           ],
           tip: 'Dropped students are tagged and excluded from teacher attendance rosters until restored.',
           kw: 'search rfid drop restore profile hover'
@@ -111,8 +111,8 @@
           where: 'Menu: Courses & Classroom Management | Admin, Academic, Registrar',
           desc: 'Configure courses, per-course learning mode, real-time room occupancy, and split oversized groups.',
           steps: [
-            'Create or edit a course and set its Learning Mode (Onsite / Online / Hybrid / Flexible) directly on the course.',
-            'Open Classroom Management to see live per-slot occupancy (X / Y seats). Over-capacity shows a red warning (non-blocking).',
+            'In "Available Courses", use the 5-Term Course Availability Matrix (Terms 1–5) to pre-configure which courses open each term with Auto-Save, without affecting the currently open term. In "Academic Term Setup", configure 5-term enrollment windows split by Returning vs New Student and 5-term per-round open dates for receipts. In "Fees & Discounts", use the row-based layout with two rate columns (no kids/adult wording) and a 5-term discount/penalty date table (all date cutoffs happen at 00:00 midnight Thailand time).',
+            'Open Classroom Management to view room assignments (seat counts removed for cleaner view). Over-capacity warnings remain visible only during transfer checks.',
             'To split a large group (e.g. Group A with 50 students into B 25 + C 25), use the Group Transfer / Split tool.',
             'Before deleting any room, review the active-course usage warning prompt.'
           ],
@@ -184,6 +184,7 @@
             'Use Report 14 (New Students Report) to view first-time students in the current active academic year automatically (by term 1–5, course, Online/Counter channel, and payment status), with A4 print and CSV export.',
             'Same-price course transfers never issue a duplicate receipt; the existing active tuition receipt and group student counts update immediately. Teacher lists sort alphabetically (A–Z) and Teacher Portal is now a top-level main menu. Approving any pending slip (course, HSK, or combined) automatically opens the Dot-Matrix receipt viewer, and background auto-sync replaces manual refresh buttons.',
             'Group transfers (batch or individual) sync all active tuition receipts and verify updated database rows, refreshing Teacher Portal, Classroom Notice, Classroom Checker, and Student Schedule automatically. Course Transfer and Cashier transfer mode accept course changes only (selecting the same course redirects to Individual Group Transfer), and Change Room also opens Individual Group Transfer. Classroom Notice supports filtering by instructor alone without picking a course.',
+            'In HSK / YCT Center, open "Lock / Unlock Exam Levels" to toggle the whole exam category or independently lock/unlock every HSK, HSKK, and YCT level with live booked/seat counts and bulk open/lock controls.',
             'In Settings, manage staff accounts, RBAC roles, audit logs (restricted to non-teacher staff, append-only PDPA protected, with server-side Student Activity filter and Thai B.E. timestamps), teacher check-in hours and modes (dedicated Teacher Hours submenu: per-teacher schedule, Biometric / Online Photo for both clock-in and clock-out / Both modes, always-available clock-out with early-leave minutes tracking, unified single-table/single-CSV Report 2 with hover previews, anti-fraud checks, and teacher-account phone alerts), and leave requests (5 leave types with required contact during leave; use the bell Test button to send a real cloud push test to your devices — supports up to 3 devices per account including Chinese usernames, auto-unlinks on logout, and iPhone/iPad requires Add to Home Screen first).',
             'Admin resets forgotten passwords directly; self-service reset is disabled for security.'
           ],
@@ -248,7 +249,7 @@
           steps: [
             '输入关键词或将 MIFARE 卡轻触读卡器即可调出档案，并可使用学员类型筛选与新生/续报标签区分首次入学与老生续报。人数下方会说明有本年学费收据的人数（与首页一致）和尚无收据的人数。',
             '悬停头像可快速放大预览，查看收据与历史记录。学员详情卡持续显示身份证/护照复印件缩略图，支持悬停放大与快捷上传/更换；财务中心 HSK/YCT 考试费卡片亦区分显示“OCA 学员”与“校外考生”金额（含联报收据）。',
-            '办理休学时可设置保留期限，学号旁标签会自动切换为休学；转班至更高学费课程时系统会自动填入差价并勾选开具收据；学生复学时系统自动锁定原报读课程，教务可自由选择新的时段、班组与教室。'
+            '办理休学、转课与复学统一在注册菜单下的“转课与跨学期调整”内操作（并附“休学人数汇总”报表与 CSV 导出）；批量调班确认前显示完整汇总核对，所有教务删除操作已改为无 PIN 确认弹窗（展示具体活动详情）。复学后状态一律恢复为“在读”。'
           ],
           tip: '休学学员会自动从教师点名表中隐藏，直至办理复学。',
           kw: '搜索 rfid 休学 复学'
@@ -259,8 +260,8 @@
           where: '菜单：课程与教室管理',
           desc: '按课程配置授课模式、实时查看教室占用率（X/Y 人）并拆分大班。',
           steps: [
-            '在课程编辑中直接设定授课模式（Onsite / Online / Hybrid / Flexible）。',
-            '在教室管理中查看实时占用人数；超额会显示红色提醒（仍可继续录入）。',
+            '在“开设课程信息”中通过 1–5 学期课程矩阵勾选各学期开放课程（自动保存，不影响当前开放学期）；在“设置学期”中一次配置全年 5 学期的新老生独立开放报名日期（老生控制选课与水单，新生控制登录页注册按钮）及 5 学期各时段收据自动开学日期；在“费用与折扣”中使用行式布局（不再区分少儿/成人字样，全部定时规则统一于泰国时间 00:00 零点截止）。',
+            '在教室管理中可清晰分配教室（隐藏座位数显示）；教务收据与学员学籍历史统一优先显示课程代码。',
             '使用分班/转组工具将大班（如 A 组 50 人）拆分为 B 25 人 + C 25 人。',
             '删除教室前系统会提示当前是否仍有课程占用。'
           ],
@@ -329,6 +330,7 @@
             '报表 14（新生统计报表）默认自动打开当前学年，查看新生总人数、第 1 至 5 学期分布、课程汇总、报名渠道（线上与现场）及缴费状态，支持打印与导出表格。',
             '同价转课不重复开具新收据，系统会直接更新原学费收据并立即刷新班组人数；教师名单按字母顺序排列，教师端已提升为主导航一级菜单。确认任何付款凭证（课程、HSK 或合并订单）后都会自动打开针式收据打印窗口，后台自动同步取代手动刷新按钮。',
             '批量或个人调班会同步更新全部有效学费收据并校验实际写入行数，自动刷新教师端、教室通知单、教室查询与学员课表。转课与收银转课模式仅限更换课程（选择原课程会直接跳转至个人调班），修改教室也统一跳转个人调班。教室通知单支持仅按授课教师筛选名单。',
+            '在 HSK / YCT 考试中心点击“锁定/解锁考试级别”，可总控整项考试或按 HSK / HSKK / YCT 独立锁定/开放每个级别（含实时已报名人数与批量开关）。',
             '在设置中管理账号、权限、审计日志（仅限非教师员工查看，遵循 PDPA 只追加防删除，支持服务端筛选学员活动并显示佛历时间）、教师考勤时间与方式（独立子菜单设置个人上下班时间、指纹/线上拍照且上下班均需拍照/双模式，随时可签退并记录早退分钟，报表 2 统一单表与单一 CSV 并支持悬停预览图片与定位）与请假审批（共 5 类请假且必须填写请假期间联系方式，可在铃铛菜单点击测试真实云端手机推送，支持每个账号最多 3 台设备及中文账号名，退出登录自动解绑当前设备，iPhone/iPad 需先添加到主屏幕）。'
           ],
           tip: '所有教务与教师列表均按学号升序排列。',
@@ -371,7 +373,7 @@
       },
       {
         num: 2, icon: 'fa-solid fa-user-plus', color: '#0284c7', badge: 'บล็อกบัตรซ้ำ',
-        title: 'รับสมัครนักเรียนใหม่ & ถ่ายรูปพื้นหลังแดงเลือดหมู (AI)',
+        title: 'รับสมัครนักศึกษาใหม่ & ถ่ายรูปพื้นหลังแดงเลือดหมู (AI)',
         where: 'Menu: New Student Enrollment | Admin, Registrar, Cashier',
         desc: 'ลงทะเบียน น.ศ. ใหม่พร้อมตรวจสอบเลขบัตร ปชช. Modulo-11, บล็อกเลขซ้ำระดับฐานข้อมูล และตัดพื้นหลังสีแดงเลือดหมูอัตโนมัติ',
         steps: [
@@ -391,8 +393,8 @@
         steps: [
           'พิมพ์คำค้นหรือแตะบัตร MIFARE RFID ที่เครื่องอ่านเพื่อเปิดประวัติ น.ศ. (วางเมาส์บนรูปเพื่อขยายดู) และใช้ตัวกรองประเภท น.ศ. หรือป้าย "น.ศ.ใหม่" / "ต่อคอร์ส" เพื่อแยกนักศึกษาใหม่กับนักศึกษาเก่าที่คงรหัสประจำตัวเดิม ใต้จำนวนคนจะแสดงว่ามีใบเสร็จค่าเล่าเรียนของปีนั้นกี่คน (ตรงกับแดชบอร์ด) และยังไม่มีกี่คน',
           'กดแก้ไขข้อมูลติดต่อ/ที่อยู่ หรือตรวจประวัติใบเสร็จและสถานะบัตรจริงได้ในหน้าเดียว',
-          'กรณีดรอปเรียน กดปุ่มดรอปเรียน (เลือกกำหนดวันเก็บสิทธิ์ได้หรือไม่กำหนดก็ได้) ป้ายข้างรหัส น.ศ. จะเปลี่ยนเป็น "ดรอปเรียน" อัตโนมัติ และหากย้ายไปคอร์สที่ราคาสูงกว่า ระบบจะเติมยอดเก็บเฉพาะส่วนต่างค่าเล่าเรียนให้อัตโนมัติ',
-          'เมื่อกลับมาเรียนในเทอมใหม่ กดคืนสภาพ ระบบจะล็อกคอร์สเดิมที่เคยสมัครไว้ให้โดยอัตโนมัติ และให้เจ้าหน้าที่เลือกรอบเวลา กลุ่มเรียน และห้องเรียนได้ทันที'
+          'การดรอปเรียน ย้ายคอร์ส และคืนสภาพ รวมไว้ที่เมนูย่อย "เปลี่ยนคอร์สและเลื่อนภาคการเรียน" ในหมวดงานทะเบียน (พร้อมเมนูย่อย "สรุปจำนวนนักศึกษาดรอปเรียน" และปุ่มส่งออก CSV) การโอนย้ายกลุ่มแบบชุดแสดงสรุปภาพรวมก่อนกดยืนยัน และทุกการลบข้อมูลใช้หน้าต่างยืนยันรายละเอียดกิจกรรมแทน PIN',
+          'เมื่อคืนสภาพนักศึกษาดรอปเรียน สถานะจะเปลี่ยนกลับมาเป็น "กำลังเรียน" เสมอ พร้อมล็อกคอร์สเดิมและให้เจ้าหน้าที่เลือกรอบเวลา กลุ่มเรียน และห้องเรียนใหม่ได้ทันที'
         ],
         tip: 'น.ศ. ที่ดรอปเรียนจะถูกซ่อนจากใบเช็คชื่ออาจารย์อัตโนมัติจนกว่าจะกลับเข้าเรียน',
         kw: 'search ค้นหา rfid ดรอป กลับเข้าเรียน ข้ามเทอม hover'
@@ -403,8 +405,8 @@
         where: 'เมนู: คอร์สเรียน และ จัดการห้องเรียน | แอดมิน, ฝ่ายวิชาการ, ทะเบียน',
         desc: 'กำหนดรูปแบบการเรียนรายคอร์ส ดูความจุห้องแบบเรียลไทม์ (X/Y คน) และแยกกลุ่มเรียนจากกลุ่มใหญ่',
         steps: [
-          'สร้าง/แก้ไขคอร์สเรียน แล้วกำหนด "รูปแบบการเรียน" (Onsite / Online / Hybrid / Flexible) ที่ตัวคอร์สได้เลย',
-          'เปิดเมนูย่อย "จัดการห้องเรียน" เพื่อดูจำนวน น.ศ. ปัจจุบันเทียบความจุ (เกินความจุจะเตือนสีแดงแต่ยังเพิ่มต่อได้)',
+          'ในเมนู "ข้อมูลรายวิชาที่เปิดสอน" สามารถติ๊กเลือกคอร์สเปิดสอนล่วงหน้าได้ครบ 5 เทอม (Auto-Save) โดยไม่กระทบเทอมที่เปิดอยู่; ในเมนู "กำหนดเทอมการศึกษา" ตั้งวันเปิด-ปิดรับสมัครแยกนักศึกษาเก่า/ใหม่ครบ 5 เทอม และวันเปิดเรียนรายรอบสำหรับใบเสร็จครบ 5 เทอมในปีเดียว; ในเมนู "ค่าธรรมเนียมและส่วนลด" ปรับเป็นแบบแถว (ไม่มีคำว่าคอร์สเด็ก/ผู้ใหญ่) พร้อมตารางวันส่วนลดและค่าปรับ 5 เทอม (ทุกระบบตัดรอบเวลาเที่ยงคืน 00:00 น. เวลาไทย)',
+          'ในเมนู "จัดการห้องเรียน" นำจำนวนที่นั่งออกเพื่อให้ดูง่าย; ใบเสร็จรับเงิน ประวัติการศึกษา และหน้าสรุปต่างๆ แสดงรหัสคอร์สเรียน (เช่น C1001) เป็นหลักเพื่อความกระชับ',
           'หากกลุ่ม A มีคนเกิน (เช่น 50 คน) ใช้เครื่องมือแยก/โอนย้ายกลุ่มเรียนเพื่อแบ่งเป็น B 25 และ C 25 ได้ทันที',
           'ก่อนลบห้องเรียน ระบบจะแจ้งเตือนหากยังมีคอร์สใช้งานห้องนั้นอยู่'
         ],
@@ -434,7 +436,7 @@
           'เลือกนักศึกษา ประเภทรายการ (ค่าเล่าเรียน/ตำรา/สอบ) คอร์ส รอบเวลา และกลุ่มเรียน (ถ้าว่างระบบใส่กลุ่ม A ให้อัตโนมัติ)',
           'ตรวจยอดค่าเล่าเรียน ค่าธรรมเนียมอื่นๆ ส่วนลด และวิธีชำระเงิน แล้วกดบันทึกออกใบเสร็จ',
           'เลือกกด "พิมพ์ใบเสร็จ (หัวเข็ม 5.5"×8")" หรือ "พิมพ์ขนาด A5" ได้ทั้งแถบหลังบันทึกและหน้าต่างประวัติใบเสร็จ',
-          'ใน Financial Hub วางเมาส์บนรูปสลิปเพื่อขยายดู กดอนุมัติเพื่อออกใบเสร็จอัตโนมัติ หรือปฏิเสธพร้อมระบุเหตุผล กรณีโอนเงินขาด (ทั้งสมัครเรียนทั่วไปและ HSK/YCT) เจ้าหน้าที่สามารถกดปุ่ม "+ แนบสลิปเพิ่ม" เพื่ออัปโหลดรูปสลิปโอนเพิ่มได้หลายใบ (แนบรูปอย่างเดียว ระบบกันสลิปซ้ำอัตโนมัติ และให้เจ้าหน้าที่ตรวจสอบยอดเอง) หลังอนุมัติสลิปทุกใบจะถูกผูกกับใบเสร็จ แสดงป้ายจำนวนใบ (เช่น สลิป (2)) ในประวัติใบเสร็จ ค้นหาสถานะนักเรียน และเปิดดูครบทุกใบในหน้าต่างดูรายละเอียดใบเสร็จ'
+          'ใน Financial Hub วางเมาส์บนรูปสลิปเพื่อขยายดู กดอนุมัติเพื่อออกใบเสร็จอัตโนมัติ หรือปฏิเสธพร้อมระบุเหตุผล กรณีโอนเงินขาด (ทั้งสมัครเรียนทั่วไปและ HSK/YCT) เจ้าหน้าที่สามารถกดปุ่ม "+ แนบสลิปเพิ่ม" เพื่ออัปโหลดรูปสลิปโอนเพิ่มได้หลายใบ (แนบรูปอย่างเดียว ระบบกันสลิปซ้ำอัตโนมัติ และให้เจ้าหน้าที่ตรวจสอบยอดเอง) หลังอนุมัติสลิปทุกใบจะถูกผูกกับใบเสร็จ แสดงป้ายจำนวนใบ (เช่น สลิป (2)) ในประวัติใบเสร็จ ค้นหาสถานะนักศึกษา และเปิดดูครบทุกใบในหน้าต่างดูรายละเอียดใบเสร็จ'
         ],
         tip: 'เมื่อปฏิเสธสลิป ระบบจะส่งแจ้งเตือนไปยังหน้าแรกและกระดิ่งของนักศึกษาให้ส่งสลิปใหม่ได้ทันที (ค่าจัดส่งตำราคิดตามจำนวนเล่มหรืออัตราเหมาตามที่ตั้งค่าไว้)',
         kw: 'receipt ใบเสร็จ หัวเข็ม a5 ตรวจสลิป ปฏิเสธสลิป hover popover financial'
@@ -477,6 +479,7 @@
           'การย้ายคอร์สที่ราคาเท่าเดิมจะไม่ออกใบเสร็จใหม่ โดยระบบจะอัปเดตใบเสร็จค่าเล่าเรียนเดิมและปรับยอดจำนวนนักศึกษาในกลุ่มเดิม/กลุ่มใหม่ทันที รายชื่อครูผู้สอนเรียงตามตัวอักษร เมนูระบบสำหรับครูผู้สอนเป็นเมนูหลักระดับบนสุดแล้ว เมื่ออนุมัติสลิปทุกประเภท (คอร์สเรียน HSK หรือรวมใบเสร็จ) ระบบจะเปิดหน้าพิมพ์ใบเสร็จ Dot-Matrix ทันที และซิงค์ข้อมูลเบื้องหลังอัตโนมัติแทนปุ่มรีเฟรช',
           'การโอนย้ายกลุ่มเรียน (แบบชุดหรือรายบุคคล) จะซิงก์ทุกใบเสร็จค่าเล่าเรียนที่ใช้งานอยู่ ตรวจสอบจำนวนแถวที่บันทึกจริง อัปเดตรายชื่อในหน้าครูผู้สอน ใบแจ้งห้องเรียน (เปลี่ยนกลุ่มหรืออาจารย์เพื่อดึงห้องและรายชื่อทันที) หน้าตรวจสอบห้องเรียน และตารางเรียนนักศึกษาอัตโนมัติ',
           'เมนู "ย้ายคอร์ส" และโหมดย้ายคอร์สหน้าออกใบเสร็จใช้สำหรับเปลี่ยนเป็นคอร์สใหม่เท่านั้น หากเลือกคอร์สเดิมระบบจะบล็อกและมีปุ่มลัดพาไปหน้า "โอนย้ายกลุ่มเรียน (รายบุคคล)" ทันที เช่นเดียวกับปุ่ม "เปลี่ยนห้องเรียน" เพื่อให้กลุ่ม ห้อง และอาจารย์ผู้สอนอัปเดตพร้อมกันทุกจุด (หน้าใบแจ้งห้องเรียนสามารถเลือกกรองเฉพาะชื่ออาจารย์ผู้สอนได้โดยไม่ต้องเลือกคอร์ส เลือกคอลัมน์พิมพ์ A4 หรือส่งออก CSV ด้วย Checkbox รวมถึง Line ID ได้เองตามลำดับที่ติ๊ก และใช้ปุ่ม "พิมพ์ทุกคอร์สในเทอมนี้ (A4)" หรือ "ส่งออก CSV ทุกคอร์สในเทอมนี้" เพื่อดึงครบทุกกลุ่มในครั้งเดียว; รายงานข้อ 9 ใช้ดูรวมรายชื่อนักศึกษาที่ดรอปเรียน/พักการเรียน และย้ายเทอม/ย้ายกลุ่ม)',
+          'ในเมนูศูนย์สอบ HSK / YCT กด "ล็อก/ปลดล็อกระดับสอบ HSK/YCT" เพื่อปิด/เปิดรับทั้งหมวดสอบ หรือล็อก/เปิดรับอิสระแยกรายระดับครบทุก HSK, HSKK และ YCT พร้อมยอดผู้สมัครเทียบที่นั่งและปุ่มสั่งล็อก/เปิดรับทุกระดับ',
           'ในหน้าตั้งค่า จัดการบัญชีพนักงาน RBAC ตรวจสอบประวัติการใช้งาน (จำกัดเฉพาะเจ้าหน้าที่ที่ไม่ใช่ครูผู้สอน ป้องกันการลบย้อนหลังแบบ Append-Only PDPA กรองกิจกรรมนักศึกษาจากฐานข้อมูลโดยตรง และแสดงเวลาไทย พ.ศ. ในหน้าต่างรายละเอียด) ตั้งค่าเวลาเข้า-ออกครู (เมนูย่อยแยกเฉพาะ กำหนดเวลารายบุคคล โหมดสแกนนิ้ว/แนบภาพ Online ทั้งเข้างานและออกงาน/ทั้ง 2 ระบบ ปุ่มออกงานกดได้ตลอดพร้อมบันทึกออกก่อนเวลา รายงาน 2 รวมตารางเดียวและ CSV เดียวพร้อม Popup Over ดูรูปและพิกัด) และอนุมัติวันลา (มี 5 ประเภทการลา โดยบังคับกรอกช่องทางติดต่อระหว่างลา และกดปุ่ม "ทดสอบ" ที่กระดิ่งเพื่อยิงทดสอบ Cloud Push จริง รองรับสูงสุด 3 อุปกรณ์ต่อบัญชีรวมบัญชีชื่อจีน ตัดการเชื่อมต่ออัตโนมัติเมื่อออกจากระบบ และ iPhone/iPad ต้องเพิ่มแอปลงหน้าจอโฮมก่อน)',
           'การรีเซ็ตรหัสผ่านทำโดย Admin เท่านั้น (ปิดการรีเซ็ตด้วยตนเองเพื่อความปลอดภัย)'
         ],
@@ -495,7 +498,7 @@
           'หลักสูตรและวิชาการ / จัดการห้องเรียน: แสดงป้ายสีแดงเฉพาะเมื่อมีห้องเรียนจำนวนคนเกินความจุ',
           'เมื่อพิมพ์คำค้นหาจากแท็บสถานะระบบในคู่มือ ระบบจะสลับไปยังหัวข้อคู่มือที่ตรงกันอัตโนมัติ',
           'กลุ่มเรียนในทุกเมนูเรียงตามตัวอักษรอัตโนมัติ (A–Z ก่อน ตามด้วยตัวเลข) และรูปโปรไฟล์เจ้าหน้าที่ซิงค์ข้ามอุปกรณ์อัตโนมัติเมื่อล็อกอินเครื่องอื่น',
-          'เมื่อเข้าสู่ภาคเรียนหรือปีการศึกษาใหม่ที่ยังไม่มีผังกลุ่ม ระบบจะคัดลอกผังคอร์สและกลุ่มเรียนจากเทอมล่าสุดมาให้แก้ไขแยกเป็นรายปีโดยอัตโนมัติ (รายชื่อนักเรียนเริ่มที่ 0 และไม่ทับข้อมูลปีเก่า)',
+          'เมื่อเข้าสู่ภาคเรียนหรือปีการศึกษาใหม่ที่ยังไม่มีผังกลุ่ม ระบบจะคัดลอกผังคอร์สและกลุ่มเรียนจากเทอมล่าสุดมาให้แก้ไขแยกเป็นรายปีโดยอัตโนมัติ (รายชื่อนักศึกษาเริ่มที่ 0 และไม่ทับข้อมูลปีเก่า)',
           'ผู้ดูแลระบบจะได้รับการแจ้งเตือนปัญหา Console และ Network Error แบบไม่ซ้ำในกระดิ่งแจ้งเตือน พร้อมปุ่มคัดลอกรายงานส่งตรวจสอบ',
           'การประชาสัมพันธ์ถึงทุกคนจะส่งแจ้งเตือนไปยังทั้งนักศึกษาที่ล็อกอินแล้วและเครื่องที่ติดตั้งแอปไว้แต่ยังไม่ได้ล็อกอิน (ที่กดเปิดรับข่าวสาร) พร้อมแสดงจำนวนอุปกรณ์ที่ส่งถึงจริง'
         ],
