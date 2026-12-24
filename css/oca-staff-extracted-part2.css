@@ -1232,26 +1232,53 @@
     color: var(--text-thead, #E2E8F0) !important;
   }
 
-  /* [v766] Right Slide-In Toast — 4 Semantic Tones, Close Button, Pause-on-Hover & Dark Mode */
-  #oca-app-root .oca-toast-box.oca-formal-toast {
-    background: #FFFFFF;
-    color: #0F172A;
-    border: 1px solid #CBD5E1;
-    border-left: 4px solid #059669;
+  /* [v767] Right Slide-In Toast — Fixed Viewport Anchor (#toastHolder is outside #oca-app-root), 4 Semantic Tones, Close Button, Pause-on-Hover & Dark Mode */
+  #toastHolder.oca-toast-holder {
+    position: fixed !important;
+    top: 76px !important;
+    right: 20px !important;
+    bottom: auto !important;
+    left: auto !important;
+    z-index: 99999 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: min(370px, calc(100vw - 24px)) !important;
+    pointer-events: none !important;
   }
-  #oca-app-root .oca-toast-box.oca-formal-toast[data-tone="error"] {
-    border-left-color: #DC2626;
+  #toastHolder .oca-toast-box.oca-formal-toast {
+    position: relative !important;
+    pointer-events: auto !important;
+    width: 100% !important;
+    padding: 12px 14px 14px !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    border: 1px solid #CBD5E1 !important;
+    border-left: 4px solid #059669 !important;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18) !important;
+    transform: translateX(120%);
+    opacity: 0;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
   }
-  #oca-app-root .oca-toast-box.oca-formal-toast[data-tone="warning"] {
-    border-left-color: #D97706;
+  #toastHolder .oca-toast-box.oca-formal-toast.show {
+    transform: translateX(0) !important;
+    opacity: 1 !important;
   }
-  #oca-app-root .oca-toast-box.oca-formal-toast[data-tone="info"] {
-    border-left-color: #0284C7;
+  #toastHolder .oca-toast-box.oca-formal-toast[data-tone="error"] {
+    border-left-color: #DC2626 !important;
   }
-  #oca-app-root .oca-toast-badge {
+  #toastHolder .oca-toast-box.oca-formal-toast[data-tone="warning"] {
+    border-left-color: #D97706 !important;
+  }
+  #toastHolder .oca-toast-box.oca-formal-toast[data-tone="info"] {
+    border-left-color: #0284C7 !important;
+  }
+  #toastHolder .oca-toast-badge {
     font-weight: 800;
     font-size: 10px;
-    padding: 2px 6px;
+    padding: 2px 7px;
     border-radius: 4px;
     flex-shrink: 0;
     letter-spacing: 0.4px;
@@ -1259,81 +1286,109 @@
     color: #065F46;
     border: 1px solid #6EE7B7;
   }
-  #oca-app-root .oca-formal-toast[data-tone="error"] .oca-toast-badge {
+  #toastHolder .oca-formal-toast[data-tone="error"] .oca-toast-badge {
     background: #FEF2F2;
     color: #991B1B;
     border-color: #FCA5A5;
   }
-  #oca-app-root .oca-formal-toast[data-tone="warning"] .oca-toast-badge {
+  #toastHolder .oca-formal-toast[data-tone="warning"] .oca-toast-badge {
     background: #FFFBEB;
     color: #92400E;
     border-color: #FCD34D;
   }
-  #oca-app-root .oca-formal-toast[data-tone="info"] .oca-toast-badge {
+  #toastHolder .oca-formal-toast[data-tone="info"] .oca-toast-badge {
     background: #EFF6FF;
     color: #1E40AF;
     border-color: #93C5FD;
   }
-  #oca-app-root .oca-toast-title-txt {
+  #toastHolder .oca-toast-title-txt {
     font-weight: 700;
     color: #0F172A;
     font-size: 13.5px;
     margin-bottom: 2px;
+    line-height: 1.35;
   }
-  #oca-app-root .oca-toast-desc-txt {
+  #toastHolder .oca-toast-desc-txt {
     font-size: 12px;
     color: #475569;
+    line-height: 1.45;
   }
-  #oca-app-root .oca-toast-close-x {
+  #toastHolder .oca-toast-close-x {
     background: transparent;
     border: none;
     color: #64748B;
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
-    padding: 2px 4px;
+    padding: 2px 5px;
     line-height: 1;
     flex-shrink: 0;
+    border-radius: 4px;
   }
-  #oca-app-root .oca-toast-close-x:hover {
+  #toastHolder .oca-toast-close-x:hover {
     color: #0F172A;
+    background: rgba(148, 163, 184, 0.18);
   }
-  #oca-app-root .oca-formal-toast.oca-toast-paused .oca-toast-progress {
+  #toastHolder .oca-toast-progress {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 100%;
+    background: #059669;
+    transform-origin: left center;
+    animation: ocaToastShrink linear forwards;
+  }
+  #toastHolder .oca-formal-toast[data-tone="error"] .oca-toast-progress {
+    background: #DC2626;
+  }
+  #toastHolder .oca-formal-toast[data-tone="warning"] .oca-toast-progress {
+    background: #D97706;
+  }
+  #toastHolder .oca-formal-toast[data-tone="info"] .oca-toast-progress {
+    background: #0284C7;
+  }
+  @keyframes ocaToastShrink {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+  }
+  #toastHolder .oca-formal-toast.oca-toast-paused .oca-toast-progress {
     animation-play-state: paused !important;
   }
-  html[data-theme="dark"] #oca-app-root .oca-toast-box.oca-formal-toast {
+  html[data-theme="dark"] #toastHolder .oca-toast-box.oca-formal-toast {
     background: #0F172A !important;
     color: #F1F5F9 !important;
     border-color: #334155 !important;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52) !important;
   }
-  html[data-theme="dark"] #oca-app-root .oca-toast-title-txt {
+  html[data-theme="dark"] #toastHolder .oca-toast-title-txt {
     color: #F8FAFC !important;
   }
-  html[data-theme="dark"] #oca-app-root .oca-toast-desc-txt {
+  html[data-theme="dark"] #toastHolder .oca-toast-desc-txt {
     color: #CBD5E1 !important;
   }
-  html[data-theme="dark"] #oca-app-root .oca-toast-close-x {
+  html[data-theme="dark"] #toastHolder .oca-toast-close-x {
     color: #94A3B8 !important;
   }
-  html[data-theme="dark"] #oca-app-root .oca-toast-close-x:hover {
+  html[data-theme="dark"] #toastHolder .oca-toast-close-x:hover {
     color: #F8FAFC !important;
   }
-  html[data-theme="dark"] #oca-app-root .oca-toast-badge {
+  html[data-theme="dark"] #toastHolder .oca-toast-badge {
     background: rgba(16, 185, 129, 0.2) !important;
     color: #A7F3D0 !important;
     border-color: rgba(52, 211, 153, 0.45) !important;
   }
-  html[data-theme="dark"] #oca-app-root .oca-formal-toast[data-tone="error"] .oca-toast-badge {
+  html[data-theme="dark"] #toastHolder .oca-formal-toast[data-tone="error"] .oca-toast-badge {
     background: rgba(239, 68, 68, 0.22) !important;
     color: #FECACA !important;
     border-color: rgba(248, 113, 113, 0.45) !important;
   }
-  html[data-theme="dark"] #oca-app-root .oca-formal-toast[data-tone="warning"] .oca-toast-badge {
+  html[data-theme="dark"] #toastHolder .oca-formal-toast[data-tone="warning"] .oca-toast-badge {
     background: rgba(245, 158, 11, 0.22) !important;
     color: #FDE68A !important;
     border-color: rgba(251, 191, 36, 0.45) !important;
   }
-  html[data-theme="dark"] #oca-app-root .oca-formal-toast[data-tone="info"] .oca-toast-badge {
+  html[data-theme="dark"] #toastHolder .oca-formal-toast[data-tone="info"] .oca-toast-badge {
     background: rgba(14, 165, 233, 0.22) !important;
     color: #BAE6FD !important;
     border-color: rgba(56, 189, 248, 0.45) !important;
