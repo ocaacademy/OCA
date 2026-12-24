@@ -590,9 +590,13 @@
         showRightToast('ลงเวลาแนบภาพไม่สำเร็จ', msg, 'error');
         return;
       }
-      const statusTxt = data.timeStatus === 'LATE' ? `มาสาย ${data.lateMinutes || 0} นาที` : data.timeStatus === 'OUTSIDE_WINDOW' ? 'นอกช่วงเวลา' : 'ตรงเวลา';
+      const statusTxt = data.timeStatus === 'LATE'
+        ? `มาสาย ${data.lateMinutes || 0} นาที`
+        : data.timeStatus === 'EARLY_LEAVE'
+          ? `ออกก่อนเวลา ${data.earlyLeaveMinutes || 0} นาที`
+          : 'ตรงเวลา';
       const actionWord = checkType === 'OUT' ? 'ออกงาน' : 'เข้างาน';
-      showRightToast(`ลงเวลา${actionWord} (แนบภาพ) สำเร็จ`, `สถานะ: ${statusTxt}`, 'success');
+      showRightToast(`ลงเวลา${actionWord} (แนบภาพ) สำเร็จ`, `สถานะ: ${statusTxt}`, data.timeStatus === 'EARLY_LEAVE' || data.timeStatus === 'LATE' ? 'warning' : 'success');
       notifyTeacherSelfPush(user.username, `ลงเวลา${actionWord}สำเร็จ (${statusTxt})`, `บันทึกหลักฐานแบบแนบภาพเรียบร้อยแล้ว`);
       _selectedPhotoBlob = null;
       _selectedPhotoHash = '';
@@ -601,6 +605,7 @@
       if (pv) { pv.src = ''; pv.style.display = 'none'; }
       const inp = document.getElementById('inpTeacherPhotoEvidence');
       if (inp) inp.value = '';
+      refreshTodayPhotoStatus(user.username);
       if (typeof global.renderTeacherCheckInHistory === 'function') global.renderTeacherCheckInHistory();
     } catch (e) {
       showRightToast('ลงเวลาแนบภาพไม่สำเร็จ', e.message || String(e), 'error');
@@ -608,6 +613,43 @@
       if (btnIn) btnIn.disabled = false;
       if (btnOut) btnOut.disabled = false;
     }
+  }
+
+  async function refreshTodayPhotoStatus(username) {
+    const strip = document.getElementById('boxTeacherTodayPhotoStatus');
+    if (!strip || !username || typeof _supabase === 'undefined' || !_supabase) return;
+    try {
+      const bkkToday = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+      const { data, error } = await _supabase
+        .from('security_audit_logs')
+        .select('action, created_at, details')
+        .eq('username', username)
+        .in('action', ['TEACHER_CLOCK_IN', 'TEACHER_CLOCK_OUT'])
+        .gte('created_at', bkkToday + 'T00:00:00+07:00')
+        .lte('created_at', bkkToday + 'T23:59:59+07:00')
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error) return;
+      let inRow = null, outRow = null;
+      (Array.isArray(data) ? data : []).forEach((r) => {
+        let d = {};
+        try { d = typeof r.details === 'string' && r.details.trim().startsWith('{') ? JSON.parse(r.details) : {}; } catch (_) {}
+        if (!inRow && r.action === 'TEACHER_CLOCK_IN') inRow = { r, d };
+        if (!outRow && r.action === 'TEACHER_CLOCK_OUT') outRow = { r, d };
+      });
+      const inUrl = (inRow && inRow.d.photo_path) ? await resolvePhotoSignedUrl(inRow.d.photo_path) : '';
+      const outUrl = (outRow && outRow.d.photo_path) ? await resolvePhotoSignedUrl(outRow.d.photo_path) : '';
+      const fmtCard = (label, row, url, color) => {
+        if (!row) {
+          return `<div style="flex:1; min-width:170px; padding:8px 10px; border-radius:9px; border:1px dashed var(--border-soft); background:var(--bg-card); font-size:11.5px; color:var(--text-muted);"><strong style="color:${color};">${label}:</strong> ยังไม่ลงเวลา</div>`;
+        }
+        const tm = new Date(row.r.created_at).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
+        const st = row.d.time_status === 'LATE' ? ` (สาย ${row.d.late_minutes || 0} น.)` : (row.d.time_status === 'EARLY_LEAVE' ? ` (ออกก่อน ${row.d.early_leave_minutes || 0} น.)` : ' (ตรงเวลา)');
+        const img = url ? `<img src="${esc(url)}" alt="${esc(label)}" style="width:32px; height:32px; object-fit:cover; border-radius:6px; border:1px solid var(--border-soft); flex-shrink:0;">` : '';
+        return `<div style="flex:1; min-width:170px; display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:9px; border:1px solid ${color}; background:var(--bg-card); font-size:11.5px;">${img}<div><div style="font-weight:800; color:${color};"><i class="fa-solid fa-circle-check"></i> ${label} ${esc(tm)} น.</div><div style="color:var(--text-muted); font-size:11px;">${esc(st.trim())}</div></div></div>`;
+      };
+      strip.innerHTML = fmtCard('เข้างาน', inRow, inUrl, '#047857') + fmtCard('ออกงาน', outRow, outUrl, '#B45309');
+    } catch (_) {}
   }
 
   async function enhanceTeacherTerminal() {
@@ -646,12 +688,13 @@
       }
       photoBox.style.display = 'block';
       photoBox.innerHTML = `
-        <div style="font-size:13px; font-weight:800; color:var(--text-main); margin-bottom:8px;">
-          <i class="fa-solid fa-camera" style="color:#0369A1; margin-right:6px;"></i>ลงเวลาแบบแนบภาพ (สำหรับสอน Online ที่บ้าน)
+        <div style="font-size:13px; font-weight:800; color:var(--text-main); margin-bottom:6px;">
+          <i class="fa-solid fa-camera" style="color:#0369A1; margin-right:6px;"></i>ลงเวลาแบบแนบภาพ (สอน Online — บังคับแนบทั้งเข้างานและออกงาน)
         </div>
         <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:10px;">
-          ถ่ายภาพสดหรือแนบภาพหน้าจอคาบสอน ระบบจะประทับลายน้ำวันเวลาไทยและชื่อครูอัตโนมัติ (กันส่งรูปซ้ำด้วย SHA-256)
+          ถ่ายภาพสดหรือแนบภาพหน้าจอคาบสอนใหม่ทั้งตอนเข้างานและออกงาน ระบบประทับลายน้ำเวลาไทยและกันรูปซ้ำ (ออกก่อนเวลาได้ ระบบจะบันทึกเวลาออกและระบุออกก่อนเวลา)
         </div>
+        <div id="boxTeacherTodayPhotoStatus" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;"></div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           <input type="file" id="inpTeacherPhotoEvidence" accept="image/*" capture="user" class="oca-input" style="flex:1; min-width:190px; font-size:12px;">
           <button type="button" id="btnPhotoClockIn" style="padding:8px 14px; border-radius:8px; border:none; background:#047857; color:#FFFFFF; font-weight:700; font-size:12.5px; cursor:pointer;">
@@ -679,6 +722,7 @@
       });
       document.getElementById('btnPhotoClockIn')?.addEventListener('click', () => submitPhotoCheckin('IN'));
       document.getElementById('btnPhotoClockOut')?.addEventListener('click', () => submitPhotoCheckin('OUT'));
+      refreshTodayPhotoStatus(user.username);
     } else if (photoBox) {
       photoBox.style.display = 'none';
     }
@@ -715,6 +759,44 @@
     modal.style.display = 'flex';
   }
 
+  let _popHideTimer = null;
+  function getOrCreateHoverPopover() {
+    let pop = document.getElementById('ocaTeacherHoverPopover');
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.id = 'ocaTeacherHoverPopover';
+      pop.style.cssText = 'position:fixed; z-index:99998; display:none; max-width:340px; min-width:220px; background:#FFFFFF; color:#0F172A; border:1.5px solid #CBD5E1; border-radius:12px; padding:12px; box-shadow:0 16px 38px rgba(15,23,42,0.24); font-size:12px; line-height:1.45;';
+      pop.addEventListener('mouseenter', () => { if (_popHideTimer) { clearTimeout(_popHideTimer); _popHideTimer = null; } });
+      pop.addEventListener('mouseleave', () => { pop.style.display = 'none'; });
+      document.body.appendChild(pop);
+    }
+    return pop;
+  }
+
+  function showHoverPopover(anchorEl, htmlContent) {
+    if (_popHideTimer) { clearTimeout(_popHideTimer); _popHideTimer = null; }
+    const pop = getOrCreateHoverPopover();
+    pop.innerHTML = htmlContent;
+    pop.style.display = 'block';
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = Math.min(340, pop.offsetWidth || 280);
+    const popH = pop.offsetHeight || 180;
+    let left = rect.left + (rect.width / 2) - (popW / 2);
+    left = Math.max(10, Math.min(window.innerWidth - popW - 10, left));
+    let top = rect.bottom + 8;
+    if (top + popH > window.innerHeight - 10) top = Math.max(10, rect.top - popH - 8);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+
+  function hideHoverPopoverDelayed() {
+    if (_popHideTimer) clearTimeout(_popHideTimer);
+    _popHideTimer = setTimeout(() => {
+      const pop = document.getElementById('ocaTeacherHoverPopover');
+      if (pop) pop.style.display = 'none';
+    }, 180);
+  }
+
   function ensureReport2FilterControl() {
     const typeSel = document.getElementById('selReportTeacherTypeFilter');
     if (!typeSel || document.getElementById('selReportTeacherMethodFilter')) return;
@@ -729,147 +811,248 @@
       </select>`;
     typeSel.parentNode.parentNode.appendChild(wrap);
     document.getElementById('selReportTeacherMethodFilter')?.addEventListener('change', () => {
-      renderEnhancedReport2Rows();
+      renderUnifiedReport2Table();
     });
   }
 
-  async function renderEnhancedReport2Rows() {
+  function toBkkIsoDate(ts) {
+    return new Date(new Date(ts).getTime() + 7 * 3600000).toISOString().slice(0, 10);
+  }
+
+  function formatThaiDateShort(iso) {
+    const [y, m, d] = String(iso || '').split('-');
+    if (!y || !m || !d) return iso || '-';
+    return `${d}/${m}/${Number(y) + 543}`;
+  }
+
+  function formatBkkTime(ts) {
+    if (!ts) return '-';
+    return new Date(ts).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function methodBadgeHtml(m) {
+    if (!m) return '';
+    return m === 'PHOTO'
+      ? '<span style="padding:1px 7px; border-radius:999px; font-size:10.5px; font-weight:700; background:rgba(14,165,233,0.16); color:#0369A1;">แนบภาพ</span>'
+      : '<span style="padding:1px 7px; border-radius:999px; font-size:10.5px; font-weight:700; background:rgba(16,185,129,0.16); color:#047857;">สแกนนิ้ว</span>';
+  }
+
+  async function renderUnifiedReport2Table() {
     const subview = document.getElementById('subviewReportTeacher');
-    if (!subview) return;
+    const tbody = document.getElementById('tbReportTeacherTimesheet');
+    if (!subview || !tbody) return;
     ensureReport2FilterControl();
-    let box = document.getElementById('boxReportTeacherEvidenceEnhanced');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'boxReportTeacherEvidenceEnhanced';
-      box.style.cssText = 'margin-top:16px; background:var(--bg-card); border:1px solid var(--border-soft); border-radius:14px; padding:16px 18px; box-shadow:var(--shadow-card);';
-      subview.appendChild(box);
-    }
+    // Remove legacy duplicate bottom evidence table if it ever existed in DOM
+    const legacyBox = document.getElementById('boxReportTeacherEvidenceEnhanced');
+    if (legacyBox && legacyBox.parentNode) legacyBox.parentNode.removeChild(legacyBox);
+
     const fromVal = document.getElementById('inpReportTeacherFromDate')?.value || '';
     const toVal = document.getElementById('inpReportTeacherToDate')?.value || '';
     const tchVal = document.getElementById('selReportTeacherFilter')?.value || 'ALL';
-    const methodVal = document.getElementById('selReportTeacherMethodFilter')?.value || 'ALL';
-
+    const typeVal = String(document.getElementById('selReportTeacherTypeFilter')?.value || 'ALL').toUpperCase();
+    const methodVal = String(document.getElementById('selReportTeacherMethodFilter')?.value || 'ALL').toUpperCase();
     if (typeof _supabase === 'undefined' || !_supabase) return;
+
     try {
       let q = _supabase.from('security_audit_logs')
         .select('id, created_at, username, action, details, status')
         .in('action', ['TEACHER_CLOCK_IN', 'TEACHER_CLOCK_OUT', 'TEACHER_CHECKIN_FRAUD_ALERT'])
         .order('created_at', { ascending: false })
-        .limit(300);
+        .limit(500);
       if (fromVal) q = q.gte('created_at', fromVal + 'T00:00:00+07:00');
       if (toVal) q = q.lte('created_at', toVal + 'T23:59:59+07:00');
       if (tchVal && tchVal !== 'ALL') q = q.eq('username', tchVal);
       const { data, error } = await q;
       if (error) {
-        box.innerHTML = `<div style="color:#DC2626; font-size:12.5px;">โหลดหลักฐานลงเวลาไม่สำเร็จ: ${esc(error.message)}</div>`;
+        tbody.innerHTML = `<tr><td colspan="7" style="padding:20px; text-align:center; color:#DC2626;">โหลดรายงานไม่สำเร็จ: ${esc(error.message)}</td></tr>`;
         return;
       }
-      const parsed = (Array.isArray(data) ? data : []).map((r) => {
+
+      const grouped = new Map();
+      const rowsDesc = Array.isArray(data) ? data : [];
+      for (const r of rowsDesc) {
         let d = {};
         try { d = typeof r.details === 'string' && r.details.trim().startsWith('{') ? JSON.parse(r.details) : {}; } catch (_) {}
-        const method = String(d.checkin_method || (d.photo_path ? 'PHOTO' : 'BIOMETRIC')).toUpperCase();
-        const fraudFlags = Array.isArray(d.fraud_flags) ? d.fraud_flags : (r.action === 'TEACHER_CHECKIN_FRAUD_ALERT' ? [d.reason || 'FRAUD_ALERT'] : []);
-        return { raw: r, d, method, fraudFlags };
-      }).filter((it) => {
-        if (methodVal === 'BIOMETRIC') return it.method === 'BIOMETRIC';
-        if (methodVal === 'PHOTO') return it.method === 'PHOTO';
-        if (methodVal === 'FRAUD') return it.fraudFlags.length > 0;
+        const isoDate = toBkkIsoDate(r.created_at);
+        const key = `${r.username}__${isoDate}`;
+        if (!grouped.has(key)) {
+          grouped.set(key, {
+            isoDate,
+            dateStr: formatThaiDateShort(isoDate),
+            username: r.username,
+            teacherName: d.teacher_name || r.username,
+            expectedIn: d.expected_in || '',
+            expectedOut: d.expected_out || '',
+            inTs: null, inMethod: '', inStatus: '', lateMinutes: 0, inPhotoPath: '', inPhotoUrl: '', inLat: null, inLng: null, inDist: null,
+            outTs: null, outMethod: '', outStatus: '', earlyLeaveMinutes: 0, outPhotoPath: '', outPhotoUrl: '', outLat: null, outLng: null, outDist: null,
+            fraudFlags: [],
+            notes: []
+          });
+        }
+        const g = grouped.get(key);
+        if (d.teacher_name && g.teacherName === g.username) g.teacherName = d.teacher_name;
+        if (!g.expectedIn && d.expected_in) g.expectedIn = d.expected_in;
+        if (!g.expectedOut && d.expected_out) g.expectedOut = d.expected_out;
+        const m = String(d.checkin_method || (d.photo_path ? 'PHOTO' : 'BIOMETRIC')).toUpperCase();
+        const flags = Array.isArray(d.fraud_flags) ? d.fraud_flags : (r.action === 'TEACHER_CHECKIN_FRAUD_ALERT' ? [d.reason || 'FRAUD_ALERT'] : []);
+        flags.forEach((f) => { if (f && !g.fraudFlags.includes(f)) g.fraudFlags.push(f); });
+        if (d.auth_note && !g.notes.includes(d.auth_note)) g.notes.push(d.auth_note);
+
+        if (r.action === 'TEACHER_CLOCK_IN') {
+          if (!g.inTs || new Date(r.created_at) < new Date(g.inTs)) {
+            g.inTs = r.created_at;
+            g.inMethod = m;
+            g.inStatus = String(d.time_status || 'ON_TIME').toUpperCase();
+            g.lateMinutes = Number(d.late_minutes || 0);
+            g.inPhotoPath = d.photo_path || '';
+            g.inLat = typeof d.latitude === 'number' ? d.latitude : null;
+            g.inLng = typeof d.longitude === 'number' ? d.longitude : null;
+            g.inDist = d.distance_meters ?? null;
+          }
+        } else if (r.action === 'TEACHER_CLOCK_OUT') {
+          if (!g.outTs || new Date(r.created_at) > new Date(g.outTs)) {
+            g.outTs = r.created_at;
+            g.outMethod = m;
+            g.outStatus = String(d.time_status || 'ON_TIME').toUpperCase();
+            g.earlyLeaveMinutes = Number(d.early_leave_minutes || 0);
+            g.outPhotoPath = d.photo_path || '';
+            g.outLat = typeof d.latitude === 'number' ? d.latitude : null;
+            g.outLng = typeof d.longitude === 'number' ? d.longitude : null;
+            g.outDist = d.distance_meters ?? null;
+          }
+        }
+      }
+
+      let unified = Array.from(grouped.values()).sort((a, b) => (b.isoDate + (b.inTs || b.outTs || '')).localeCompare(a.isoDate + (a.inTs || a.outTs || '')));
+      unified = unified.filter((g) => {
+        if (methodVal === 'BIOMETRIC' && g.inMethod !== 'BIOMETRIC' && g.outMethod !== 'BIOMETRIC') return false;
+        if (methodVal === 'PHOTO' && g.inMethod !== 'PHOTO' && g.outMethod !== 'PHOTO') return false;
+        if (methodVal === 'FRAUD' && g.fraudFlags.length === 0) return false;
+        if (typeVal === 'ON_TIME' && g.inStatus !== 'ON_TIME') return false;
+        if (typeVal === 'LATE' && g.inStatus !== 'LATE') return false;
+        if (typeVal === 'EARLY_LEAVE' && g.outStatus !== 'EARLY_LEAVE') return false;
+        if (typeVal === 'ABSENT' || typeVal === 'LEAVE') return false;
         return true;
       });
-      _lastReportRawRows = parsed;
 
-      const signedPairs = await Promise.all(parsed.map(async (it) => {
-        const url = it.d.photo_path ? await resolvePhotoSignedUrl(it.d.photo_path) : '';
-        return { id: it.raw.id, url };
+      await Promise.all(unified.map(async (g) => {
+        if (g.inPhotoPath) g.inPhotoUrl = await resolvePhotoSignedUrl(g.inPhotoPath);
+        if (g.outPhotoPath) g.outPhotoUrl = await resolvePhotoSignedUrl(g.outPhotoPath);
       }));
-      const urlById = new Map(signedPairs.map((x) => [x.id, x.url]));
 
-      const rowsHtml = parsed.length === 0
-        ? '<tr><td colspan="6" style="padding:22px; text-align:center; color:var(--text-muted);">ไม่พบรายการลงเวลาในช่วงวันที่เลือก</td></tr>'
-        : parsed.map((it) => {
-          const dt = new Date(it.raw.created_at).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
-          const actWord = it.raw.action === 'TEACHER_CHECKIN_FRAUD_ALERT' ? 'แจ้งเตือนทุจริต' : (it.d.check_type === 'OUT' ? 'ออกงาน' : 'เข้างาน');
-          const mBadge = it.method === 'PHOTO'
-            ? '<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:rgba(14,165,233,0.16); color:#0369A1;">แนบภาพ</span>'
-            : '<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:rgba(16,185,129,0.16); color:#047857;">สแกนนิ้ว</span>';
-          const lat = typeof it.d.latitude === 'number' ? it.d.latitude : null;
-          const lng = typeof it.d.longitude === 'number' ? it.d.longitude : null;
-          const gpsHtml = (lat !== null && lng !== null)
-            ? `<div style="font-family:monospace; font-size:11.5px;">${lat.toFixed(5)}, ${lng.toFixed(5)}</div><a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener" style="font-size:11px; color:#0369A1; font-weight:700; text-decoration:underline;">เปิดแผนที่ (${it.d.distance_meters ?? '-'} ม.)</a>`
-            : '<span style="color:var(--text-muted); font-size:11.5px;">-</span>';
-          const pUrl = urlById.get(it.raw.id) || '';
-          const photoHtml = pUrl
-            ? `<img src="${esc(pUrl)}" alt="หลักฐาน" data-cap="${esc((it.d.teacher_name || it.raw.username) + ' • ' + dt)}" class="img-tch-rep-thumb" style="width:48px; height:48px; object-fit:cover; border-radius:6px; border:1px solid var(--border-soft); cursor:pointer;">`
-            : (it.method === 'PHOTO' ? '<span style="font-size:11px; color:#B45309;">ไม่มีไฟล์ภาพ</span>' : '-');
-          const fraudHtml = it.fraudFlags.length > 0
-            ? `<div style="margin-top:4px;"><span style="padding:2px 7px; border-radius:6px; font-size:11px; font-weight:700; background:rgba(239,68,68,0.16); color:#B91C1C;"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(it.fraudFlags.join(', '))}</span></div>`
-            : '';
-          const tStatus = it.d.time_status === 'LATE' ? `สาย ${it.d.late_minutes || 0} นาที` : it.d.time_status === 'OUTSIDE_WINDOW' ? 'นอกเวลา' : it.d.time_status === 'ON_TIME' ? 'ตรงเวลา' : '';
-          return `<tr style="border-top:1px solid var(--border-soft);">
-            <td style="padding:8px 10px; white-space:nowrap; font-size:12px;">${esc(dt)}</td>
-            <td style="padding:8px 10px;"><div style="font-weight:700;">${esc(it.d.teacher_name || it.raw.username)}</div><div style="font-size:11px; color:var(--text-muted);">@${esc(it.raw.username)} • ${esc(actWord)}</div>${fraudHtml}</td>
-            <td style="padding:8px 10px; text-align:center; white-space:nowrap;">${mBadge}${tStatus ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${esc(tStatus)}</div>` : ''}</td>
-            <td style="padding:8px 10px; text-align:center;">${photoHtml}</td>
-            <td style="padding:8px 10px;">${gpsHtml}</td>
-            <td style="padding:8px 10px; font-size:11.5px; color:var(--text-muted);">${it.d.expected_in ? `${esc(it.d.expected_in)}–${esc(it.d.expected_out || '')}` : '-'}</td>
-          </tr>`;
-        }).join('');
+      _lastReportRawRows = unified;
 
-      box.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-          <div style="font-size:13.5px; font-weight:800; color:var(--text-main);">
-            <i class="fa-solid fa-location-dot" style="color:#0369A1; margin-right:6px;"></i>หลักฐานการลงเวลา, ภาพประกอบ &amp; พิกัด GPS (${parsed.length} รายการ)
-          </div>
-          <button type="button" id="btnExportTchEvidenceCsv" class="no-print" style="padding:6px 12px; font-size:11.5px; font-weight:700; border-radius:8px; border:1px solid #047857; background:#047857; color:#FFFFFF; cursor:pointer;">
-            <i class="fa-solid fa-file-csv"></i> ส่งออก CSV หลักฐาน &amp; GPS
-          </button>
-        </div>
-        <div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:460px; overflow:auto !important; border:1px solid var(--border-soft); border-radius:10px;">
-          <table style="width:100%; border-collapse:collapse; font-size:12px;">
-            <thead>
-              <tr style="background:var(--bg-app);">
-                <th style="position:sticky; top:0; background:var(--bg-app); padding:8px 10px; text-align:left; white-space:nowrap;">วันเวลา (ไทย)</th>
-                <th style="position:sticky; top:0; background:var(--bg-app); padding:8px 10px; text-align:left; white-space:nowrap;">ครูผู้สอน / รายการ</th>
-                <th style="position:sticky; top:0; background:var(--bg-app); padding:8px 10px; text-align:center; white-space:nowrap;">ประเภท</th>
-                <th style="position:sticky; top:0; background:var(--bg-app); padding:8px 10px; text-align:center; white-space:nowrap;">ภาพประกอบ</th>
-                <th style="position:sticky; top:0; background:var(--bg-app); padding:8px 10px; text-align:left; white-space:nowrap;">พิกัด GPS</th>
-                <th style="position:sticky; top:0; background:var(--bg-app); padding:8px 10px; text-align:left; white-space:nowrap;">เวลาประจำตัว</th>
-              </tr>
-            </thead>
-            <tbody>${rowsHtml}</tbody>
-          </table>
-        </div>`;
+      const onTimeCnt = unified.filter((g) => g.inTs && g.inStatus === 'ON_TIME').length;
+      const lateCnt = unified.filter((g) => g.inStatus === 'LATE').length;
+      const kTot = document.getElementById('kpiReportTeacherTotal');
+      const kOn = document.getElementById('kpiReportTeacherOnTime');
+      const kLa = document.getElementById('kpiReportTeacherLate');
+      const kAb = document.getElementById('kpiReportTeacherAbsentLeave');
+      const cLbl = document.getElementById('lblReportTeacherRecordCount');
+      if (kTot) kTot.textContent = String(unified.length);
+      if (kOn) kOn.textContent = String(onTimeCnt);
+      if (kLa) kLa.textContent = String(lateCnt);
+      if (kAb) kAb.textContent = '0';
+      if (cLbl) cLbl.textContent = `แสดง ${unified.length} รายการ`;
 
-      box.querySelectorAll('.img-tch-rep-thumb').forEach((img) => {
+      if (unified.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="padding:26px; text-align:center; color:var(--text-muted);">ไม่พบรายการลงเวลาในช่วงวันที่และตัวกรองที่เลือก</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = unified.map((g, idx) => {
+        const inBadge = !g.inTs ? '' : (g.inStatus === 'LATE'
+          ? `<div style="margin-top:3px;"><span style="padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:800; background:rgba(217,119,6,0.16); color:#B45309;">สาย ${g.lateMinutes} นาที</span></div>`
+          : '<div style="margin-top:3px;"><span style="padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:800; background:rgba(16,185,129,0.16); color:#047857;">ตรงเวลา</span></div>');
+        const outBadge = !g.outTs ? '' : (g.outStatus === 'EARLY_LEAVE'
+          ? `<div style="margin-top:3px;"><span style="padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:800; background:rgba(220,38,38,0.14); color:#B91C1C;">ออกก่อน ${g.earlyLeaveMinutes} นาที</span></div>`
+          : '<div style="margin-top:3px;"><span style="padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:800; background:rgba(16,185,129,0.16); color:#047857;">ตรงเวลา</span></div>');
+
+        const makeThumb = (lbl, url, method) => {
+          if (url) {
+            return `<div style="text-align:center;"><div style="font-size:10px; color:var(--text-muted); margin-bottom:2px;">${lbl}</div><img src="${esc(url)}" alt="${lbl}" class="img-tch-uni-thumb" data-cap="${esc(g.teacherName + ' • ' + g.dateStr + ' (' + lbl + ')')}" style="width:42px; height:42px; object-fit:cover; border-radius:6px; border:1px solid var(--border-soft); cursor:pointer;"></div>`;
+          }
+          return `<div style="text-align:center;"><div style="font-size:10px; color:var(--text-muted); margin-bottom:2px;">${lbl}</div><span style="display:inline-flex; align-items:center; justify-content:center; width:42px; height:42px; border-radius:6px; background:var(--bg-app); color:var(--text-muted); font-size:10px;">${method === 'PHOTO' ? 'ไม่มีรูป' : '-'}</span></div>`;
+        };
+        const fraudPill = g.fraudFlags.length > 0
+          ? `<div style="margin-top:4px;"><span style="padding:2px 6px; border-radius:6px; font-size:10.5px; font-weight:800; background:rgba(239,68,68,0.16); color:#B91C1C;"><i class="fa-solid fa-triangle-exclamation"></i> ${g.fraudFlags.length} เตือน</span></div>`
+          : '';
+        const distTxt = g.inDist !== null ? `OCA (${g.inDist} ม.)` : (g.outDist !== null ? `OCA (${g.outDist} ม.)` : ((g.inMethod === 'PHOTO' || g.outMethod === 'PHOTO') ? 'Online' : '-'));
+
+        return `<tr style="border-top:1px solid var(--border-soft);" data-uni-idx="${idx}">
+          <td style="padding:10px 8px; text-align:center; color:var(--text-muted);">${idx + 1}</td>
+          <td style="padding:10px 8px; white-space:nowrap; font-weight:700;">${esc(g.dateStr)}</td>
+          <td style="padding:10px 8px;"><div style="font-weight:700; color:var(--text-main);">${esc(g.teacherName)}</div><div style="font-size:11px; color:var(--text-muted);">@${esc(g.username)}${g.expectedIn ? ` • ${esc(g.expectedIn)}–${esc(g.expectedOut || '')}` : ''}</div></td>
+          <td style="padding:10px 8px; text-align:center; white-space:nowrap;"><div style="font-weight:700; color:#047857;">${g.inTs ? esc(formatBkkTime(g.inTs)) : '-'}</div>${inBadge}${g.inMethod ? `<div style="margin-top:2px;">${methodBadgeHtml(g.inMethod)}</div>` : ''}</td>
+          <td style="padding:10px 8px; text-align:center; white-space:nowrap;"><div style="font-weight:700; color:#B45309;">${g.outTs ? esc(formatBkkTime(g.outTs)) : '-'}</div>${outBadge}${g.outMethod ? `<div style="margin-top:2px;">${methodBadgeHtml(g.outMethod)}</div>` : ''}</td>
+          <td style="padding:8px 8px;"><div style="display:flex; justify-content:center; gap:8px;">${makeThumb('เข้า', g.inPhotoUrl, g.inMethod)}${makeThumb('ออก', g.outPhotoUrl, g.outMethod)}</div></td>
+          <td style="padding:10px 8px; text-align:center;"><button type="button" class="btn-tch-detail-pop" data-uni-idx="${idx}" style="padding:4px 10px; border-radius:999px; border:1px solid var(--border-soft); background:var(--bg-app); color:var(--text-main); font-size:11px; font-weight:700; cursor:pointer;"><i class="fa-solid fa-location-dot" style="color:#0369A1;"></i> ${esc(distTxt)}</button>${fraudPill}</td>
+        </tr>`;
+      }).join('');
+
+      tbody.querySelectorAll('.img-tch-uni-thumb').forEach((img) => {
+        img.addEventListener('mouseenter', () => {
+          showHoverPopover(img, `<img src="${esc(img.src)}" style="width:100%; max-width:300px; max-height:240px; object-fit:contain; border-radius:8px; display:block;"><div style="margin-top:6px; font-weight:700; font-size:11.5px; text-align:center;">${esc(img.dataset.cap || '')}</div>`);
+        });
+        img.addEventListener('mouseleave', hideHoverPopoverDelayed);
         img.addEventListener('click', () => openPhotoLightbox(img.src, img.dataset.cap));
       });
-      document.getElementById('btnExportTchEvidenceCsv')?.addEventListener('click', exportEvidenceCsv);
+
+      tbody.querySelectorAll('.btn-tch-detail-pop').forEach((btn) => {
+        const openDetail = () => {
+          const g = _lastReportRawRows[Number(btn.dataset.uniIdx)];
+          if (!g) return;
+          const gpsLine = (lbl, lat, lng, dist) => (lat !== null && lng !== null)
+            ? `<div><strong>GPS ${lbl}:</strong> ${lat.toFixed(5)}, ${lng.toFixed(5)} (${dist ?? '-'} ม.) <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener" style="color:#0369A1; font-weight:700; text-decoration:underline;">เปิดแผนที่</a></div>`
+            : `<div><strong>GPS ${lbl}:</strong> -</div>`;
+          const fHtml = g.fraudFlags.length > 0 ? `<div style="margin-top:6px; padding:4px 8px; border-radius:6px; background:rgba(239,68,68,0.14); color:#B91C1C; font-weight:700;">ทุจริต/เตือน: ${esc(g.fraudFlags.join(', '))}</div>` : '';
+          showHoverPopover(btn, `<div style="font-weight:800; margin-bottom:4px;">${esc(g.teacherName)} (${esc(g.dateStr)})</div><div><strong>เวลาประจำตัว:</strong> ${esc(g.expectedIn || '-')} – ${esc(g.expectedOut || '-')}</div>${gpsLine('เข้า', g.inLat, g.inLng, g.inDist)}${gpsLine('ออก', g.outLat, g.outLng, g.outDist)}<div style="margin-top:4px;"><strong>หมายเหตุ:</strong> ${esc(g.notes.join(' / ') || '-')}</div>${fHtml}`);
+        };
+        btn.addEventListener('mouseenter', openDetail);
+        btn.addEventListener('click', openDetail);
+        btn.addEventListener('mouseleave', hideHoverPopoverDelayed);
+      });
     } catch (e) {
-      box.innerHTML = `<div style="color:#DC2626; font-size:12.5px;">เกิดข้อผิดพลาด: ${esc(e.message || e)}</div>`;
+      tbody.innerHTML = `<tr><td colspan="7" style="padding:20px; text-align:center; color:#DC2626;">เกิดข้อผิดพลาด: ${esc(e.message || e)}</td></tr>`;
     }
   }
 
-  function exportEvidenceCsv() {
+  function exportUnifiedTimesheetCsv() {
     if (!_lastReportRawRows.length) {
-      showRightToast('ไม่มีข้อมูล', 'ไม่พบรายการหลักฐานที่จะส่งออก', 'warning');
+      showRightToast('ไม่มีข้อมูล', 'ไม่พบรายการที่จะส่งออก CSV', 'warning');
       return;
     }
-    const headers = ['วันเวลา', 'Username', 'ชื่อครู', 'รายการ', 'ประเภท', 'สถานะเวลา', 'เวลาประจำตัว', 'Latitude', 'Longitude', 'ระยะห่าง(ม.)', 'ธงทุจริต'];
-    const rows = _lastReportRawRows.map((it) => [
-      new Date(it.raw.created_at).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }),
-      it.raw.username || '',
-      it.d.teacher_name || '',
-      it.raw.action === 'TEACHER_CHECKIN_FRAUD_ALERT' ? 'แจ้งเตือนทุจริต' : (it.d.check_type === 'OUT' ? 'ออกงาน' : 'เข้างาน'),
-      it.method === 'PHOTO' ? 'แนบภาพ' : 'สแกนนิ้ว',
-      it.d.time_status || '',
-      it.d.expected_in ? `${it.d.expected_in}-${it.d.expected_out || ''}` : '',
-      typeof it.d.latitude === 'number' ? it.d.latitude.toFixed(6) : '',
-      typeof it.d.longitude === 'number' ? it.d.longitude.toFixed(6) : '',
-      it.d.distance_meters ?? '',
-      it.fraudFlags.join(' | ')
+    const headers = [
+      'ลำดับ', 'วันที่', 'Username', 'ชื่อครู', 'เวลาประจำตัว',
+      'วิธีลงเวลา(เข้า)', 'เวลาเข้างาน', 'สถานะเข้างาน', 'สาย(นาที)',
+      'วิธีลงเวลา(ออก)', 'เวลาออกงาน', 'สถานะออกงาน', 'ออกก่อนเวลา(นาที)',
+      'รูปภาพตอนเข้างาน', 'รูปภาพตอนออกงาน',
+      'พิกัด GPS (เข้า)', 'พิกัด GPS (ออก)', 'ระยะห่าง(ม.)', 'ธงทุจริต', 'หมายเหตุ'
+    ];
+    const rows = _lastReportRawRows.map((g, i) => [
+      i + 1,
+      g.dateStr,
+      g.username,
+      g.teacherName,
+      g.expectedIn ? `${g.expectedIn}-${g.expectedOut || ''}` : '-',
+      g.inMethod ? (g.inMethod === 'PHOTO' ? 'แนบภาพ' : 'สแกนนิ้ว') : '-',
+      g.inTs ? formatBkkTime(g.inTs) : '-',
+      g.inTs ? (g.inStatus === 'LATE' ? 'สาย' : 'ตรงเวลา') : '-',
+      g.inStatus === 'LATE' ? g.lateMinutes : 0,
+      g.outMethod ? (g.outMethod === 'PHOTO' ? 'แนบภาพ' : 'สแกนนิ้ว') : '-',
+      g.outTs ? formatBkkTime(g.outTs) : '-',
+      g.outTs ? (g.outStatus === 'EARLY_LEAVE' ? 'ออกก่อนเวลา' : 'ตรงเวลา') : '-',
+      g.outStatus === 'EARLY_LEAVE' ? g.earlyLeaveMinutes : 0,
+      g.inPhotoUrl || g.inPhotoPath || '-',
+      g.outPhotoUrl || g.outPhotoPath || '-',
+      (g.inLat !== null && g.inLng !== null) ? `${g.inLat.toFixed(6)}, ${g.inLng.toFixed(6)}` : '-',
+      (g.outLat !== null && g.outLng !== null) ? `${g.outLat.toFixed(6)}, ${g.outLng.toFixed(6)}` : '-',
+      g.inDist ?? g.outDist ?? '-',
+      g.fraudFlags.join(' | ') || '-',
+      g.notes.join(' / ') || '-'
     ]);
     if (global.OcaSharedUtils && typeof global.OcaSharedUtils.downloadExcelCsv === 'function') {
-      global.OcaSharedUtils.downloadExcelCsv('OCA_Teacher_Checkin_GPS_Evidence.csv', headers, rows, { textColumns: [0, 1] });
+      global.OcaSharedUtils.downloadExcelCsv('OCA_Teacher_Timesheet_Unified.csv', headers, rows, { textColumns: [1, 2, 6, 10] });
     }
   }
 
@@ -879,7 +1062,7 @@
       const orig = global.loadTeacherTimesheetReport;
       const wrapped = async function () {
         const res = await orig.apply(this, arguments);
-        setTimeout(() => { renderEnhancedReport2Rows(); }, 180);
+        await renderUnifiedReport2Table();
         return res;
       };
       wrapped.__ocaSuiteWrapped = true;
@@ -899,7 +1082,9 @@
     refreshTeacherJwtBeforeCheckin,
     formatWebauthnError,
     notifyTeacherSelfPush,
-    renderEnhancedReport2Rows,
+    renderUnifiedReport2Table,
+    renderEnhancedReport2Rows: renderUnifiedReport2Table,
+    exportUnifiedTimesheetCsv,
     installReport2Hooks
   };
 
