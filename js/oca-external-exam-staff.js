@@ -1821,6 +1821,7 @@
   }
 
   async function loadExamSeatConfigAndUsage() {
+    if (!global.currentLoggedInUser && typeof global.getSavedCurrentUser === 'function') global.currentLoggedInUser = global.getSavedCurrentUser();
     if (typeof _supabase === 'undefined' || !_supabase || !global.currentLoggedInUser) return;
     try {
       if (!Array.isArray(global._ocaExamConfigs) || global._ocaExamConfigs.length === 0) {
