@@ -194,6 +194,12 @@
 
   async function removeFailedEmailItem(id) {
     const queue = await getFailedEmailQueue();
+    const target = queue.find(item => item.id === id);
+    if (typeof global.requireSecurityPinVerification === 'function') {
+      const label = target ? `${target.to || target.email || id}` : String(id || '');
+      const ok = await global.requireSecurityPinVerification('ยืนยันการลบคิวอีเมลล้มเหลว', `ลบรายการคิวอีเมลที่ส่งไม่สำเร็จ (${label}) ออกจากรายการ`);
+      if (!ok) return queue;
+    }
     const next = queue.filter(item => item.id !== id);
     if (global.OcaAppConfig && typeof global.OcaAppConfig.set === 'function') {
       await global.OcaAppConfig.set('failed_email_queue', next, 'email');
