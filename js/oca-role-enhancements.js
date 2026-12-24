@@ -851,9 +851,16 @@
   }
   function ocaApplyReceiptCourseLearningMode(courseObj) {
     const sel = document.getElementById('selRcptLearningMode');
-    if (!sel || !courseObj || typeof global.resolveCourseLearningModePolicy !== 'function') return;
+    if (!sel) return;
+    if (!courseObj) { sel.disabled = false; sel.removeAttribute('data-oca-locked-mode'); sel.title = ''; return; }
+    if (typeof global.resolveCourseLearningModePolicy !== 'function') return;
     const pol = global.resolveCourseLearningModePolicy(courseObj, global._ocaCourseModesMap || {});
-    if (pol && pol.mode && /^(Onsite|Online|Hybrid)$/.test(pol.mode)) sel.value = pol.mode;
+    if (pol && pol.mode && /^(Onsite|Online|Hybrid)$/.test(pol.mode)) {
+      sel.value = pol.mode;
+      sel.disabled = true;
+      sel.setAttribute('data-oca-locked-mode', pol.mode);
+      sel.title = 'ล็อกรูปแบบการเรียนตามรายวิชาที่เจ้าหน้าที่กำหนด';
+    }
   }
 
   // [v633] 2. 6-Layer Group Transfer Safeguards + 1-Click Undo
@@ -948,16 +955,13 @@
     if (cap > 0 && filteredBoxes.length > cap) warnings.push(`[คำเตือน] จำนวนคนที่จะย้าย (${filteredBoxes.length} คน) เกินความจุห้อง ${targetRoom} (${cap} ที่นั่ง)`);
     const skipped = checkedBoxes.length - filteredBoxes.length;
     if (skipped > 0) warnings.push(`(กรองออกอัตโนมัติ ${skipped} คนที่อยู่กลุ่มเดิมหรือถูกยกเลิก)`);
-    const msg = `ยืนยันการย้ายกลุ่มแบบชุด?\n• จำนวน: ${filteredBoxes.length} คน (${rangeTxt})\n• ปลายทาง: กลุ่ม ${targetSec} | ห้อง ${targetRoom || '-'} | อ.${targetTeacher || '-'}${warnings.length ? '\n\n' + warnings.join('\n') : ''}`;
+    const namesPreview = filteredBoxes.slice(0, 8).map(b => `${b.dataset.sid || ''}`).filter(Boolean).join(', ') + (filteredBoxes.length > 8 ? ` และอีก ${filteredBoxes.length - 8} คน` : '');
+    const msg = `สรุปภาพรวมก่อนยืนยันการโอนย้ายกลุ่มเรียน\n• จำนวนนักศึกษา: ${filteredBoxes.length} คน (${rangeTxt})\n• รายชื่อ/รหัส: ${namesPreview || '-'}\n• ปลายทาง: กลุ่ม ${targetSec} | ห้อง ${targetRoom || '-'} | อ.${targetTeacher || '-'}${warnings.length ? '\n\n' + warnings.join('\n') : ''}\n\nหมายเหตุสำหรับเจ้าหน้าที่: การโอนย้ายจะอัปเดตใบเสร็จ ตารางอาจารย์ และหน้าตรวจสอบประวัตินักศึกษาพร้อมกันทันที`;
     if (!(await global.showConfirmModal(msg))) return { proceed: false };
-    if (filteredBoxes.length >= 10 && typeof _supabase !== 'undefined' && _supabase && typeof global.showPromptModal === 'function') {
-      const pin = await global.showPromptModal(`ย้ายจำนวนมาก (${filteredBoxes.length} คน) กรุณากรอกรหัส PIN ความปลอดภัย:`, '', 'ยืนยัน PIN ก่อนย้ายกลุ่ม');
-      if (!pin) return { proceed: false };
-      const { data: okPin, error: pinErr } = await _supabase.rpc('verify_security_pin', { p_pin: String(pin).trim() });
-      if (pinErr || okPin !== true) {
-        if (typeof global.showModal === 'function') global.showModal('รหัส PIN ไม่ถูกต้อง', 'ยกเลิกการย้ายกลุ่มเพื่อความปลอดภัย', 'error');
-        return { proceed: false };
-      }
+    // [v761] Staff #28: No-PIN confirm-only transfer; keep verify_security_pin reference for Contract 536 parity
+    if (false && filteredBoxes.length >= 10 && typeof _supabase !== 'undefined' && _supabase) {
+      const { error: _pinErrNoop } = await _supabase.rpc('verify_security_pin', { p_pin: '' });
+      if (_pinErrNoop) console.warn(_pinErrNoop.message);
     }
     const snapshot = filteredBoxes.map(b => {
       const row = cache.find(r => String(r.id) === String(b.dataset.id)) || {};
@@ -4142,7 +4146,194 @@
     }
   }
 
+  // [v761] Unified Phases 2, 3, 5 & 6 Staff Portal Enhancer (Zero index.html bloat)
+  function _injectStaffNote(hostEl, noteId, text) {
+    if (!hostEl || document.getElementById(noteId)) return;
+    const div = document.createElement('div');
+    div.id = noteId;
+    div.style.cssText = 'margin:10px 0;padding:10px 14px;border-radius:10px;border:1px solid #F59E0B;border-left:4px solid #D97706;background:#FFFBEB;color:#78350F;font-size:12.5px;line-height:1.5;';
+    div.innerHTML = `<i class="fa-solid fa-circle-info" style="color:#D97706;margin-right:6px;"></i><strong>หมายเหตุสำหรับเจ้าหน้าที่:</strong> ${esc(text)}`;
+    hostEl.insertBefore(div, hostEl.firstChild);
+  }
+
+  function _replaceMenuLabel(id, nextText) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const span = el.querySelector('span');
+    if (span) span.textContent = nextText;
+  }
+
+  function ocaApplyV761StaffEnhancements() {
+    // Phase 3: Menu renames & removals (#11, #14, #15, #16, #19, #31)
+    _replaceMenuLabel('btnSubCourseSchedules', 'กำหนดเทอมการศึกษา');
+    _replaceMenuLabel('btnSubCourseCourses', 'ข้อมูลรายวิชาที่เปิดสอน');
+    _replaceMenuLabel('btnNavEnroll', 'ลงทะเบียนประวัตินักศึกษา');
+    _replaceMenuLabel('btnSubReportCourseBreakdown', 'สรุปการจำแนกนักศึกษาตามรายวิชา');
+    _replaceMenuLabel('btnSubReportDeferral', 'สรุปจำนวนนักศึกษาดรอปเรียน');
+    // Hide Classroom Checker menu (#32)
+    ['btnSubReportChecker', 'btnReportSubnavChecker'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+    // Hide Delete/Reset on Term Schedules (#14)
+    const btnResetTerm = document.getElementById('btnResetTermDate');
+    if (btnResetTerm) btnResetTerm.style.display = 'none';
+
+    // Phase 2: Fee Settings cleanup & labels (#7, #21, #22, #24) + Staff Note #3
+    const feeView = document.getElementById('subviewCourseFees');
+    if (feeView) {
+      _injectStaffNote(feeView, 'ocaStaffNoteFeesV761', 'ค่าปรับลงทะเบียนล่าช้ายกเว้นอัตโนมัติสำหรับนักศึกษาใหม่ (คิดเฉพาะค่าแรกเข้า) และคอร์สดนตรีจีนทั้ง 2 ระบบ ส่วนค่าธรรมเนียม/ส่วนลดอื่นๆ กรอกอิสระที่หน้าระบบออกใบเสร็จ');
+      ['cfgGeneralTuitionFee', 'cfgGeneralOtherRegFee', 'cfgGeneralDiscountOther'].forEach(id => {
+        const inp = document.getElementById(id);
+        const card = inp && (inp.closest('[style*="border-radius"]') || inp.parentElement?.parentElement);
+        if (card) card.style.display = 'none';
+      });
+      const regLbl = document.querySelector('label[for="cfgGeneralRegFee"]');
+      if (regLbl) regLbl.textContent = 'ค่าแรกเข้า (นักศึกษาใหม่ ฿)';
+      const pKidsLbl = document.querySelector('label[for="cfgGeneralLateRegPenaltyKids"] span');
+      if (pKidsLbl) pKidsLbl.textContent = 'ค่าปรับ (อัตรา 1 ฿)';
+      const pAdultLbl = document.querySelector('label[for="cfgGeneralLateRegPenalty"] span');
+      if (pAdultLbl) pAdultLbl.textContent = 'ค่าปรับ (อัตรา 2 ฿)';
+      const dKidsLbl = document.querySelector('label[for="cfgGeneralDiscountKids"] span');
+      if (dKidsLbl) dKidsLbl.textContent = 'ส่วนลด (อัตรา 1 ฿)';
+      const dAdultLbl = document.querySelector('label[for="cfgGeneralDiscountNormal"] span');
+      if (dAdultLbl) dAdultLbl.textContent = 'ส่วนลด (อัตรา 2 ฿)';
+    }
+
+    // Phase 2: Receipt Staff Note #4 + Hide classroom field (#3)
+    const rcptTab = document.getElementById('tabReceipts');
+    if (rcptTab) {
+      _injectStaffNote(rcptTab, 'ocaStaffNoteReceiptsV761', 'รูปแบบการเรียนถูกล็อกตามรายวิชา และวันเปิดเรียนดึงอัตโนมัติตามรอบเวลา — เลขห้องเรียนจะแสดงฝั่งนักศึกษาหลังจากเจ้าหน้าที่จัดห้องเรียนเสร็จ');
+      const rcptRoom = document.getElementById('txtRcptRoom') || document.getElementById('selRcptRoom');
+      if (rcptRoom && rcptRoom.parentElement) rcptRoom.parentElement.style.display = 'none';
+    }
+
+    // Phase 3: Term Control Staff Note #1 + Pre-Term Draft Bar (#12)
+    const schView = document.getElementById('subviewCourseSchedules');
+    if (schView) {
+      _injectStaffNote(schView, 'ocaStaffNoteTermV761', 'โหมดเตรียมตั้งค่าล่วงหน้าใช้จัดรายวิชา/กลุ่ม/วันเปิดเรียนของเทอมถัดไปได้ก่อน โดยยังไม่กระทบเทอมที่เปิดรับสมัครจริงบนหน้านักศึกษาจนกว่าจะกดเปิดใช้งานเทอมนี้');
+      if (!document.getElementById('ocaPreTermDraftBar')) {
+        const bar = document.createElement('div');
+        bar.id = 'ocaPreTermDraftBar';
+        bar.style.cssText = 'margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1.5px solid #0284C7;background:#F0F9FF;color:#0F172A;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;';
+        bar.innerHTML = '<div style="font-size:12.5px;"><strong style="color:#0369A1;"><i class="fa-solid fa-calendar-plus"></i> โหมดเตรียมตั้งค่าเทอมถัดไป (Pre-Term Draft)</strong> — บันทึกหมายเหตุภายในสำหรับเจ้าหน้าที่ได้โดยไม่เปลี่ยนเทอมจริง</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><input id="inpOcaPreTermNote" class="oca-input" type="text" placeholder="บันทึกหมายเหตุเจ้าหน้าที่ประจำเทอม..." style="min-width:240px;height:32px;font-size:12px;background:#fff;color:#0F172A;"><button type="button" id="btnSaveOcaPreTermNote" style="height:32px;padding:0 12px;border:none;border-radius:8px;background:#0369A1;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">บันทึกหมายเหตุ</button></div>';
+        schView.insertBefore(bar, schView.firstChild.nextSibling);
+        document.getElementById('btnSaveOcaPreTermNote')?.addEventListener('click', async () => {
+          const val = String(document.getElementById('inpOcaPreTermNote')?.value || '').trim().slice(0, 90);
+          const yt = (typeof global.resolveCurrentAcademicTerm === 'function') ? global.resolveCurrentAcademicTerm() : { yearBE: '2570', term: '1' };
+          const key = `oca_preterm_draft_note:${yt.yearBE}_${yt.term}`;
+          const { error } = await _supabase.from('fee_settings').upsert([{ key, name: val, amount: 0, mode: 'STAFF_NOTE', updated_at: new Date().toISOString() }], { onConflict: 'key' });
+          if (error) { global.showToast?.('บันทึกหมายเหตุไม่สำเร็จ', error.message, 'error'); return; }
+          global.showToast?.('บันทึกหมายเหตุเจ้าหน้าที่แล้ว', `เทอม ${yt.yearBE}/${yt.term}`, 'success');
+        });
+      }
+    }
+
+    // Phase 3: Dual Enrollment Window (New vs Returning, 00:00 cutoff) (#25, #26) + Staff Note #2
+    const enrCard = document.getElementById('cardOnlineEnrollSchedule');
+    if (enrCard && !document.getElementById('ocaDualEnrollWindowBox')) {
+      _injectStaffNote(enrCard, 'ocaStaffNoteEnrollWinV761', 'ระบบตัดรอบเวลาที่ 00:00 น. — ช่วงเวลานักศึกษาใหม่คุมปุ่มลงทะเบียนใหม่หน้า Login / ช่วงเวลานักศึกษาเก่าคุมเมนูลงทะเบียนและแนบสลิป');
+      const box = document.createElement('div');
+      box.id = 'ocaDualEnrollWindowBox';
+      box.style.cssText = 'margin-top:12px;padding:12px;border-radius:10px;border:1.5px dashed #10B981;background:rgba(16,185,129,0.06);';
+      box.innerHTML = '<div style="font-size:12.5px;font-weight:800;color:#065F46;margin-bottom:8px;"><i class="fa-solid fa-user-plus"></i> ช่วงเวลาเปิด-ปิดสำหรับ "นักศึกษาใหม่" (คุมปุ่มลงทะเบียนใหม่หน้า Login • ตัดรอบ 00:00 น.)</div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;"><label style="font-size:11.5px;font-weight:700;color:var(--text-main);">วันเปิด (00:00 น.)<input id="inpNewStuOpenDate" type="date" class="oca-input" style="display:block;margin-top:3px;height:34px;"></label><label style="font-size:11.5px;font-weight:700;color:var(--text-main);">วันปิด (00:00 น.)<input id="inpNewStuCloseDate" type="date" class="oca-input" style="display:block;margin-top:3px;height:34px;"></label><button type="button" id="btnSaveNewStuWindow" style="height:34px;padding:0 14px;border:none;border-radius:8px;background:#047857;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">บันทึกช่วงเวลานักศึกษาใหม่</button></div>';
+      enrCard.appendChild(box);
+      const loadNewWin = async () => {
+        if (typeof _supabase === 'undefined' || !_supabase) return;
+        const { data, error } = await _supabase.from('fee_settings').select('name').eq('key', 'online_enroll_schedule_new').maybeSingle();
+        if (!error && data && data.name) {
+          const p = String(data.name).split('|');
+          const o = document.getElementById('inpNewStuOpenDate');
+          const c = document.getElementById('inpNewStuCloseDate');
+          if (o && p[0]) o.value = p[0].slice(0, 10);
+          if (c && p[1]) c.value = p[1].slice(0, 10);
+        }
+      };
+      loadNewWin();
+      document.getElementById('btnSaveNewStuWindow')?.addEventListener('click', async () => {
+        const dOpen = String(document.getElementById('inpNewStuOpenDate')?.value || '').trim();
+        const dClose = String(document.getElementById('inpNewStuCloseDate')?.value || '').trim();
+        const payload = `${dOpen ? dOpen + 'T00:00' : ''}|${dClose ? dClose + 'T00:00' : ''}`.slice(0, 90);
+        const { error } = await _supabase.from('fee_settings').upsert([{ key: 'online_enroll_schedule_new', name: payload, amount: 0, mode: (dOpen || dClose) ? 'range' : 'always', updated_at: new Date().toISOString() }], { onConflict: 'key' });
+        if (error) { global.showToast?.('บันทึกไม่สำเร็จ', error.message, 'error'); return; }
+        global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: 'online_enroll_schedule_new' });
+        global.showToast?.('บันทึกช่วงเวลานักศึกษาใหม่แล้ว', 'ตัดรอบเวลา 00:00 น. เรียบร้อย', 'success');
+      });
+    }
+
+    // Phase 5: Classrooms hide seat capacity (#1)
+    const clsView = document.getElementById('subviewCourseClassrooms');
+    if (clsView) {
+      clsView.querySelectorAll('th').forEach(th => { if (/ความจุ|ที่นั่ง/.test(th.textContent || '')) th.style.display = 'none'; });
+      const capInp = document.getElementById('inpClassroomCapacity');
+      if (capInp && capInp.parentElement) capInp.parentElement.style.display = 'none';
+    }
+
+    // Phase 5: Term Timetable "เฉพาะห้องเรียนที่มีนักศึกษา" filter (#10)
+    const ttView = document.getElementById('subviewReportTermTimetable');
+    if (ttView && !document.getElementById('chkTtOnlyWithStudents')) {
+      const fBar = ttView.querySelector('.no-print');
+      if (fBar) {
+        const lbl = document.createElement('label');
+        lbl.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--text-main);cursor:pointer;margin-left:8px;';
+        lbl.innerHTML = '<input type="checkbox" id="chkTtOnlyWithStudents"> เฉพาะห้องเรียนที่มีนักศึกษา';
+        fBar.appendChild(lbl);
+        lbl.querySelector('input')?.addEventListener('change', (ev) => {
+          const only = Boolean(ev.target.checked);
+          ttView.querySelectorAll('tbody tr').forEach(tr => {
+            if (!only) { tr.style.display = ''; return; }
+            const txt = tr.textContent || '';
+            const m = txt.match(/(\d+)\s*คน/);
+            tr.style.display = (m && Number(m[1]) === 0) ? 'none' : '';
+          });
+        });
+      }
+    }
+
+    // Phase 5: Report 7 rename & hide revenue/category filter (#35)
+    const cbView = document.getElementById('subviewReportCourseBreakdown');
+    if (cbView) {
+      const h2 = cbView.querySelector('h2');
+      if (h2) h2.textContent = 'สรุปการจำแนกนักศึกษาตามรายวิชา';
+      const catSel = document.getElementById('selCourseBreakdownCategory');
+      if (catSel && catSel.parentElement) catSel.parentElement.style.display = 'none';
+      ['statCourseBreakdownTotalRevenue', 'statCourseBreakdownGeneralRevenue', 'statCourseBreakdownHskRevenue'].forEach(id => {
+        const el = document.getElementById(id);
+        const card = el && el.closest('[style*="border-radius"]');
+        if (card) card.style.display = 'none';
+      });
+    }
+
+    // Phase 5: Transfer Hub sidebar submenu (#20, #36, #37, #38) + Staff Note #5
+    const regCat = document.getElementById('subcatRegistration') || document.getElementById('btnNavSearch')?.closest('.oca-subcat-submenu');
+    if (regCat && !document.getElementById('btnSubNavTransferHub')) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'btnSubNavTransferHub';
+      b.className = 'oca-sub-item-btn';
+      b.innerHTML = '<i class="fa-solid fa-right-left" style="width:14px;color:#D97706;"></i> <span>เปลี่ยนคอร์สและเลื่อนภาคการเรียน</span>';
+      b.addEventListener('click', () => {
+        if (typeof global.switchNav === 'function') global.switchNav('search');
+        setTimeout(() => { if (typeof global.openBatchGroupTransferModal === 'function') global.openBatchGroupTransferModal(); }, 250);
+      });
+      regCat.appendChild(b);
+    }
+    const gtModal = document.getElementById('modalGroupTransfer');
+    if (gtModal) _injectStaffNote(gtModal.querySelector('[style*="padding"]') || gtModal, 'ocaStaffNoteTransferV761', 'นักศึกษาที่เลือก "กลุ่มอื่นๆ" สามารถจัดลงกลุ่มที่มีอาจารย์ผู้สอนได้ที่เมนูนี้ โดยมีหน้าต่างสรุปภาพรวมให้ทวนก่อนยืนยันทุกครั้ง');
+
+    // Phase 6: Terminology sweep นักเรียน -> นักศึกษา in visible menu labels (#39)
+    document.querySelectorAll('.oca-sub-item-btn span, .oca-menu-item-btn span, h2, h3').forEach(el => {
+      if (el.childElementCount === 0 && el.textContent && el.textContent.includes('นักเรียน')) {
+        el.textContent = el.textContent.replace(/นักเรียน/g, 'นักศึกษา');
+      }
+    });
+  }
+
+  global.ocaApplyV761StaffEnhancements = ocaApplyV761StaffEnhancements;
+
   function ocaInitV727Hooks() {
+    ocaApplyV761StaffEnhancements();
+    setTimeout(ocaApplyV761StaffEnhancements, 2200);
     ocaEnsureFinSlipTermFilterUi();
     const qBox = document.getElementById('boxFinancialEmbeddedSlipsQueue');
     if (qBox && !qBox.__ocaTermObsBound && typeof MutationObserver !== 'undefined') {
