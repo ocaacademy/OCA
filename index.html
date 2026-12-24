@@ -76,26 +76,26 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=747"></script>
-  <script src="js/oca-shared-utils.js?v=747"></script>
+  <script src="js/oca-pricing-engine.js?v=748"></script>
+  <script src="js/oca-shared-utils.js?v=748"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=747"></script>
-<script src="js/oca-student-notify.js?v=747"></script>
+<script src="js/oca-hover-popover.js?v=748"></script>
+<script src="js/oca-student-notify.js?v=748"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=747" defer></script>
-  <script src="js/oca-new-students-report.js?v=747" defer></script>
-  <script src="js/oca-idcard-draft.js?v=747" defer></script>
-  <script src="js/oca-external-exam-staff.js?v=747" defer></script>
+  <script src="js/oca-staff-leave.js?v=748" defer></script>
+  <script src="js/oca-new-students-report.js?v=748" defer></script>
+  <script src="js/oca-idcard-draft.js?v=748" defer></script>
+  <script src="js/oca-external-exam-staff.js?v=748" defer></script>
   <script src="js/oca-finance-report-builder.js?v=745" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=747"></script>
-  <script src="js/oca-offline-queue.js?v=747"></script>
-  <script src="js/oca-rls-guard.js?v=747"></script>
-  <script src="js/oca-backup-ops.js?v=747"></script>
-  <script src="js/oca-i18n-inner.js?v=747"></script>
-  <script src="js/oca-role-enhancements.js?v=747"></script>
-  <script src="js/oca-system-manual.js?v=747"></script>
-  <script src="js/oca-camera-capture.js?v=747"></script>
+  <script src="js/oca-watchdog.js?v=748"></script>
+  <script src="js/oca-offline-queue.js?v=748"></script>
+  <script src="js/oca-rls-guard.js?v=748"></script>
+  <script src="js/oca-backup-ops.js?v=748"></script>
+  <script src="js/oca-i18n-inner.js?v=748"></script>
+  <script src="js/oca-role-enhancements.js?v=748"></script>
+  <script src="js/oca-system-manual.js?v=748"></script>
+  <script src="js/oca-camera-capture.js?v=748"></script>
   <style>
     /* =========================================================================
        GLOBAL RESET: ZERO-SCROLLBAR WELCOME ENGINE
@@ -1122,8 +1122,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=747">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=747">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=748">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=748">
 <style>
     #oca-app-root .oca-input {
       width: 100%;
@@ -4304,8 +4304,8 @@ body.printing-report #printReportContainer {
       }
     }
 </style>
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=747">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=747">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=748">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=748">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -8908,7 +8908,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '747';
+      var LATEST_VERSION = '748';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -29752,11 +29752,11 @@ if (action === 'getDashboardStats') {
               query = query.or('action.eq.USER_DELETED,action.eq.DELETE_USER');
             } else if (act === 'COURSE_SAVED') {
               query = query.or('action.eq.COURSE_SAVED,action.eq.SCHEDULE_SAVED');
+            } else if (act === 'STUDENT_ALL') {
+              query = query.ilike('action', 'STUDENT_%');
             } else if (act === 'REPORT_EXPORT') {
               query = query.or('action.ilike.EXPORT_%,action.ilike.REPORT_%');
-            } else {
-              query = query.eq('action', act);
-            }
+            } else { query = query.eq('action', act); }
           }
           // กรองรหัสเครื่อง (Device ID Filter)
           if (params.deviceId && params.deviceId.trim() !== '') {
@@ -29825,18 +29825,13 @@ if (action === 'getDashboardStats') {
           const days = Math.max(30, Number(params.days || 90));
           const cutoffIso = new Date(Date.now() - days * 86400000).toISOString();
           try {
-            const { error: pruneErr } = await _supabase
-              .from('security_audit_logs')
-              .delete()
-              .lt('created_at', cutoffIso);
+            const { error: pruneErr, data: deletedRows } = await _supabase.from('security_audit_logs').delete().lt('created_at', cutoffIso).select('id');
+            const deletedCount = Array.isArray(deletedRows) ? deletedRows.length : 0;
             if (pruneErr) throw pruneErr;
-            return { success: true, message: `ล้างประวัติ Audit Log ที่เก่ากว่า ${days} วันเรียบร้อยแล้ว` };
+            if (!deletedCount) return { success: false, appendOnlyProtected: true, message: 'ตาราง security_audit_logs ถูกล็อกแบบ Append-Only (PDPA) จึงไม่มีรายการที่ถูกลบ หากต้องการ Archive ข้อมูลเก่ากรุณาดำเนินการผ่าน Supabase SQL Editor โดยตรง' };
+            return { success: true, message: `ล้างประวัติ Audit Log ที่เก่ากว่า ${days} วันเรียบร้อยแล้ว (${deletedCount} รายการ)` };
           } catch (pruneEx) {
-            return {
-              success: false,
-              appendOnlyProtected: true,
-              message: 'ตาราง security_audit_logs ถูกล็อกแบบ Append-Only (PDPA) เพื่อป้องกันการลบประวัติย้อนหลัง หากต้องการ Archive ข้อมูลเก่ากรุณาดำเนินการผ่าน Supabase SQL Editor โดยตรง'
-            };
+            return { success: false, appendOnlyProtected: true, message: 'ตาราง security_audit_logs ถูกล็อกแบบ Append-Only (PDPA) เพื่อป้องกันการลบประวัติย้อนหลัง หากต้องการ Archive ข้อมูลเก่ากรุณาดำเนินการผ่าน Supabase SQL Editor โดยตรง' };
           }
         }
         // --- 17.8 GET RECEIPT REVISIONS (AUDIT TRAIL & PRE-EDIT SNAPSHOTS) ---
@@ -65474,10 +65469,10 @@ if (action === 'getDashboardStats') {
       const deviceIdFilter = (document.getElementById('txtAuditDeviceIdFilter')?.value || '').trim();
       const searchQ = (document.getElementById('txtAuditSearch')?.value || '').trim();
       if (!isSilent && (!cachedAuditLogs || cachedAuditLogs.length === 0)) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:30px; color:var(--text-muted);"><i class="fa-solid fa-spinner fa-spin" style="margin-right:6px;"></i>กำลังค้นหาและโหลดบันทึกกิจกรรม...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:30px; color:var(--text-muted);"><i class="fa-solid fa-spinner fa-spin" style="margin-right:6px;"></i>กำลังค้นหาและโหลดบันทึกกิจกรรม...</td></tr>';
       }
       const params = {
-        action: actionFilter === 'STUDENT_ALL' ? '' : actionFilter,
+        action: actionFilter,
         days: daysFilter === 'all' ? 0 : daysFilter,
         date: dateFilter,
         deviceId: deviceIdFilter,
@@ -65571,7 +65566,7 @@ if (action === 'getDashboardStats') {
       if (a.includes('DELETE_STUDENT') || a.includes('STUDENT_DELETED')) {
         return '<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700; color:#B91C1C; background:rgba(239,68,68,0.15); border:1px solid rgba(185,28,28,0.3);"><i class="fa-solid fa-user-xmark"></i> ลบนักศึกษา</span>';
       }
-      if (a.includes('STUDENT_REGISTER') || a.includes('REGISTER_STUDENT') || a.includes('NEW_STUDENT')) {
+      if (a.includes('STUDENT_REGISTER') || a.includes('REGISTER_STUDENT') || a.includes('NEW_STUDENT') || a.includes('STUDENT_PREFIX')) {
         return '<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700; color:#047857; background:rgba(16,185,129,0.15); border:1px solid rgba(4,120,87,0.3);"><i class="fa-solid fa-user-plus"></i> ลงทะเบียน</span>';
       }
       if (a.includes('SLIP_BLACKLIST_REMOVED') || a.includes('SECURITY_PIN_CHANGED')) {
@@ -65586,7 +65581,7 @@ if (action === 'getDashboardStats') {
       if (a.includes('USER_SAVED') || a.includes('USER_DELETED') || a.includes('PERMISSION') || a.includes('PASSWORD_RESET')) {
         return '<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700; color:#9A3412; background:rgba(251,146,60,0.15); border:1px solid rgba(154,52,18,0.3);"><i class="fa-solid fa-user-gear"></i> ผู้ใช้งาน</span>';
       }
-      if (a.includes('CONFIG_CHANGE') || a.includes('CONFIG')) {
+      if (a.includes('CONFIG_CHANGE') || a.includes('CONFIG') || a.includes('FEE_SETTINGS') || a.includes('COURSE_DISCOUNTS')) {
         return '<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700; color:#0369A1; background:rgba(56,189,248,0.15); border:1px solid rgba(3,105,161,0.3);"><i class="fa-solid fa-sliders"></i> ตั้งค่าระบบ</span>';
       }
       if (a.includes('COURSE') || a.includes('SCHEDULE')) {
@@ -65629,7 +65624,7 @@ if (action === 'getDashboardStats') {
       const bFoot = document.getElementById('lblAuditTableFilteredCount');
       const totalCountStr = toArabicDigits(list.length);
       if (bBadge) bBadge.textContent = totalCountStr + ' รายการ';
-      if (bFoot) bFoot.textContent = 'แสดงทั้งหมด ' + totalCountStr + ' รายการ (เลื่อน Scroll Bar เพื่อดูย้อนหลัง)';
+      if (bFoot) bFoot.textContent = 'แสดงทั้งหมด ' + totalCountStr + ' รายการ' + (list.length >= 300 ? ' (จำกัดสูงสุด 300 รายการ — กรองวันที่/กิจกรรมเพิ่มเพื่อดูรายการเก่ากว่า)' : ' (เลื่อน Scroll Bar เพื่อดูย้อนหลัง)');
       let critCnt = 0, failCnt = 0;
       const uSet = new Set();
       list.forEach(r => {
@@ -65702,7 +65697,7 @@ if (action === 'getDashboardStats') {
       window._activeAuditDetailItem = item;
       const meta = (typeof parseDetailedAuditMeta === 'function') ? parseDetailedAuditMeta(item.details) : { summary: item.details || '-', target: '', severity: 'INFO', diffs: [] };
       if (tgt) tgt.textContent = `${item.action || 'EVENT'} • ${meta.target || ('ID #' + (item.id || '-'))} • ${meta.severity}`;
-      const ts = item.created_at || item.timestamp || '-';
+      const ts = (typeof formatThaiDateTime === 'function') ? formatThaiDateTime(item.created_at || item.timestamp) : (item.created_at || item.timestamp || '-');
       const diffRowsHtml = (meta.diffs && meta.diffs.length > 0)
         ? `<div style="margin-top:12px;"><div style="font-weight:800; font-size:12.5px; margin-bottom:6px; color:var(--text-main);">การเปลี่ยนแปลงข้อมูล (Before → After)</div><table style="width:100%; border-collapse:collapse; font-size:12px; border:1px solid var(--border-soft);"><thead><tr style="background:var(--bg-subcard);"><th style="padding:6px 8px; text-align:left; border-bottom:1px solid var(--border-soft);">ฟิลด์</th><th style="padding:6px 8px; text-align:left; border-bottom:1px solid var(--border-soft); color:#B91C1C;">ค่าเดิม (Before)</th><th style="padding:6px 8px; text-align:left; border-bottom:1px solid var(--border-soft); color:#047857;">ค่าใหม่ (After)</th></tr></thead><tbody>`
           + meta.diffs.map(d => `<tr style="border-bottom:1px solid var(--border-soft);"><td style="padding:6px 8px; font-weight:700;">${escapeHtml(d.field)}</td><td style="padding:6px 8px; font-family:monospace; color:#B91C1C;">${escapeHtml(d.before)}</td><td style="padding:6px 8px; font-family:monospace; color:#047857;">${escapeHtml(d.after)}</td></tr>`).join('')
@@ -85961,7 +85956,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=747';
+      const swPath = basePath + 'sw.js?v=748';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -86121,7 +86116,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (747):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (748):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
