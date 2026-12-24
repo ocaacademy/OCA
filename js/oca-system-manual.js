@@ -142,7 +142,7 @@
             'Select student, receipt type (tuition/book/exam), course, schedule, and group (defaults to group A if omitted).',
             'Verify fees, discounts, and payment method; click Save to issue the receipt.',
             'Print using Dot-Matrix (5.5"x8") or click Print A5 (available on both issue banner and receipt history viewer).',
-            'In Financial Hub, hover over slip thumbnails to inspect clearly; approve to auto-issue receipt or reject with a reason. If a student underpays (general courses or HSK/YCT), staff can click "+ Attach Extra Slip" to upload additional slip images (image-only, duplicate-checked automatically) for staff verification. After approval, every attached slip stays linked to the receipt and the slip count badge (e.g. Slip (2)) is shown in Receipt History, Search Status, and the Receipt Detail viewer.',
+            'In Financial Hub (Pending Slips), slips render in a responsive card grid (3 per row on wide desktop, 2 on medium, 1 on mobile) with large top slip previews, click-to-zoom, status/slip-count badges, course code/mode/group pills, full-width Approve button, "+ Attach Extra Slip", Reject, Delete (Zero-PIN confirmation popup), Phone, and LINE shortcuts.',
           ],
           tip: 'Rejecting a slip sends an instant banner/bell alert to the Student Portal and allows resubmission.',
           kw: 'receipt cashier dot-matrix a5 slip hover popover reject financial'
@@ -184,7 +184,7 @@
             'Use Report 14 (New Students Report) to view first-time students in the current active academic year automatically (by term 1–5, course, Online/Counter channel, and payment status), with A4 print and CSV export.',
             'Same-price course transfers never issue a duplicate receipt; the existing active tuition receipt and group student counts update immediately. Teacher lists sort alphabetically (A–Z) and Teacher Portal is now a top-level main menu. Approving any pending slip (course, HSK, or combined) automatically opens the Dot-Matrix receipt viewer, and background auto-sync replaces manual refresh buttons.',
             'Group transfers (batch or individual) sync all active tuition receipts and verify updated database rows, refreshing Teacher Portal, Classroom Notice, Classroom Checker, and Student Schedule automatically. Course Transfer and Cashier transfer mode accept course changes only (selecting the same course redirects to Individual Group Transfer), and Change Room also opens Individual Group Transfer. Classroom Notice supports filtering by instructor alone without picking a course.',
-            'In HSK / YCT Center, open "Lock / Unlock Exam Levels" to toggle the whole exam category or independently lock/unlock every HSK, HSKK, and YCT level with live booked/seat counts and bulk open/lock controls.',
+            'In HSK / YCT Center (numbered 1–7 sequentially), external applicants display their official exam code (e.g. H30001) cleanly without internal ref clutter, hovering "View ID Copy" immediately previews the ID copy, and menu "7. Lock / Unlock Exam Levels" opens all 14 HSK/HSKK/YCT level cards with live booked/seat counts, master switch, category filters, and bulk open/lock controls.',
             'In Settings, manage staff accounts, RBAC roles, audit logs (restricted to non-teacher staff, append-only PDPA protected, with server-side Student Activity filter and Thai B.E. timestamps), teacher check-in hours and modes (dedicated Teacher Hours submenu: per-teacher schedule, Biometric / Online Photo for both clock-in and clock-out / Both modes, always-available clock-out with early-leave minutes tracking, unified single-table/single-CSV Report 2 with hover previews, anti-fraud checks, and teacher-account phone alerts), and leave requests (5 leave types with required contact during leave; use the bell Test button to send a real cloud push test to your devices — supports up to 3 devices per account including Chinese usernames, auto-unlinks on logout, and iPhone/iPad requires Add to Home Screen first).',
             'Admin resets forgotten passwords directly; self-service reset is disabled for security.'
           ],
@@ -289,7 +289,7 @@
           steps: [
             '选择学员、费用类型、课程、时段与班组（未填班组默认归入 A 组）。',
             '保存后可选择“针式打印 5.5"x8"”或“A5 打印”（开票提示栏与历史弹窗均有按钮）。',
-            '在财务中心悬停缩略图放大水单，通过后自动开票，驳回需填写原因。若学员转账金额不足（常规课程或 HSK/YCT 报名），工作人员可点击“+ 补充水单”仅上传补差图片（自动防重校验），由工作人员人工核对后审批。开票后所有水单将永久关联至该收据，并在收据历史、学员状态查询及收据详情弹窗中显示水单张数（如 水单 (2)）。'
+            '在财务中心“待审水单”采用响应式卡片网格（宽屏每行 3 张、中屏 2 张、手机 1 张）：上方大图预览点击放大，展示状态与水单张数、课程代码/授课模式/班组标签、全宽审核通过按钮及补充水单、驳回、删除（无 PIN 确认弹窗）、电话与 LINE 快捷按钮。'
           ],
           tip: '驳回水单会实时通知学生端并允许重新提交。',
           kw: '收据 a5 针式 水单 财务'
@@ -330,7 +330,7 @@
             '报表 14（新生统计报表）默认自动打开当前学年，查看新生总人数、第 1 至 5 学期分布、课程汇总、报名渠道（线上与现场）及缴费状态，支持打印与导出表格。',
             '同价转课不重复开具新收据，系统会直接更新原学费收据并立即刷新班组人数；教师名单按字母顺序排列，教师端已提升为主导航一级菜单。确认任何付款凭证（课程、HSK 或合并订单）后都会自动打开针式收据打印窗口，后台自动同步取代手动刷新按钮。',
             '批量或个人调班会同步更新全部有效学费收据并校验实际写入行数，自动刷新教师端、教室通知单、教室查询与学员课表。转课与收银转课模式仅限更换课程（选择原课程会直接跳转至个人调班），修改教室也统一跳转个人调班。教室通知单支持仅按授课教师筛选名单。',
-            '在 HSK / YCT 考试中心点击“锁定/解锁考试级别”，可总控整项考试或按 HSK / HSKK / YCT 独立锁定/开放每个级别（含实时已报名人数与批量开关）。',
+            '在 HSK / YCT 考试中心（自动顺序编号 1–7），校外考生仅显示正式准考号（如 H30001），悬停“查看证件复印件”即可预览图片；点击“7. 锁定/解锁考试级别”可管理全部 14 个级别（含实时已报名人数、总开关、分类筛选及一键全开/全锁）。',
             '在设置中管理账号、权限、审计日志（仅限非教师员工查看，遵循 PDPA 只追加防删除，支持服务端筛选学员活动并显示佛历时间）、教师考勤时间与方式（独立子菜单设置个人上下班时间、指纹/线上拍照且上下班均需拍照/双模式，随时可签退并记录早退分钟，报表 2 统一单表与单一 CSV 并支持悬停预览图片与定位）与请假审批（共 5 类请假且必须填写请假期间联系方式，可在铃铛菜单点击测试真实云端手机推送，支持每个账号最多 3 台设备及中文账号名，退出登录自动解绑当前设备，iPhone/iPad 需先添加到主屏幕）。'
           ],
           tip: '所有教务与教师列表均按学号升序排列。',
@@ -436,7 +436,7 @@
           'เลือกนักศึกษา ประเภทรายการ (ค่าเล่าเรียน/ตำรา/สอบ) คอร์ส รอบเวลา และกลุ่มเรียน (ถ้าว่างระบบใส่กลุ่ม A ให้อัตโนมัติ)',
           'ตรวจยอดค่าเล่าเรียน ค่าธรรมเนียมอื่นๆ ส่วนลด และวิธีชำระเงิน แล้วกดบันทึกออกใบเสร็จ',
           'เลือกกด "พิมพ์ใบเสร็จ (หัวเข็ม 5.5"×8")" หรือ "พิมพ์ขนาด A5" ได้ทั้งแถบหลังบันทึกและหน้าต่างประวัติใบเสร็จ',
-          'ใน Financial Hub วางเมาส์บนรูปสลิปเพื่อขยายดู กดอนุมัติเพื่อออกใบเสร็จอัตโนมัติ หรือปฏิเสธพร้อมระบุเหตุผล กรณีโอนเงินขาด (ทั้งสมัครเรียนทั่วไปและ HSK/YCT) เจ้าหน้าที่สามารถกดปุ่ม "+ แนบสลิปเพิ่ม" เพื่ออัปโหลดรูปสลิปโอนเพิ่มได้หลายใบ (แนบรูปอย่างเดียว ระบบกันสลิปซ้ำอัตโนมัติ และให้เจ้าหน้าที่ตรวจสอบยอดเอง) หลังอนุมัติสลิปทุกใบจะถูกผูกกับใบเสร็จ แสดงป้ายจำนวนใบ (เช่น สลิป (2)) ในประวัติใบเสร็จ ค้นหาสถานะนักศึกษา และเปิดดูครบทุกใบในหน้าต่างดูรายละเอียดใบเสร็จ'
+          'ใน Financial Hub เมนูรอตรวจสลิป แสดงแบบการ์ดกริด (3 การ์ด/แถวบนจอกว้าง, 2 บนจอกลาง, 1 บนมือถือ) รูปสลิปใหญ่ด้านบนคลิกขยายได้ พร้อมป้ายสถานะ/จำนวนสลิป รหัสคอร์ส/รูปแบบเรียน/กลุ่ม ปุ่มอนุมัติเต็มความกว้าง "+ แนบสลิปเพิ่ม" ปฏิเสธ ลบ (ยืนยันรายละเอียดโดยไม่ต้องใช้ PIN) โทร และ LINE ครบในการ์ดเดียว'
         ],
         tip: 'เมื่อปฏิเสธสลิป ระบบจะส่งแจ้งเตือนไปยังหน้าแรกและกระดิ่งของนักศึกษาให้ส่งสลิปใหม่ได้ทันที (ค่าจัดส่งตำราคิดตามจำนวนเล่มหรืออัตราเหมาตามที่ตั้งค่าไว้)',
         kw: 'receipt ใบเสร็จ หัวเข็ม a5 ตรวจสลิป ปฏิเสธสลิป hover popover financial'
@@ -479,7 +479,8 @@
           'การย้ายคอร์สที่ราคาเท่าเดิมจะไม่ออกใบเสร็จใหม่ โดยระบบจะอัปเดตใบเสร็จค่าเล่าเรียนเดิมและปรับยอดจำนวนนักศึกษาในกลุ่มเดิม/กลุ่มใหม่ทันที รายชื่อครูผู้สอนเรียงตามตัวอักษร เมนูระบบสำหรับครูผู้สอนเป็นเมนูหลักระดับบนสุดแล้ว เมื่ออนุมัติสลิปทุกประเภท (คอร์สเรียน HSK หรือรวมใบเสร็จ) ระบบจะเปิดหน้าพิมพ์ใบเสร็จ Dot-Matrix ทันที และซิงค์ข้อมูลเบื้องหลังอัตโนมัติแทนปุ่มรีเฟรช',
           'การโอนย้ายกลุ่มเรียน (แบบชุดหรือรายบุคคล) จะซิงก์ทุกใบเสร็จค่าเล่าเรียนที่ใช้งานอยู่ ตรวจสอบจำนวนแถวที่บันทึกจริง อัปเดตรายชื่อในหน้าครูผู้สอน ใบแจ้งห้องเรียน (เปลี่ยนกลุ่มหรืออาจารย์เพื่อดึงห้องและรายชื่อทันที) หน้าตรวจสอบห้องเรียน และตารางเรียนนักศึกษาอัตโนมัติ',
           'เมนู "ย้ายคอร์ส" และโหมดย้ายคอร์สหน้าออกใบเสร็จใช้สำหรับเปลี่ยนเป็นคอร์สใหม่เท่านั้น หากเลือกคอร์สเดิมระบบจะบล็อกและมีปุ่มลัดพาไปหน้า "โอนย้ายกลุ่มเรียน (รายบุคคล)" ทันที เช่นเดียวกับปุ่ม "เปลี่ยนห้องเรียน" เพื่อให้กลุ่ม ห้อง และอาจารย์ผู้สอนอัปเดตพร้อมกันทุกจุด (หน้าใบแจ้งห้องเรียนสามารถเลือกกรองเฉพาะชื่ออาจารย์ผู้สอนได้โดยไม่ต้องเลือกคอร์ส เลือกคอลัมน์พิมพ์ A4 หรือส่งออก CSV ด้วย Checkbox รวมถึง Line ID ได้เองตามลำดับที่ติ๊ก และใช้ปุ่ม "พิมพ์ทุกคอร์สในเทอมนี้ (A4)" หรือ "ส่งออก CSV ทุกคอร์สในเทอมนี้" เพื่อดึงครบทุกกลุ่มในครั้งเดียว; รายงานข้อ 9 ใช้ดูรวมรายชื่อนักศึกษาที่ดรอปเรียน/พักการเรียน และย้ายเทอม/ย้ายกลุ่ม)',
-          'ในเมนูศูนย์สอบ HSK / YCT กด "ล็อก/ปลดล็อกระดับสอบ HSK/YCT" เพื่อปิด/เปิดรับทั้งหมวดสอบ หรือล็อก/เปิดรับอิสระแยกรายระดับครบทุก HSK, HSKK และ YCT พร้อมยอดผู้สมัครเทียบที่นั่งและปุ่มสั่งล็อก/เปิดรับทุกระดับ',
+          'ในเมนูศูนย์สอบ HSK / YCT (เรียงเลขอัตโนมัติ 1–7) บุคคลภายนอกแสดงเฉพาะรหัสผู้สมัครสอบจริง (เช่น H30001) ชี้เมาส์ที่ปุ่ม "ดูสำเนาบัตร" ในหน้ารายชื่อเพื่อขยายดูภาพทันที และกดเมนู "7. ล็อก/ปลดล็อกระดับสอบ HSK/YCT" เพื่อคุมครบทั้ง 14 ระดับ (พร้อมสวิตช์หลัก แท็บกรอง และปุ่มเปิด/ล็อกทุกระดับ)',
+          'ศูนย์รายงานสถิติเรียงเลขใหม่อัตโนมัติ 1–10 (ซ่อนตรวจสอบห้องเรียนและย้ายสรุปดรอปไปใต้เมนูเปลี่ยนคอร์สและเลื่อนภาคการเรียนแล้ว) และรายงาน "6. สรุปการจำแนกนักศึกษาตามรายวิชา" ซ่อนยอดรายรับและตัวกรองด้านบนออกให้ดูง่าย',
           'ในหน้าตั้งค่า จัดการบัญชีพนักงาน RBAC ตรวจสอบประวัติการใช้งาน (จำกัดเฉพาะเจ้าหน้าที่ที่ไม่ใช่ครูผู้สอน ป้องกันการลบย้อนหลังแบบ Append-Only PDPA กรองกิจกรรมนักศึกษาจากฐานข้อมูลโดยตรง และแสดงเวลาไทย พ.ศ. ในหน้าต่างรายละเอียด) ตั้งค่าเวลาเข้า-ออกครู (เมนูย่อยแยกเฉพาะ กำหนดเวลารายบุคคล โหมดสแกนนิ้ว/แนบภาพ Online ทั้งเข้างานและออกงาน/ทั้ง 2 ระบบ ปุ่มออกงานกดได้ตลอดพร้อมบันทึกออกก่อนเวลา รายงาน 2 รวมตารางเดียวและ CSV เดียวพร้อม Popup Over ดูรูปและพิกัด) และอนุมัติวันลา (มี 5 ประเภทการลา โดยบังคับกรอกช่องทางติดต่อระหว่างลา และกดปุ่ม "ทดสอบ" ที่กระดิ่งเพื่อยิงทดสอบ Cloud Push จริง รองรับสูงสุด 3 อุปกรณ์ต่อบัญชีรวมบัญชีชื่อจีน ตัดการเชื่อมต่ออัตโนมัติเมื่อออกจากระบบ และ iPhone/iPad ต้องเพิ่มแอปลงหน้าจอโฮมก่อน)',
           'การรีเซ็ตรหัสผ่านทำโดย Admin เท่านั้น (ปิดการรีเซ็ตด้วยตนเองเพื่อความปลอดภัย)'
         ],
