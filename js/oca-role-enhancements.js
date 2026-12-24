@@ -4929,7 +4929,7 @@
       _zeroPinConfirm.__ocaZeroPinWrapped = true;
       global.requireSecurityPinVerification = _zeroPinConfirm;
     }
-    // [v769] Group 2 Menu 1 (Item 26): 5-Term Online Enrollment Schedule (Returning vs New Student, 00:00 BKK Option A)
+    // [v776] Group 2 Menu 1 (Item 26): 5-Term Online Enrollment Schedule — STRICTLY SEPARATE Returning vs New Student
     const _ocaEnroll5Cache = {};
     const _ocaEnrollLiveFallback = { ret: null, newSt: null };
     async function _loadEnroll5ForYear(yr) {
@@ -4943,13 +4943,18 @@
         data.forEach(r => {
           if (r.key === 'online_enroll_schedule') {
             _ocaEnrollLiveFallback.ret = r;
-            const gSel = document.getElementById('selEnroll5GlobalMode');
+            const mSel = document.getElementById('selEnroll5RetMode');
             const m0 = String(r.mode || 'SCHEDULED').split('|')[0];
-            if (gSel && document.activeElement !== gSel) gSel.value = ['ALWAYS_OPEN', 'FORCE_CLOSED'].includes(m0) ? m0 : 'SCHEDULED';
-            const nInp = document.getElementById('inpEnroll5Notice');
+            if (mSel && document.activeElement !== mSel) mSel.value = ['ALWAYS_OPEN', 'FORCE_CLOSED'].includes(m0) ? m0 : 'SCHEDULED';
+            const nInp = document.getElementById('inpEnroll5RetNotice');
             if (nInp && document.activeElement !== nInp && r.name) nInp.value = String(r.name).replace(/นักเรียน/g, 'นักศึกษา');
           } else if (r.key === 'online_enroll_schedule_new') {
             _ocaEnrollLiveFallback.newSt = r;
+            const mSel = document.getElementById('selEnroll5NewMode');
+            const m0 = String(r.mode || 'SCHEDULED').split('|')[0];
+            if (mSel && document.activeElement !== mSel) mSel.value = ['ALWAYS_OPEN', 'FORCE_CLOSED'].includes(m0) ? m0 : 'SCHEDULED';
+            const nInp = document.getElementById('inpEnroll5NewNotice');
+            if (nInp && document.activeElement !== nInp && r.name) nInp.value = String(r.name).replace(/นักเรียน/g, 'นักศึกษา');
           } else {
             const p = String(r.name || '').split('|');
             _ocaEnroll5Cache[r.key] = { rS: p[0] || '', rE: p[1] || '', nS: p[2] || '', nE: p[3] || '' };
@@ -4957,66 +4962,113 @@
         });
       } catch (_) {}
     }
-    async function _saveEnroll5Row(yr, t, rec) {
+    async function _saveEnroll5Ret(yr, t, rS, rE) {
       if (typeof _supabase === 'undefined' || !_supabase) return;
       const key = `term_enroll_win_${yr}_${t}`;
-      _ocaEnroll5Cache[key] = rec;
+      const existing = _ocaEnroll5Cache[key] || { rS: '', rE: '', nS: '', nE: '' };
+      const next = { rS: rS || '', rE: rE || '', nS: existing.nS || '', nE: existing.nE || '' };
+      _ocaEnroll5Cache[key] = next;
       const nowIso = new Date().toISOString();
-      const payload = `${rec.rS || ''}|${rec.rE || ''}|${rec.nS || ''}|${rec.nE || ''}`.slice(0, 90);
+      const payload = `${next.rS}|${next.rE}|${next.nS}|${next.nE}`.slice(0, 90);
       const rows = [{ key, name: payload, amount: 0, mode: 'TERM_ENROLL_WIN', updated_at: nowIso }];
       const act = ocaResolveAuthoritativeActiveTerm();
-      const globalMode = document.getElementById('selEnroll5GlobalMode')?.value || 'SCHEDULED';
-      const notice = (document.getElementById('inpEnroll5Notice')?.value || '').trim().slice(0, 90);
-      if (String(yr) === String(act.yearBE) && String(t) === String(act.term)) {
-        const retMode = (globalMode === 'SCHEDULED' && (rec.rS || rec.rE)) ? 'SCHEDULED|00:00|00:00' : globalMode;
-        const newMode = (globalMode === 'SCHEDULED' && (rec.nS || rec.nE)) ? 'SCHEDULED|00:00|00:00' : globalMode;
-        rows.push({ key: 'online_enroll_schedule', name: notice || 'กำหนดการรับสมัครเรียนออนไลน์', mode: retMode, start_date: rec.rS || null, end_date: rec.rE || null, amount: 0, updated_at: nowIso });
-        rows.push({ key: 'online_enroll_schedule_new', name: notice || 'กำหนดการรับสมัครนักศึกษาใหม่', mode: newMode, start_date: rec.nS || null, end_date: rec.nE || null, amount: 0, updated_at: nowIso });
+      const isLive = (String(yr) === String(act.yearBE) && String(t) === String(act.term));
+      if (isLive) {
+        const retGlobalMode = document.getElementById('selEnroll5RetMode')?.value || 'SCHEDULED';
+        const retNotice = (document.getElementById('inpEnroll5RetNotice')?.value || '').trim().replace(/นักเรียน/g, 'นักศึกษา').slice(0, 90) || 'กำหนดการรับสมัครนักศึกษาเก่า';
+        const retMode = (retGlobalMode === 'SCHEDULED' && (next.rS || next.rE)) ? 'SCHEDULED|00:00|00:00' : retGlobalMode;
+        const retRow = { key: 'online_enroll_schedule', name: retNotice, mode: retMode, start_date: next.rS || null, end_date: next.rE || null, amount: 0, updated_at: nowIso };
+        rows.push(retRow);
+        _ocaEnrollLiveFallback.ret = retRow;
+        const cachedObj = { mode: retMode, startDate: next.rS || '', endDate: next.rE || '', noticeMsg: retNotice };
+        global.CACHED_ONLINE_ENROLL_SCHEDULE = cachedObj;
+        try { localStorage.setItem('oca_online_enroll_schedule', JSON.stringify(cachedObj)); } catch (_) {}
       }
       const { error } = await _supabase.from('fee_settings').upsert(rows, { onConflict: 'key' });
-      const st = document.getElementById('lblEnroll5SaveHint');
-      if (error) { global.showToast?.('บันทึกช่วงเวลารับสมัครไม่สำเร็จ', error.message, 'error'); return; }
-      if (st) st.textContent = `✓ บันทึกอัตโนมัติ: วันเปิด-ปิดรับสมัคร เทอม ${t}/${yr} เรียบร้อย`;
+      const st = document.getElementById('lblEnroll5RetHint');
+      if (error) { global.showToast?.('บันทึกเวลารับสมัคร น.ศ.เก่าไม่สำเร็จ', error.message, 'error'); return; }
+      if (st) st.textContent = `✓ บันทึกเฉพาะ น.ศ.เก่า เทอม ${t}/${yr} เรียบร้อย (ไม่กระทบ น.ศ.ใหม่)`;
       global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: 'online_enroll_schedule' });
     }
+    async function _saveEnroll5New(yr, t, nS, nE) {
+      if (typeof _supabase === 'undefined' || !_supabase) return;
+      const key = `term_enroll_win_${yr}_${t}`;
+      const existing = _ocaEnroll5Cache[key] || { rS: '', rE: '', nS: '', nE: '' };
+      const next = { rS: existing.rS || '', rE: existing.rE || '', nS: nS || '', nE: nE || '' };
+      _ocaEnroll5Cache[key] = next;
+      const nowIso = new Date().toISOString();
+      const payload = `${next.rS}|${next.rE}|${next.nS}|${next.nE}`.slice(0, 90);
+      const rows = [{ key, name: payload, amount: 0, mode: 'TERM_ENROLL_WIN', updated_at: nowIso }];
+      const act = ocaResolveAuthoritativeActiveTerm();
+      const isLive = (String(yr) === String(act.yearBE) && String(t) === String(act.term));
+      if (isLive) {
+        const newGlobalMode = document.getElementById('selEnroll5NewMode')?.value || 'SCHEDULED';
+        const newNotice = (document.getElementById('inpEnroll5NewNotice')?.value || '').trim().replace(/นักเรียน/g, 'นักศึกษา').slice(0, 90) || 'กำหนดการรับสมัครนักศึกษาใหม่';
+        const newMode = (newGlobalMode === 'SCHEDULED' && (next.nS || next.nE)) ? 'SCHEDULED|00:00|00:00' : newGlobalMode;
+        const newRow = { key: 'online_enroll_schedule_new', name: newNotice, mode: newMode, start_date: next.nS || null, end_date: next.nE || null, amount: 0, updated_at: nowIso };
+        rows.push(newRow);
+        _ocaEnrollLiveFallback.newSt = newRow;
+      }
+      const { error } = await _supabase.from('fee_settings').upsert(rows, { onConflict: 'key' });
+      const st = document.getElementById('lblEnroll5NewHint');
+      if (error) { global.showToast?.('บันทึกเวลารับสมัคร น.ศ.ใหม่ไม่สำเร็จ', error.message, 'error'); return; }
+      if (st) st.textContent = `✓ บันทึกเฉพาะ น.ศ.ใหม่ เทอม ${t}/${yr} เรียบร้อย (ไม่กระทบ น.ศ.เก่า)`;
+      global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: 'online_enroll_schedule_new' });
+    }
     function _renderEnroll5Table() {
-      const tbody = document.getElementById('tbodyEnroll5Terms');
-      if (!tbody) return;
       const act = ocaResolveAuthoritativeActiveTerm();
       const yr = String(document.getElementById('selEnroll5TermYear')?.value || act.yearBE || '2570').trim();
-      tbody.innerHTML = [1, 2, 3, 4, 5].map(t => {
-        const key = `term_enroll_win_${yr}_${t}`;
-        const isLive = (yr === String(act.yearBE) && String(t) === String(act.term));
-        const liveRet = (isLive && (_ocaEnrollLiveFallback.ret || global.CACHED_ONLINE_ENROLL_SCHEDULE)) || null;
-        const liveNew = (isLive && _ocaEnrollLiveFallback.newSt) || null;
-        const rec = _ocaEnroll5Cache[key] || {
-          rS: liveRet ? String(liveRet.start_date || liveRet.startDate || '').split('T')[0] : '',
-          rE: liveRet ? String(liveRet.end_date || liveRet.endDate || '').split('T')[0] : '',
-          nS: liveNew ? String(liveNew.start_date || liveNew.startDate || '').split('T')[0] : '',
-          nE: liveNew ? String(liveNew.end_date || liveNew.endDate || '').split('T')[0] : ''
-        };
-        const hasSet = Boolean(rec.rS || rec.rE || rec.nS || rec.nE);
-        return `<tr class="${isLive ? 'is-live' : ''}" data-enr-term="${t}">
-          <td style="font-weight:800; white-space:nowrap;">เทอม ${t} ${isLive ? '<span class="oca-term-live-badge" style="margin-left:4px;">LIVE</span>' : ''}</td>
-          <td style="white-space:nowrap;"><div style="display:inline-flex; align-items:center; gap:4px;"><input type="date" class="oca-input inp-enr-rs" value="${esc(rec.rS)}" style="height:31px; font-size:12px; width:126px;"><span>–</span><input type="date" class="oca-input inp-enr-re" value="${esc(rec.rE)}" style="height:31px; font-size:12px; width:126px;"></div></td>
-          <td style="white-space:nowrap;"><div style="display:inline-flex; align-items:center; gap:4px;"><input type="date" class="oca-input inp-enr-ns" value="${esc(rec.nS)}" style="height:31px; font-size:12px; width:126px;"><span>–</span><input type="date" class="oca-input inp-enr-ne" value="${esc(rec.nE)}" style="height:31px; font-size:12px; width:126px;"></div></td>
-          <td style="text-align:center; white-space:nowrap;"><span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:${hasSet ? 'rgba(16,185,129,0.16)' : 'rgba(148,163,184,0.16)'}; color:${hasSet ? '#047857' : 'var(--text-muted)'};">${hasSet ? (isLive ? 'ใช้งานอยู่' : 'ตั้งล่วงหน้าแล้ว') : 'ยังไม่ตั้ง'}</span></td>
-        </tr>`;
-      }).join('');
-      tbody.querySelectorAll('tr[data-enr-term]').forEach(tr => {
-        const t = Number(tr.dataset.enrTerm);
-        tr.querySelectorAll('input[type="date"]').forEach(inp => {
-          inp.addEventListener('change', async () => {
-            await _saveEnroll5Row(yr, t, {
-              rS: tr.querySelector('.inp-enr-rs')?.value || '',
-              rE: tr.querySelector('.inp-enr-re')?.value || '',
-              nS: tr.querySelector('.inp-enr-ns')?.value || '',
-              nE: tr.querySelector('.inp-enr-ne')?.value || ''
+      const tbodyRet = document.getElementById('tbodyEnroll5RetTerms');
+      const tbodyNew = document.getElementById('tbodyEnroll5NewTerms');
+      const mkBadge = (hasSet, isLive) => `<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:${hasSet ? 'rgba(16,185,129,0.16)' : 'rgba(148,163,184,0.16)'}; color:${hasSet ? '#065F46' : 'var(--text-muted)'};">${hasSet ? (isLive ? 'ใช้งานอยู่' : 'ตั้งล่วงหน้าแล้ว') : 'ยังไม่ตั้ง'}</span>`;
+      if (tbodyRet) {
+        tbodyRet.innerHTML = [1, 2, 3, 4, 5].map(t => {
+          const key = `term_enroll_win_${yr}_${t}`;
+          const isLive = (yr === String(act.yearBE) && String(t) === String(act.term));
+          const liveRet = (isLive && (_ocaEnrollLiveFallback.ret || global.CACHED_ONLINE_ENROLL_SCHEDULE)) || null;
+          const cached = _ocaEnroll5Cache[key];
+          const rS = (cached && cached.rS !== undefined) ? cached.rS : (liveRet ? String(liveRet.start_date || liveRet.startDate || '').split('T')[0] : '');
+          const rE = (cached && cached.rE !== undefined) ? cached.rE : (liveRet ? String(liveRet.end_date || liveRet.endDate || '').split('T')[0] : '');
+          return `<tr class="${isLive ? 'is-live' : ''}" data-enr-ret-term="${t}">
+            <td style="font-weight:800; white-space:nowrap;">เทอม ${t}${isLive ? ' <span class="oca-term-live-badge" style="margin-left:3px;">LIVE</span>' : ''}</td>
+            <td style="white-space:nowrap;"><div style="display:inline-flex; align-items:center; gap:4px;"><input type="date" class="oca-input inp-enr-rs" value="${esc(rS)}" style="height:31px; font-size:12px; width:126px;"><span>–</span><input type="date" class="oca-input inp-enr-re" value="${esc(rE)}" style="height:31px; font-size:12px; width:126px;"></div></td>
+            <td style="text-align:center; white-space:nowrap;">${mkBadge(Boolean(rS || rE), isLive)}</td>
+          </tr>`;
+        }).join('');
+        tbodyRet.querySelectorAll('tr[data-enr-ret-term]').forEach(tr => {
+          const t = Number(tr.dataset.enrRetTerm);
+          tr.querySelectorAll('input[type="date"]').forEach(inp => {
+            inp.addEventListener('change', async () => {
+              await _saveEnroll5Ret(yr, t, tr.querySelector('.inp-enr-rs')?.value || '', tr.querySelector('.inp-enr-re')?.value || '');
+              _renderEnroll5Table();
             });
-            _renderEnroll5Table();
           });
         });
-      });
+      }
+      if (tbodyNew) {
+        tbodyNew.innerHTML = [1, 2, 3, 4, 5].map(t => {
+          const key = `term_enroll_win_${yr}_${t}`;
+          const isLive = (yr === String(act.yearBE) && String(t) === String(act.term));
+          const liveNew = (isLive && _ocaEnrollLiveFallback.newSt) || null;
+          const cached = _ocaEnroll5Cache[key];
+          const nS = (cached && cached.nS !== undefined) ? cached.nS : (liveNew ? String(liveNew.start_date || liveNew.startDate || '').split('T')[0] : '');
+          const nE = (cached && cached.nE !== undefined) ? cached.nE : (liveNew ? String(liveNew.end_date || liveNew.endDate || '').split('T')[0] : '');
+          return `<tr class="${isLive ? 'is-live' : ''}" data-enr-new-term="${t}">
+            <td style="font-weight:800; white-space:nowrap;">เทอม ${t}${isLive ? ' <span class="oca-term-live-badge" style="margin-left:3px;">LIVE</span>' : ''}</td>
+            <td style="white-space:nowrap;"><div style="display:inline-flex; align-items:center; gap:4px;"><input type="date" class="oca-input inp-enr-ns" value="${esc(nS)}" style="height:31px; font-size:12px; width:126px;"><span>–</span><input type="date" class="oca-input inp-enr-ne" value="${esc(nE)}" style="height:31px; font-size:12px; width:126px;"></div></td>
+            <td style="text-align:center; white-space:nowrap;">${mkBadge(Boolean(nS || nE), isLive)}</td>
+          </tr>`;
+        }).join('');
+        tbodyNew.querySelectorAll('tr[data-enr-new-term]').forEach(tr => {
+          const t = Number(tr.dataset.enrNewTerm);
+          tr.querySelectorAll('input[type="date"]').forEach(inp => {
+            inp.addEventListener('change', async () => {
+              await _saveEnroll5New(yr, t, tr.querySelector('.inp-enr-ns')?.value || '', tr.querySelector('.inp-enr-ne')?.value || '');
+              _renderEnroll5Table();
+            });
+          });
+        });
+      }
     }
     async function ocaMount5TermEnrollSchedule() {
       const host = document.getElementById('cardOnlineEnrollSchedule');
@@ -5029,30 +5081,58 @@
         panel.id = 'cardEnrollSchedule5Terms';
         const yNow = Number(act.yearBE || 2570);
         panel.innerHTML = [
-          '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border-soft); margin-bottom:10px;">',
-          '  <div><div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><strong style="font-size:15px;"><i class="fa-solid fa-calendar-check" style="color:var(--color-gold); margin-right:6px;"></i>กำหนดวันเปิด-ปิดรับสมัครออนไลน์ 5 เทอม (แยกนักศึกษาเก่า / นักศึกษาใหม่)</strong><span class="oca-term-live-badge">Auto-Save</span></div><div style="font-size:12px; color:var(--text-muted); margin-top:2px;">ตั้งค่าครั้งเดียวครบ 5 เทอมในปีการศึกษา • ตัดรอบเที่ยงคืน (00:00 น.) ทุกช่อง • น.ศ.เก่าคุมเมนูลงทะเบียนและแนบสลิป / น.ศ.ใหม่คุมปุ่มลงทะเบียนใหม่หน้า Login</div></div>',
-          `  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><select id="selEnroll5TermYear" class="oca-input" style="height:34px; width:auto; font-weight:700; font-size:12.5px;"><option value="${yNow}" selected>ปีการศึกษา ${yNow}</option><option value="${yNow + 1}">ปีการศึกษา ${yNow + 1}</option><option value="${yNow - 1}">ปีการศึกษา ${yNow - 1}</option></select><select id="selEnroll5GlobalMode" class="oca-input" style="height:34px; width:auto; font-size:12.5px; font-weight:700;"><option value="SCHEDULED">ตามตาราง 5 เทอม (ปกติ)</option><option value="ALWAYS_OPEN">เปิดรับสมัครตลอดเวลา</option><option value="FORCE_CLOSED">ปิดรับสมัครชั่วคราวทั้งหมด</option></select></div>`,
+          '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border-soft); margin-bottom:12px;">',
+          '  <div><div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><strong style="font-size:15px; color:var(--text-main);"><i class="fa-solid fa-calendar-check" style="color:var(--color-gold); margin-right:6px;"></i>กำหนดวันเปิด-ปิดรับสมัครออนไลน์ 5 เทอม (แยกตั้งค่าอิสระ น.ศ.เก่า / น.ศ.ใหม่)</strong><span class="oca-term-live-badge">Auto-Save</span></div><div style="font-size:12px; color:var(--text-muted); margin-top:2px;">ทั้ง 2 กล่องแยกโหมดเปิด-ปิด ข้อความประกาศ และวันที่ทั้ง 5 เทอมออกจากกันโดยสิ้นเชิง • ตัดรอบเที่ยงคืน (00:00 น.) ทุกช่อง</div></div>',
+          `  <select id="selEnroll5TermYear" class="oca-input" style="height:34px; width:auto; font-weight:700; font-size:12.5px;"><option value="${yNow}" selected>ปีการศึกษา ${yNow}</option><option value="${yNow + 1}">ปีการศึกษา ${yNow + 1}</option><option value="${yNow - 1}">ปีการศึกษา ${yNow - 1}</option></select>`,
           '</div>',
-          '<div style="margin-bottom:10px;"><input type="text" id="inpEnroll5Notice" class="oca-input" style="height:34px; font-size:12.5px;" placeholder="ข้อความประกาศเมื่ออยู่นอกช่วงเวลารับสมัคร (ไม่บังคับ)"></div>',
-          '<div class="oca-table-scroll-container oca-custom-scrollbar" style="overflow-x:auto; border:1px solid var(--border-soft); border-radius:10px;">',
-          '  <table class="oca-fee-term-table"><thead><tr><th style="text-align:left;">เทอม</th><th style="text-align:left;">นักศึกษาเก่า (ลงทะเบียนและแนบสลิป)</th><th style="text-align:left;">นักศึกษาใหม่ (ปุ่มลงทะเบียนใหม่หน้า Login)</th><th style="text-align:center;">สถานะ</th></tr></thead><tbody id="tbodyEnroll5Terms"></tbody></table>',
-          '</div>',
-          '<div id="lblEnroll5SaveHint" style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">ตัดรอบเวลาเที่ยงคืน 00:00 น. (เปิด 00:00 น. วันแรก และปิด 00:00 น. คืนวันสุดท้าย) • ตั้งล่วงหน้าเทอม 2–5 ได้โดยไม่กระทบเทอมที่เปิดอยู่</div>'
+          '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:14px;">',
+          '  <div id="cardEnroll5Returning" style="background:var(--bg-subcard); border:1px solid rgba(5,150,105,0.35); border-top:3px solid #047857; border-radius:12px; padding:12px; min-width:0;">',
+          '    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">',
+          '      <strong style="font-size:13.5px; color:#065F46;"><i class="fa-solid fa-user-check" style="margin-right:5px;"></i>นักศึกษาเก่า (เมนูลงทะเบียนและแนบสลิป)</strong>',
+          '      <select id="selEnroll5RetMode" class="oca-input" style="height:32px; width:auto; font-size:12px; font-weight:700;"><option value="SCHEDULED">ตามตาราง 5 เทอม</option><option value="ALWAYS_OPEN">เปิดตลอดเวลา</option><option value="FORCE_CLOSED">ปิดชั่วคราว</option></select>',
+          '    </div>',
+          '    <input type="text" id="inpEnroll5RetNotice" class="oca-input" style="height:32px; font-size:12px; margin-bottom:8px; width:100%; box-sizing:border-box;" placeholder="ข้อความประกาศสำหรับนักศึกษาเก่าเมื่ออยู่นอกช่วงเวลารับสมัคร">',
+          '    <div class="oca-table-scroll-container oca-custom-scrollbar" style="overflow-x:auto; border:1px solid var(--border-soft); border-radius:8px;">',
+          '      <table class="oca-fee-term-table"><thead><tr><th style="text-align:left;">เทอม</th><th style="text-align:left;">วันเปิด – วันปิด (00:00 น.)</th><th style="text-align:center;">สถานะ</th></tr></thead><tbody id="tbodyEnroll5RetTerms"></tbody></table>',
+          '    </div>',
+          '    <div id="lblEnroll5RetHint" style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">บันทึกแยกอิสระสำหรับนักศึกษาเก่าเท่านั้น (ไม่กระทบนักศึกษาใหม่)</div>',
+          '  </div>',
+          '  <div id="cardEnroll5NewStudent" style="background:var(--bg-subcard); border:1px solid rgba(3,105,161,0.35); border-top:3px solid #0369A1; border-radius:12px; padding:12px; min-width:0;">',
+          '    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">',
+          '      <strong style="font-size:13.5px; color:#0369A1;"><i class="fa-solid fa-user-plus" style="margin-right:5px;"></i>นักศึกษาใหม่ (ปุ่มลงทะเบียนใหม่หน้า Login)</strong>',
+          '      <select id="selEnroll5NewMode" class="oca-input" style="height:32px; width:auto; font-size:12px; font-weight:700;"><option value="SCHEDULED">ตามตาราง 5 เทอม</option><option value="ALWAYS_OPEN">เปิดตลอดเวลา</option><option value="FORCE_CLOSED">ปิดชั่วคราว</option></select>',
+          '    </div>',
+          '    <input type="text" id="inpEnroll5NewNotice" class="oca-input" style="height:32px; font-size:12px; margin-bottom:8px; width:100%; box-sizing:border-box;" placeholder="ข้อความประกาศสำหรับนักศึกษาใหม่เมื่ออยู่นอกช่วงเวลารับสมัคร">',
+          '    <div class="oca-table-scroll-container oca-custom-scrollbar" style="overflow-x:auto; border:1px solid var(--border-soft); border-radius:8px;">',
+          '      <table class="oca-fee-term-table"><thead><tr><th style="text-align:left;">เทอม</th><th style="text-align:left;">วันเปิด – วันปิด (00:00 น.)</th><th style="text-align:center;">สถานะ</th></tr></thead><tbody id="tbodyEnroll5NewTerms"></tbody></table>',
+          '    </div>',
+          '    <div id="lblEnroll5NewHint" style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">บันทึกแยกอิสระสำหรับนักศึกษาใหม่เท่านั้น (ไม่กระทบนักศึกษาเก่า)</div>',
+          '  </div>',
+          '</div>'
         ].join('');
         host.appendChild(panel);
-        const curMode = String((global.CACHED_ONLINE_ENROLL_SCHEDULE && global.CACHED_ONLINE_ENROLL_SCHEDULE.mode) || 'SCHEDULED').split('|')[0];
-        const mSel = document.getElementById('selEnroll5GlobalMode'); if (mSel) mSel.value = ['ALWAYS_OPEN', 'FORCE_CLOSED'].includes(curMode) ? curMode : 'SCHEDULED';
-        const nInp = document.getElementById('inpEnroll5Notice'); if (nInp && global.CACHED_ONLINE_ENROLL_SCHEDULE?.noticeMsg) nInp.value = String(global.CACHED_ONLINE_ENROLL_SCHEDULE.noticeMsg).replace(/นักเรียน/g, 'นักศึกษา');
+        const curRetMode = String((global.CACHED_ONLINE_ENROLL_SCHEDULE && global.CACHED_ONLINE_ENROLL_SCHEDULE.mode) || 'SCHEDULED').split('|')[0];
+        const mRetSel = document.getElementById('selEnroll5RetMode'); if (mRetSel) mRetSel.value = ['ALWAYS_OPEN', 'FORCE_CLOSED'].includes(curRetMode) ? curRetMode : 'SCHEDULED';
+        const nRetInp = document.getElementById('inpEnroll5RetNotice'); if (nRetInp && global.CACHED_ONLINE_ENROLL_SCHEDULE?.noticeMsg) nRetInp.value = String(global.CACHED_ONLINE_ENROLL_SCHEDULE.noticeMsg).replace(/นักเรียน/g, 'นักศึกษา');
         document.getElementById('selEnroll5TermYear')?.addEventListener('change', async (e) => { await _loadEnroll5ForYear(e.target.value); _renderEnroll5Table(); });
-        const syncLiveOverride = async () => {
+        const syncRetOverride = async () => {
           const curAct = ocaResolveAuthoritativeActiveTerm();
           const curYr = String(document.getElementById('selEnroll5TermYear')?.value || curAct.yearBE || '2570');
           const tLive = Number(curAct.term || 1);
-          const rec = _ocaEnroll5Cache[`term_enroll_win_${curYr}_${tLive}`] || { rS: '', rE: '', nS: '', nE: '' };
-          await _saveEnroll5Row(curYr, tLive, rec);
+          const rec = _ocaEnroll5Cache[`term_enroll_win_${curYr}_${tLive}`] || { rS: '', rE: '' };
+          await _saveEnroll5Ret(curYr, tLive, rec.rS, rec.rE);
         };
-        document.getElementById('selEnroll5GlobalMode')?.addEventListener('change', syncLiveOverride);
-        document.getElementById('inpEnroll5Notice')?.addEventListener('change', syncLiveOverride);
+        const syncNewOverride = async () => {
+          const curAct = ocaResolveAuthoritativeActiveTerm();
+          const curYr = String(document.getElementById('selEnroll5TermYear')?.value || curAct.yearBE || '2570');
+          const tLive = Number(curAct.term || 1);
+          const rec = _ocaEnroll5Cache[`term_enroll_win_${curYr}_${tLive}`] || { nS: '', nE: '' };
+          await _saveEnroll5New(curYr, tLive, rec.nS, rec.nE);
+        };
+        document.getElementById('selEnroll5RetMode')?.addEventListener('change', syncRetOverride);
+        document.getElementById('inpEnroll5RetNotice')?.addEventListener('change', syncRetOverride);
+        document.getElementById('selEnroll5NewMode')?.addEventListener('change', syncNewOverride);
+        document.getElementById('inpEnroll5NewNotice')?.addEventListener('change', syncNewOverride);
       }
       const yr = String(document.getElementById('selEnroll5TermYear')?.value || act.yearBE || '2570');
       await _loadEnroll5ForYear(yr);
@@ -5296,24 +5376,31 @@
         if (enrWin && enrWin.name) {
           const p = String(enrWin.name).split('|');
           const rec = { rS: p[0] || '', rE: p[1] || '', nS: p[2] || '', nE: p[3] || '' };
-          if (rec.rS || rec.rE || rec.nS || rec.nE) {
-            _ocaEnroll5Cache[enrWin.key] = rec;
+          _ocaEnroll5Cache[enrWin.key] = rec;
+          const upRows = [];
+          let retCachedObj = null;
+          if (rec.rS || rec.rE) {
             const curRet = byKey.online_enroll_schedule || {};
-            const curNew = byKey.online_enroll_schedule_new || {};
             const gRet = String(curRet.mode || 'SCHEDULED').split('|')[0];
+            const retMode = gRet === 'SCHEDULED' ? 'SCHEDULED|00:00|00:00' : gRet;
+            const retNotice = String(curRet.name || 'กำหนดการรับสมัครนักศึกษาเก่า').replace(/นักเรียน/g, 'นักศึกษา').slice(0, 90);
+            upRows.push({ key: 'online_enroll_schedule', name: retNotice, mode: retMode, start_date: rec.rS || null, end_date: rec.rE || null, amount: 0, updated_at: nowIso });
+            retCachedObj = { mode: retMode, startDate: rec.rS || '', endDate: rec.rE || '', noticeMsg: retNotice };
+          }
+          if (rec.nS || rec.nE) {
+            const curNew = byKey.online_enroll_schedule_new || {};
             const gNew = String(curNew.mode || 'SCHEDULED').split('|')[0];
-            const retMode = (gRet === 'SCHEDULED' && (rec.rS || rec.rE)) ? 'SCHEDULED|00:00|00:00' : gRet;
-            const newMode = (gNew === 'SCHEDULED' && (rec.nS || rec.nE)) ? 'SCHEDULED|00:00|00:00' : gNew;
-            const retNotice = String(curRet.name || 'กำหนดการรับสมัครเรียนออนไลน์').replace(/นักเรียน/g, 'นักศึกษา').slice(0, 90);
+            const newMode = gNew === 'SCHEDULED' ? 'SCHEDULED|00:00|00:00' : gNew;
             const newNotice = String(curNew.name || 'กำหนดการรับสมัครนักศึกษาใหม่').replace(/นักเรียน/g, 'นักศึกษา').slice(0, 90);
-            const { error: enErr } = await _supabase.from('fee_settings').upsert([
-              { key: 'online_enroll_schedule', name: retNotice, mode: retMode, start_date: rec.rS || null, end_date: rec.rE || null, amount: 0, updated_at: nowIso },
-              { key: 'online_enroll_schedule_new', name: newNotice, mode: newMode, start_date: rec.nS || null, end_date: rec.nE || null, amount: 0, updated_at: nowIso }
-            ], { onConflict: 'key' });
+            upRows.push({ key: 'online_enroll_schedule_new', name: newNotice, mode: newMode, start_date: rec.nS || null, end_date: rec.nE || null, amount: 0, updated_at: nowIso });
+          }
+          if (upRows.length > 0) {
+            const { error: enErr } = await _supabase.from('fee_settings').upsert(upRows, { onConflict: 'key' });
             if (!enErr) {
-              const cachedObj = { mode: retMode, startDate: rec.rS || '', endDate: rec.rE || '', noticeMsg: retNotice };
-              global.CACHED_ONLINE_ENROLL_SCHEDULE = cachedObj;
-              try { localStorage.setItem('oca_online_enroll_schedule', JSON.stringify(cachedObj)); } catch (_) {}
+              if (retCachedObj) {
+                global.CACHED_ONLINE_ENROLL_SCHEDULE = retCachedObj;
+                try { localStorage.setItem('oca_online_enroll_schedule', JSON.stringify(retCachedObj)); } catch (_) {}
+              }
               activated.push('วันเปิด-ปิดรับสมัครออนไลน์');
             }
           }
