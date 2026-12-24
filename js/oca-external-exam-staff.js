@@ -646,6 +646,20 @@
     });
   }
 
+  function _formatExamLevelClean(raw) {
+    const s = String(raw || '').replace(/\s*\+\s*HSKK[0-9A-Za-z]*/gi, '').trim();
+    if (!s) return '-';
+    if (s.includes('|')) {
+      const p = s.split('|').map((x) => x.trim());
+      const lvl = p[1] || p[0] || '';
+      const fmt = p[2] || '';
+      const tm = p[3] || '';
+      const rm = p[4] || '';
+      return [lvl + (fmt ? ` (${fmt})` : ''), tm, rm ? `ห้อง ${rm}` : ''].filter(Boolean).join(' • ');
+    }
+    return s;
+  }
+
   function renderHskCenterHistory() {
     const rows = getHskCenterFilteredRows();
     const kpiBox = document.getElementById('boxHskCenterKpis');
@@ -667,9 +681,9 @@
       <tr style="border-bottom:1px solid #E2E8F0;">
         <td style="padding:8px; text-align:center;">${idx + 1}</td>
         <td style="padding:8px; font-family:monospace; white-space:nowrap;">${esc(it.yearBE || '-')}/${esc(it.term || '-')}</td>
-        <td style="padding:8px; white-space:nowrap;"><strong>${esc(it.studentId)}</strong><br><span style="font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:999px; background:${it.isExternal ? '#FEF3C7' : '#DCFCE7'}; color:${it.isExternal ? '#92400E' : '#166534'};">${esc(it.applicantType)}</span></td>
+        <td style="padding:8px; white-space:nowrap;">${it.examRegCode ? `<div style="margin-bottom:3px;">${formatHskCodeBadgeHtml(it.examRegCode)}</div>` : ''}<strong>${esc(it.studentId)}</strong><br><span style="font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:999px; background:${it.isExternal ? '#FEF3C7' : '#DCFCE7'}; color:${it.isExternal ? '#92400E' : '#166534'};">${esc(it.applicantType)}</span></td>
         <td style="padding:8px;"><strong>${esc(it.studentName)}</strong><div style="font-size:11px; color:#64748B;">บัตร/พาสปอร์ต: ${esc(it.idNo)} • วันเกิด: ${esc(it.dobIso)} • สัญชาติ: ${esc(it.nationality)} ${it.studentId ? `<button type="button" style="margin-left:4px; font-size:10.5px; padding:1px 6px; border-radius:4px; border:1px solid #0284C7; background:#E0F2FE; color:#0369A1; cursor:pointer;" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(it.studentId)}')">ดูสำเนาบัตร</button>` : ''}</div><div style="font-size:11px; color:#64748B;">โทร: ${esc(it.phone)} • LINE: ${esc(it.lineId)} • Mail: ${esc(it.email)} • เรียนจีน: ${esc(it.chineseStudyDuration)}</div></td>
-        <td style="padding:8px; font-weight:700;">${esc(it.level)}${it.examRegCode ? `<div style="margin-top:3px;">${formatHskCodeBadgeHtml(it.examRegCode)}</div>` : ''}</td>
+        <td style="padding:8px; font-weight:700;">${esc(_formatExamLevelClean(it.level))}</td>
         <td style="padding:8px; text-align:right; font-weight:800; color:#047857; white-space:nowrap;">฿${Number(it.price || 0).toLocaleString()}${it.receiptNo ? `<br><button type="button" style="margin-top:4px; font-size:11px; padding:2px 8px; border-radius:6px; border:1px solid #047857; background:#ECFDF5; color:#065F46; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="window.openReceiptDetailViewer && window.openReceiptDetailViewer('${esc(it.receiptNo)}','receipt')"><i class="fa-solid fa-print"></i> ใบเสร็จ ${esc(it.receiptNo)}</button>` : ''}</td>
       </tr>`).join('') : '<tr><td colspan="6" style="padding:20px; text-align:center; color:#64748B;">ยังไม่มีข้อมูลผู้สมัครสอบในช่วงที่เลือก</td></tr>';
   }
@@ -677,7 +691,7 @@
   function exportHskCenterCsv() {
     const rows = getHskCenterFilteredRows();
     const header = ['No', 'YearBE', 'Term', 'ExamMonth', 'ExamRegCode', 'ApplicantType', 'RefOrStudentID', 'NameTH', 'NameEN', 'IDOrPassport', 'DOB_YYYY-MM-DD', 'Nationality', 'Email', 'LINE', 'Phone', 'ChineseStudyDuration', 'ExamLevel', 'Amount'];
-    const dataRows = rows.map((it, idx) => [idx + 1, it.yearBE || '', it.term || '', it.examMonth || '', it.examRegCode || '', it.applicantType, it.studentId, it.studentName, String(it.fullNameEn || '').trim().toUpperCase(), it.idNo, it.dobIso, it.nationality, it.email, it.lineId, it.phone, it.chineseStudyDuration, it.level, it.price]);
+    const dataRows = rows.map((it, idx) => [idx + 1, it.yearBE || '', it.term || '', it.examMonth || '', it.examRegCode || '', it.applicantType, it.studentId, it.studentName, String(it.fullNameEn || '').trim().toUpperCase(), it.idNo, it.dobIso, it.nationality, it.email, it.lineId, it.phone, it.chineseStudyDuration, _formatExamLevelClean(it.level), it.price]);
     const fname = `OCA_HSK_Center_${document.getElementById('selHskCenterYear')?.value || 'ALL'}_${document.getElementById('selHskCenterMonth')?.value || 'ALL'}_${document.getElementById('selHskCenterAudience')?.value || 'ALL'}.csv`;
     if (global.OcaSharedUtils && typeof global.OcaSharedUtils.downloadExcelCsv === 'function') {
       global.OcaSharedUtils.downloadExcelCsv(fname, header, dataRows, { textColumns: [6, 9, 10, 14] });
@@ -1316,7 +1330,7 @@
     if (typeof _supabase === 'undefined' || !_supabase) return;
     try {
       const [{ data: rcRows }, { data: extRows }, { data: stRows }] = await Promise.all([
-        _supabase.from('receipts').select('receipt_no, student_id, buyer_name, item_name, address, delivery_method, shipping_fee, year_be, term, edit_notes, claim_status, created_at').or('delivery_method.eq.จัดส่งผลสอบ,edit_notes.ilike.%[HSK_SHIPPING:%').order('receipt_no', { ascending: false }).limit(1000),
+        _supabase.from('receipts').select('receipt_no, student_id, buyer_name, item_name, address, delivery_method, shipping_fee, year_be, term, edit_notes, claim_status, created_at').gte('receipt_no', '6900000').or('delivery_method.eq.จัดส่งผลสอบ,edit_notes.ilike.%[HSK_SHIPPING:%').order('receipt_no', { ascending: false }).limit(1000),
         _supabase.from('hsk_external_registrations').select('ref_code, full_name_th, phone_number, shipping_address, result_shipping_fee, exam_items, exam_reg_codes, exam_month, receipt_no, year_be, term, created_at').eq('status', 'APPROVED').eq('result_delivery_method', 'จัดส่งผลสอบ').order('created_at', { ascending: false }).limit(500),
         _supabase.from('fee_settings').select('key, name, mode, updated_at').like('key', 'hsk_ship_status:%').limit(1000)
       ]);
