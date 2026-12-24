@@ -76,27 +76,27 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=777"></script>
-  <script src="js/oca-shared-utils.js?v=777"></script>
+  <script src="js/oca-pricing-engine.js?v=778"></script>
+  <script src="js/oca-shared-utils.js?v=778"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=777"></script>
-<script src="js/oca-student-notify.js?v=777"></script>
+<script src="js/oca-hover-popover.js?v=778"></script>
+<script src="js/oca-student-notify.js?v=778"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=777" defer></script>
-  <script src="js/oca-new-students-report.js?v=777" defer></script>
-  <script src="js/oca-idcard-draft.js?v=777" defer></script>
-  <script src="js/oca-external-exam-staff.js?v=777" defer></script>
-  <script src="js/oca-teacher-checkin-suite.js?v=777" defer></script>
+  <script src="js/oca-staff-leave.js?v=778" defer></script>
+  <script src="js/oca-new-students-report.js?v=778" defer></script>
+  <script src="js/oca-idcard-draft.js?v=778" defer></script>
+  <script src="js/oca-external-exam-staff.js?v=778" defer></script>
+  <script src="js/oca-teacher-checkin-suite.js?v=778" defer></script>
   <script src="js/oca-finance-report-builder.js?v=745" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=777"></script>
-  <script src="js/oca-offline-queue.js?v=777"></script>
-  <script src="js/oca-rls-guard.js?v=777"></script>
-  <script src="js/oca-backup-ops.js?v=777"></script>
-  <script src="js/oca-i18n-inner.js?v=777"></script>
-  <script src="js/oca-role-enhancements.js?v=777"></script>
-  <script src="js/oca-system-manual.js?v=777"></script>
-  <script src="js/oca-camera-capture.js?v=777"></script>
+  <script src="js/oca-watchdog.js?v=778"></script>
+  <script src="js/oca-offline-queue.js?v=778"></script>
+  <script src="js/oca-rls-guard.js?v=778"></script>
+  <script src="js/oca-backup-ops.js?v=778"></script>
+  <script src="js/oca-i18n-inner.js?v=778"></script>
+  <script src="js/oca-role-enhancements.js?v=778"></script>
+  <script src="js/oca-system-manual.js?v=778"></script>
+  <script src="js/oca-camera-capture.js?v=778"></script>
   <style>
     html {
       font-size: 16px !important;
@@ -851,8 +851,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=777">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=777">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=778">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=778">
 <style>
     #oca-app-root select.oca-input {
       height: 42px !important;
@@ -2764,8 +2764,8 @@ body.printing-report #printReportContainer {
     }
 </style>
   <!-- [SELECTIVELY EXTRACTED ~1,896 CSS lines -> css/oca-staff-extracted.css (v750)] -->
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=777">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=777">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=778">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=778">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -6994,7 +6994,7 @@ body.printing-report #printReportContainer {
     flex-shrink: 0 !important;
   }
 </style>
-  <link rel="stylesheet" href="css/oca-staff-extracted-part2.css?v=777">
+  <link rel="stylesheet" href="css/oca-staff-extracted-part2.css?v=778">
   <link rel="stylesheet" href="css/oca-modular-v261.css?v=276">
 </head>
 
@@ -7011,7 +7011,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '777';
+      var LATEST_VERSION = '778';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -19709,7 +19709,9 @@ body.printing-report #printReportContainer {
             window._ocaSignedSlipUrlCache.set(cacheKey, { url: data.signedUrl, exp: Date.now() + 1800000 });
             return data.signedUrl;
           }
-        } catch (_) {}
+          console.warn('[resolvePrivateSlipUrl] fallback signing failed:', objPath, error && error.message);
+        } catch (ex) { console.warn('[resolvePrivateSlipUrl] fallback error:', objPath, ex && ex.message); }
+        return '';
       }
       return toPublicStorageUrl(relPathOrUrl);
     }
@@ -22361,10 +22363,11 @@ body.printing-report #printReportContainer {
           const curUname = String(curUser?.username || '').trim().toLowerCase();
           const isCurAdmin = (curRole === 'admin' || curRole === 'administrator' || curUname === 'admin');
           if (isCurAdmin && curUser && curUser.username && typeof _supabase !== 'undefined' && _supabase) {
-            const { data: rpcUser } = await _supabase.rpc('verify_staff_login', {
+            const { data: rpcUser, error: rpcErr } = await _supabase.rpc('verify_staff_login', {
               p_username: curUser.username,
               p_password: pin
             });
+            if (rpcErr) console.warn('[verifyPin] verify_staff_login warn:', rpcErr.message || rpcErr);
             if (rpcUser && rpcUser.username) {
               return { success: true };
             }
@@ -22836,21 +22839,13 @@ body { margin:0; padding:0; background-color:#e2e8f0; font-family:'Noto Sans Tha
         if (typeof _supabase !== 'undefined' && _supabase && (_staffEmailUsername || rcptNo)) {
           let rcptEmailTimer = null;
           try {
-            const invokePromise = _supabase.functions.invoke('send-email', {
-              body: {
-                action: 'sendEmail',
-                staffUsername: _staffEmailUsername,
-                receiptNo: rcptNo,
-                toEmail: targetEmail,
-                toName: buyerName,
-                subject: subject,
-                htmlContent: htmlReceipt
-              }
-            });
-            const timeoutPromise = new Promise((_, rej) => {
-              rcptEmailTimer = setTimeout(() => rej(new Error('Edge Function send-email หมดเวลา (15 วินาที)')), 15000);
-            });
-            const { data: fnData, error: fnErr } = await Promise.race([invokePromise, timeoutPromise]);
+            const emailPayload = { action: 'sendEmail', staffUsername: _staffEmailUsername, receiptNo: rcptNo, toEmail: targetEmail, toName: buyerName, subject: subject, htmlContent: htmlReceipt };
+            const { data: fnData, error: fnErr } = (typeof window.ocaInvokeEdgeWithStaffJwtRefresh === 'function')
+              ? await window.ocaInvokeEdgeWithStaffJwtRefresh('send-email', emailPayload, 15000)
+              : await Promise.race([
+                  _supabase.functions.invoke('send-email', { body: emailPayload }),
+                  new Promise((_, rej) => { rcptEmailTimer = setTimeout(() => rej(new Error('Edge Function send-email หมดเวลา (15 วินาที)')), 15000); })
+                ]);
             if (!fnErr && fnData && fnData.success) {
               isBrevoSent = true;
               if (typeof refreshBrevoQuota === 'function') setTimeout(() => refreshBrevoQuota(true), 1500);
@@ -22861,9 +22856,7 @@ body { margin:0; padding:0; background-color:#e2e8f0; font-family:'Noto Sans Tha
           } catch (edgeErr) {
             sendErrMsg = edgeErr.message || String(edgeErr);
             console.warn('Edge send-email error:', edgeErr);
-          } finally {
-            if (rcptEmailTimer) clearTimeout(rcptEmailTimer);
-          }
+          } finally { if (rcptEmailTimer) clearTimeout(rcptEmailTimer); }
         } else {
           sendErrMsg = 'Supabase client ยังไม่พร้อมสำหรับการส่งอีเมล';
         }
@@ -49303,7 +49296,8 @@ if (action === 'getDashboardStats') {
             } else if (isEmailDispatched && res.email) {
               showToast('ออกใบเสร็จและส่งอีเมลสำเร็จ!', 'ส่งใบเสร็จเลขที่ ' + toArabicDigits(res.receiptNo) + ' เข้าอีเมล ' + res.email + ' สำเร็จแล้ว', '');
             } else if (res.email) {
-              showToast('ออกใบเสร็จสำเร็จ', 'เลขที่ ' + toArabicDigits(res.receiptNo) + ' (บันทึกอีเมลผู้รับ ' + res.email + ' เรียบร้อย)', 'success');
+              if (res.isOffline) showToast('ออกใบเสร็จสำเร็จ', 'เลขที่ ' + toArabicDigits(res.receiptNo) + ' (บันทึกอีเมลผู้รับ ' + res.email + ' เรียบร้อย)', 'success');
+              else showToast('ออกใบเสร็จสำเร็จ (แต่ส่งอีเมลไม่สำเร็จ)', 'เลขที่ ' + toArabicDigits(res.receiptNo) + ' — ระบบบันทึกอีเมล ' + res.email + ' เข้าคิวส่งใหม่แล้ว กรุณาตรวจสอบในประวัติใบเสร็จ', 'warning');
             } else {
               showToast('ออกใบเสร็จสำเร็จ!', 'เลขที่ ' + toArabicDigits(res.receiptNo) + ' (ไม่มีการส่งอีเมลเนื่องจากไม่ได้ระบุอีเมลผู้รับ)', 'success');
             }
@@ -72434,7 +72428,8 @@ function openPublicRegisterView() {
       let teachers = (typeof getAuthorizedTeachersList === 'function') ? getAuthorizedTeachersList() : [];
       if (teachers.length === 0 && typeof _supabase !== 'undefined' && _supabase) {
         try {
-          const { data: rpcUsers } = await _supabase.rpc('get_safe_staff_users');
+          const { data: rpcUsers, error: rpcErr } = await _supabase.rpc('get_safe_staff_users');
+          if (rpcErr) console.warn('[populateClassroomInstructors] RPC warn:', rpcErr.message || rpcErr);
           if (rpcUsers && Array.isArray(rpcUsers) && rpcUsers.length > 0) {
             teachers = rpcUsers.filter(u => typeof isUserTeacher === 'function' ? isUserTeacher(u) : false).map(d => {
               const fullName = (d.full_name || d.fullName || d.username || '').trim();
@@ -72876,8 +72871,9 @@ function openPublicRegisterView() {
         } else {
           query = query.eq('student_id', studentId);
         }
-        const { error } = await query;
+        const { data: dropRows, error } = await query.select('student_id');
         if (error) throw error;
+        if (!dropRows || !dropRows.length) throw new Error('ไม่สามารถอัปเดตสถานะได้ (สิทธิ์หมดอายุหรือไม่พบข้อมูลนักศึกษา)');
         // Update local memory cache if present
         if (typeof cachedSearchStudentsData !== 'undefined' && Array.isArray(cachedSearchStudentsData)) {
           const target = cachedSearchStudentsData.find(s => s.studentId === studentId || s.id === studentId);
@@ -72933,8 +72929,9 @@ function openPublicRegisterView() {
         } else {
           query = query.eq('student_id', studentId);
         }
-        const { error } = await query;
+        const { data: restRows, error } = await query.select('student_id');
         if (error) throw error;
+        if (!restRows || !restRows.length) throw new Error('ไม่สามารถคืนสภาพนักศึกษาได้ (สิทธิ์หมดอายุหรือไม่พบข้อมูล)');
         try {
           { const { error: wErr } = await _supabase.from('security_audit_logs').insert([{
             action: 'RESTORE_STUDENT',
@@ -73337,22 +73334,20 @@ function openPublicRegisterView() {
         if (_supabase) {
           const cleanQ = sanitizePostgrestSearchToken(query);
           const idMatch = cleanQ.match(/\d{7,8}/);
+          const isPartialNum = !idMatch && /^\d{4,6}$/.test(cleanQ);
           const targetId = idMatch ? idMatch[0] : cleanQ;
-          let rcQb = _supabase.from('receipts')
-            .select('*');
+          let rcQb = _supabase.from('receipts').select('*').or('claim_status.is.null,claim_status.neq.VOIDED');
           if (idMatch) {
-            // Returning students can have a student_id from an earlier year with a newer receipt_no
-            rcQb = rcQb.eq('student_id', targetId);
+            rcQb = rcQb.eq('student_id', targetId).order('created_at', { ascending: false }).limit(10);
+          } else if (isPartialNum) {
+            rcQb = rcQb.gte('student_id', cleanQ).lte('student_id', cleanQ + '\uffff').limit(10);
           } else {
-            // Guard: active academic years receipts only to avoid statement timeout on 424k rows
             const minSearchYr = Math.max(2568, (typeof getDynamicFallbackYearBE === 'function' ? getDynamicFallbackYearBE() : (new Date().getFullYear() + 543)) - 1);
-            rcQb = rcQb.gte('year_be', minSearchYr).ilike('buyer_name', `%${cleanQ}%`);
+            rcQb = rcQb.gte('year_be', minSearchYr).gte('receipt_no', '6900000').ilike('buyer_name', `%${cleanQ}%`).limit(20);
           }
-          const { data: rawRcData } = await rcQb
-            .or('claim_status.is.null,claim_status.neq.VOIDED')
-            .order('created_at', { ascending: false })
-            .limit(10);
-          const rcData = (rawRcData || []).filter(r => !isReceiptVoided(r));
+          const { data: rawRcData, error: rcErr } = await rcQb;
+          if (rcErr) console.warn('[quickSearch] receipts warn:', rcErr.message || rcErr);
+          const rcData = (rawRcData || []).filter(r => !isReceiptVoided(r)).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
           if (rcData && rcData.length > 0) {
             const _ckTuitionList = rcData.filter(r => !r.receipt_type || String(r.receipt_type).trim().toLowerCase() === 'tuition');
             const tuitionRc = _ckTuitionList.find(r => !String(r.item_name || '').includes('ค่าธรรมเนียมย้ายคอร์ส')) || _ckTuitionList[0] || rcData[0];
@@ -73930,10 +73925,9 @@ function openPublicRegisterView() {
             showToast('ไม่พบใบเสร็จสำหรับบันทึกห้องเรียน', `ไม่พบใบเสร็จที่ใช้งานได้ของรหัส ${sid}`, 'warning');
             return;
           }
-          const { error: upErr } = await _supabase.from('receipts')
-            .update({ room: newRoom })
-            .eq('id', targetRc.id);
+          const { data: roomRows, error: upErr } = await _supabase.from('receipts').update({ room: newRoom }).eq('id', targetRc.id).select('id');
           if (upErr) throw upErr;
+          if (!roomRows || !roomRows.length) throw new Error('ไม่สามารถบันทึกห้องเรียนได้ (สิทธิ์หมดอายุหรือแถวใบเสร็จไม่เปลี่ยนแปลง)');
           if (typeof broadcastOcaDataSync === 'function') {
             broadcastOcaDataSync('receipts', 'UPDATE', { student_id: sid, room: newRoom });
           }
@@ -84125,7 +84119,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=777';
+      const swPath = basePath + 'sw.js?v=778';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -84286,7 +84280,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (777):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (778):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
