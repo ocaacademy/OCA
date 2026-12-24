@@ -925,8 +925,9 @@
         let q = _supabase.from('receipts').update({ class_group: s.class_group || null, room: s.room || '', teacher_name: s.teacher_name || null }).eq('id', s.id);
         if (s.year_be) q = q.eq('year_be', Number(s.year_be));
         if (s.term) q = q.eq('term', Number(s.term));
-        const { error } = await q;
+        const { data: undoRows, error } = await q.select('id');
         if (error) throw error;
+        if (!undoRows || !undoRows.length) throw new Error('ไม่สามารถย้อนกลับข้อมูลใบเสร็จได้ (สิทธิ์หมดอายุหรือไม่พบแถวข้อมูล — กรุณาเข้าสู่ระบบใหม่)');
         if (typeof ocaSyncRelatedGroupReceipts === 'function' && s.student_id && s.year_be && s.term) {
           await ocaSyncRelatedGroupReceipts(_supabase, { studentIds: [s.student_id], itemCode: s.item_code || '', yearBE: s.year_be, term: s.term, classGroup: s.class_group || '', room: s.room || '', teacherName: s.teacher_name || '', excludeIds: [s.id] });
         }
@@ -1158,11 +1159,13 @@
         const officer = (typeof global.getAuditActor === 'function') ? global.getAuditActor() : { username: 'Staff', fullName: 'Staff' };
         const restoreNote = `[กลับมาจากดรอป ${dateStr}: เทอม ${y}/${t} | ${cCode} | กลุ่ม ${gSec}${gRoom ? ' (' + gRoom + ')' : ''}] โดย ${officer.username || officer.fullName}`;
         const nextNotes = [stRow.notes || '', restoreNote].filter(Boolean).join(' | ');
-        const { error: uErr } = await _supabase.from('students').update({ status: 'กำลังเรียน', current_course: cCode, current_schedule: sName, year_be: y, term: t, notes: nextNotes }).eq('student_id', realSid);
+        const { data: restStuRows, error: uErr } = await _supabase.from('students').update({ status: 'กำลังเรียน', current_course: cCode, current_schedule: sName, year_be: y, term: t, notes: nextNotes }).eq('student_id', realSid).select('student_id');
         if (uErr) throw uErr;
+        if (!restStuRows || !restStuRows.length) throw new Error('ไม่สามารถคืนสภาพนักศึกษาได้ (สิทธิ์หมดอายุหรือไม่พบข้อมูล — กรุณาเข้าสู่ระบบใหม่)');
         if (lastRc && lastRc.id) {
-          const { error: rErr } = await _supabase.from('receipts').update({ year_be: y, term: t, item_code: cCode, schedule: sName, class_group: gSec, room: gRoom, teacher_name: gTeacher || null }).eq('id', lastRc.id);
+          const { data: restRcRows, error: rErr } = await _supabase.from('receipts').update({ year_be: y, term: t, item_code: cCode, schedule: sName, class_group: gSec, room: gRoom, teacher_name: gTeacher || null }).eq('id', lastRc.id).select('id');
           if (rErr) console.warn('[ocaOpenRestoreDroppedStudentModal] receipt update warn:', rErr.message);
+          else if (!restRcRows || !restRcRows.length) console.warn('[ocaOpenRestoreDroppedStudentModal] receipt update matched 0 rows:', lastRc.id);
         }
         global._ocaClassroomOccupancyState = null;
         try {
@@ -3240,9 +3243,13 @@
         if (!fnErr && fnData) {
           cloudSent = Number(fnData.sent || 0);
           cloudDevices = Number(fnData.devices || 0);
+        } else if (fnErr) {
+          console.warn('[ocaTestStaffPhoneNotification] push fnErr:', fnErr.message || fnErr);
         }
       }
-    } catch (_) {}
+    } catch (pushErr) {
+      console.warn('[ocaTestStaffPhoneNotification] push invoke warning:', pushErr && pushErr.message ? pushErr.message : pushErr);
+    }
     const hasCloudSub = cloudSent > 0;
     if (!hasCloudSub && typeof global.triggerStaffPhoneNotification === 'function') {
       global.triggerStaffPhoneNotification('leave', 'ทดสอบแจ้งเตือน OCA Staff', `บัญชี ${u.username} (แจ้งเตือนเฉพาะตอนเปิดหน้าเว็บ)`, 'test-' + Date.now());
@@ -3526,14 +3533,25 @@
       return Promise.resolve(_ocaExactCountsCache.res);
     }
     if (!force && _ocaExactCountsInflight) return _ocaExactCountsInflight;
-    _ocaExactCountsInflight = sb.rpc('get_oca_exact_table_counts').then((res) => {
-      if (res && !res.error && res.data) _ocaExactCountsCache = { ts: Date.now(), res };
+    const runExactCounts = (isRetry) => sb.rpc('get_oca_exact_table_counts').then((res) => {
+      if (res && !res.error && res.data) {
+        _ocaExactCountsCache = { ts: Date.now(), res };
+        _ocaExactCountsInflight = null;
+        return res;
+      }
+      const errMsg = String((res && res.error && (res.error.message || res.error.code)) || '');
+      if (res && res.error) console.warn('[ocaCachedExactTableCounts] RPC error:', res.error.message || res.error);
+      if (!isRetry && /57014|timeout/i.test(errMsg)) return runExactCounts(true);
       _ocaExactCountsInflight = null;
       return res;
     }, (err) => {
+      const errMsg = String((err && (err.message || err.code)) || err || '');
+      console.warn('[ocaCachedExactTableCounts] RPC exception:', errMsg);
+      if (!isRetry && /57014|timeout/i.test(errMsg)) return runExactCounts(true);
       _ocaExactCountsInflight = null;
       return { data: null, error: err };
     });
+    _ocaExactCountsInflight = runExactCounts(false);
     return _ocaExactCountsInflight;
   }
   const _ocaFeeSettingsCache = {};
@@ -4267,14 +4285,19 @@
     if (typeof _supabase === 'undefined' || !_supabase) return;
     try {
       const { data, error } = await _supabase.from('fee_settings').select('key, name').like('key', `course_terms_${yr}_%`);
-      if (error || !Array.isArray(data)) return;
+      if (error || !Array.isArray(data)) {
+        if (error) console.warn('[_loadCourseTermsForYear] error:', error.message || error);
+        return;
+      }
       data.forEach((r) => {
         const code = String(r.key || '').replace(`course_terms_${yr}_`, '').trim().toUpperCase();
         if (!code) return;
         const parsed = String(r.name || '').split(',').map(x => Number(x.trim())).filter(n => n >= 1 && n <= 5);
         _ocaCourseTermsCache[`${yr}_${code}`] = parsed;
       });
-    } catch (_) {}
+    } catch (err) {
+      console.warn('[_loadCourseTermsForYear] exception:', err && err.message ? err.message : err);
+    }
   }
   global._ocaReloadActiveCourseTerms = (yr) => {
     _loadCourseTermsForYear(yr).then(() => {
@@ -4396,12 +4419,17 @@
     if (typeof _supabase === 'undefined' || !_supabase) return;
     try {
       const { data, error } = await _supabase.from('fee_settings').select('key, name').like('key', `term_fee_win_${yr}_%`);
-      if (error || !Array.isArray(data)) return;
+      if (error || !Array.isArray(data)) {
+        if (error) console.warn('[_loadTermFeeWindowsForYear] error:', error.message || error);
+        return;
+      }
       data.forEach((r) => {
         const parts = String(r.name || '').split('|');
         _ocaTermFeeWinsCache[r.key] = { dStart: parts[0] || '', dEnd: parts[1] || '', pStart: parts[2] || '', pEnd: parts[3] || '' };
       });
-    } catch (_) {}
+    } catch (err) {
+      console.warn('[_loadTermFeeWindowsForYear] exception:', err && err.message ? err.message : err);
+    }
   }
 
   async function _syncDiscountAndPenaltyLiveRows(rec, opts) {
@@ -4960,7 +4988,9 @@
             _ocaEnroll5Cache[r.key] = { rS: p[0] || '', rE: p[1] || '', nS: p[2] || '', nE: p[3] || '' };
           }
         });
-      } catch (_) {}
+      } catch (err) {
+        console.warn('[_loadEnroll5ForYear] exception:', err && err.message ? err.message : err);
+      }
     }
     async function _saveEnroll5Ret(yr, t, rS, rE) {
       if (typeof _supabase === 'undefined' || !_supabase) return;
@@ -5145,15 +5175,20 @@
       if (typeof _supabase === 'undefined' || !_supabase) return;
       try {
         const { data, error } = await _supabase.from('fee_settings').select('key, name, start_date').like('key', `round_open_date_${yr}_%`);
-        if (error || !Array.isArray(data)) return;
-        global._ocaRoundOpenDatesMap = global._ocaRoundOpenDatesMap || {};
-        data.forEach(r => {
-          const iso = _ocaThaiOrIsoToIso(r.start_date || r.name || '');
-          _ocaRoundOpen5Cache[r.key] = iso;
-          const mapKey = String(r.key || '').replace('round_open_date_', '');
-          if (iso && mapKey) global._ocaRoundOpenDatesMap[mapKey] = _ocaIsoToThaiShort(iso);
-        });
-      } catch (_) {}
+      if (error || !Array.isArray(data)) {
+        if (error) console.warn('[_loadRoundOpen5ForYear] error:', error.message || error);
+        return;
+      }
+      global._ocaRoundOpenDatesMap = global._ocaRoundOpenDatesMap || {};
+      data.forEach(r => {
+        const iso = _ocaThaiOrIsoToIso(r.start_date || r.name || '');
+        _ocaRoundOpen5Cache[r.key] = iso;
+        const mapKey = String(r.key || '').replace('round_open_date_', '');
+        if (iso && mapKey) global._ocaRoundOpenDatesMap[mapKey] = _ocaIsoToThaiShort(iso);
+      });
+    } catch (err) {
+      console.warn('[_loadRoundOpen5ForYear] exception:', err && err.message ? err.message : err);
+    }
     }
     async function _saveRoundOpen5Cell(yr, t, schIds, dateVal) {
       if (typeof _supabase === 'undefined' || !_supabase) return;
@@ -5440,7 +5475,10 @@
         if (activated.length > 0) {
           global.showToast?.(`ซิงก์ตั้งค่าล่วงหน้า เทอม ${t}/${yr} อัตโนมัติ`, activated.join(', '), 'success');
         }
-      } catch (_) {}
+      } catch (err) {
+        console.warn('[ocaApply5TermConfigsForActiveTerm]', err && err.message ? err.message : err);
+        global.showToast?.('ซิงก์ตั้งค่าล่วงหน้าไม่สมบูรณ์', (err && err.message) ? err.message : String(err), 'warning');
+      }
     }
     global.ocaApply5TermConfigsForActiveTerm = ocaApply5TermConfigsForActiveTerm;
 
@@ -5497,6 +5535,87 @@
     setTimeout(() => { ocaMountCourseTermMatrix(); ocaMountRowBasedFeeSettings(); }, 1200);
   }
 
+  let _ocaStaffRefreshWarnAt = 0;
+  let _ocaStaffJwtRefreshInflight = null;
+  async function ocaEnsureFreshStaffJwt(forceRefresh = false) {
+    try {
+      if (typeof _supabase === 'undefined' || !_supabase || !_supabase.auth || typeof _supabase.auth.refreshSession !== 'function') return false;
+      const raw = sessionStorage.getItem('oca_staff_sb_auth');
+      if (!raw) return false;
+      let parsed = null;
+      try { parsed = JSON.parse(raw); } catch (_) { parsed = null; }
+      const expMs = Number(parsed && parsed.expires_at ? parsed.expires_at : 0) * 1000;
+      const needsRefresh = Boolean(forceRefresh) || !expMs || Date.now() >= (expMs - 5 * 60 * 1000);
+      if (!needsRefresh) return true;
+      if (_ocaStaffJwtRefreshInflight) return await _ocaStaffJwtRefreshInflight;
+      _ocaStaffJwtRefreshInflight = (async () => {
+        try {
+          const refArg = (parsed && parsed.refresh_token) ? { refresh_token: parsed.refresh_token } : undefined;
+          const { data: refData, error: refErr } = await _supabase.auth.refreshSession(refArg);
+          if (!refErr && refData && refData.session && refData.session.access_token) {
+            sessionStorage.setItem('oca_staff_sb_auth', JSON.stringify({
+              access_token: refData.session.access_token,
+              refresh_token: refData.session.refresh_token || (parsed && parsed.refresh_token) || '',
+              expires_at: refData.session.expires_at || 0
+            }));
+            return true;
+          }
+          console.warn('[ocaEnsureFreshStaffJwt] refresh failed:', refErr && refErr.message ? refErr.message : refErr);
+          if (forceRefresh && Date.now() - _ocaStaffRefreshWarnAt > 30000) {
+            _ocaStaffRefreshWarnAt = Date.now();
+            global.showToast?.('เซสชันหมดอายุ', 'กรุณาออกจากระบบและเข้าสู่ระบบใหม่อีกครั้ง', 'warning');
+          }
+          return false;
+        } catch (ex) {
+          console.warn('[ocaEnsureFreshStaffJwt] exception:', ex && ex.message ? ex.message : ex);
+          return false;
+        } finally {
+          _ocaStaffJwtRefreshInflight = null;
+        }
+      })();
+      return await _ocaStaffJwtRefreshInflight;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function ocaInvokeEdgeWithStaffJwtRefresh(fnName, bodyObj, timeoutMs = 15000) {
+    if (typeof _supabase === 'undefined' || !_supabase || !_supabase.functions) {
+      return { data: null, error: new Error('Supabase client ยังไม่พร้อม') };
+    }
+    await ocaEnsureFreshStaffJwt(false);
+    const runOnce = async () => {
+      let timer = null;
+      try {
+        const invokeP = _supabase.functions.invoke(fnName, { body: bodyObj });
+        const timeoutP = new Promise((_, rej) => {
+          timer = setTimeout(() => rej(new Error(`Edge Function ${fnName} หมดเวลา (${Math.round(timeoutMs / 1000)} วินาที)`)), timeoutMs);
+        });
+        return await Promise.race([invokeP, timeoutP]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
+    const first = await runOnce();
+    const errText = String((first && first.error && (first.error.message || first.error.status || '')) || '');
+    const statusCode = Number((first && first.error && (first.error.status || (first.error.context && first.error.context.status))) || 0);
+    if (statusCode === 401 || /\b401\b|unauthoriz|jwt/i.test(errText)) {
+      const refreshed = await ocaEnsureFreshStaffJwt(true);
+      if (refreshed) return await runOnce();
+    }
+    return first;
+  }
+
+  if (typeof document !== 'undefined' && !global._ocaStaffVisRefreshHooked) {
+    global._ocaStaffVisRefreshHooked = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && sessionStorage.getItem('oca_staff_sb_auth')) {
+        ocaEnsureFreshStaffJwt(false);
+      }
+    });
+  }
+  global.ocaEnsureFreshStaffJwt = ocaEnsureFreshStaffJwt;
+  global.ocaInvokeEdgeWithStaffJwtRefresh = ocaInvokeEdgeWithStaffJwtRefresh;
   global.ocaSyncDashboardToActiveAcademicYear = ocaSyncDashboardToActiveAcademicYear;
   global.ocaApplyFinSlipsTermFilter = ocaApplyFinSlipsTermFilter;
   global.ocaCentralizeActiveTermAndFeesUi = ocaCentralizeActiveTermAndFeesUi;
