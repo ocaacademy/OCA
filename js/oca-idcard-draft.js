@@ -266,6 +266,25 @@
     }
   }
 
+  let _anonIdCardClient = null;
+  function _getAnonStorageClient(fallbackSb) {
+    if (_anonIdCardClient) return _anonIdCardClient;
+    try {
+      const cfg = (global.OcaSharedUtils && global.OcaSharedUtils.CONFIG) || {};
+      const url = cfg.SUPABASE_URL || global.SUPABASE_URL || 'https://bapsvgjgexjhqnykilse.supabase.co';
+      const key = cfg.SUPABASE_ANON_KEY || global.SUPABASE_ANON_KEY || 'sb_publishable_LLxdgD2RTMYpl8ygAK3v9w_vRAbqpWQ';
+      if (url && key && global.supabase && typeof global.supabase.createClient === 'function') {
+        _anonIdCardClient = global.supabase.createClient(url, key, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+        });
+        return _anonIdCardClient;
+      }
+    } catch (err) {
+      console.warn('[OcaIdCardDraft] anon client init warn:', err && err.message ? err.message : err);
+    }
+    return fallbackSb;
+  }
+
   async function uploadIdCardCopy(sb, fileOrBlob, opts) {
     if (!sb || !sb.storage) throw new Error('Supabase storage client unavailable');
     if (!fileOrBlob) throw new Error('กรุณาแนบไฟล์สำเนาบัตรประชาชน / พาสปอร์ต');
@@ -288,7 +307,8 @@
     const path = mode === 'anon'
       ? `idcard_reg_${Date.now()}_${rand}.jpg`
       : `idcard_${sidClean || 'stu'}_${Date.now()}_${rand}.jpg`;
-    const { error } = await sb.storage.from(BUCKET_ID_CARDS).upload(path, compressed, {
+    const targetClient = mode === 'anon' ? _getAnonStorageClient(sb) : sb;
+    const { error } = await targetClient.storage.from(BUCKET_ID_CARDS).upload(path, compressed, {
       contentType: 'image/jpeg',
       upsert: mode !== 'anon'
     });
