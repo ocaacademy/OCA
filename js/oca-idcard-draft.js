@@ -251,6 +251,43 @@
       throw new Error('ไฟล์ที่เลือกไม่ใช่รูปภาพที่ถูกต้อง');
     }
     const compressed = await compressIdCardImage(fileOrBlob);
+    // [v761] Student #12: 3-layer client-side anti-fake ID card image verification (resolution, aspect ratio, pixel variance)
+    try {
+      const checkImg = await new Promise((resolve, reject) => {
+        const u = URL.createObjectURL(compressed);
+        const im = new Image();
+        im.onload = () => { URL.revokeObjectURL(u); resolve(im); };
+        im.onerror = () => { URL.revokeObjectURL(u); reject(new Error('ไม่สามารถอ่านไฟล์ภาพบัตรได้')); };
+        im.src = u;
+      });
+      const w = checkImg.naturalWidth || checkImg.width || 0;
+      const h = checkImg.naturalHeight || checkImg.height || 0;
+      const minDim = Math.min(w, h), maxDim = Math.max(w, h);
+      if (maxDim < 400 || minDim < 240) {
+        throw new Error('ภาพบัตรประชาชนความละเอียดต่ำเกินไป กรุณาถ่ายภาพให้ชัดเจนแนวนอน');
+      }
+      const ratio = maxDim / Math.max(1, minDim);
+      if (ratio < 1.15 || ratio > 2.2) {
+        throw new Error('สัดส่วนภาพไม่เหมือนบัตรประชาชนหรือพาสปอร์ต กรุณาถ่ายภาพบัตรเต็มใบแนวนอน');
+      }
+      const cv = document.createElement('canvas');
+      cv.width = 64; cv.height = 40;
+      const cx = cv.getContext('2d');
+      cx.drawImage(checkImg, 0, 0, 64, 40);
+      const px = cx.getImageData(0, 0, 64, 40).data;
+      let sum = 0, sum2 = 0, cnt = px.length / 4;
+      for (let i = 0; i < px.length; i += 4) {
+        const lum = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+        sum += lum; sum2 += lum * lum;
+      }
+      const mean = sum / cnt;
+      const std = Math.sqrt(Math.max(0, (sum2 / cnt) - mean * mean));
+      if (std < 12) {
+        throw new Error('ภาพที่แนบเป็นภาพพื้นเรียบหรือมืดเกินไป กรุณาถ่ายสำเนาบัตรประชาชนตัวจริงให้ชัดเจน');
+      }
+    } catch (chkErr) {
+      if (chkErr && chkErr.message && /บัตรประชาชน|สัดส่วนภาพ|ความละเอียด|พื้นเรียบ/.test(chkErr.message)) throw chkErr;
+    }
     const o = opts || {};
     const sidClean = String(o.studentId || '').replace(/[^0-9A-Za-z]/g, '').slice(0, 20);
     const rand = Math.random().toString(36).slice(2, 8);
