@@ -944,15 +944,26 @@
 
       const onTimeCnt = unified.filter((g) => g.inTs && g.inStatus === 'ON_TIME').length;
       const lateCnt = unified.filter((g) => g.inStatus === 'LATE').length;
+      const earlyLeaveCnt = unified.filter((g) => g.outStatus === 'EARLY_LEAVE').length;
       const kTot = document.getElementById('kpiReportTeacherTotal');
       const kOn = document.getElementById('kpiReportTeacherOnTime');
       const kLa = document.getElementById('kpiReportTeacherLate');
       const kAb = document.getElementById('kpiReportTeacherAbsentLeave');
+      let kEl = document.getElementById('kpiReportTeacherEarlyLeave');
+      if (!kEl && kAb && kAb.parentElement && kAb.parentElement.parentElement) {
+        const grid = kAb.parentElement.parentElement;
+        const card = document.createElement('div');
+        card.style.cssText = 'background:rgba(124,58,237,0.12); border:1px solid rgba(109,40,217,0.35); border-left:4px solid #7C3AED; border-radius:12px; padding:14px 18px; box-shadow:0 4px 16px rgba(109,40,217,0.08);';
+        card.innerHTML = '<div style="font-size:12px; color:#7C3AED; font-weight:700; display:flex; justify-content:space-between; align-items:center;"><span>ออกก่อนเวลา (Early Leave)</span><i class="fa-solid fa-person-walking-arrow-right" style="color:#7C3AED;"></i></div><div id="kpiReportTeacherEarlyLeave" style="font-size:26px; font-weight:800; color:#7C3AED; margin-top:6px;">0</div>';
+        grid.appendChild(card);
+        kEl = document.getElementById('kpiReportTeacherEarlyLeave');
+      }
       const cLbl = document.getElementById('lblReportTeacherRecordCount');
       if (kTot) kTot.textContent = String(unified.length);
       if (kOn) kOn.textContent = String(onTimeCnt);
       if (kLa) kLa.textContent = String(lateCnt);
       if (kAb) kAb.textContent = '0';
+      if (kEl) kEl.textContent = String(earlyLeaveCnt);
       if (cLbl) cLbl.textContent = `แสดง ${unified.length} รายการ`;
 
       if (unified.length === 0) {
