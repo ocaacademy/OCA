@@ -3057,12 +3057,114 @@
     el.textContent = `ในรายการนี้ ${rows.length.toLocaleString()} คน · มีใบเสร็จปี ${yr} ${withRc.toLocaleString()} คน (ตรงกับแดชบอร์ด) · ยังไม่มีใบเสร็จปี ${yr} ${noRc.toLocaleString()} คน`;
     el.title = 'แดชบอร์ดนับเฉพาะผู้ที่มีใบเสร็จค่าเล่าเรียนของปีนี้ ส่วนหน้านี้นับจากทะเบียนนักศึกษา';
   }
-  // [v677] Staff Phone Notification Self-Test (APK Bridge + Web Push DB Check)
+  // [v755] Shared Staff Web Push helpers (non-ASCII Chinese username encoding, multi-device hash & logout cleanup)
+  async function ocaEncodeStaffPushUserKey(username) {
+    const clean = String(username || '').toLowerCase().trim();
+    if (!clean) return '';
+    if (/^[a-z0-9_.-]+$/.test(clean)) return clean.slice(0, 40);
+    try {
+      if (global.crypto && global.crypto.subtle) {
+        const digest = await global.crypto.subtle.digest('SHA-256', new TextEncoder().encode(clean));
+        const hex = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+        return 'u_' + hex.slice(0, 16);
+      }
+    } catch (_) {}
+    return clean.replace(/[^a-z0-9_.-]/g, '').slice(0, 40);
+  }
+  async function ocaComputePushDeviceHash(endpoint) {
+    const ep = String(endpoint || '').trim();
+    if (!ep) return 'dev0';
+    try {
+      if (global.crypto && global.crypto.subtle) {
+        const digest = await global.crypto.subtle.digest('SHA-256', new TextEncoder().encode(ep));
+        return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 8);
+      }
+    } catch (_) {}
+    let h = 2166136261;
+    for (let i = 0; i < ep.length; i++) { h ^= ep.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(16).padStart(8, '0').slice(0, 8);
+  }
+  async function ocaCleanupCurrentStaffDevicePush(user) {
+    try {
+      if (!user || !user.username || typeof _supabase === 'undefined' || !_supabase) return;
+      if (!('serviceWorker' in navigator)) return;
+      const reg = await navigator.serviceWorker.ready;
+      const curSub = (reg && reg.pushManager) ? await reg.pushManager.getSubscription() : null;
+      const userKey = await ocaEncodeStaffPushUserKey(user.username);
+      if (!userKey) return;
+      if (curSub && curSub.endpoint) {
+        const devHash = await ocaComputePushDeviceHash(curSub.endpoint);
+        const { error: delDevErr } = await _supabase.from('fee_settings').delete().like('key', `staff_push_sub:${userKey}:${devHash}:%`);
+        if (delDevErr) console.warn('[StaffWebPush] logout device delete warn:', delDevErr.message);
+        const { data: legacyRows, error: legErr } = await _supabase.from('fee_settings').select('key').like('key', `staff_push_sub:${userKey}:%`).limit(50);
+        if (!legErr && Array.isArray(legacyRows)) {
+          const legacyKeys = legacyRows.map(r => String(r && r.key || '')).filter(k => k.split(':').length === 3);
+          if (legacyKeys.length > 0) {
+            const { error: delLegErr } = await _supabase.from('fee_settings').delete().in('key', legacyKeys);
+            if (delLegErr) console.warn('[StaffWebPush] logout legacy delete warn:', delLegErr.message);
+          }
+        }
+        try { await curSub.unsubscribe(); } catch (_) {}
+      }
+    } catch (err) {
+      console.warn('[StaffWebPush] logout cleanup warn:', err && err.message ? err.message : err);
+    }
+  }
+  async function ocaPruneStaffPushDevices(userKey, maxDevices) {
+    try {
+      if (!userKey || typeof _supabase === 'undefined' || !_supabase) return;
+      const { data: rows, error } = await _supabase.from('fee_settings').select('key, updated_at').like('key', `staff_push_sub:${userKey}:%`).limit(200);
+      if (error || !Array.isArray(rows) || rows.length === 0) return;
+      const devLatest = new Map();
+      const legacyKeys = [];
+      for (const r of rows) {
+        const k = String(r && r.key || '');
+        const parts = k.split(':');
+        if (parts.length === 3) { legacyKeys.push(k); continue; }
+        if (parts.length >= 4) {
+          const dh = parts[2];
+          const ts = Date.parse(r.updated_at || '') || 0;
+          const prev = devLatest.get(dh) || { ts: 0, keys: [] };
+          prev.ts = Math.max(prev.ts, ts);
+          prev.keys.push(k);
+          devLatest.set(dh, prev);
+        }
+      }
+      const delKeys = legacyKeys.slice();
+      const sorted = Array.from(devLatest.entries()).sort((a, b) => b[1].ts - a[1].ts);
+      const cap = Math.max(1, Number(maxDevices || 3));
+      if (sorted.length > cap) {
+        sorted.slice(cap).forEach(([, info]) => delKeys.push(...info.keys));
+      }
+      if (delKeys.length > 0) {
+        const { error: dErr } = await _supabase.from('fee_settings').delete().in('key', delKeys);
+        if (dErr) console.warn('[StaffWebPush] prune devices warn:', dErr.message);
+      }
+    } catch (err) {
+      console.warn('[StaffWebPush] prune warn:', err && err.message ? err.message : err);
+    }
+  }
+  global.ocaEncodeStaffPushUserKey = ocaEncodeStaffPushUserKey;
+  global.ocaComputePushDeviceHash = ocaComputePushDeviceHash;
+  global.ocaCleanupCurrentStaffDevicePush = ocaCleanupCurrentStaffDevicePush;
+  global.ocaPruneStaffPushDevices = ocaPruneStaffPushDevices;
+
+  if (typeof navigator !== 'undefined' && navigator.serviceWorker && typeof navigator.serviceWorker.addEventListener === 'function') {
+    navigator.serviceWorker.addEventListener('message', (ev) => {
+      if (!ev || !ev.data || ev.data.type !== 'OCA_PUSH_SUB_CHANGED') return;
+      const u = (typeof global.getSavedCurrentUser === 'function') ? global.getSavedCurrentUser() : null;
+      if (u && u.username && typeof global.syncStaffWebPushSubscription === 'function' && typeof global.isStaffPhoneNotifyEnabled === 'function' && global.isStaffPhoneNotifyEnabled()) {
+        global.syncStaffWebPushSubscription(u, true);
+      }
+    });
+  }
+
+  // [v677/v755] Staff Phone Notification Self-Test (APK Bridge + Real Cloud Web Push Dispatch)
   async function ocaTestStaffPhoneNotification(ev) {
     if (ev && ev.stopPropagation) ev.stopPropagation();
     const u = (typeof global.getSavedCurrentUser === 'function') ? global.getSavedCurrentUser() : null;
     if (!u || !u.username) return;
-    const uname = String(u.username).toLowerCase().trim();
+    const uname = await ocaEncodeStaffPushUserKey(u.username);
     const apkBridge = (typeof global.OcaAndroidBridge === 'object' && global.OcaAndroidBridge && typeof global.OcaAndroidBridge.showNotification === 'function') ? global.OcaAndroidBridge : null;
     if (apkBridge) {
       if (typeof apkBridge.hasNotificationPermission === 'function' && !apkBridge.hasNotificationPermission()) {
@@ -3079,20 +3181,34 @@
       if (typeof global.showToast === 'function') global.showToast('ยังไม่ได้เปิดสิทธิ์แจ้งเตือน', 'กรุณากดปุ่ม "เปิดใช้งาน" และกดอนุญาตในเบราว์เซอร์ก่อน', 'warning');
       return;
     }
-    let hasCloudSub = false;
+    let cloudSent = 0;
+    let cloudDevices = 0;
+    let cloudInvoked = false;
     try {
-      if (typeof _supabase !== 'undefined' && _supabase) {
-        const { data: subRows, error: sErr } = await _supabase.from('fee_settings').select('key').like('key', `staff_push_sub:${uname}:%`).limit(1);
-        if (!sErr && Array.isArray(subRows) && subRows.length > 0) hasCloudSub = true;
+      if (typeof _supabase !== 'undefined' && _supabase && _supabase.functions && typeof _supabase.functions.invoke === 'function') {
+        cloudInvoked = true;
+        const { data: fnData, error: fnErr } = await _supabase.functions.invoke('send-staff-push', {
+          body: {
+            category: 'leave',
+            testSelf: true,
+            title: 'ทดสอบแจ้งเตือน OCA Staff',
+            body: `บัญชี ${u.username} พร้อมรับแจ้งเตือนบนมือถือแล้ว`
+          }
+        });
+        if (!fnErr && fnData) {
+          cloudSent = Number(fnData.sent || 0);
+          cloudDevices = Number(fnData.devices || 0);
+        }
       }
     } catch (_) {}
-    if (typeof global.triggerStaffPhoneNotification === 'function') {
-      global.triggerStaffPhoneNotification('leave', 'ทดสอบแจ้งเตือน OCA Staff', `บัญชี ${u.username} (${hasCloudSub ? 'ซิงก์ Push Cloud แล้ว' : 'แจ้งเตือนเฉพาะตอนเปิดหน้าเว็บ'})`, 'test-' + Date.now());
+    const hasCloudSub = cloudSent > 0;
+    if (!hasCloudSub && typeof global.triggerStaffPhoneNotification === 'function') {
+      global.triggerStaffPhoneNotification('leave', 'ทดสอบแจ้งเตือน OCA Staff', `บัญชี ${u.username} (แจ้งเตือนเฉพาะตอนเปิดหน้าเว็บ)`, 'test-' + Date.now());
     }
     if (typeof global.showToast === 'function') {
       global.showToast(
-        hasCloudSub ? 'ส่งแจ้งเตือนทดสอบสำเร็จ (พร้อมรับแม้ปิดหน้าเว็บ)' : 'ส่งแจ้งเตือนบนหน้าเว็บแล้ว (ยังไม่พบ Push Cloud)',
-        hasCloudSub ? `ตรวจพบการลงทะเบียนเครื่องของ ${uname} บนเซิร์ฟเวอร์แล้ว` : 'ลองกดปิดแล้วเปิดสวิตช์แจ้งเตือนใหม่อีกครั้งเพื่อซิงก์เครื่องขึ้นเซิร์ฟเวอร์',
+        hasCloudSub ? `ส่ง Cloud Push ทดสอบสำเร็จ (${cloudSent}/${cloudDevices || cloudSent} อุปกรณ์)` : 'ส่งแจ้งเตือนบนหน้าเว็บแล้ว (ยังไม่พบ Push Cloud)',
+        hasCloudSub ? `บัญชี ${u.username} (${uname}) พร้อมรับแจ้งเตือนแม้ปิดหน้าเว็บ` : (cloudInvoked ? 'ลองกดปิดแล้วเปิดสวิตช์แจ้งเตือนใหม่อีกครั้งเพื่อซิงก์เครื่องขึ้นเซิร์ฟเวอร์' : 'ไม่สามารถเชื่อมต่อ Edge Function ได้ชั่วคราว'),
         hasCloudSub ? 'success' : 'warning'
       );
     }
