@@ -584,17 +584,20 @@
       { q: 'Dot-Matrix prints cut off?', a: 'Choose paper size 5.5"x8" in the printer driver and set browser margins to None (scale 100%). Or use Print A5 on laser/inkjet printers.' },
       { q: 'CR-80 card alignment shifted?', a: 'Adjust X/Y Offset slider in the Student ID Card menu (within +/- 15mm) and disable browser headers/footers.' },
       { q: 'RFID reader does not detect card?', a: 'Place cursor in the search/UID input box, confirm USB HID connection, and tap 1-3 cm from the MIFARE 13.56 MHz reader.' },
-      { q: 'Student cannot resubmit rejected slip?', a: 'Refresh the Student Portal to the latest version. Students whose slip was rejected can now re-upload a new slip and return to Pending Verification.' }
+      { q: 'Student cannot resubmit rejected slip?', a: 'Refresh the Student Portal to the latest version. Students whose slip was rejected can now re-upload a new slip and return to Pending Verification.' },
+      { q: 'Mobile session expired (WeChat/LINE/Safari), email failed, or registration photo missing?', a: 'Both portals automatically refresh your session when returning to the app; if a warning still appears, sign out and log back in. If a receipt email fails to send, a yellow warning appears and queues the address so you can resend from Receipt History. If a mobile connection interrupted portrait/ID upload right after registration, re-upload it on the Profile page.' }
     ] : lang === 'zh' ? [
       { q: '针式收据打印被裁切？', a: '驱动中选择 5.5"x8" 纸张，浏览器边距设为无、缩放 100%。也可使用 A5 打印按钮。' },
       { q: 'CR-80 卡面偏移？', a: '在“学生证制作”菜单调整 X/Y 偏移量（±15mm 内），并关闭浏览器页眉页脚。' },
       { q: 'RFID 读卡器无反应？', a: '确保光标位于输入框、USB 已连接，卡片距读卡器 1-3 厘米。' },
-      { q: '学生驳回后无法重传？', a: '请刷新学生端至最新版本，被退回的水单现已支持直接重新上传并恢复为等待审核。' }
+      { q: '学生驳回后无法重传？', a: '请刷新学生端至最新版本，被退回的水单现已支持直接重新上传并恢复为等待审核。' },
+      { q: '微信/LINE/Safari 切换后会话失效、邮件发送失败或注册照片未上传？', a: '返回应用时系统会自动刷新会话；若仍提示失效请重新登录。收据邮件发送失败时将显示黄色提醒并加入重发队列，可在收据历史中重新发送。若注册时网络中断导致头像或证件照未上传成功，请在个人资料页重新上传。' }
     ] : [
       { q: 'พิมพ์ใบเสร็จหัวเข็มตกขอบ?', a: 'เลือกขนาดกระดาษ 5.5"x8" ในไดรเวอร์เครื่องพิมพ์ ตั้ง Margins = None และ Scale = 100% หรือใช้ปุ่ม "พิมพ์ขนาด A5" กับเครื่องพิมพ์เลเซอร์/อิงค์เจ็ต' },
       { q: 'พิมพ์บัตร CR-80 เบี้ยว?', a: 'ปรับแถบ X/Y Offset ในหน้าออกบัตร (ไม่เกิน +/- 15 มม.) และปิด Headers and footers ในหน้าต่างพิมพ์' },
       { q: 'หัวอ่าน RFID ไม่เด้งข้อมูล?', a: 'ตรวจสอบว่าเสียบ USB แน่น คลิกเคอร์เซอร์ในช่องค้นหา/ผูกบัตร และแตะบัตร MIFARE 13.56 MHz ระยะ 1-3 ซม.' },
-      { q: 'น.ศ. โดนปฏิเสธสลิปแล้วส่งใหม่ไม่ได้?', a: 'ให้กดรีเฟรชหน้าระบบนักศึกษาเป็นเวอร์ชันล่าสุด นักศึกษาที่สลิปถูกปฏิเสธสามารถแนบสลิปใหม่เพื่อให้กลับมาเป็นสถานะรอตรวจสลิปได้ทันที' }
+      { q: 'น.ศ. โดนปฏิเสธสลิปแล้วส่งใหม่ไม่ได้?', a: 'ให้กดรีเฟรชหน้าระบบนักศึกษาเป็นเวอร์ชันล่าสุด นักศึกษาที่สลิปถูกปฏิเสธสามารถแนบสลิปใหม่เพื่อให้กลับมาเป็นสถานะรอตรวจสลิปได้ทันที' },
+      { q: 'สลับแอปมือถือ (WeChat/LINE/Safari) แล้วหลุด, อีเมลใบเสร็จส่งไม่สำเร็จ หรือรูปสมัครใหม่ไม่ขึ้น?', a: 'ระบบจะต่ออายุเซสชันให้อัตโนมัติเมื่อกลับเข้าหน้าเว็บ หากยังมีแจ้งเตือนให้เข้าสู่ระบบใหม่ กรณีส่งอีเมลใบเสร็จไม่สำเร็จระบบจะขึ้นแถบเตือนสีเหลืองและบันทึกเข้าคิวส่งใหม่ให้ตรวจสอบในประวัติใบเสร็จ ส่วนนักศึกษาใหม่ที่เน็ตหลุดระหว่างอัปโหลดรูปโปรไฟล์หรือสำเนาบัตร สามารถอัปโหลดซ้ำได้ในหน้าประวัติส่วนตัว' }
     ];
     return { pillars, faqs };
   }
