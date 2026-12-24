@@ -1,4 +1,4 @@
-const CACHE_NAME = '753';
+const CACHE_NAME = '754';
 const IMMUTABLE_MEDIA_CACHE = 'oca-static-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
@@ -41,6 +41,7 @@ const ASSETS_TO_CACHE = [
   './js/oca-role-enhancements.js',
   './js/oca-system-manual.js',
   './js/oca-camera-capture.js',
+  './js/oca-teacher-checkin-suite.js',
   'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js',
   'https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js',
   './icon-192.png',
