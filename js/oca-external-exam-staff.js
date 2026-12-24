@@ -353,7 +353,7 @@
       '<input id="inpHskCenterSearch" class="oca-input" type="text" placeholder="ค้นหาชื่อ / รหัส / เลขบัตร / เบอร์โทร..." style="flex:1; width:auto; min-width:200px;" oninput="window.OcaExternalExamStaff.renderHskCenterHistory()" />',
       '</div>',
       '<div id="boxHskCenterKpis" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;"></div>',
-      '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:540px; overflow:auto;"><table class="oca-hsk-history-table"><thead><tr><th style="position:sticky;top:0;background:#F1F5F9;white-space:nowrap;width:32px;text-align:center;">#</th><th style="position:sticky;top:0;background:#F1F5F9;white-space:nowrap;width:64px;">ปี/เทอม</th><th style="position:sticky;top:0;background:#F1F5F9;white-space:nowrap;width:115px;">ประเภท / รหัส</th><th class="oca-hsk-applicant-col" style="position:sticky;top:0;background:#F1F5F9;">ข้อมูลผู้สมัคร (ครบ 7 หัวข้อ &amp; วันเกิด YYYY-MM-DD)</th><th style="position:sticky;top:0;background:#F1F5F9;white-space:nowrap;width:115px;">ระดับสอบ</th><th style="position:sticky;top:0;background:#F1F5F9;white-space:nowrap;text-align:right;width:120px;">ยอดเงิน</th><th class="oca-hsk-actions-col" style="position:sticky;top:0;white-space:nowrap;text-align:center;">จัดการ</th></tr></thead><tbody id="tbodyHskCenterHistory"></tbody></table></div>',
+      '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:540px; overflow:auto;"><table style="width:100%; border-collapse:collapse; font-size:12.5px;"><thead><tr><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">#</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ปี/เทอม</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ประเภท / รหัส</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;">ข้อมูลผู้สมัคร (ครบ 7 หัวข้อ &amp; วันเกิด YYYY-MM-DD)</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;">ระดับสอบ</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;text-align:right;">ยอดเงิน</th><th style="position:sticky;top:0;background:#F1F5F9;padding:8px;white-space:nowrap;text-align:center;">จัดการ</th></tr></thead><tbody id="tbodyHskCenterHistory"></tbody></table></div>',
       '</div>',
       '<div id="hskPanelSlips" style="display:none; background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;"><div id="boxHskCenterSlips"><div style="padding:18px; text-align:center; color:#64748B;"><i class="fa-solid fa-spinner fa-spin"></i> กำลังโหลดรายการสลิป HSK / YCT...</div></div></div>',
       '<div id="hskPanelShipping" style="display:none; background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;">',
@@ -958,14 +958,14 @@
     const tbody = document.getElementById('tbodyHskCenterHistory');
     if (!tbody) return;
     tbody.innerHTML = rows.length ? rows.map((it, idx) => `
-      <tr class="oca-hsk-row" style="border-bottom:1px solid var(--border-soft, #E2E8F0);">
+      <tr style="border-bottom:1px solid #E2E8F0;">
         <td style="padding:8px; text-align:center;">${idx + 1}</td>
         <td style="padding:8px; font-family:monospace; white-space:nowrap;">${esc(it.yearBE || '-')}/${esc(it.term || '-')}</td>
         <td style="padding:8px; white-space:nowrap; cursor:pointer;" onmouseenter="window.OcaExternalExamStaff.showApplicantHoverPopover(this,${idx})" onmouseleave="window.OcaExternalExamStaff.hideApplicantHoverPopover()">${it.examRegCode ? `<div style="margin-bottom:3px;">${formatHskCodeBadgeHtml(it.examRegCode)}</div>` : ''}<strong>${esc(it.studentId)}</strong><br><span style="font-size:10.5px; font-weight:800; padding:1px 6px; border-radius:999px; background:${it.isExternal ? '#FEF3C7' : '#DCFCE7'}; color:${it.isExternal ? '#92400E' : '#166534'};">${esc(it.applicantType)}</span></td>
-        <td class="oca-hsk-applicant-col" onmouseenter="window.OcaExternalExamStaff.showApplicantHoverPopover(this,${idx})" onmouseleave="window.OcaExternalExamStaff.hideApplicantHoverPopover()"><strong style="cursor:pointer; border-bottom:1px dotted #64748B;">${esc(it.studentName)}</strong>${it.photoUrl ? '<span class="oca-hsk-doc-pill photo"><i class="fa-solid fa-image"></i> มีรูปถ่าย</span>' : ''}${it.idCardUrl ? '<span class="oca-hsk-doc-pill"><i class="fa-solid fa-id-card"></i> มีสำเนาบัตร</span>' : ''}<div style="font-size:11px; color:var(--text-muted, #64748B);">บัตร/พาสปอร์ต: ${esc(it.idNo)} • วันเกิด: ${esc(it.dobIso)} • สัญชาติ: ${esc(it.nationality)} ${it.studentId ? `<button type="button" style="margin-left:4px; font-size:10.5px; padding:1px 6px; border-radius:4px; border:1px solid #0284C7; background:#E0F2FE; color:#0369A1; cursor:pointer;" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(it.studentId)}')">ดูสำเนาบัตร</button>` : ''}</div><div style="font-size:11px; color:var(--text-muted, #64748B);">โทร: ${esc(it.phone)} • LINE: ${esc(it.lineId)} • Mail: ${esc(it.email)} • เรียนจีน: ${esc(it.chineseStudyDuration)}</div></td>
-        <td style="font-weight:700;">${esc(_formatExamLevelClean(it.level))}</td>
-        <td style="text-align:right; font-weight:800; color:var(--accent-emerald, #047857); white-space:nowrap;">฿${Number(it.price || 0).toLocaleString()}${it.receiptNo ? `<br><button type="button" style="margin-top:4px; font-size:11px; padding:2px 8px; border-radius:6px; border:1px solid #047857; background:#ECFDF5; color:#065F46; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="window.openReceiptDetailViewer && window.openReceiptDetailViewer('${esc(it.receiptNo)}','receipt')"><i class="fa-solid fa-print"></i> ใบเสร็จ ${esc(it.receiptNo)}</button>` : ''}</td>
-        <td class="oca-hsk-actions-col" style="text-align:center;"><div class="oca-hsk-actions-cell"><button type="button" onclick="window.OcaExternalExamStaff.openEditHskApplicantModal(${idx})" title="แก้ไขข้อมูลผู้สมัครสอบ" style="padding:4px 7px; font-size:11px; font-weight:700; border-radius:6px; border:1px solid #D97706; background:#FEF3C7; color:#92400E; cursor:pointer;"><i class="fa-solid fa-pen"></i> แก้ไข</button><button type="button" onclick="window.OcaExternalExamStaff.confirmDeleteHskApplicant(${idx})" title="ลบข้อมูลผู้สมัครสอบ HSK ทั้งหมด" style="padding:4px 7px; font-size:11px; font-weight:700; border-radius:6px; border:1px solid #DC2626; background:#FEE2E2; color:#B91C1C; cursor:pointer;"><i class="fa-solid fa-trash-can"></i> ลบ</button></div></td>
+        <td style="padding:8px;" onmouseenter="window.OcaExternalExamStaff.showApplicantHoverPopover(this,${idx})" onmouseleave="window.OcaExternalExamStaff.hideApplicantHoverPopover()"><strong style="cursor:pointer; border-bottom:1px dotted #64748B;">${esc(it.studentName)}</strong><div style="font-size:11px; color:#64748B;">บัตร/พาสปอร์ต: ${esc(it.idNo)} • วันเกิด: ${esc(it.dobIso)} • สัญชาติ: ${esc(it.nationality)} ${it.studentId ? `<button type="button" style="margin-left:4px; font-size:10.5px; padding:1px 6px; border-radius:4px; border:1px solid #0284C7; background:#E0F2FE; color:#0369A1; cursor:pointer;" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(it.studentId)}')">ดูสำเนาบัตร</button>` : ''}</div><div style="font-size:11px; color:#64748B;">โทร: ${esc(it.phone)} • LINE: ${esc(it.lineId)} • Mail: ${esc(it.email)} • เรียนจีน: ${esc(it.chineseStudyDuration)}</div></td>
+        <td style="padding:8px; font-weight:700;">${esc(_formatExamLevelClean(it.level))}</td>
+        <td style="padding:8px; text-align:right; font-weight:800; color:#047857; white-space:nowrap;">฿${Number(it.price || 0).toLocaleString()}${it.receiptNo ? `<br><button type="button" style="margin-top:4px; font-size:11px; padding:2px 8px; border-radius:6px; border:1px solid #047857; background:#ECFDF5; color:#065F46; font-weight:700; cursor:pointer; white-space:nowrap;" onclick="window.openReceiptDetailViewer && window.openReceiptDetailViewer('${esc(it.receiptNo)}','receipt')"><i class="fa-solid fa-print"></i> ใบเสร็จ ${esc(it.receiptNo)}</button>` : ''}</td>
+        <td style="padding:8px; text-align:center; white-space:nowrap;"><button type="button" onclick="window.OcaExternalExamStaff.openEditHskApplicantModal(${idx})" title="แก้ไขข้อมูลผู้สมัครสอบ" style="padding:4px 8px; font-size:11px; font-weight:700; border-radius:6px; border:1px solid #D97706; background:#FEF3C7; color:#92400E; cursor:pointer; margin-right:4px;"><i class="fa-solid fa-pen"></i> แก้ไข</button><button type="button" onclick="window.OcaExternalExamStaff.confirmDeleteHskApplicant(${idx})" title="ลบข้อมูลผู้สมัครสอบ HSK ทั้งหมด" style="padding:4px 8px; font-size:11px; font-weight:700; border-radius:6px; border:1px solid #DC2626; background:#FEE2E2; color:#B91C1C; cursor:pointer;"><i class="fa-solid fa-trash-can"></i> ลบ</button></td>
       </tr>`).join('') : '<tr><td colspan="7" style="padding:20px; text-align:center; color:#64748B;">ยังไม่มีข้อมูลผู้สมัครสอบในช่วงที่เลือก</td></tr>';
   }
 
@@ -1717,69 +1717,9 @@
         <td style="padding:8px;"><strong>${esc(it.name)}</strong><div style="font-size:11px;color:#475569;">โทร: ${esc(it.phone)}</div></td>
         <td style="padding:8px;">${esc(it.examLabel)}${it.examRegCode ? `<div style="margin-top:2px;">${formatHskCodeBadgeHtml(it.examRegCode)}</div>` : ''}</td>
         <td style="padding:8px;max-width:260px;">${esc(it.address)}</td>
-        <td style="padding:8px;white-space:nowrap;">${badge}${it.statusNote ? `<div style="font-size:10px;color:#64748B;margin-top:2px;">${esc(it.statusNote)}</div>` : ''}<div style="display:flex;gap:4px;margin-top:5px;"><button type="button" onclick="window.OcaExternalExamStaff.openEditHskShippingModal('${esc(it.receiptNo)}')" title="แก้ไขที่อยู่จัดส่ง / เลข Tracking" style="padding:2px 7px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid #D97706;background:#FEF3C7;color:#92400E;cursor:pointer;"><i class="fa-solid fa-pen"></i> แก้ไข</button><button type="button" onclick="window.OcaExternalExamStaff.cancelHskShippingItem('${esc(it.receiptNo)}')" title="ยกเลิก/ลบรายการจัดส่งผลสอบ" style="padding:2px 7px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid #DC2626;background:#FEE2E2;color:#B91C1C;cursor:pointer;"><i class="fa-solid fa-trash-can"></i> ลบ</button></div></td>
+        <td style="padding:8px;white-space:nowrap;">${badge}${it.statusNote ? `<div style="font-size:10px;color:#64748B;margin-top:2px;">${esc(it.statusNote)}</div>` : ''}</td>
       </tr>`;
     }).join('');
-  }
-
-  function openEditHskShippingModal(receiptNo) {
-    const it = _hskShipItemsCache.find((x) => x.receiptNo === receiptNo);
-    if (!it) return;
-    let m = document.getElementById('modalEditHskShipping');
-    if (!m) {
-      m = document.createElement('div');
-      m.id = 'modalEditHskShipping';
-      m.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,0.58);display:flex;align-items:center;justify-content:center;padding:16px;';
-      document.body.appendChild(m);
-    }
-    m.style.display = 'flex';
-    m.innerHTML = `<div style="width:min(480px,96vw);background:var(--bg-card,#fff);color:var(--text-main,#0f172a);border:1px solid var(--border-soft,#cbd5e1);border-radius:14px;padding:18px;box-shadow:0 20px 44px rgba(0,0,0,0.28);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <strong style="font-size:15px;"><i class="fa-solid fa-truck-fast" style="color:#0369A1;margin-right:6px;"></i>แก้ไขการจัดส่งผลสอบ (${esc(it.receiptNo)})</strong>
-        <button type="button" onclick="document.getElementById('modalEditHskShipping').style.display='none'" style="border:none;background:transparent;font-size:18px;cursor:pointer;color:var(--text-muted,#64748B);">✕</button>
-      </div>
-      <div style="display:grid;gap:10px;">
-        <label style="font-size:12px;font-weight:700;">ที่อยู่จัดส่งผลสอบ<textarea id="inpEditHskShipAddr" class="oca-input" rows="3" style="width:100%;margin-top:4px;">${esc(it.address || '')}</textarea></label>
-        <label style="font-size:12px;font-weight:700;">เลข Tracking / หมายเหตุ<input id="inpEditHskShipNote" class="oca-input" type="text" value="${esc(it.statusNote || '')}" placeholder="เช่น TH0123456789" style="width:100%;margin-top:4px;height:36px;"></label>
-      </div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
-        <button type="button" onclick="document.getElementById('modalEditHskShipping').style.display='none'" style="padding:7px 14px;border-radius:8px;border:1px solid var(--border-soft,#cbd5e1);background:transparent;color:var(--text-main,#0f172a);font-weight:700;cursor:pointer;">ยกเลิก</button>
-        <button type="button" onclick="window.OcaExternalExamStaff.saveEditHskShipping('${esc(it.receiptNo)}')" style="padding:7px 16px;border-radius:8px;border:none;background:#047857;color:#fff;font-weight:700;cursor:pointer;">บันทึกการแก้ไข</button>
-      </div>
-    </div>`;
-  }
-
-  async function saveEditHskShipping(receiptNo) {
-    if (typeof _supabase === 'undefined' || !_supabase || !receiptNo) return;
-    const addr = String(document.getElementById('inpEditHskShipAddr')?.value || '').trim().slice(0, 260);
-    const note = String(document.getElementById('inpEditHskShipNote')?.value || '').trim().slice(0, 85);
-    const it = _hskShipItemsCache.find((x) => x.receiptNo === receiptNo);
-    const key = `hsk_ship_status:${receiptNo}`;
-    const { error: stErr } = await _supabase.from('fee_settings').upsert([{ key, name: (note || (it && it.statusNote) || 'UPDATED').slice(0, 90), amount: 0, mode: (it && it.status) || 'PENDING_PRINT', updated_at: new Date().toISOString() }], { onConflict: 'key' });
-    if (stErr) { global.showToast?.('บันทึกไม่สำเร็จ', stErr.message, 'error'); return; }
-    if (addr) {
-      const { error: aErr } = await _supabase.from('fee_settings').upsert([{ key: `hsk_ship_addr:${receiptNo}`, name: addr.slice(0, 90), amount: 0, mode: 'ADDR', updated_at: new Date().toISOString() }], { onConflict: 'key' });
-      if (aErr) { global.showToast?.('บันทึกที่อยู่ไม่สำเร็จ', aErr.message, 'error'); return; }
-      if (it) it.address = addr;
-    }
-    if (it) it.statusNote = note;
-    const m = document.getElementById('modalEditHskShipping'); if (m) m.style.display = 'none';
-    renderHskResultShippingTable();
-    global.showToast?.('บันทึกข้อมูลจัดส่งผลสอบแล้ว', receiptNo, 'success');
-  }
-
-  async function cancelHskShippingItem(receiptNo) {
-    if (typeof _supabase === 'undefined' || !_supabase || !receiptNo) return;
-    const it = _hskShipItemsCache.find((x) => x.receiptNo === receiptNo);
-    if (typeof global.requireSecurityPinVerification === 'function') {
-      const ok = await global.requireSecurityPinVerification('ยืนยันการลบรายการจัดส่งผลสอบ HSK', `ลบรายการจัดส่งใบเสร็จ ${receiptNo} (${(it && it.name) || ''}) ออกจากคิวจัดส่ง`);
-      if (!ok) return;
-    }
-    const { error } = await _supabase.from('fee_settings').delete().in('key', [`hsk_ship_status:${receiptNo}`, `hsk_ship_addr:${receiptNo}`]);
-    if (error) { global.showToast?.('ลบรายการไม่สำเร็จ', error.message, 'error'); return; }
-    _hskShipItemsCache = _hskShipItemsCache.filter((x) => x.receiptNo !== receiptNo);
-    renderHskResultShippingTable();
-    global.showToast?.('ลบรายการจัดส่งผลสอบแล้ว', receiptNo, 'success');
   }
 
   function toggleAllHskShipCheckboxes(checked) {
@@ -2150,9 +2090,6 @@
     toggleAllHskShipCheckboxes,
     printHskShippingLabels,
     markHskShippingDispatched,
-    openEditHskShippingModal,
-    saveEditHskShipping,
-    cancelHskShippingItem,
     installHskDeleteTwoStepGuard,
     mountHskSeatQuotaAndKioskLocks,
     saveExamSeatSetting,
