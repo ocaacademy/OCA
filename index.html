@@ -76,27 +76,28 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=765"></script>
-  <script src="js/oca-shared-utils.js?v=765"></script>
+  <script src="js/oca-pricing-engine.js?v=766"></script>
+  <script src="js/oca-shared-utils.js?v=766"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=765"></script>
-<script src="js/oca-student-notify.js?v=765"></script>
+<script src="js/oca-hover-popover.js?v=766"></script>
+<script src="js/oca-perf-monitor.js?v=766" defer></script>
+<script src="js/oca-student-notify.js?v=766"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=765" defer></script>
-  <script src="js/oca-new-students-report.js?v=765" defer></script>
-  <script src="js/oca-idcard-draft.js?v=765" defer></script>
-  <script src="js/oca-external-exam-staff.js?v=765" defer></script>
-  <script src="js/oca-teacher-checkin-suite.js?v=765" defer></script>
-  <script src="js/oca-finance-report-builder.js?v=765" defer></script>
+  <script src="js/oca-staff-leave.js?v=766" defer></script>
+  <script src="js/oca-new-students-report.js?v=766" defer></script>
+  <script src="js/oca-idcard-draft.js?v=766" defer></script>
+  <script src="js/oca-external-exam-staff.js?v=766" defer></script>
+  <script src="js/oca-teacher-checkin-suite.js?v=766" defer></script>
+  <script src="js/oca-finance-report-builder.js?v=766" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=765"></script>
-  <script src="js/oca-offline-queue.js?v=765"></script>
-  <script src="js/oca-rls-guard.js?v=765"></script>
-  <script src="js/oca-backup-ops.js?v=765"></script>
-  <script src="js/oca-i18n-inner.js?v=765"></script>
-  <script src="js/oca-role-enhancements.js?v=765"></script>
-  <script src="js/oca-system-manual.js?v=765"></script>
-  <script src="js/oca-camera-capture.js?v=765"></script>
+  <script src="js/oca-watchdog.js?v=766"></script>
+  <script src="js/oca-offline-queue.js?v=766"></script>
+  <script src="js/oca-rls-guard.js?v=766"></script>
+  <script src="js/oca-backup-ops.js?v=766"></script>
+  <script src="js/oca-i18n-inner.js?v=766"></script>
+  <script src="js/oca-role-enhancements.js?v=766"></script>
+  <script src="js/oca-system-manual.js?v=766"></script>
+  <script src="js/oca-camera-capture.js?v=766"></script>
   <style>
     html {
       font-size: 16px !important;
@@ -851,8 +852,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=765">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=765">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=766">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=766">
 <style>
     #oca-app-root select.oca-input {
       height: 42px !important;
@@ -2764,8 +2765,8 @@ body.printing-report #printReportContainer {
     }
 </style>
   <!-- [SELECTIVELY EXTRACTED ~1,896 CSS lines -> css/oca-staff-extracted.css (v750)] -->
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=765">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=765">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=766">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=766">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -6994,7 +6995,7 @@ body.printing-report #printReportContainer {
     flex-shrink: 0 !important;
   }
 </style>
-  <link rel="stylesheet" href="css/oca-staff-extracted-part2.css?v=765">
+  <link rel="stylesheet" href="css/oca-staff-extracted-part2.css?v=766">
   <link rel="stylesheet" href="css/oca-modular-v261.css?v=276">
 </head>
 
@@ -7011,7 +7012,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '765';
+      var LATEST_VERSION = '766';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -40774,7 +40775,11 @@ if (action === 'getDashboardStats') {
       if (typeof checkReceiptOpenDateWarning === 'function') checkReceiptOpenDateWarning();
     }
     window.applyCustomReceiptOpenDate = applyCustomReceiptOpenDate;
-    function clearOnlineEnrollScheduleDates() {
+    async function clearOnlineEnrollScheduleDates() {
+      if (typeof window.requireSecurityPinVerification === 'function') {
+        const ok = await window.requireSecurityPinVerification('ยืนยันการล้างช่วงเวลารับสมัครออนไลน์', 'ล้างวัน-เวลาเปิด-ปิดรับสมัครออนไลน์ที่ตั้งไว้ทั้งหมด');
+        if (!ok) return;
+      }
       const inpOpen = document.getElementById('cfgEnrollOpenDatetime');
       const inpClose = document.getElementById('cfgEnrollCloseDatetime');
       if (inpOpen) inpOpen.value = '';
@@ -46039,24 +46044,31 @@ if (action === 'getDashboardStats') {
       title = (typeof translateSingleString === 'function') ? translateSingleString(title, curLang) : localizeToastText(title, curLang);
       if (curLang !== 'th' && title === rawTitle) title = localizeToastText(rawTitle, curLang);
       if (desc && typeof desc === 'string') { const rawDesc = desc; desc = (typeof translateSingleString === 'function') ? translateSingleString(desc, curLang) : localizeToastText(desc, curLang); if (curLang !== 'th' && desc === rawDesc) desc = localizeToastText(rawDesc, curLang); }
-      // Formal Institutional Toast: Zero icons / Zero emojis
+      const dedupKey = `${title}|${desc || ''}`;
+      const nowMs = Date.now();
+      if (window._ocaLastToastKey === dedupKey && (nowMs - (window._ocaLastToastAt || 0)) < 1500) return;
+      window._ocaLastToastKey = dedupKey;
+      window._ocaLastToastAt = nowMs;
+      while (holder.children.length >= 3) holder.firstElementChild.remove();
+      const s = String(sym || '').toLowerCase();
+      const tone = (s === 'error' || s === 'danger' || /ไม่สำเร็จ|ผิดพลาด|ล้มเหลว|error/i.test(String(title))) ? 'error'
+        : ((s === 'warning' || s === 'warn' || /คำเตือน|กรุณา|ไม่อนุญาต|ช้ากว่าปกติ/i.test(String(title))) ? 'warning'
+        : (s === 'info' ? 'info' : 'success'));
+      const badgeLabel = tone === 'error' ? 'ERROR' : (tone === 'warning' ? 'WARN' : (tone === 'info' ? 'INFO' : 'OCA'));
+      const effDur = tone === 'error' ? Math.max(duration, 5500) : duration;
       const el = document.createElement('div');
       el.className = 'oca-toast-box oca-formal-toast';
-      el.innerHTML =
-        '<div style="display:flex; align-items:center; gap:8px;">' +
-          '<div style="font-weight:800; color:#0F3D2E; font-size:10px; padding:2px 6px; border:1px solid rgba(15,61,46,0.3); border-radius:3px; background:#FAF8F5; flex-shrink:0; letter-spacing:0.5px;">OCA</div>' +
-          '<div style="flex:1; min-width:0;">' +
-            '<div style="font-weight:700; color:#0F3D2E; font-size:13.5px; margin-bottom:2px;">' + escapeHtml(title) + '</div>' +
-            (desc ? '<div style="font-size:12px; color:#475569;">' + escapeHtml(desc) + '</div>' : '') +
-          '</div>' +
-        '</div>' +
-        '<div class="oca-toast-progress" style="animation-duration:' + Number(duration) + 'ms;"></div>';
+      el.setAttribute('data-tone', tone);
+      el.innerHTML = '<div style="display:flex;align-items:flex-start;gap:8px;"><div class="oca-toast-badge">' + badgeLabel + '</div><div style="flex:1;min-width:0;"><div class="oca-toast-title-txt">' + escapeHtml(title) + '</div>' + (desc ? '<div class="oca-toast-desc-txt">' + escapeHtml(desc) + '</div>' : '') + '</div><button type="button" class="oca-toast-close-x" aria-label="ปิด">✕</button></div><div class="oca-toast-progress" style="animation-duration:' + Number(effDur) + 'ms;"></div>';
       holder.appendChild(el);
       requestAnimationFrame(() => el.classList.add('show'));
-      setTimeout(() => {
-        el.classList.remove('show');
-        setTimeout(() => el.remove(), 400);
-      }, duration);
+      let rem = effDur, startTs = Date.now(), timerId = null;
+      const dismiss = () => { clearTimeout(timerId); el.classList.remove('show'); setTimeout(() => el.remove(), 350); };
+      const arm = () => { startTs = Date.now(); timerId = setTimeout(dismiss, Math.max(400, rem)); };
+      el.querySelector('.oca-toast-close-x')?.addEventListener('click', dismiss);
+      el.addEventListener('mouseenter', () => { clearTimeout(timerId); rem -= (Date.now() - startTs); el.classList.add('oca-toast-paused'); });
+      el.addEventListener('mouseleave', () => { el.classList.remove('oca-toast-paused'); arm(); });
+      arm();
     }
     function toast(title, desc = '', sym = '✓') {
       showRightToast(title, desc, sym);
@@ -70210,7 +70222,7 @@ function openPublicRegisterView() {
     async function deleteExamConfigItem(id) {
       if (!id) return;
       if (typeof window.requireSecurityPinVerification === 'function') {
-        const pinOk = await window.requireSecurityPinVerification('ยืนยัน PIN ลบรอบสอบ', `ลบรอบสอบ ID: ${id}`);
+        const pinOk = await window.requireSecurityPinVerification('ยืนยันการลบรอบสอบ', `ลบรอบสอบ ID: ${id}`);
         if (!pinOk) return;
       }
       try {
@@ -84114,7 +84126,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=765';
+      const swPath = basePath + 'sw.js?v=766';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -84275,7 +84287,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (765):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (766):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
