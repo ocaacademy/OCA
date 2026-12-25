@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oca-student-813';
+const CACHE_NAME = 'oca-student-814';
 const IMMUTABLE_MEDIA_CACHE = 'oca-student-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
@@ -192,11 +192,14 @@ self.addEventListener('push', (event) => {
   } catch (_) {
     try { if (event.data) payload.body = event.data.text(); } catch (__) {}
   }
+  const stableTag = payload.tag
+    ? String(payload.tag)
+    : (payload.receiptNo ? 'oca-rc-' + String(payload.receiptNo) : 'oca-student-' + (payload.ts || Date.now()));
   const notifOpts = {
     body: payload.body,
     icon: '../student-icon-192.png',
     badge: '../student-favicon.png',
-    tag: 'oca-student-' + (payload.ts || Date.now()),
+    tag: stableTag,
     renotify: true,
     silent: false,
     timestamp: Number(payload.ts || Date.now()),
