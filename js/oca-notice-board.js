@@ -510,20 +510,20 @@
           </div>
         </div>
         <div style="padding:18px 20px;display:flex;flex-direction:column;gap:16px;">
-          <form id="formOcaNoticeSave" onsubmit="OcaNoticeBoard.submitStaffNotice(event)" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px;padding:16px;display:grid;grid-template-columns:1fr;gap:12px;">
+          <form id="formOcaNoticeSave" onsubmit="OcaNoticeBoard.submitStaffNotice(event)" style="background:var(--bg-subcard, #F8FAFC);border:1px solid var(--border-soft, #E2E8F0);border-radius:14px;padding:16px;display:grid;grid-template-columns:1fr;gap:12px;">
             <input type="hidden" id="inpNoticeEditId" value="" />
             <div>
-              <label for="inpNoticeTitle" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;">หัวข้อประกาศ * (สูงสุด 90 ตัวอักษร)</label>
-              <input id="inpNoticeTitle" type="text" maxlength="90" required placeholder="เช่น เปิดรับสมัครเรียนภาคเรียนใหม่ หรือ แจ้งวันหยุดสถาบัน" style="width:100%;padding:9px 11px;border-radius:9px;border:1.5px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13.5px;box-sizing:border-box;" />
+              <label for="inpNoticeTitle" style="display:block;font-size:12.5px;font-weight:700;color:var(--text-main, #0F172A);margin-bottom:4px;">หัวข้อประกาศ * (สูงสุด 90 ตัวอักษร)</label>
+              <input id="inpNoticeTitle" type="text" maxlength="90" required placeholder="เช่น เปิดรับสมัครเรียนภาคเรียนใหม่ หรือ แจ้งวันหยุดสถาบัน" style="width:100%;padding:9px 11px;border-radius:9px;border:1.5px solid var(--border-soft, #CBD5E1);background:var(--bg-card, #FFFFFF);color:var(--text-main, #0F172A);font-size:13.5px;box-sizing:border-box;" />
             </div>
-            <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:10px;padding:10px 12px;">
-              <div style="font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:6px;"><i class="fa-solid fa-bullseye"></i> กลุ่มเป้าหมายผู้รับประกาศ</div>
+            <div class="oca-notice-target-box" style="background:var(--bg-card, #FFFFFF);border:1px solid var(--border-soft, #CBD5E1);border-radius:10px;padding:10px 12px;">
+              <div style="font-size:12.5px;font-weight:700;color:var(--text-main, #0F172A);margin-bottom:6px;"><i class="fa-solid fa-bullseye"></i> กลุ่มเป้าหมายผู้รับประกาศ</div>
               <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
-                <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#0F172A;cursor:pointer;">
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--text-main, #0F172A);cursor:pointer;">
                   <input id="radNoticeTargetAll" name="noticeTargetMode" type="radio" value="ALL" checked onchange="OcaNoticeBoard.onTargetModeChange()" />
                   นักศึกษาทุกคน (ALL)
                 </label>
-                <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#5B21B6;cursor:pointer;">
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--accent-purple, #7C3AED);cursor:pointer;">
                   <input id="radNoticeTargetSpecific" name="noticeTargetMode" type="radio" value="SPECIFIC" onchange="OcaNoticeBoard.onTargetModeChange()" />
                   เฉพาะรหัสนักศึกษา (ส่งเจาะจงรายบุคคล)
                 </label>
