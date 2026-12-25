@@ -574,6 +574,9 @@
   function canUserActOnLeave(leave, uname, cfg) {
     if (!leave || !uname) return { allowed: false, step: 0, reason: 'ไม่พบข้อมูลผู้ใช้' };
     const actor = normU(uname);
+    if (actor && actor === normU(leave.username)) {
+      return { allowed: false, step: 0, reason: 'ไม่สามารถอนุมัติใบลาของตนเองได้' };
+    }
     const a1 = normU(cfg.approver1);
     const a2 = normU(cfg.approver2);
     if (leave.status === 'PENDING_1') {
