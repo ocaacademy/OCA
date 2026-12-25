@@ -1617,17 +1617,7 @@
     });
     const cloneBtn = document.getElementById('btnCloneCourseOffering');
     if (cloneBtn && cloneBtn.parentNode) cloneBtn.parentNode.style.setProperty('display', 'none', 'important');
-    const addPill = (hostSel, id) => {
-      const host = document.querySelector(hostSel);
-      if (!host || document.getElementById(id)) return;
-      const sp = document.createElement('span');
-      sp.id = id;
-      sp.style.cssText = 'display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;background:#ECFDF5;border:1px solid #10B981;color:#065F46;font-size:11.5px;font-weight:800;white-space:nowrap;';
-      sp.innerHTML = '<i class="fa-solid fa-bolt"></i> บันทึกอัตโนมัติ (Auto-Save)';
-      host.appendChild(sp);
-    };
-    addPill('#cardGeneralFeeSettings .oca-chart-header', 'badgeFeesAutoSave');
-    addPill('#cardTermOpeningClosingDates .oca-chart-header', 'badgeSchedAutoSave');
+    // [v780] Removed redundant per-card Auto-Save header pills (toast feedback remains active on edit)
 
     // A. General Fees & Discounts card (delta per changed field)
     const feesCard = document.getElementById('cardGeneralFeeSettings');
