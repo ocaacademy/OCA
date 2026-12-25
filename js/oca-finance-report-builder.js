@@ -459,6 +459,7 @@
     if (cEmpty) cEmpty.style.display = topCourses.length ? 'none' : 'flex';
     if (cCanvas) cCanvas.style.display = topCourses.length ? 'block' : 'none';
     if (ChartLib && cCanvas && topCourses.length) {
+      const _cpCourse = (typeof global.ocaGetChartThemePalette === 'function') ? global.ocaGetChartThemePalette() : { tickColor: '#334155', legendColor: '#0F172A', gridColor: 'rgba(148,163,184,0.22)' };
       _courseChartInst = new ChartLib(cCanvas.getContext('2d'), {
         type: 'bar',
         data: {
@@ -497,8 +498,8 @@
             }
           },
           scales: {
-            x: { beginAtZero: true, ticks: { precision: 0, color: '#334155' } },
-            y: { ticks: { autoSkip: false, color: '#0F172A', font: { size: 11, weight: '600' } } }
+            x: { beginAtZero: true, grid: { color: _cpCourse.gridColor }, ticks: { precision: 0, color: _cpCourse.tickColor } },
+            y: { grid: { color: _cpCourse.gridColor }, ticks: { autoSkip: false, color: _cpCourse.legendColor, font: { size: 11, weight: '600' } } }
           }
         }
       });
@@ -528,6 +529,7 @@
     if (hEmpty) hEmpty.style.display = hasHskData ? 'none' : 'flex';
     if (hCanvas) hCanvas.style.display = hasHskData ? 'block' : 'none';
     if (ChartLib && hCanvas && hasHskData) {
+      const _cpHsk = (typeof global.ocaGetChartThemePalette === 'function') ? global.ocaGetChartThemePalette() : { tickColor: '#334155', legendColor: '#0F172A', gridColor: 'rgba(148,163,184,0.22)' };
       _hskChartInst = new ChartLib(hCanvas.getContext('2d'), {
         type: 'bar',
         data: {
@@ -541,7 +543,7 @@
           responsive: true,
           maintainAspectRatio: false,
           plugins: {
-            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+            legend: { position: 'top', labels: { color: _cpHsk.legendColor, boxWidth: 12, font: { size: 11 } } },
             tooltip: {
               backgroundColor: '#0F172A',
               titleColor: '#F8FAFC',
@@ -560,8 +562,8 @@
             }
           },
           scales: {
-            x: { stacked: true, ticks: { autoSkip: false, maxRotation: 35, color: '#0F172A', font: { size: 11 } } },
-            y: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: '#334155' } }
+            x: { stacked: true, grid: { color: _cpHsk.gridColor }, ticks: { autoSkip: false, maxRotation: 35, color: _cpHsk.legendColor, font: { size: 11 } } },
+            y: { stacked: true, beginAtZero: true, grid: { color: _cpHsk.gridColor }, ticks: { precision: 0, color: _cpHsk.tickColor } }
           }
         }
       });
@@ -980,8 +982,8 @@
       '<div id="boxFin16SumMatrix" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:8px; margin-bottom:8px;"></div>',
       '<div id="boxFin16PayBreakdown" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:12px;"></div>',
       '<div id="boxFin16ChartsGrid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; margin-bottom:14px;">',
-      '<div style="border:1px solid #CBD5E1; border-radius:10px; padding:12px; background:#FFFFFF;"><div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:8px;"><div style="font-size:13px; font-weight:800; color:#0F172A;"><i class="fa-solid fa-chart-bar" style="color:#0284C7; margin-right:6px;"></i>ผู้สมัครเรียนทั่วไป แยกตามคอร์ส (คน)</div><button type="button" id="btnFin16AllCoursesPop" onclick="window.OcaFinanceReportBuilder.openChartPopover(\'courses\')" style="padding:3px 9px; border-radius:6px; font-size:11.5px; font-weight:700; border:1px solid #0284C7; background:#E0F2FE; color:#0369A1; cursor:pointer; white-space:nowrap;">ดูครบทุกคอร์ส (0)</button></div><div style="position:relative; height:260px;"><canvas id="canvasFin16CourseChart"></canvas><div id="lblFin16CourseEmpty" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#64748B;font-size:12.5px;">ยังไม่มีข้อมูลคอร์สในช่วงวันที่ที่เลือก</div></div></div>',
-      '<div style="border:1px solid #CBD5E1; border-radius:10px; padding:12px; background:#FFFFFF;"><div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:8px;"><div style="font-size:13px; font-weight:800; color:#0F172A;"><i class="fa-solid fa-layer-group" style="color:#6D28D9; margin-right:6px;"></i>ผู้สมัครสอบ HSK / YCT (OCA vs ภายนอก)</div><div style="display:flex; gap:4px; flex-wrap:wrap;"><button type="button" id="btnFin16HskModeLevel" onclick="window.OcaFinanceReportBuilder.setHskChartMode(\'level\')" style="padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #CBD5E1; background:#0369A1; color:#FFFFFF; cursor:pointer;">แยกตามระดับ</button><button type="button" id="btnFin16HskModeType" onclick="window.OcaFinanceReportBuilder.setHskChartMode(\'type\')" style="padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #CBD5E1; background:#FFFFFF; color:#334155; cursor:pointer;">แยกประเภท</button><button type="button" id="btnFin16AllHskPop" onclick="window.OcaFinanceReportBuilder.openChartPopover(\'hsk\')" style="padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #7C3AED; background:#EDE9FE; color:#5B21B6; cursor:pointer;">ดูครบ 14 ระดับ</button></div></div><div style="position:relative; height:260px;"><canvas id="canvasFin16HskChart"></canvas><div id="lblFin16HskEmpty" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#64748B;font-size:12.5px;">ยังไม่มีผู้สมัครสอบ HSK / YCT ในช่วงวันที่ที่เลือก</div></div></div>',
+      '<div style="border:1px solid var(--border-soft,#CBD5E1); border-radius:10px; padding:12px; background:var(--bg-card,#FFFFFF);"><div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:8px;"><div style="font-size:13px; font-weight:800; color:var(--text-main,#0F172A);"><i class="fa-solid fa-chart-bar" style="color:#0284C7; margin-right:6px;"></i>ผู้สมัครเรียนทั่วไป แยกตามคอร์ส (คน)</div><button type="button" id="btnFin16AllCoursesPop" onclick="window.OcaFinanceReportBuilder.openChartPopover(\'courses\')" style="padding:3px 9px; border-radius:6px; font-size:11.5px; font-weight:700; border:1px solid #0284C7; background:#E0F2FE; color:#0369A1; cursor:pointer; white-space:nowrap;">ดูครบทุกคอร์ส (0)</button></div><div style="position:relative; height:260px;"><canvas id="canvasFin16CourseChart"></canvas><div id="lblFin16CourseEmpty" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text-muted,#64748B);font-size:12.5px;">ยังไม่มีข้อมูลคอร์สในช่วงวันที่ที่เลือก</div></div></div>',
+      '<div style="border:1px solid var(--border-soft,#CBD5E1); border-radius:10px; padding:12px; background:var(--bg-card,#FFFFFF);"><div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:8px;"><div style="font-size:13px; font-weight:800; color:var(--text-main,#0F172A);"><i class="fa-solid fa-layer-group" style="color:#6D28D9; margin-right:6px;"></i>ผู้สมัครสอบ HSK / YCT (OCA vs ภายนอก)</div><div style="display:flex; gap:4px; flex-wrap:wrap;"><button type="button" id="btnFin16HskModeLevel" onclick="window.OcaFinanceReportBuilder.setHskChartMode(\'level\')" style="padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #CBD5E1; background:#0369A1; color:#FFFFFF; cursor:pointer;">แยกตามระดับ</button><button type="button" id="btnFin16HskModeType" onclick="window.OcaFinanceReportBuilder.setHskChartMode(\'type\')" style="padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #CBD5E1; background:#FFFFFF; color:#334155; cursor:pointer;">แยกประเภท</button><button type="button" id="btnFin16AllHskPop" onclick="window.OcaFinanceReportBuilder.openChartPopover(\'hsk\')" style="padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #7C3AED; background:#EDE9FE; color:#5B21B6; cursor:pointer;">ดูครบ 14 ระดับ</button></div></div><div style="position:relative; height:260px;"><canvas id="canvasFin16HskChart"></canvas><div id="lblFin16HskEmpty" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text-muted,#64748B);font-size:12.5px;">ยังไม่มีผู้สมัครสอบ HSK / YCT ในช่วงวันที่ที่เลือก</div></div></div>',
       '</div>',
       '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:520px; overflow:auto !important; border:1px solid #CBD5E1; border-radius:10px;">',
       '<table style="width:100%; min-width:max-content; table-layout:auto; border-collapse:collapse; font-size:12px;"><thead id="theadFin16"></thead><tbody id="tbodyFin16"></tbody><tfoot id="tfootFin16"></tfoot></table>',
@@ -1364,6 +1366,7 @@
         const gIdx = groups.findIndex((g) => g.match(String(ex.level || '').toUpperCase()));
         if (gIdx >= 0) buckets[gIdx][mIdx] += ex.count;
       });
+      const _cpDashM = (typeof global.ocaGetChartThemePalette === 'function') ? global.ocaGetChartThemePalette() : { tickColor: '#334155', legendColor: '#0F172A', gridColor: 'rgba(148,163,184,0.22)' };
       _dashHskChartInst = new ChartLib(canvas.getContext('2d'), {
         type: 'bar',
         data: {
@@ -1374,12 +1377,12 @@
           responsive: true,
           maintainAspectRatio: false,
           plugins: {
-            legend: { position: 'top', labels: { boxWidth: 11, font: { size: 11 } } },
+            legend: { position: 'top', labels: { color: _cpDashM.legendColor, boxWidth: 11, font: { size: 11 } } },
             tooltip: { backgroundColor: '#0F172A', titleColor: '#F8FAFC', bodyColor: '#FFFFFF', borderColor: '#334155', borderWidth: 1, padding: 10 }
           },
           scales: {
-            x: { stacked: true, ticks: { autoSkip: false, color: '#0F172A', font: { size: 11.5, weight: '700' } } },
-            y: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: '#334155' } }
+            x: { stacked: true, grid: { color: _cpDashM.gridColor }, ticks: { autoSkip: false, color: _cpDashM.legendColor, font: { size: 11.5, weight: '700' } } },
+            y: { stacked: true, beginAtZero: true, grid: { color: _cpDashM.gridColor }, ticks: { precision: 0, color: _cpDashM.tickColor } }
           }
         }
       });
@@ -1398,6 +1401,7 @@
       else rec.ocaCnt += ex.count;
     });
     const displayLabels = orderKeys.map((k) => HSK_LEVEL_LABELS[k] || HSK_TYPE_LABELS[k] || k);
+    const _cpDashL = (typeof global.ocaGetChartThemePalette === 'function') ? global.ocaGetChartThemePalette() : { tickColor: '#334155', legendColor: '#0F172A', gridColor: 'rgba(148,163,184,0.22)' };
     _dashHskChartInst = new ChartLib(canvas.getContext('2d'), {
       type: 'bar',
       data: {
@@ -1411,12 +1415,12 @@
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+          legend: { position: 'top', labels: { color: _cpDashL.legendColor, boxWidth: 12, font: { size: 11 } } },
           tooltip: { backgroundColor: '#0F172A', titleColor: '#F8FAFC', bodyColor: '#FFFFFF', borderColor: '#334155', borderWidth: 1, padding: 10 }
         },
         scales: {
-          x: { stacked: true, ticks: { autoSkip: false, maxRotation: 35, color: '#0F172A', font: { size: 11 } } },
-          y: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: '#334155' } }
+          x: { stacked: true, grid: { color: _cpDashL.gridColor }, ticks: { autoSkip: false, maxRotation: 35, color: _cpDashL.legendColor, font: { size: 11 } } },
+          y: { stacked: true, beginAtZero: true, grid: { color: _cpDashL.gridColor }, ticks: { precision: 0, color: _cpDashL.tickColor } }
         }
       }
     });
