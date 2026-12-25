@@ -270,9 +270,6 @@
               <div><label class="oca-label">Facebook</label><input id="inpChSchoolFb" class="oca-input" maxlength="90"></div>
               <div><label class="oca-label">TikTok</label><input id="inpChSchoolTiktok" class="oca-input" maxlength="90"></div>
             </div>
-            <div style="display:flex; justify-content:flex-end; margin-top:12px;">
-              <button type="button" id="btnSaveChSchool" class="oca-btn-gold-submit" style="padding:8px 18px; font-size:13px;"><i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลสถาบัน</button>
-            </div>
           </div>
 
           <div class="oca-chart-card" style="padding:20px 24px; border:1px solid rgba(5,150,105,0.32);">
@@ -289,9 +286,6 @@
                 <span style="font-size:10.5px; color:#475569; font-weight:700;">ตัวอย่าง QR</span>
               </div>
             </div>
-            <div style="display:flex; justify-content:flex-end; margin-top:12px;">
-              <button type="button" id="btnSaveChBank" class="oca-btn-gold-submit" style="padding:8px 18px; font-size:13px;"><i class="fa-solid fa-floppy-disk"></i> บันทึกบัญชีและ QR</button>
-            </div>
           </div>
 
           <div class="oca-chart-card" style="padding:20px 24px; border:1px solid rgba(56,189,248,0.32);">
@@ -299,9 +293,6 @@
             <div style="display:grid; grid-template-columns:1fr; gap:12px;">
               <div><label class="oca-label">หมายเหตุแจ้งห้องเรียน/วันเปิดเรียน</label><input id="inpChFooterRoom" class="oca-input" maxlength="90"></div>
               <div><label class="oca-label">ข้อความนโยบายเพิ่มเติมท้ายใบเสร็จ (ไม่บังคับ)</label><input id="inpChFooterPolicy" class="oca-input" maxlength="90" placeholder="เช่น ใบเสร็จนี้ไม่สามารถใช้ลดหย่อนภาษีได้"></div>
-            </div>
-            <div style="display:flex; justify-content:flex-end; margin-top:12px;">
-              <button type="button" id="btnSaveChFooter" class="oca-btn-gold-submit" style="padding:8px 18px; font-size:13px;"><i class="fa-solid fa-floppy-disk"></i> บันทึกหมายเหตุใบเสร็จ</button>
             </div>
           </div>
 
@@ -317,35 +308,54 @@
         </div>`;
       canvas.appendChild(host);
 
-      document.getElementById('btnSaveChSchool')?.addEventListener('click', () => saveKeyValues([
-        { key: 'school_profile_name_zh', value: document.getElementById('inpChSchoolZh')?.value || '' },
-        { key: 'school_profile_name_th', value: document.getElementById('inpChSchoolTh')?.value || '' },
-        { key: 'school_profile_name_en', value: document.getElementById('inpChSchoolEn')?.value || '' },
-        { key: 'school_profile_address', value: document.getElementById('inpChSchoolAddr')?.value || '' },
-        { key: 'school_profile_phone', value: document.getElementById('inpChSchoolPhone')?.value || '' },
-        { key: 'school_profile_line', value: document.getElementById('inpChSchoolLine')?.value || '' },
-        { key: 'school_profile_facebook', value: document.getElementById('inpChSchoolFb')?.value || '' },
-        { key: 'school_profile_tiktok', value: document.getElementById('inpChSchoolTiktok')?.value || '' }
-      ], 'บันทึกข้อมูลสถาบันเรียบร้อย'));
-
-      document.getElementById('btnSaveChBank')?.addEventListener('click', async () => {
-        const qr = document.getElementById('inpChBankQr')?.value || DEFAULTS.bank.qrUrl;
-        const ok = await saveKeyValues([
-          { key: 'bank_payment_bank_name', value: document.getElementById('inpChBankName')?.value || '' },
-          { key: 'bank_payment_account_no', value: document.getElementById('inpChBankAcct')?.value || '' },
-          { key: 'bank_payment_account_name', value: document.getElementById('inpChBankHolder')?.value || '' },
-          { key: 'bank_payment_qr_url', value: qr }
-        ], 'บันทึกบัญชีรับโอนและ QR Code เรียบร้อย');
-        if (ok) {
-          const prev = document.getElementById('imgChBankQrPreview');
-          if (prev) prev.setAttribute('src', qr || DEFAULTS.bank.qrUrl);
-        }
+      let _chTimerSchool = null, _chTimerBank = null, _chTimerFooter = null;
+      const saveSchoolAuto = () => {
+        if (_chTimerSchool) clearTimeout(_chTimerSchool);
+        _chTimerSchool = setTimeout(() => saveKeyValues([
+          { key: 'school_profile_name_zh', value: document.getElementById('inpChSchoolZh')?.value || '' },
+          { key: 'school_profile_name_th', value: document.getElementById('inpChSchoolTh')?.value || '' },
+          { key: 'school_profile_name_en', value: document.getElementById('inpChSchoolEn')?.value || '' },
+          { key: 'school_profile_address', value: document.getElementById('inpChSchoolAddr')?.value || '' },
+          { key: 'school_profile_phone', value: document.getElementById('inpChSchoolPhone')?.value || '' },
+          { key: 'school_profile_line', value: document.getElementById('inpChSchoolLine')?.value || '' },
+          { key: 'school_profile_facebook', value: document.getElementById('inpChSchoolFb')?.value || '' },
+          { key: 'school_profile_tiktok', value: document.getElementById('inpChSchoolTiktok')?.value || '' }
+        ], 'บันทึกข้อมูลสถาบันเรียบร้อย'), 450);
+      };
+      ['inpChSchoolZh', 'inpChSchoolTh', 'inpChSchoolEn', 'inpChSchoolAddr', 'inpChSchoolPhone', 'inpChSchoolLine', 'inpChSchoolFb', 'inpChSchoolTiktok'].forEach(id => {
+        document.getElementById(id)?.addEventListener('change', saveSchoolAuto);
       });
 
-      document.getElementById('btnSaveChFooter')?.addEventListener('click', () => saveKeyValues([
-        { key: 'receipt_footer_room_note', value: document.getElementById('inpChFooterRoom')?.value || '' },
-        { key: 'receipt_footer_policy_note', value: document.getElementById('inpChFooterPolicy')?.value || '' }
-      ], 'บันทึกหมายเหตุมาตรฐานท้ายใบเสร็จเรียบร้อย'));
+      const saveBankAuto = () => {
+        if (_chTimerBank) clearTimeout(_chTimerBank);
+        _chTimerBank = setTimeout(async () => {
+          const qr = document.getElementById('inpChBankQr')?.value || DEFAULTS.bank.qrUrl;
+          const ok = await saveKeyValues([
+            { key: 'bank_payment_bank_name', value: document.getElementById('inpChBankName')?.value || '' },
+            { key: 'bank_payment_account_no', value: document.getElementById('inpChBankAcct')?.value || '' },
+            { key: 'bank_payment_account_name', value: document.getElementById('inpChBankHolder')?.value || '' },
+            { key: 'bank_payment_qr_url', value: qr }
+          ], 'บันทึกบัญชีรับโอนและ QR Code เรียบร้อย');
+          if (ok) {
+            const prev = document.getElementById('imgChBankQrPreview');
+            if (prev) prev.setAttribute('src', qr || DEFAULTS.bank.qrUrl);
+          }
+        }, 450);
+      };
+      ['inpChBankName', 'inpChBankAcct', 'inpChBankHolder', 'inpChBankQr'].forEach(id => {
+        document.getElementById(id)?.addEventListener('change', saveBankAuto);
+      });
+
+      const saveFooterAuto = () => {
+        if (_chTimerFooter) clearTimeout(_chTimerFooter);
+        _chTimerFooter = setTimeout(() => saveKeyValues([
+          { key: 'receipt_footer_room_note', value: document.getElementById('inpChFooterRoom')?.value || '' },
+          { key: 'receipt_footer_policy_note', value: document.getElementById('inpChFooterPolicy')?.value || '' }
+        ], 'บันทึกหมายเหตุมาตรฐานท้ายใบเสร็จเรียบร้อย'), 450);
+      };
+      ['inpChFooterRoom', 'inpChFooterPolicy'].forEach(id => {
+        document.getElementById(id)?.addEventListener('change', saveFooterAuto);
+      });
 
       document.getElementById('inpCentralPathwaySearch')?.addEventListener('input', renderPathwayRows);
     }
