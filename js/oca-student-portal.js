@@ -2531,12 +2531,40 @@
     }
     return true;
   }
+  function formatClosedEnrollNotice(winObj, isNew) {
+    const label = isNew ? 'นักศึกษาใหม่' : 'นักศึกษาเก่า';
+    const actY = (_activeYearTerm && _activeYearTerm.yearBE) || (_dbTermMeta && _dbTermMeta.yearBE) || '';
+    const actT = (_activeYearTerm && _activeYearTerm.term) || (_dbTermMeta && _dbTermMeta.term) || '';
+    const termTag = (actT && actY) ? ` เทอม ${actT}/${actY}` : '';
+    const m0 = String((winObj && winObj.mode) || '').trim().toUpperCase().split('|')[0];
+    if (_currentLang === 'en') {
+      if (m0 === 'FORCE_CLOSED') return `Online registration is temporarily closed${termTag ? ` (Term ${actT}/${actY})` : ''}. Please contact the office.`;
+      return t('errEnrollClosed');
+    }
+    if (_currentLang === 'zh') {
+      if (m0 === 'FORCE_CLOSED') return `在线报名暂时关闭${termTag ? `（第${actT}学期/${actY}）` : ''}，请联系教务处。`;
+      return t('errEnrollClosed');
+    }
+    if (m0 === 'FORCE_CLOSED') {
+      return `ขณะนี้ปิดรับสมัคร${label}ชั่วคราว${termTag} กรุณาติดต่อสำนักงานสถาบัน`;
+    }
+    const fmtTh = (isoRaw) => {
+      const s = String(isoRaw || '').trim().split(/[T ]/)[0];
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return '';
+      const months = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      return `${Number(m[3])} ${months[Number(m[2])] || m[2]} ${Number(m[1]) + 543}`;
+    };
+    const sTh = winObj && winObj.start_date ? fmtTh(winObj.start_date) : '';
+    const eTh = winObj && winObj.end_date ? fmtTh(winObj.end_date) : '';
+    if (sTh || eTh) {
+      return `ขณะนี้อยู่นอกช่วงเวลารับสมัคร${label}${termTag} (${sTh || '...'} – ${eTh || '...'})`;
+    }
+    return `ขณะนี้ยังไม่เปิดรับสมัคร${label}${termTag} กรุณาติดต่อสำนักงานสถาบัน`;
+  }
   function openRegisterView() {
     if (!isNewStudentWindowOpen()) {
-      const msg = (_enrollWindowNew && _enrollWindowNew.name && _enrollWindowNew.name !== 'กำหนดการรับสมัครนักศึกษาใหม่')
-        ? _enrollWindowNew.name
-        : 'ขณะนี้อยู่นอกช่วงเวลาเปิดรับลงทะเบียนนักศึกษาใหม่ กรุณาติดต่อสำนักงานสถาบัน';
-      showToast(msg, 'error');
+      showToast(formatClosedEnrollNotice(_enrollWindowNew, true), 'error');
       return;
     }
     pushStudentHistoryGuard('register');
@@ -5229,11 +5257,8 @@
       if (!guardHskProfileOrRedirect()) return;
     }
     if (!isEnrollmentWindowOpen()) {
-      const winObj = isActiveTermNewCohort() ? _enrollWindowNew : _enrollWindow;
-      const customClosedMsg = (winObj && winObj.name && !/^กำหนดการรับสมัคร/.test(String(winObj.name).trim()))
-        ? String(winObj.name).trim()
-        : t('errEnrollClosed');
-      showToast(customClosedMsg);
+      const isNew = isActiveTermNewCohort();
+      showToast(formatClosedEnrollNotice(isNew ? _enrollWindowNew : _enrollWindow, isNew));
       return;
     }
     if (_pendingSlips.length > 0) {
@@ -5683,7 +5708,11 @@
     const sid = String(_student.student_id || '').trim();
     if (!sid) return;
     if (items.some((c) => detectCategory(c) === 'EXAM') && !guardHskProfileOrRedirect()) return;
-    if (!isEnrollmentWindowOpen()) { showToast(t('errEnrollClosed')); return; }
+    if (!isEnrollmentWindowOpen()) {
+      const isNew = isActiveTermNewCohort();
+      showToast(formatClosedEnrollNotice(isNew ? _enrollWindowNew : _enrollWindow, isNew));
+      return;
+    }
     if (_pendingSlips.length > 0) { showToast(t('errPendingSlipExists')); return; }
     const tuitionItemsPreCheck = items.filter((c) => {
       const cat = detectCategory(c);
