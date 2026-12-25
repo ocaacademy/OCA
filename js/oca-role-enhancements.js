@@ -579,15 +579,147 @@
       if (typeof ocaPromoteTeacherMenuToTopLevel === 'function') ocaPromoteTeacherMenuToTopLevel();
       if (typeof ocaRenderTeacherGroupSwitcherBar === 'function') ocaRenderTeacherGroupSwitcherBar();
       ocaHideDuplicateStaffButtons();
+      mountAndRenderRetentionChartCards();
       if (typeof global.OcaAutoSync === 'object' && global.OcaAutoSync && typeof global.OcaAutoSync.start === 'function') {
         global.OcaAutoSync.start();
       }
     } catch (_) {}
   }
 
+  // [v800] Inline 5-Term Retention Combo Bar+Line Chart on BOTH Dashboard & Finance
+  let _retChartsInst = { dash: null, fin: null };
+  let _retLatestNonReturning = [];
+  function buildRetentionCardHtml(prefix) {
+    return `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
+      <div>
+        <div style="font-size:15px;font-weight:800;color:var(--text-main,#0F172A);display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-chart-column" style="color:#047857;"></i><span>วิเคราะห์อัตราการเรียนต่อระหว่างเทอม (ครบ 5 เทอม)</span></div>
+        <div style="font-size:12px;color:#64748B;margin-top:2px;">เปรียบเทียบนักศึกษาเทอมก่อนที่กลับมาเรียนต่อทั้ง 5 เทอม ประจำปีที่เจ้าหน้าที่ตั้งค่า</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span id="lbl${prefix}RetYear" style="display:inline-flex;align-items:center;height:32px;padding:0 11px;border-radius:999px;background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;font-size:12px;font-weight:800;">ปี -</span>
+        <button type="button" class="oca-btn-std-csv" onclick="window.OcaRoleEnhancements && window.OcaRoleEnhancements.exportRetentionLatestCsv()" style="height:32px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV ยังไม่ลงเทอมใหม่</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px;">
+      <div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;padding:9px 12px;"><div style="font-size:11.5px;font-weight:700;color:#1E3A8A;">เฉลี่ยอัตราเรียนต่อทั้งปี (5 เทอม)</div><div id="kpi${prefix}RetAvg" style="font-size:20px;font-weight:800;color:#0369A1;font-family:monospace;">0.0%</div></div>
+      <div style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:10px;padding:9px 12px;"><div style="font-size:11.5px;font-weight:700;color:#065F46;">กลับมาเรียนต่อสะสม</div><div id="kpi${prefix}RetSum" style="font-size:20px;font-weight:800;color:#047857;font-family:monospace;">0 คน</div></div>
+      <div style="background:#FFFBEB;border:1px solid #FCD34D;border-radius:10px;padding:9px 12px;"><div style="font-size:11.5px;font-weight:700;color:#92400E;">ยังไม่ลงเทอมถัดไป (เทอมล่าสุด)</div><div id="kpi${prefix}RetWait" style="font-size:20px;font-weight:800;color:#B45309;font-family:monospace;">0 คน</div></div>
+    </div>
+    <div style="position:relative;height:285px;width:100%;"><canvas id="canvas${prefix}Retention5T"></canvas></div>`;
+  }
+  async function mountAndRenderRetentionChartCards(targetYearBE) {
+    const sb = getSb();
+    const act = ocaResolveAuthoritativeActiveTerm();
+    const yearBE = Number(targetYearBE || (document.getElementById('dashYearSelect')?.value) || act.yearBE || (new Date().getFullYear() + 543));
+    const yy = String(yearBE).slice(-2);
+    const prevYy = String(yearBE - 1).slice(-2);
+    const dashTab = document.getElementById('tabDashboard');
+    if (dashTab && !document.getElementById('cardDashRetention5T')) {
+      const c = document.createElement('div');
+      c.id = 'cardDashRetention5T';
+      c.className = 'oca-chart-card';
+      c.style.cssText = 'margin-top:16px;padding:14px 16px;border:1px solid #CBD5E1;border-radius:12px;background:var(--bg-card,#FFFFFF);';
+      c.innerHTML = buildRetentionCardHtml('Dash');
+      dashTab.appendChild(c);
+    }
+    const finAnchor = document.getElementById('boxFin16ChartsGrid') || document.getElementById('tabFinancial');
+    if (finAnchor && !document.getElementById('cardFinRetention5T')) {
+      const cf = document.createElement('div');
+      cf.id = 'cardFinRetention5T';
+      cf.className = 'oca-chart-card';
+      cf.style.cssText = 'margin:14px 0;padding:14px 16px;border:1px solid #CBD5E1;border-radius:12px;background:var(--bg-card,#FFFFFF);';
+      cf.innerHTML = buildRetentionCardHtml('Fin');
+      if (finAnchor.id === 'boxFin16ChartsGrid' && finAnchor.parentNode) finAnchor.parentNode.insertBefore(cf, finAnchor.nextSibling);
+      else finAnchor.appendChild(cf);
+    }
+    if (!sb) return;
+    try {
+      const minRc = `${prevYy}50000`;
+      const maxRc = `${String(yearBE + 1).slice(-2)}00000`;
+      const rows = (typeof global.fetchAllPaginatedSupabaseRows === 'function')
+        ? await global.fetchAllPaginatedSupabaseRows(() => sb.from('receipts').select('receipt_no, student_id, buyer_name, item_code, item_name, receipt_type, claim_status, edit_notes').gte('receipt_no', minRc).lt('receipt_no', maxRc).or('claim_status.is.null,claim_status.neq.VOIDED').order('receipt_no', { ascending: true }), 1000, 15000)
+        : [];
+      const bucket = new Map();
+      (rows || []).forEach((r) => {
+        if (!r || !r.student_id || String(r.claim_status || '').toUpperCase() === 'VOIDED' || String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) return;
+        const rt = String(r.receipt_type || '').trim().toLowerCase();
+        if (rt && rt !== 'tuition') return;
+        const rc = String(r.receipt_no || '');
+        if (rc.length < 3) return;
+        const key = rc.slice(0, 3);
+        if (!bucket.has(key)) bucket.set(key, new Map());
+        bucket.get(key).set(String(r.student_id), [String(r.student_id), r.buyer_name || '-', r.item_code || '-']);
+      });
+      const pairs = [
+        { p: `${prevYy}5`, c: `${yy}1`, lbl: `เทอม 1 (เทียบ 5/${prevYy})` },
+        { p: `${yy}1`, c: `${yy}2`, lbl: `เทอม 2 (เทียบ 1/${yy})` },
+        { p: `${yy}2`, c: `${yy}3`, lbl: `เทอม 3 (เทียบ 2/${yy})` },
+        { p: `${yy}3`, c: `${yy}4`, lbl: `เทอม 4 (เทียบ 3/${yy})` },
+        { p: `${yy}4`, c: `${yy}5`, lbl: `เทอม 5 (เทียบ 4/${yy})` }
+      ];
+      const retArr = [], waitArr = [], pctArr = [];
+      let totalRet = 0, pctSum = 0, pctCnt = 0, latestWait = 0;
+      _retLatestNonReturning = [];
+      pairs.forEach((pr) => {
+        const pMap = bucket.get(pr.p) || new Map();
+        const cMap = bucket.get(pr.c) || new Map();
+        let ret = 0; const dropped = [];
+        pMap.forEach((info, sid) => { if (cMap.has(sid)) ret += 1; else dropped.push(info); });
+        const wait = Math.max(0, pMap.size - ret);
+        const pct = pMap.size > 0 ? Number(((ret * 100) / pMap.size).toFixed(1)) : 0;
+        retArr.push(ret); waitArr.push(wait); pctArr.push(pct);
+        totalRet += ret;
+        if (pMap.size > 0) { pctSum += pct; pctCnt += 1; latestWait = wait; _retLatestNonReturning = dropped; }
+      });
+      const avgPct = pctCnt > 0 ? (pctSum / pctCnt).toFixed(1) : '0.0';
+      const ChartLib = global.Chart;
+      ['Dash', 'Fin'].forEach((pfx) => {
+        const yEl = document.getElementById(`lbl${pfx}RetYear`); if (yEl) yEl.textContent = `ปีการศึกษาที่ตั้งค่า: ${yearBE}`;
+        const aEl = document.getElementById(`kpi${pfx}RetAvg`); if (aEl) aEl.textContent = `${avgPct}%`;
+        const sEl = document.getElementById(`kpi${pfx}RetSum`); if (sEl) sEl.textContent = `${totalRet.toLocaleString()} คน`;
+        const wEl = document.getElementById(`kpi${pfx}RetWait`); if (wEl) wEl.textContent = `${latestWait.toLocaleString()} คน`;
+        const cv = document.getElementById(`canvas${pfx}Retention5T`);
+        if (!ChartLib || !cv) return;
+        const key = pfx === 'Dash' ? 'dash' : 'fin';
+        if (_retChartsInst[key]) { try { _retChartsInst[key].destroy(); } catch (_) {} _retChartsInst[key] = null; }
+        _retChartsInst[key] = new ChartLib(cv.getContext('2d'), {
+          data: {
+            labels: pairs.map((x) => x.lbl),
+            datasets: [
+              { type: 'bar', label: 'กลับมาเรียนต่อ (คน)', data: retArr, backgroundColor: '#047857', borderRadius: 6, maxBarThickness: 44, stack: 'ret', yAxisID: 'y' },
+              { type: 'bar', label: 'ยังไม่ลงเทอมถัดไป (คน)', data: waitArr, backgroundColor: '#F59E0B', borderRadius: 6, maxBarThickness: 44, stack: 'ret', yAxisID: 'y' },
+              { type: 'line', label: 'อัตราเรียนต่อ (%)', data: pctArr, borderColor: '#0369A1', backgroundColor: '#0369A1', borderWidth: 2.5, pointRadius: 5, tension: 0.3, yAxisID: 'yPct' }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11.5 } } }, tooltip: { backgroundColor: '#0F172A', titleColor: '#F8FAFC', bodyColor: '#FFFFFF', padding: 10 } },
+            scales: {
+              x: { stacked: true, ticks: { color: '#0F172A', font: { size: 11.5, weight: '700' } } },
+              y: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: '#334155' } },
+              yPct: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false }, ticks: { color: '#0369A1', callback: (v) => v + '%' } }
+            }
+          }
+        });
+      });
+    } catch (e) { console.warn('[Retention5T] load warn:', e && e.message ? e.message : e); }
+  }
+  function exportRetentionLatestCsv() {
+    if (global.OcaSharedUtils && global.OcaSharedUtils.downloadExcelCsv) {
+      global.OcaSharedUtils.downloadExcelCsv(`OCA_NonReturning_${new Date().toISOString().slice(0, 10)}.csv`, ['รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'รหัสคอร์สเดิม'], _retLatestNonReturning);
+    }
+  }
+  global.mountAndRenderRetentionChartCards = mountAndRenderRetentionChartCards;
+  global.OcaRoleEnhancements = global.OcaRoleEnhancements || {};
+  global.OcaRoleEnhancements.mountAndRenderRetentionChartCards = mountAndRenderRetentionChartCards;
+  global.OcaRoleEnhancements.exportRetentionLatestCsv = exportRetentionLatestCsv;
+
   function ocaHideDuplicateStaffButtons() {
     [
       '#btnRoleChannelCsv',
+      '#btnRoleRetentionReport',
       '#btnFinShortcutExamReg',
       '#btnFinShortcutTextbookSales',
       '#btnOpenDailyShiftClosingFin',
