@@ -88,11 +88,19 @@
     }
   }
 
+  function _curStaffUser() {
+    try {
+      const u = typeof global.getSavedCurrentUser === 'function' ? global.getSavedCurrentUser() : null;
+      return String((u && u.username) || '').trim().toLowerCase();
+    } catch (_) { return ''; }
+  }
+
   function enqueue(type, payload, dedupeKey = '') {
     const queue = readQueue();
     const item = {
       id: `oq_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       type: String(type || 'GENERIC'),
+      owner: _curStaffUser(),
       dedupeKey: String(dedupeKey || ''),
       payload: payload || {},
       createdAt: new Date().toISOString()
@@ -179,11 +187,16 @@
     let dropped = 0;
     try {
       const queue = readQueue();
+      const curOwner = _curStaffUser();
       const succeededIds = new Set();
       const retryUpdates = {};
       const deadIds = new Set();
       let remainingSnapshotCount = 0;
       for (const item of queue) {
+        if (item && item.owner && curOwner && String(item.owner).toLowerCase() !== curOwner) {
+          remainingSnapshotCount++;
+          continue;
+        }
         const fn = executors[item.type];
         if (typeof fn !== 'function') {
           remainingSnapshotCount++;
@@ -265,11 +278,17 @@
     });
   }
 
+  function clearQueueOnLogout() {
+    writeQueue([]);
+    renderBadge();
+  }
+
   global.OcaOfflineQueue = {
     registerExecutor,
     enqueue,
     getPendingCount,
     clearAll,
+    clearQueueOnLogout,
     renderBadge,
     flush
   };
