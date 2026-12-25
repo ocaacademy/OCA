@@ -379,6 +379,7 @@
 
     const tgtAudit = targetSids.length ? `TARGET:${targetSids.slice(0, 3).join(',')}${targetSids.length > 3 ? `(+${targetSids.length - 3})` : ''}` : 'ALL';
     await writeAudit(sb, 'NOTICE_BOARD_SAVE', `${id} | ${tgtAudit} | ${title}`);
+    global.broadcastOcaDataSync?.('fee_settings', 'UPSERT', { key: 'student_notice:' + id });
     await broadcastNoticeChange(sb, id);
     return id;
   }
