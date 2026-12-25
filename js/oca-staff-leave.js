@@ -617,6 +617,11 @@
       const endDate = (period === 'FULL' && endEl && endEl.value) ? endEl.value : startDate;
       const reason = reasonEl ? String(reasonEl.value || '').trim().slice(0, 300) : '';
       const contact = contactEl ? String(contactEl.value || '').trim().slice(0, 120) : '';
+      if (!reason) {
+        toast(_lt('กรุณากรอกเหตุผลการลา', 'Reason Required', '请填写请假事由'), _lt('โปรดระบุเหตุผลการลาให้ชัดเจนก่อนส่งใบลางาน', 'Please specify your reason for leave before submitting.', '请在提交请假申请前填写请假事由'), 'warning');
+        if (reasonEl && typeof reasonEl.focus === 'function') reasonEl.focus();
+        return;
+      }
       if (!contact) {
         toast(_lt('กรุณากรอกช่องทางติดต่อระหว่างลา', 'Contact Required', '请填写请假期间联系方式'), _lt('โปรดระบุเบอร์โทรศัพท์หรือ LINE ID ที่สามารถติดต่อได้ระหว่างลา', 'Please enter a phone number or LINE ID for contact during leave.', '请填写请假期间可联系的电话或 LINE ID'), 'warning');
         if (contactEl && typeof contactEl.focus === 'function') contactEl.focus();
@@ -1141,8 +1146,8 @@
 
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-bottom:18px;">
           <div>
-            <label for="inpLeaveReason" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">${esc(_lt('3. เหตุผล / หมายเหตุสั้นๆ', '3. Reason / Short Note', '3. 请假事由 / 备注'))}</label>
-            <input type="text" id="inpLeaveReason" class="oca-input" maxlength="250" placeholder="${esc(_lt('เช่น มีไข้ ไปพบแพทย์ / ติดธุระครอบครัว...', 'e.g. Fever, doctor visit / family matter...', '例如：发烧就医 / 家庭事务...'))}" style="width:100%; height:44px; border-radius:10px;">
+            <label for="inpLeaveReason" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">${esc(_lt('3. เหตุผล / หมายเหตุสั้นๆ', '3. Reason / Short Note', '3. 请假事由 / 备注'))} <span style="color:#DC2626;">*</span></label>
+            <input type="text" id="inpLeaveReason" class="oca-input" required maxlength="250" placeholder="${esc(_lt('เช่น มีไข้ ไปพบแพทย์ / ติดธุระครอบครัว...', 'e.g. Fever, doctor visit / family matter...', '例如：发烧就医 / 家庭事务...'))}" style="width:100%; height:44px; border-radius:10px;">
           </div>
           <div>
             <label for="inpLeaveContact" class="oca-label" style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">${esc(_lt('ช่องทางติดต่อระหว่างลา (เบอร์โทร / LINE ID)', 'Contact During Leave (Phone / LINE ID)', '请假期间联系方式（电话 / LINE ID）'))} <span style="color:#DC2626;">*</span></label>
