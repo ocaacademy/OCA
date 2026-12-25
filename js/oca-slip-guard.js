@@ -1012,16 +1012,24 @@
         }
         result.reserved = Boolean(rpcRes && rpcRes.reserved);
       } else {
+        const cfg = (global.OcaSharedUtils && global.OcaSharedUtils.CONFIG) || {};
+        const bUrl = (cfg.SUPABASE_URL || global.SUPABASE_URL || 'https://bapsvgjgexjhqnykilse.supabase.co') + '/functions/v1/student-auth-bridge';
+        const bKey = cfg.SUPABASE_ANON_KEY || global.SUPABASE_ANON_KEY || 'sb_publishable_LLxdgD2RTMYpl8ygAK3v9w_vRAbqpWQ';
         const lockInfo = normalizeSlipLockKeys(result.transRef, result.sha256, result.dhash);
         const lockKeys = (lockInfo && Array.isArray(lockInfo.allLookupKeys)) ? lockInfo.allLookupKeys : [];
-        if (lockKeys.length > 0) {
-          const { data: lockRows, error: lockErr } = await sb.from('fee_settings').select('key, name, mode').in('key', lockKeys).limit(3);
-          if (lockErr) {
-            return { ...result, blocked: true, code: 'VERIFY_QUERY_ERROR', reason: 'ไม่สามารถตรวจสอบสลิปซ้ำกับฐานข้อมูลได้ชั่วคราว กรุณาลองใหม่อีกครั้ง' };
-          }
-          if (Array.isArray(lockRows) && lockRows.length > 0) {
-            const blHit = lockRows.find((r) => String(r.key || '').startsWith('blacklist_slip:') || String(r.mode || '').toUpperCase().includes('BLACKLIST'));
-            return { ...result, blocked: true, code: blHit ? 'BLACKLISTED' : 'DUPLICATE_SLIP', reason: blHit ? 'สลิปนี้ถูกระงับการใช้งานในระบบ (Blacklist)' : 'สลิปนี้ถูกใช้งานในระบบแล้ว กรุณาใช้สลิปการโอนเงินใหม่' };
+        if (lockKeys.length > 0 || result.transRef || result.sha256) {
+          try {
+            const resp = await fetch(bUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', apikey: bKey },
+              body: JSON.stringify({ action: 'check_slip_replay', transRef: result.transRef || '', sha256: result.sha256 || '' })
+            });
+            const bj = await resp.json().catch(() => null);
+            if (resp.ok && bj && bj.success && bj.duplicate) {
+              return { ...result, blocked: true, code: bj.code || 'DUPLICATE_SLIP', reason: bj.reason || 'สลิปนี้ถูกใช้งานในระบบแล้ว กรุณาใช้สลิปการโอนเงินใหม่' };
+            }
+          } catch (brErr) {
+            console.warn('[OcaSlipGuard] pre-auth bridge check warn:', brErr && brErr.message ? brErr.message : brErr);
           }
         }
       }
