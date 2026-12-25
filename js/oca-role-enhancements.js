@@ -1528,7 +1528,7 @@
         });
         rmObj.peakOccupancy = peak;
         rmObj.totalStudentCount = rmObj.totalDistinctStudents.size;
-        rmObj.usages = Object.values(rmObj.usagesMap).map(u => ({
+        const rawUsages = Object.values(rmObj.usagesMap).map(u => ({
           courseCode: u.courseCode,
           scheduleId: u.scheduleId,
           scheduleLabel: u.scheduleLabel,
@@ -1536,7 +1536,11 @@
           teacherName: u.teacherName,
           studentCount: u.students.size,
           slotTotal: rmObj.slotTotalMap[u.scheduleId] || u.students.size
-        })).sort((a, b) => b.studentCount - a.studentCount || a.courseCode.localeCompare(b.courseCode));
+        }));
+        const hasSpecificSlot = new Set(rawUsages.filter(u => String(u.scheduleId || '').toUpperCase() !== 'ALL').map(u => `${u.courseCode}::${u.section}`));
+        rmObj.usages = rawUsages
+          .filter(u => !(String(u.scheduleId || '').toUpperCase() === 'ALL' && Number(u.studentCount || 0) === 0 && hasSpecificSlot.has(`${u.courseCode}::${u.section}`)))
+          .sort((a, b) => b.studentCount - a.studentCount || a.courseCode.localeCompare(b.courseCode));
       });
       const nextState = { termKey, yearBE, term, loadedAt: Date.now(), byRoom };
       global._ocaClassroomOccupancyState = nextState;
@@ -1611,12 +1615,21 @@
             ? 'background:#FEE2E2; color:#B91C1C; border:1px solid #EF4444;'
             : 'background:rgba(56,189,248,0.12); color:#0369A1; border:1px solid rgba(56,189,248,0.35);';
           return `<span style="display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px; line-height:1.35; padding:2px 8px; border-radius:8px; font-size:11px; font-weight:700; ${chipStyle}" title="${esc(u.teacherName || '')}"><span style="font-family:monospace; flex-shrink:0; white-space:nowrap;">${esc(u.courseCode)}</span> กลุ่ม ${esc(u.section)} &bull; ${esc(u.scheduleLabel)} <strong style="flex-shrink:0; white-space:nowrap;">(${u.studentCount} คน)</strong></span>`;
-        }).join('') + (usages.length > 6 ? `<span style="font-size:11px; color:var(--text-muted);">+${usages.length - 6} รายการ</span>` : '') + `</div>`;
+        }).join('') + (usages.length > 6 ? `<button type="button" class="oca-room-more-pill" data-room="${safeRoomNo}" onclick="window.OcaRoleEnhancements && window.OcaRoleEnhancements.openRoomUsagesPopover(this, this.dataset.room)">+${usages.length - 6} รายการ <i class="fa-solid fa-chevron-down" style="font-size:9px;"></i></button>` : '') + `</div>`;
       }
+      const rawRmName = String(r.name || '').trim();
+      const normRmNo = String(r.roomNo || '').trim();
+      const isDupName = !rawRmName || rawRmName === normRmNo || rawRmName === `ห้องเรียน ${normRmNo}` || rawRmName.toLowerCase() === `room ${normRmNo.toLowerCase()}`;
+      const rawNote = String(r.notes || '').trim();
+      const showNote = rawNote && rawNote !== 'ปกติ';
+      const subDesc = [isDupName ? '' : rawRmName, showNote ? rawNote : ''].filter(Boolean).join(' • ');
       return `
         <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
-          <td style="padding:10px 16px; font-weight:800; color:#0284C7; font-family:monospace; font-size:13.5px; white-space:nowrap;">${safeRoomNo}</td>
-          <td style="padding:10px 16px; font-size:13px; color:var(--text-main);">
+          <td style="padding:10px 16px 10px 20px; white-space:normal;">
+            <div style="font-weight:800; color:#0284C7; font-family:monospace; font-size:13.5px; white-space:nowrap;">${safeRoomNo}</div>
+            ${subDesc ? `<div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">${esc(subDesc)}</div>` : ''}
+          </td>
+          <td style="display:none; padding:10px 16px; font-size:13px; color:var(--text-main);">
             <div style="font-weight:600;">${esc(r.name || '-')}</div>
             <div style="font-size:11px; color:var(--text-muted);">${esc(r.notes || '')}</div>
           </td>
@@ -1631,6 +1644,66 @@
         </tr>`;
     }).join('');
   }
+
+  // [v802] Interactive Popover showing ALL course/schedule usages of a classroom
+  function openRoomUsagesPopover(anchorEl, roomNo) {
+    const esc = (s) => (typeof global.escapeHtml === 'function' ? global.escapeHtml(String(s ?? '')) : String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+    const { yearBE, term } = _getActiveTermInfoForRoom();
+    const state = global._ocaClassroomOccupancyState;
+    const byRoom = (state && state.termKey === `${yearBE}_${term}` && state.byRoom) ? state.byRoom : {};
+    const rmInfo = byRoom[_normRoomKey(roomNo)] || { usages: [] };
+    const usages = Array.isArray(rmInfo.usages) ? rmInfo.usages : [];
+    let modal = document.getElementById('modalOcaRoomUsagesPopover');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modalOcaRoomUsagesPopover';
+      modal.style.cssText = 'display:none;position:fixed;inset:0;z-index:100060;background:rgba(15,23,42,0.62);align-items:center;justify-content:center;padding:16px;';
+      modal.addEventListener('click', (ev) => { if (ev.target === modal) modal.style.display = 'none'; });
+      document.body.appendChild(modal);
+    }
+    let onlyWithStudents = false;
+    let query = '';
+    const renderRows = () => {
+      const q = query.trim().toLowerCase();
+      const rows = usages.filter(u => {
+        if (onlyWithStudents && !(Number(u.studentCount || 0) > 0)) return false;
+        if (q && !`${u.courseCode} ${u.section} ${u.scheduleLabel} ${u.teacherName || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const tbody = modal.querySelector('#tbodyRoomUsagesPop');
+      const cntEl = modal.querySelector('#lblRoomUsagesPopCount');
+      if (cntEl) cntEl.textContent = `${rows.length} / ${usages.length} รายการ`;
+      if (!tbody) return;
+      tbody.innerHTML = rows.length ? rows.map(u => `<tr style="border-bottom:1px solid #EEF2F6;"><td style="padding:7px 10px;font-family:monospace;font-weight:800;color:#0369A1;">${esc(u.courseCode)}</td><td style="padding:7px 10px;text-align:center;font-weight:700;">${esc(u.section)}</td><td style="padding:7px 10px;color:#334155;">${esc(u.scheduleLabel)}</td><td style="padding:7px 10px;color:#475569;">${esc(u.teacherName || '-')}</td><td style="padding:7px 10px;text-align:right;font-family:monospace;font-weight:800;color:${u.studentCount > 0 ? '#047857' : '#64748B'};">${Number(u.studentCount || 0)}</td></tr>`).join('') : '<tr><td colspan="5" style="text-align:center;padding:20px;color:#64748B;">ไม่พบรายการที่ตรงเงื่อนไข</td></tr>';
+    };
+    const withStCnt = usages.filter(u => Number(u.studentCount || 0) > 0).length;
+    modal.innerHTML = `<div style="width:100%;max-width:740px;max-height:84vh;background:#FFFFFF;color:#0F172A;border:1px solid #CBD5E1;border-radius:14px;overflow:hidden;box-shadow:0 20px 50px rgba(15,23,42,0.32);display:flex;flex-direction:column;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:#EEF4F0;border-bottom:1.5px solid #CBE0D5;">
+        <div><strong style="font-size:15px;color:#064E3B;"><i class="fa-solid fa-door-open" style="margin-right:6px;"></i>คอร์ส / รอบที่ใช้ห้อง ${esc(roomNo)}</strong><span id="lblRoomUsagesPopCount" style="margin-left:8px;font-size:12px;font-weight:800;color:#0369A1;"></span></div>
+        <button type="button" id="btnCloseRoomUsagesPop" style="border:none;background:transparent;font-size:20px;color:#334155;cursor:pointer;" aria-label="ปิด">&times;</button>
+      </div>
+      <div style="padding:10px 16px;border-bottom:1px solid #E2E8F0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <input type="text" id="inpRoomUsagesSearch" placeholder="ค้นหารหัสคอร์ส, กลุ่ม, รอบ, ครู..." style="flex:1 1 220px;height:36px;padding:0 11px;border:1px solid #CBD5E1;border-radius:8px;font-size:13px;" />
+        <button type="button" id="btnRoomPopAll" style="height:34px;padding:0 12px;border-radius:8px;border:1px solid #064E3B;background:#064E3B;color:#FFFFFF;font-size:12px;font-weight:700;cursor:pointer;">ทั้งหมด (${usages.length})</button>
+        <button type="button" id="btnRoomPopActive" style="height:34px;padding:0 12px;border-radius:8px;border:1px solid #CBD5E1;background:#FFFFFF;color:#334155;font-size:12px;font-weight:700;cursor:pointer;">เฉพาะที่มี น.ศ. (${withStCnt})</button>
+      </div>
+      <div style="overflow:auto;flex:1;max-height:58vh;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="position:sticky;top:0;background:#F8FAFC;border-bottom:1.5px solid #CBD5E1;"><th style="padding:8px 10px;text-align:left;">รหัสคอร์ส</th><th style="padding:8px 10px;text-align:center;">กลุ่ม</th><th style="padding:8px 10px;text-align:left;">รอบเวลา</th><th style="padding:8px 10px;text-align:left;">ครูผู้สอน</th><th style="padding:8px 10px;text-align:right;">น.ศ. (คน)</th></tr></thead><tbody id="tbodyRoomUsagesPop"></tbody></table></div>
+    </div>`;
+    modal.querySelector('#btnCloseRoomUsagesPop')?.addEventListener('click', () => { modal.style.display = 'none'; });
+    modal.querySelector('#inpRoomUsagesSearch')?.addEventListener('input', (ev) => { query = ev.target.value || ''; renderRows(); });
+    const bAll = modal.querySelector('#btnRoomPopAll');
+    const bAct = modal.querySelector('#btnRoomPopActive');
+    const syncToggle = () => {
+      if (bAll) { bAll.style.background = !onlyWithStudents ? '#064E3B' : '#FFFFFF'; bAll.style.color = !onlyWithStudents ? '#FFFFFF' : '#334155'; bAll.style.borderColor = !onlyWithStudents ? '#064E3B' : '#CBD5E1'; }
+      if (bAct) { bAct.style.background = onlyWithStudents ? '#047857' : '#FFFFFF'; bAct.style.color = onlyWithStudents ? '#FFFFFF' : '#334155'; bAct.style.borderColor = onlyWithStudents ? '#047857' : '#CBD5E1'; }
+    };
+    bAll?.addEventListener('click', () => { onlyWithStudents = false; syncToggle(); renderRows(); });
+    bAct?.addEventListener('click', () => { onlyWithStudents = true; syncToggle(); renderRows(); });
+    renderRows();
+    modal.style.display = 'flex';
+  }
+  global.OcaRoleEnhancements = global.OcaRoleEnhancements || {};
+  global.OcaRoleEnhancements.openRoomUsagesPopover = openRoomUsagesPopover;
 
   function ocaBindReceiptRoomCapacityListener() {
     const inpRoom = document.getElementById('txtRcptRoom');
