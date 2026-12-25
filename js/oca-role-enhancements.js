@@ -735,19 +735,21 @@
     const pal = ocaGetChartThemePalette();
     const list = Array.isArray(ChartLib.instances) ? ChartLib.instances : Object.values(ChartLib.instances);
     list.forEach((inst) => {
-      if (!inst || !inst.options) return;
+      if (!inst || !inst.config || !inst.config.options) return;
       try {
-        if (inst.options.plugins && inst.options.plugins.legend && inst.options.plugins.legend.labels) {
-          inst.options.plugins.legend.labels.color = pal.legendColor;
+        const opts = inst.config.options;
+        if (opts.plugins && opts.plugins.legend && opts.plugins.legend.labels) {
+          opts.plugins.legend.labels.color = pal.legendColor;
         }
-        if (inst.options.scales) {
-          Object.keys(inst.options.scales).forEach((sKey) => {
-            const sc = inst.options.scales[sKey];
-            if (!sc) return;
-            sc.ticks = sc.ticks || {};
-            sc.ticks.color = (sKey === 'yPct' || sc.position === 'right') ? pal.yRightColor : pal.tickColor;
+        if (opts.scales && typeof opts.scales === 'object') {
+          Object.keys(opts.scales).forEach((sKey) => {
+            const sc = opts.scales[sKey];
+            if (!sc || typeof sc !== 'object') return;
+            sc.ticks = Object.assign({}, sc.ticks || {}, {
+              color: (sKey === 'yPct' || sc.position === 'right') ? pal.yRightColor : pal.tickColor
+            });
             if (sc.grid && sc.grid.display !== false && sc.grid.drawOnChartArea !== false) {
-              sc.grid.color = pal.gridColor;
+              sc.grid = Object.assign({}, sc.grid, { color: pal.gridColor });
             }
           });
         }
@@ -758,7 +760,11 @@
   global.ocaGetChartThemePalette = ocaGetChartThemePalette;
   global.ocaSyncAllChartJsThemes = ocaSyncAllChartJsThemes;
   if (typeof MutationObserver === 'function' && document.documentElement && !global._ocaChartThemeObs) {
-    global._ocaChartThemeObs = new MutationObserver(() => { ocaSyncAllChartJsThemes(); });
+    let _ctTimer = null;
+    global._ocaChartThemeObs = new MutationObserver(() => {
+      if (_ctTimer) clearTimeout(_ctTimer);
+      _ctTimer = setTimeout(() => { ocaSyncAllChartJsThemes(); }, 30);
+    });
     global._ocaChartThemeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
   global.mountAndRenderRetentionChartCards = mountAndRenderRetentionChartCards;
