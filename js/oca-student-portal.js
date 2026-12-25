@@ -633,7 +633,41 @@
       qrShippingNoCounter: 'จัดส่งพัสดุตามที่อยู่ (งดใช้ QR รับหน้าร้านเพื่อป้องกันการรับซ้ำ)',
       qrNoBookRequired: 'รายการนี้ไม่มีการเบิกตำราเรียนที่เคาน์เตอร์',
       qrNoTokenBlocked: 'ไม่พบรหัส Token ยืนยันตัวตน (กรุณาติดต่อเจ้าหน้าที่)',
-      profUploadPhotoHint: 'คลิกเพื่ออัปโหลดรูปโปรไฟล์'
+      profUploadPhotoHint: 'คลิกเพื่ออัปโหลดรูปโปรไฟล์',
+      extHskTitle: 'สมัครสอบ HSK / YCT (บุคคลภายนอก)',
+      extHskSub: 'สำหรับบุคคลภายนอกที่ต้องการสมัครสอบเท่านั้น',
+      draftRestored: 'กู้คืนข้อมูลที่กรอกค้างไว้ในเครื่องนี้แล้ว',
+      btnClearDraft: 'ล้างแบบร่าง',
+      extHskStep1: '1. เลือกรอบสอบ HSK / YCT (ราคาเดียวกับนักศึกษา OCA) *',
+      extHskNameTh: 'ชื่อ-นามสกุล (ภาษาไทย) *',
+      extHskNameEn: 'ชื่อ-นามสกุล (ภาษาอังกฤษ) *',
+      extHskIdNo: 'เลขบัตรประชาชน / พาสปอร์ต *',
+      extHskDob: 'วันเดือนปีเกิด (ค.ศ. YYYY-MM-DD) *',
+      extHskNationality: 'สัญชาติ *',
+      extHskEmail: 'อีเมล (Email) *',
+      extHskPhone: 'เบอร์โทรศัพท์ *',
+      extHskDuration: 'ระยะเวลาที่เรียนภาษาจีน *',
+      extHskDurPlaceholder: '-- เลือกระยะเวลาที่เรียน --',
+      extHskDurLt6m: 'น้อยกว่า 6 เดือน',
+      extHskDur6m1y: '6 เดือน - 1 ปี',
+      extHskDur12y: '1 - 2 ปี',
+      extHskDur23y: '2 - 3 ปี',
+      extHskDurGt3y: 'มากกว่า 3 ปี',
+      extHskDurSelf: 'ศึกษาด้วยตนเอง',
+      extHskIdCardLbl: 'แนบสำเนาบัตรประชาชน / พาสปอร์ต (บังคับ) *',
+      extHskIdCardHint: 'บังคับแนบสำเนาบัตรประชาชน/พาสปอร์ตก่อนส่งใบสมัคร',
+      extHskPhotoLbl: 'แนบรูปถ่ายหน้าตรงสำหรับบัตรเข้าห้องสอบ HSK / YCT (บังคับ) *',
+      extHskPhotoHint: 'บังคับแนบรูปถ่ายหน้าตรง (พื้นหลังเรียบ / สีขาว / สีฟ้า) ก่อนส่งใบสมัคร',
+      extHskNetTotal: 'ยอดชำระสุทธิ:',
+      extHskSlipLbl: 'แนบสลิปโอนเงินต้นฉบับ (มี QR ธนาคารชัดเจน) *',
+      extHskSlipHint: 'ระบบตรวจสอบสลิปซ้ำอัตโนมัติ (1 คน : 1 สลิป : 1 ใบเสร็จ)',
+      extHskBtnSubmit: 'ยืนยันส่งใบสมัครสอบ HSK / YCT',
+      addrDetailPh: 'บ้านเลขที่ หมู่ ซอย ถนน ตำบล อำเภอ จังหวัด รหัสไปรษณีย์...',
+      toastRegPartialUpload: 'ลงทะเบียนสำเร็จ ({sid}) แต่อัปโหลด {files} ไม่สำเร็จ — กรุณาอัปโหลดซ้ำในหน้าประวัติส่วนตัว',
+      toastOfflineCached: 'ไม่สามารถซิงก์ข้อมูลล่าสุดได้ชั่วคราว กำลังแสดงข้อมูลที่บันทึกไว้',
+      toastAttachCardSlip: 'กรุณาแนบสลิปโอนเงินค่าทำบัตรใหม่',
+      toastLoginBeforeReq: 'กรุณาเข้าสู่ระบบก่อนส่งคำขอ',
+      toastCardReqSent: 'ส่งคำขอทำบัตรใหม่เรียบร้อยแล้ว รอเจ้าหน้าที่ตรวจสอบสลิป'
     },
     en: {
       hdrSub: 'Student Self-Service Portal (Enroll • Schedule • Digital ID)',
@@ -1019,7 +1053,41 @@
       qrShippingNoCounter: 'Parcel Delivery Order (Counter QR disabled to prevent duplicate claim)',
       qrNoBookRequired: 'No counter textbook pickup required for this receipt',
       qrNoTokenBlocked: 'Verification token unavailable (Please contact Academy staff)',
-      profUploadPhotoHint: 'Click to upload profile photo'
+      profUploadPhotoHint: 'Click to upload profile photo',
+      extHskTitle: 'HSK / YCT Exam Registration (External)',
+      extHskSub: 'For external (non-OCA) exam applicants only',
+      draftRestored: 'Draft data restored from this device',
+      btnClearDraft: 'Clear Draft',
+      extHskStep1: '1. Select HSK / YCT Exam Round (Same fee as OCA students) *',
+      extHskNameTh: 'Full Name (Thai) *',
+      extHskNameEn: 'Full Name (English) *',
+      extHskIdNo: 'Citizen ID / Passport No. *',
+      extHskDob: 'Date of Birth (YYYY-MM-DD) *',
+      extHskNationality: 'Nationality *',
+      extHskEmail: 'Email *',
+      extHskPhone: 'Phone Number *',
+      extHskDuration: 'Chinese Study Duration *',
+      extHskDurPlaceholder: '-- Select duration --',
+      extHskDurLt6m: 'Less than 6 months',
+      extHskDur6m1y: '6 months - 1 year',
+      extHskDur12y: '1 - 2 years',
+      extHskDur23y: '2 - 3 years',
+      extHskDurGt3y: 'More than 3 years',
+      extHskDurSelf: 'Self-study',
+      extHskIdCardLbl: 'Attach Citizen ID / Passport Copy (Required) *',
+      extHskIdCardHint: 'Required before submitting your application',
+      extHskPhotoLbl: 'Attach Applicant Portrait Photo (Required) *',
+      extHskPhotoHint: 'Plain / white / blue background required before submission',
+      extHskNetTotal: 'Net Total:',
+      extHskSlipLbl: 'Attach Original Transfer Slip (Clear Bank QR) *',
+      extHskSlipHint: 'Automatic duplicate slip check (1 person : 1 slip : 1 receipt)',
+      extHskBtnSubmit: 'Submit HSK / YCT Application',
+      addrDetailPh: 'House No., Moo, Soi, Road, Sub-district, District, Province, Postal Code...',
+      toastRegPartialUpload: 'Registered ({sid}), but failed to upload {files} — please re-upload in Profile',
+      toastOfflineCached: 'Unable to sync latest data temporarily. Showing saved data.',
+      toastAttachCardSlip: 'Please attach the replacement ID card transfer slip',
+      toastLoginBeforeReq: 'Please sign in before submitting a request',
+      toastCardReqSent: 'Replacement card request submitted. Waiting for staff verification.'
     },
     zh: {
       hdrSub: '東方文化書院学员在线门户（在线报名 • 课表 • 电子学生证）',
@@ -1405,7 +1473,41 @@
       qrShippingNoCounter: '快递邮寄订单（已关闭现场核销码以防重复领取）',
       qrNoBookRequired: '此收据无需现场领取教材',
       qrNoTokenBlocked: '未检测到有效核销令牌（请联系教务人员）',
-      profUploadPhotoHint: '点击上传个人证件照'
+      profUploadPhotoHint: '点击上传个人证件照',
+      extHskTitle: 'HSK / YCT 考试报名（校外考生）',
+      extHskSub: '仅限非本校学员的校外考生报名使用',
+      draftRestored: '已恢复本机保存的未提交草稿',
+      btnClearDraft: '清除草稿',
+      extHskStep1: '1. 选择 HSK / YCT 考试场次（与本校学员同价）*',
+      extHskNameTh: '姓名（泰文）*',
+      extHskNameEn: '姓名（英文）*',
+      extHskIdNo: '身份证号 / 护照号 *',
+      extHskDob: '出生日期（YYYY-MM-DD）*',
+      extHskNationality: '国籍 *',
+      extHskEmail: '电子邮箱 *',
+      extHskPhone: '联系电话 *',
+      extHskDuration: '学习中文时长 *',
+      extHskDurPlaceholder: '-- 请选择学习时长 --',
+      extHskDurLt6m: '少于 6 个月',
+      extHskDur6m1y: '6 个月 - 1 年',
+      extHskDur12y: '1 - 2 年',
+      extHskDur23y: '2 - 3 年',
+      extHskDurGt3y: '3 年以上',
+      extHskDurSelf: '自学',
+      extHskIdCardLbl: '上传身份证 / 护照复印件（必填）*',
+      extHskIdCardHint: '提交报名前必须上传身份证或护照复印件',
+      extHskPhotoLbl: '上传准考证正面免冠证件照（必填）*',
+      extHskPhotoHint: '提交报名前必须上传纯色/白底/蓝底正面照',
+      extHskNetTotal: '应付总额：',
+      extHskSlipLbl: '上传原始转账水单（需含清晰银行二维码）*',
+      extHskSlipHint: '系统自动防重校验（1 人 : 1 水单 : 1 收据）',
+      extHskBtnSubmit: '确认提交 HSK / YCT 报名表',
+      addrDetailPh: '门牌号、巷、街道、分区、区、府、邮编...',
+      toastRegPartialUpload: '注册成功（{sid}），但 {files} 上传失败，请前往个人资料页重新上传',
+      toastOfflineCached: '暂时无法同步最新数据，当前显示已保存内容',
+      toastAttachCardSlip: '请上传补办学生证的转账水单',
+      toastLoginBeforeReq: '请先登录后再提交申请',
+      toastCardReqSent: '补办学生证申请已提交，等待教务核验水单'
     }
   };
 
@@ -3107,7 +3209,7 @@
       if (sidLbl) sidLbl.textContent = newSid;
       document.getElementById('modalRegSuccessSid')?.classList.remove('st-hidden');
       if (regUploadWarnings.length > 0) {
-        showToast(`ลงทะเบียนสำเร็จ (${newSid}) แต่อัปโหลด ${regUploadWarnings.join(' และ ')} ไม่สำเร็จ — กรุณาอัปโหลดซ้ำในหน้าประวัติส่วนตัว`);
+        showToast(t('toastRegPartialUpload').replace('{sid}', newSid).replace('{files}', regUploadWarnings.join(' & ')));
       }
     } catch (err) {
       if (errEl) {
@@ -9061,7 +9163,7 @@
           enterApp(tabParam).catch((err) => {
             console.error('[boot enterApp]', err);
             const _isAuthErr = Boolean(err && /401|403|invalid|unauth/i.test(String(err.message || err)));
-            if (!_isAuthErr) { try { showToast('ไม่สามารถซิงก์ข้อมูลล่าสุดได้ชั่วคราว กำลังแสดงข้อมูลที่บันทึกไว้'); } catch (_) {} return; }
+            if (!_isAuthErr) { try { showToast(t('toastOfflineCached')); } catch (_) {} return; }
             if (!_student || String(_student.student_id || '').trim() !== bootSid) return;
             try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
             showOnlyView('viewStudentAuth');
@@ -9303,8 +9405,8 @@
       const btn = document.getElementById('btnSubmitCardReplace');
       const fileInp = document.getElementById('inpCardReplaceSlip');
       const f = fileInp && fileInp.files && fileInp.files[0];
-      if (!f) { showToast('กรุณาแนบสลิปโอนเงินค่าทำบัตรใหม่'); return; }
-      if (!_student || !_student.student_id || !_sb) { showToast('กรุณาเข้าสู่ระบบก่อนส่งคำขอ'); return; }
+      if (!f) { showToast(t('toastAttachCardSlip')); return; }
+      if (!_student || !_student.student_id || !_sb) { showToast(t('toastLoginBeforeReq')); return; }
       const feeRule = _feeRules && _feeRules.cardFee;
       const feeAmt = feeRule && Number(feeRule.amount) > 0 ? Number(feeRule.amount) : 100;
       const reason = String(document.getElementById('selCardReplaceReason')?.value || 'บัตรชำรุด');
@@ -9336,7 +9438,7 @@
         const { error: insErr } = await _sb.from('fee_settings').upsert(rows, { onConflict: 'key' });
         if (insErr) throw insErr;
         document.getElementById('modalStudentCardReplace').style.display = 'none';
-        showToast('ส่งคำขอทำบัตรใหม่เรียบร้อยแล้ว รอเจ้าหน้าที่ตรวจสอบสลิป');
+        showToast(t('toastCardReqSent'));
       } catch (err) {
         showToast((err && err.message) || String(err));
       } finally {
