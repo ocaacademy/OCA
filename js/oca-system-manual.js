@@ -593,7 +593,7 @@
       { q: 'Student cannot resubmit rejected slip?', a: 'Refresh the Student Portal to the latest version. Students whose slip was rejected can now re-upload a new slip and return to Pending Verification.' },
       { q: 'Mobile session expired (WeChat/LINE/Safari), email failed, or registration photo missing?', a: 'Both portals automatically refresh your session when returning to the app; if a warning still appears, sign out and log back in. If a receipt email fails to send, a yellow warning appears and queues the address so you can resend from Receipt History. If a mobile connection interrupted portrait/ID upload right after registration, re-upload it on the Profile page.' },
       { q: 'Where do I set 5-term dates and per-round opening dates across PC, Tablet, and Mobile?', a: 'Open Academic Term Setup. Sections are ordered as: Term Dates -> Online Enrollment 5 Terms (Returning/New) -> Per-Round Opening Date & 5-Term Checkboxes (1 live-term opening date for receipts + checkboxes for Terms 1–5 and All Terms, linked to Class Schedules with SCH-xx badges) -> Class Schedules. In scheduled mode, registration stays closed until dates are configured, and Term 1 new students become returning students in Term 2.' },
-      { q: 'Where do I update school contact info, bank QR, receipt footer, and course pathway?', a: 'Open Central Data Hub under Courses & Academics. Update the school name/address/contacts, bank account & payment QR, standard receipt footer notes, and next-course progression pathway in one place to sync across both Staff and Student portals automatically.' }
+      { q: 'Where do I update school contact info, bank QR, receipt footer, and course pathway?', a: 'Update school name/address/contacts, bank account & payment QR, and standard receipt footer notes under Settings -> App Config & Backup. Update next-course progression pathways inside Courses -> All Courses (Course Progression Pathway section at the bottom). All changes save automatically and sync across both Staff and Student portals.' }
     ] : lang === 'zh' ? [
       { q: '针式收据打印被裁切？', a: '驱动中选择 5.5"x8" 纸张，浏览器边距设为无、缩放 100%。也可使用 A5 打印按钮。' },
       { q: 'CR-80 卡面偏移？', a: '在“学生证制作”菜单调整 X/Y 偏移量（±15mm 内），并关闭浏览器页眉页脚。' },
@@ -601,7 +601,7 @@
       { q: '学生驳回后无法重传？', a: '请刷新学生端至最新版本，被退回的水单现已支持直接重新上传并恢复为等待审核。' },
       { q: '微信/LINE/Safari 切换后会话失效、邮件发送失败或注册照片未上传？', a: '返回应用时系统会自动刷新会话；若仍提示失效请重新登录。收据邮件发送失败时将显示黄色提醒并加入重发队列，可在收据历史中重新发送。若注册时网络中断导致头像或证件照未上传成功，请在个人资料页重新上传。' },
       { q: '如何在电脑、平板和手机上设置5个学期的开课日期？', a: '打开“设置学期”菜单，页面顺序为：学期起止日期 → 老生/新生 5 学期网申时间 → 各时段开课日与启用学期勾选表（1 个当前学期开课日期供收据自动调用 + 学期 1–5 与“全部学期”复选框，自动联动课程时间表并显示 SCH-xx 标签）→ 课程时间表。按时间表模式下未设日期则自动关闭报名；第 1 学期新生升入第 2 学期后自动转为老生身份。' },
-      { q: '在哪里统一修改学校信息、收款二维码、收据页脚和进阶课程路径？', a: '在“课程与教学”菜单下打开“学院数据中心”。在此一处修改校名/地址/联系方式、收款银行与二维码、收据标准备注以及课程进阶路径后，教务端与学生端将自动同步更新。' }
+      { q: '在哪里统一修改学校信息、收款二维码、收据页脚和进阶课程路径？', a: '校名/地址/联系方式、收款银行与二维码以及收据标准备注请在“系统设置 → 中心配置与备份”中修改；进阶课程路径请在“开设课程信息 → 全部课程”页面底部的课程进阶路径区域修改。所有修改均自动保存并实时同步至教务端与学生端。' }
     ] : [
       { q: 'พิมพ์ใบเสร็จหัวเข็มตกขอบ?', a: 'เลือกขนาดกระดาษ 5.5"x8" ในไดรเวอร์เครื่องพิมพ์ ตั้ง Margins = None และ Scale = 100% หรือใช้ปุ่ม "พิมพ์ขนาด A5" กับเครื่องพิมพ์เลเซอร์/อิงค์เจ็ต' },
       { q: 'พิมพ์บัตร CR-80 เบี้ยว?', a: 'ปรับแถบ X/Y Offset ในหน้าออกบัตร (ไม่เกิน +/- 15 มม.) และปิด Headers and footers ในหน้าต่างพิมพ์' },
@@ -609,7 +609,7 @@
       { q: 'น.ศ. โดนปฏิเสธสลิปแล้วส่งใหม่ไม่ได้?', a: 'ให้กดรีเฟรชหน้าระบบนักศึกษาเป็นเวอร์ชันล่าสุด นักศึกษาที่สลิปถูกปฏิเสธสามารถแนบสลิปใหม่เพื่อให้กลับมาเป็นสถานะรอตรวจสลิปได้ทันที' },
       { q: 'สลับแอปมือถือ (WeChat/LINE/Safari) แล้วหลุด, อีเมลใบเสร็จส่งไม่สำเร็จ หรือรูปสมัครใหม่ไม่ขึ้น?', a: 'ระบบจะต่ออายุเซสชันให้อัตโนมัติเมื่อกลับเข้าหน้าเว็บ หากยังมีแจ้งเตือนให้เข้าสู่ระบบใหม่ กรณีส่งอีเมลใบเสร็จไม่สำเร็จระบบจะขึ้นแถบเตือนสีเหลืองและบันทึกเข้าคิวส่งใหม่ให้ตรวจสอบในประวัติใบเสร็จ ส่วนนักศึกษาใหม่ที่เน็ตหลุดระหว่างอัปโหลดรูปโปรไฟล์หรือสำเนาบัตร สามารถอัปโหลดซ้ำได้ในหน้าประวัติส่วนตัว' },
       { q: 'การตั้งค่ากำหนดเทอมการศึกษา 5 เทอมบน PC / แท็บเล็ต / มือถือ', a: 'เปิดเมนูกำหนดเทอมการศึกษา ลำดับส่วนตั้งค่าจะเป็น: วันเปิด-ปิดภาคเรียน → กำหนดวันเปิด-ปิดรับสมัครออนไลน์ 5 เทอม (น.ศ.เก่า/ใหม่) → ตารางวันเปิดเรียนรายรอบเทอมปัจจุบัน (1 ช่องสำหรับดึงเข้าใบเสร็จ) พร้อม Checkbox เลือกเทอม 1–5 และทุกเทอม (เชื่อมโยงอัตโนมัติกับเวลาที่เปิดสอนพร้อมป้าย SCH-xx) → เวลาที่เปิดสอน หากเลือกโหมดตามตาราง 5 เทอมแล้วยังไม่กำหนดวันเปิด-ปิดระบบจะปิดรับสมัครอัตโนมัติ และนักศึกษาใหม่ที่สมัครเทอม 1 พอขึ้นเทอม 2 จะเปลี่ยนเป็นนักศึกษาเก่าทันทีทั้ง 2 ระบบ' },
-      { q: 'แก้ไขข้อมูลสถาบัน, บัญชี/QR รับโอน, หมายเหตุท้ายใบเสร็จ และเส้นทางเรียนต่อได้ที่ไหน?', a: 'เปิดเมนูศูนย์กลางข้อมูลสถาบัน ภายใต้หมวดหลักสูตรและวิชาการ แก้ไขข้อมูลทั้ง 4 ส่วนได้ในหน้าเดียว แล้วระบบจะซิงก์ไปใช้ตรงกันทั้งหัวใบเสร็จ รายงานพิมพ์ และระบบนักศึกษาอัตโนมัติ' }
+      { q: 'แก้ไขข้อมูลสถาบัน, บัญชี/QR รับโอน, หมายเหตุท้ายใบเสร็จ และเส้นทางเรียนต่อได้ที่ไหน?', a: 'แก้ไขข้อมูลสถาบัน ช่องทางติดต่อ บัญชี/QR รับโอน และหมายเหตุมาตรฐานท้ายใบเสร็จได้ที่เมนูตั้งค่าระบบ → ตั้งค่ากลาง & สำรอง ส่วนเส้นทางการเรียนต่อ (จับคู่คอร์สถัดไป) อยู่ที่เมนูข้อมูลรายวิชาที่เปิดสอน → คอร์สเรียนทั้งหมด (ด้านล่างตารางคอร์ส) ระบบบันทึกอัตโนมัติและซิงก์ไปใช้ตรงกันทั้ง 2 ระบบ' }
     ];
     return { pillars, faqs };
   }
