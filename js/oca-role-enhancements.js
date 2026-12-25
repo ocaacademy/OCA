@@ -688,24 +688,25 @@
         if (!ChartLib || !cv) return;
         const key = pfx === 'Dash' ? 'dash' : 'fin';
         if (_retChartsInst[key]) { try { _retChartsInst[key].destroy(); } catch (_) {} _retChartsInst[key] = null; }
+        const _cp = ocaGetChartThemePalette();
         _retChartsInst[key] = new ChartLib(cv.getContext('2d'), {
           data: {
             labels: pairs.map((x) => x.lbl),
             datasets: [
               { type: 'bar', label: 'กลับมาเรียนต่อ (คน)', data: retArr, backgroundColor: '#047857', borderRadius: 6, maxBarThickness: 44, stack: 'ret', yAxisID: 'y' },
               { type: 'bar', label: 'ยังไม่ลงเทอมถัดไป (คน)', data: waitArr, backgroundColor: '#F59E0B', borderRadius: 6, maxBarThickness: 44, stack: 'ret', yAxisID: 'y' },
-              { type: 'line', label: 'อัตราเรียนต่อ (%)', data: pctArr, borderColor: '#0369A1', backgroundColor: '#0369A1', borderWidth: 2.5, pointRadius: 5, tension: 0.3, yAxisID: 'yPct' }
+              { type: 'line', label: 'อัตราเรียนต่อ (%)', data: pctArr, borderColor: _cp.yRightColor, backgroundColor: _cp.yRightColor, borderWidth: 2.5, pointRadius: 5, tension: 0.3, yAxisID: 'yPct' }
             ]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
             interaction: { mode: 'index', intersect: false },
-            plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11.5 } } }, tooltip: { backgroundColor: '#0F172A', titleColor: '#F8FAFC', bodyColor: '#FFFFFF', padding: 10 } },
+            plugins: { legend: { position: 'top', labels: { color: _cp.legendColor, boxWidth: 12, font: { size: 11.5 } } }, tooltip: { backgroundColor: '#0F172A', titleColor: '#F8FAFC', bodyColor: '#FFFFFF', padding: 10 } },
             scales: {
-              x: { stacked: true, ticks: { color: '#0F172A', font: { size: 11.5, weight: '700' } } },
-              y: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: '#334155' } },
-              yPct: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false }, ticks: { color: '#0369A1', callback: (v) => v + '%' } }
+              x: { stacked: true, grid: { color: _cp.gridColor }, ticks: { color: _cp.tickColor, font: { size: 11.5, weight: '700' } } },
+              y: { stacked: true, beginAtZero: true, grid: { color: _cp.gridColor }, ticks: { precision: 0, color: _cp.tickColor } },
+              yPct: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false }, ticks: { color: _cp.yRightColor, callback: (v) => v + '%' } }
             }
           }
         });
@@ -716,6 +717,49 @@
     if (global.OcaSharedUtils && global.OcaSharedUtils.downloadExcelCsv) {
       global.OcaSharedUtils.downloadExcelCsv(`OCA_NonReturning_${new Date().toISOString().slice(0, 10)}.csv`, ['รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'รหัสคอร์สเดิม'], _retLatestNonReturning);
     }
+  }
+  function ocaGetChartThemePalette() {
+    const isDark = (document.documentElement && document.documentElement.getAttribute('data-theme') === 'dark') ||
+      (document.body && document.body.getAttribute('data-theme') === 'dark');
+    return {
+      isDark: Boolean(isDark),
+      tickColor: isDark ? '#E2E8F0' : '#334155',
+      legendColor: isDark ? '#F1F5F9' : '#0F172A',
+      gridColor: isDark ? 'rgba(148,163,184,0.18)' : 'rgba(148,163,184,0.22)',
+      yRightColor: isDark ? '#38BDF8' : '#0369A1'
+    };
+  }
+  function ocaSyncAllChartJsThemes() {
+    const ChartLib = global.Chart;
+    if (!ChartLib || !ChartLib.instances) return;
+    const pal = ocaGetChartThemePalette();
+    const list = Array.isArray(ChartLib.instances) ? ChartLib.instances : Object.values(ChartLib.instances);
+    list.forEach((inst) => {
+      if (!inst || !inst.options) return;
+      try {
+        if (inst.options.plugins && inst.options.plugins.legend && inst.options.plugins.legend.labels) {
+          inst.options.plugins.legend.labels.color = pal.legendColor;
+        }
+        if (inst.options.scales) {
+          Object.keys(inst.options.scales).forEach((sKey) => {
+            const sc = inst.options.scales[sKey];
+            if (!sc) return;
+            sc.ticks = sc.ticks || {};
+            sc.ticks.color = (sKey === 'yPct' || sc.position === 'right') ? pal.yRightColor : pal.tickColor;
+            if (sc.grid && sc.grid.display !== false && sc.grid.drawOnChartArea !== false) {
+              sc.grid.color = pal.gridColor;
+            }
+          });
+        }
+        if (typeof inst.update === 'function') inst.update('none');
+      } catch (_) {}
+    });
+  }
+  global.ocaGetChartThemePalette = ocaGetChartThemePalette;
+  global.ocaSyncAllChartJsThemes = ocaSyncAllChartJsThemes;
+  if (typeof MutationObserver === 'function' && document.documentElement && !global._ocaChartThemeObs) {
+    global._ocaChartThemeObs = new MutationObserver(() => { ocaSyncAllChartJsThemes(); });
+    global._ocaChartThemeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
   global.mountAndRenderRetentionChartCards = mountAndRenderRetentionChartCards;
   global.OcaRoleEnhancements = global.OcaRoleEnhancements || {};
