@@ -1,4 +1,4 @@
-const CACHE_NAME = '813';
+const CACHE_NAME = '814';
 const IMMUTABLE_MEDIA_CACHE = 'oca-static-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
@@ -300,11 +300,14 @@ self.addEventListener('push', (event) => {
   }
   const targetUrl = String(payload.url || './index.html#dashboard');
   const isStaff = payload.portal ? payload.portal === 'staff' : !targetUrl.includes('/student');
+  const stableTag = payload.tag
+    ? String(payload.tag)
+    : (payload.receiptNo ? `oca-rc-${payload.receiptNo}` : `${isStaff ? 'oca-staff' : 'oca-student'}-${payload.ts || Date.now()}`);
   const notifOpts = {
     body: payload.body,
     icon: isStaff ? './icon-192.png' : './student-icon-192.png',
     badge: isStaff ? './favicon.png' : './student-favicon.png',
-    tag: `${String(payload.tag || (isStaff ? 'oca-staff' : 'oca-student'))}-${payload.ts || Date.now()}`,
+    tag: stableTag,
     renotify: true,
     silent: false,
     timestamp: Number(payload.ts || Date.now()),
