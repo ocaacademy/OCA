@@ -413,10 +413,10 @@
     const safeEmail = esc(email || '');
     const parts = [];
     if (cleanPhone) {
-      parts.push(`<span><i class="fa-solid fa-phone" style="color:#047857;margin-right:3px;"></i><a href="tel:${cleanPhone}" style="color:#047857;font-weight:700;text-decoration:underline;">${safePhone}</a> <button type="button" style="font-size:10.5px;padding:1px 6px;border-radius:5px;border:1px solid #CBD5E1;background:#FFFFFF;color:#0F172A;cursor:pointer;" onclick="navigator.clipboard&&navigator.clipboard.writeText('${cleanPhone}');window.showToast&&window.showToast('คัดลอกเบอร์แล้ว','${cleanPhone}','✓',1800);">คัดลอก</button></span>`);
+      parts.push(`<span><i class="fa-solid fa-phone" style="color:#047857;margin-right:3px;"></i><a href="tel:${cleanPhone}" style="color:#047857;font-weight:700;text-decoration:underline;">${safePhone}</a></span>`);
     }
     if (lineId && lineId !== '-') {
-      parts.push(`<span><i class="fa-brands fa-line" style="color:#16A34A;margin-right:3px;"></i><a href="https://line.me/R/ti/p/~${encodeURIComponent(String(lineId))}" target="_blank" rel="noopener noreferrer" style="color:#15803D;font-weight:700;text-decoration:underline;">${safeLine}</a> <button type="button" style="font-size:10.5px;padding:1px 6px;border-radius:5px;border:1px solid #CBD5E1;background:#FFFFFF;color:#0F172A;cursor:pointer;" onclick="navigator.clipboard&&navigator.clipboard.writeText('${safeLine}');window.showToast&&window.showToast('คัดลอก LINE แล้ว','${safeLine}','✓',1800);">คัดลอก</button></span>`);
+      parts.push(`<span><i class="fa-brands fa-line" style="color:#16A34A;margin-right:3px;"></i><a href="https://line.me/R/ti/p/~${encodeURIComponent(String(lineId))}" target="_blank" rel="noopener noreferrer" style="color:#15803D;font-weight:700;text-decoration:underline;">${safeLine}</a></span>`);
     }
     if (email && email !== '-' && String(email).includes('@')) {
       parts.push(`<span><i class="fa-regular fa-envelope" style="color:#0369A1;margin-right:3px;"></i><a href="mailto:${safeEmail}" style="color:#0369A1;font-weight:700;text-decoration:underline;">${safeEmail}</a></span>`);
@@ -1101,6 +1101,7 @@
                 <div style="min-width:0;flex:1;">
                   <div style="font-size:13.5px;font-weight:800;color:#0F172A;line-height:1.35;">${esc(r.ref_code)} • ${esc(r.full_name_th || '')}</div>
                   <div style="font-size:12px;font-weight:700;color:#B45309;margin-top:2px;">${esc(String(r.full_name_en || '').toUpperCase())}</div>
+                  <div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:4px;">${(Array.isArray(r.exam_reg_codes) && r.exam_reg_codes.length) ? r.exam_reg_codes.map((c) => formatHskCodeBadgeHtml(c)).join('') : `<span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:999px;background:#E0F2FE;color:#0369A1;border:1px solid #7DD3FC;">รหัสสอบ: รอออกรหัส</span>`}</div>
                 </div>
                 <strong style="font-size:15px;font-weight:800;color:#047857;white-space:nowrap;">฿${Number(r.total_amount || 0).toLocaleString()}</strong>
               </div>
@@ -1126,6 +1127,7 @@
                 <div style="min-width:0;flex:1;">
                   <div style="font-size:13.5px;font-weight:800;color:#0F172A;line-height:1.35;">${esc(sid)}${fullName ? ' ' + esc(fullName) : ''}</div>
                   <div style="font-size:12px;font-weight:700;color:#1D4ED8;margin-top:2px;">${esc(p.name || 'HSK/YCT')}</div>
+                  <div style="margin-top:3px;"><span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:999px;background:#E0F2FE;color:#0369A1;border:1px solid #7DD3FC;">รหัสสอบ: รอออกรหัส${(() => { const lv = String(p.name || '').match(/(?:HSK|YCT)\s*(\d)/i); return lv ? ' ' + (String(p.name || '').match(/YCT/i) ? 'Y' : 'H') + lv[1] : ''; })()}</span></div>
                 </div>
                 <strong style="font-size:15px;font-weight:800;color:#047857;white-space:nowrap;">฿${Number(p.amount || 0).toLocaleString()}</strong>
               </div>
@@ -1390,6 +1392,25 @@
         const targetYear = Number(document.getElementById('selReportExamRegYear')?.value || 0);
         const targetTerm = (document.getElementById('selReportExamRegTerm')?.value || 'ALL').trim();
         const q = (document.getElementById('inpReportExamRegSearch')?.value || '').trim().toLowerCase();
+        const extReceiptNos = new Set();
+        const extRegCodes = new Set();
+        _extRowsCache.forEach((row) => {
+          if (!row || row.status === 'REJECTED') return;
+          const rNo = String(row.receipt_no || '').trim();
+          if (rNo && rNo !== '-') extReceiptNos.add(rNo);
+          const cList = Array.isArray(row.exam_reg_codes) ? row.exam_reg_codes : [];
+          cList.forEach((c) => {
+            const cc = String(c || '').trim().toUpperCase();
+            if (cc) extRegCodes.add(cc);
+          });
+        });
+        const dedupedBase = base.filter((it) => {
+          const rNo = String(it.receiptNo || '').trim();
+          if (rNo && rNo !== '-' && extReceiptNos.has(rNo)) return false;
+          const sid = String(it.studentId || '').trim().toUpperCase();
+          if (sid && extRegCodes.has(sid)) return false;
+          return true;
+        });
         const extItems = [];
         _extRowsCache.forEach((row) => {
           if (row.status === 'REJECTED') return;
@@ -1403,11 +1424,21 @@
           eList.forEach((ex, exIdx) => {
             const hay = `${row.ref_code} ${extCodes.join(' ')} ${row.full_name_th} ${row.full_name_en} ${ex.name}`.toLowerCase();
             if (q && !hay.includes(q)) return;
+            const rawExName = String(ex.name || 'HSK/YCT').trim();
+            let cleanLevel = rawExName;
+            let cleanFormat = String(ex.format || '').trim();
+            if (rawExName.includes('|')) {
+              const p = rawExName.split('|').map((x) => x.trim());
+              cleanLevel = p[1] || p[0] || 'HSK/YCT';
+              if (!cleanFormat) cleanFormat = p[2] || '';
+            }
+            if (!cleanFormat) cleanFormat = 'Paper';
+            const displayCode = String(extCodes[exIdx] || extCodes[0] || row.ref_code || '').trim();
             extItems.push({
               isExternal: true,
               applicantType: 'บุคคลภายนอก',
               refCode: row.ref_code,
-              studentId: row.ref_code,
+              studentId: displayCode,
               examRegCode: extCodes[exIdx] || extCodes[0] || '',
               examMonth: row.exam_month || deriveExamMonthKey(row.created_at || ''),
               studentName: `${row.full_name_th}${row.full_name_en ? ' (' + row.full_name_en + ')' : ''}`,
@@ -1419,8 +1450,8 @@
               lineId: row.line_id || '-',
               phone: row.phone_number || '-',
               chineseStudyDuration: row.chinese_study_duration || '-',
-              level: ex.name || 'HSK/YCT',
-              format: 'External',
+              level: cleanLevel,
+              format: cleanFormat,
               price: Number(ex.price || 0),
               yearBE: row.year_be,
               term: row.term,
@@ -1428,7 +1459,7 @@
             });
           });
         });
-        const merged = filterByAudience(base.concat(extItems), audience);
+        const merged = filterByAudience(dedupedBase.concat(extItems), audience);
         const mSel = document.getElementById('selReportExamRegMonth');
         if (mSel) {
           const prevM = mSel.value || 'ALL';
