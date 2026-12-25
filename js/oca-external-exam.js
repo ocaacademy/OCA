@@ -52,8 +52,12 @@
     el.classList.remove('st-hidden');
   }
 
+  function normalizeThaiDigits(s) {
+    return String(s || '').replace(/[๐-๙]/g, d => String(d.charCodeAt(0) - 0x0E50));
+  }
+
   function validateThaiCid(raw) {
-    const clean = String(raw || '').replace(/\D/g, '');
+    const clean = normalizeThaiDigits(raw).replace(/\D/g, '');
     if (clean.length !== 13) return false;
     if (global.OcaSharedUtils && typeof global.OcaSharedUtils.validateThaiCitizenId === 'function') {
       return global.OcaSharedUtils.validateThaiCitizenId(clean);
@@ -415,7 +419,7 @@
     const fullNameTh = String(document.getElementById('extHskNameTh')?.value || '').trim();
     const fullNameEn = String(document.getElementById('extHskNameEn')?.value || '').trim().toUpperCase();
     const idType = String(document.getElementById('extHskIdType')?.value || 'citizen').trim();
-    const idValue = String(document.getElementById('extHskIdNo')?.value || '').trim();
+    const idValue = normalizeThaiDigits(document.getElementById('extHskIdNo')?.value || '').trim();
     const birthDate = String(document.getElementById('extHskDob')?.value || '').trim();
     const nationality = String(document.getElementById('extHskNationality')?.value || '').trim();
     const email = String(document.getElementById('extHskEmail')?.value || '').trim();
