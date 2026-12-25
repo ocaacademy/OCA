@@ -232,9 +232,12 @@
       const rawCourseStr = primaryRc
         ? String(primaryRc.item_code || primaryRc.item_name || '').trim()
         : String(st.current_course || '').trim();
-      const courseCode = (primaryRc && primaryRc.item_code)
+      const resolvedCourseCode = (typeof global.resolveCourseCodeFromText === 'function')
+        ? global.resolveCourseCodeFromText(rawCourseStr, primaryRc && primaryRc.item_code)
+        : '';
+      const courseCode = resolvedCourseCode || ((primaryRc && primaryRc.item_code)
         ? String(primaryRc.item_code).trim().toUpperCase()
-        : (rawCourseStr.split(/[\s—-]+/)[0] || '').trim().toUpperCase();
+        : (rawCourseStr.split(/[\s—-]+/)[0] || '').trim().toUpperCase());
       const courseName = primaryRc
         ? String(primaryRc.item_name || primaryRc.item_code || '').trim()
         : String(st.current_course || '-').trim();
@@ -384,8 +387,8 @@
   }
 
   function renderCourseBadge(code, name) {
-    if (code && typeof global.renderCourseCodeBadgeHtml === 'function') {
-      return global.renderCourseCodeBadgeHtml(code, name);
+    if (typeof global.renderCourseCodeBadgeHtml === 'function') {
+      return global.renderCourseCodeBadgeHtml(name || code, code);
     }
     if (code) {
       return `<span class="oca-course-code-pill" title="${esc(name || code)}" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:#E0F2FE;color:#0369A1;font-size:11.5px;font-weight:800;white-space:nowrap;">${esc(code)}</span>`;
