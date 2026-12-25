@@ -211,6 +211,7 @@
   let _courseAudiences = {};
   let _courseModes = {};
   let _courseTermsByYearCode = {};
+  let _schedTermsMap = {};
   let _enrollWindow = null;
   let _lockedCategories = new Set();
   let _bankAccountInfo = 'โรงเรียนวิทยสถานแห่งวัฒนธรรมตะวันออก (OCA)';
@@ -3507,6 +3508,7 @@
       const today = getBangkokTodayIso();
       const sDate = row.start_date ? String(row.start_date).split('T')[0] : '';
       const eDate = row.end_date ? String(row.end_date).split('T')[0] : '';
+      if (!sDate && !eDate) return false;
       if (sDate && today < sDate) return false;
       if (eDate && today > eDate) return false;
     }
@@ -3767,6 +3769,7 @@
       'key.like.course_audience_%',
       'key.like.course_mode_%',
       'key.like.course_terms_%',
+      'key.like.sched_terms_%',
       'key.like.term_enroll_win_%',
       'key.like.exam_%',
       'key.like.tb:%',
@@ -3975,6 +3978,7 @@
       }
     }
     _courseTermsByYearCode = {};
+    _schedTermsMap = {};
     if (Array.isArray(resCourseTerms.data)) {
       resCourseTerms.data.forEach((r) => {
         const m = String((r && r.key) || '').match(/^course_terms_(\d{4})_(.+)$/i);
@@ -3982,6 +3986,14 @@
         const k = `${m[1]}_${String(m[2]).trim().toUpperCase()}`;
         const arr = String(r.name || '').split(',').map(x => Number(x.trim())).filter(n => n >= 1 && n <= 5);
         _courseTermsByYearCode[k] = arr;
+      });
+    }
+    if (Array.isArray(allCfgRows)) {
+      allCfgRows.forEach((r) => {
+        const m = String((r && r.key) || '').match(/^sched_terms_(\d{4})_(.+)$/i);
+        if (!m) return;
+        const k = `${m[1]}_${String(m[2]).trim()}`;
+        _schedTermsMap[k] = String(r.name || '').split(',').map(x => Number(x.trim())).filter(n => n >= 1 && n <= 5);
       });
     }
     _courseDiscounts = {};
@@ -5307,11 +5319,18 @@
     const selSched = document.getElementById('selCheckoutSched');
     if (selSched) {
       if (selSched.parentElement) selSched.parentElement.style.display = isEffNonTuition ? 'none' : '';
-      let schedList = _schedules;
+      const isScheduleOpenInActiveTerm = (sid) => {
+        const actY = (_activeYearTerm && _activeYearTerm.yearBE) || (_dbTermMeta && _dbTermMeta.yearBE) || '';
+        const actT = Number((_activeYearTerm && _activeYearTerm.term) || (_dbTermMeta && _dbTermMeta.term) || 0);
+        if (!actY || !actT || !sid) return true;
+        const k = `${actY}_${String(sid).trim()}`;
+        return !Object.prototype.hasOwnProperty.call(_schedTermsMap, k) || _schedTermsMap[k].includes(actT);
+      };
+      let schedList = _schedules.filter(s => isScheduleOpenInActiveTerm(s && s.id));
       const schedMap = _dbTermMeta && _dbTermMeta.scheduleCoursesMap;
       if (schedMap && Object.keys(schedMap).length > 0) {
         const itemCodes = items.map(x => String(x.code || '').toUpperCase().trim()).filter(Boolean);
-        const matched = _schedules.filter(s => {
+        const matched = schedList.filter(s => {
           const list = schedMap[s.name] || schedMap[String(s.id)] || [];
           if (!Array.isArray(list) || !list.length) return false;
           const upSet = new Set(list.map(c => String(c || '').toUpperCase().trim()));
@@ -8131,6 +8150,7 @@
     _courseAudiences = {};
     _courseModes = {};
     _courseTermsByYearCode = {};
+    _schedTermsMap = {};
     _enrollWindow = null;
     _lockedCategories.clear();
     renderCartBar();
