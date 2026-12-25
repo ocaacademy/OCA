@@ -4292,7 +4292,8 @@
     const yr = String(yearBE || '2570').trim();
     if (typeof _supabase === 'undefined' || !_supabase) return;
     try {
-      const { data, error } = await _supabase.from('fee_settings').select('key, name').like('key', `course_terms_${yr}_%`);
+      const _q = () => _supabase.from('fee_settings').select('key, name').like('key', `course_terms_${yr}_%`);
+      const { data, error } = await ocaCachedFeeSettingsQuery(`course_terms_${yr}`, _q, 30000, false);
       if (error || !Array.isArray(data)) {
         if (error) console.warn('[_loadCourseTermsForYear] error:', error.message || error);
         return;
@@ -4324,6 +4325,7 @@
     const key = `course_terms_${yr}_${cleanCode}`;
     const { error } = await _supabase.from('fee_settings').upsert([{ key, name: uniq.join(',').slice(0, 90), amount: uniq.length, mode: 'COURSE_TERMS', updated_at: new Date().toISOString() }], { onConflict: 'key' });
     if (error) { global.showToast?.('บันทึกตารางคอร์สไม่สำเร็จ', error.message, 'error'); return; }
+    ocaInvalidateFeeSettingsCache(`course_terms_${yr}`);
     global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key });
     if (typeof global.renderGroupedReceiptCourses === 'function' && Array.isArray(global.receiptCoursesList)) {
       global.renderGroupedReceiptCourses(global.receiptCoursesList, document.getElementById('inpRcptCourseSearch')?.value || '');
@@ -4455,7 +4457,8 @@
     const yr = String(yearBE || '2570').trim();
     if (typeof _supabase === 'undefined' || !_supabase) return;
     try {
-      const { data, error } = await _supabase.from('fee_settings').select('key, name').like('key', `term_fee_win_${yr}_%`);
+      const _q = () => _supabase.from('fee_settings').select('key, name').like('key', `term_fee_win_${yr}_%`);
+      const { data, error } = await ocaCachedFeeSettingsQuery(`term_fee_win_${yr}`, _q, 30000, false);
       if (error || !Array.isArray(data)) {
         if (error) console.warn('[_loadTermFeeWindowsForYear] error:', error.message || error);
         return;
@@ -4544,6 +4547,7 @@
     const payload = `${rec.dStart || ''}|${rec.dEnd || ''}|${rec.pStart || ''}|${rec.pEnd || ''}`.slice(0, 90);
     const { error } = await _supabase.from('fee_settings').upsert([{ key, name: payload, amount: 0, mode: 'TERM_FEE_WIN', updated_at: new Date().toISOString() }], { onConflict: 'key' });
     if (error) { global.showToast?.('บันทึกช่วงวันที่ไม่สำเร็จ', error.message, 'error'); return; }
+    ocaInvalidateFeeSettingsCache(`term_fee_win_${yr}`);
     const act = ocaResolveAuthoritativeActiveTerm();
     if (yr === String(act.yearBE) && String(termNo) === String(act.term)) {
       const { error: syncErr } = await _syncDiscountAndPenaltyLiveRows(rec);
@@ -4998,10 +5002,11 @@
     async function _loadEnroll5ForYear(yr) {
       if (typeof _supabase === 'undefined' || !_supabase) return;
       try {
-        const { data, error } = await _supabase
+        const _q = () => _supabase
           .from('fee_settings')
           .select('key, name, mode, start_date, end_date')
           .or(`key.like.term_enroll_win_${yr}_%,key.in.(online_enroll_schedule,online_enroll_schedule_new)`);
+        const { data, error } = await ocaCachedFeeSettingsQuery(`enroll5_${yr}`, _q, 30000, false);
         if (error || !Array.isArray(data)) return;
         data.forEach(r => {
           if (r.key === 'online_enroll_schedule') {
@@ -5054,6 +5059,7 @@
       const { error } = await _supabase.from('fee_settings').upsert(rows, { onConflict: 'key' });
       const st = document.getElementById('lblEnroll5RetHint');
       if (error) { global.showToast?.('บันทึกเวลารับสมัคร น.ศ.เก่าไม่สำเร็จ', error.message, 'error'); return; }
+      ocaInvalidateFeeSettingsCache(`enroll5_${yr}`);
       if (st) st.textContent = `✓ บันทึกเฉพาะ น.ศ.เก่า เทอม ${t}/${yr} เรียบร้อย (ไม่กระทบ น.ศ.ใหม่)`;
       global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: 'online_enroll_schedule' });
     }
@@ -5081,6 +5087,7 @@
       const { error } = await _supabase.from('fee_settings').upsert(rows, { onConflict: 'key' });
       const st = document.getElementById('lblEnroll5NewHint');
       if (error) { global.showToast?.('บันทึกเวลารับสมัคร น.ศ.ใหม่ไม่สำเร็จ', error.message, 'error'); return; }
+      ocaInvalidateFeeSettingsCache(`enroll5_${yr}`);
       if (st) st.textContent = `✓ บันทึกเฉพาะ น.ศ.ใหม่ เทอม ${t}/${yr} เรียบร้อย (ไม่กระทบ น.ศ.เก่า)`;
       global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: 'online_enroll_schedule_new' });
     }
@@ -5211,7 +5218,8 @@
     async function _loadRoundOpen5ForYear(yr) {
       if (typeof _supabase === 'undefined' || !_supabase) return;
       try {
-        const { data, error } = await _supabase.from('fee_settings').select('key, name, start_date').like('key', `round_open_date_${yr}_%`);
+        const _q = () => _supabase.from('fee_settings').select('key, name, start_date').like('key', `round_open_date_${yr}_%`);
+        const { data, error } = await ocaCachedFeeSettingsQuery(`round_open5_${yr}`, _q, 30000, false);
       if (error || !Array.isArray(data)) {
         if (error) console.warn('[_loadRoundOpen5ForYear] error:', error.message || error);
         return;
@@ -5258,6 +5266,7 @@
       const { error } = await _supabase.from('fee_settings').upsert(rows, { onConflict: 'key' });
       const st = document.getElementById('lblRoundOpen5Hint');
       if (error) { global.showToast?.('บันทึกวันเปิดเรียนรายรอบไม่สำเร็จ', error.message, 'error'); return; }
+      ocaInvalidateFeeSettingsCache(`round_open5_${yr}`);
       if (isLive && typeof global.onReceiptScheduleChanged === 'function') global.onReceiptScheduleChanged();
       if (st) st.textContent = `✓ บันทึกอัตโนมัติ: วันเปิดเรียนเทอม ${t}/${yr} เรียบร้อย${isLive ? ' (ซิงก์เข้าใบเสร็จทันที)' : ''}`;
       global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: `round_open_date_${yr}_${t}` });
@@ -5512,6 +5521,10 @@
           const ths = [1, 2, 3, 4, 5].map(tn => `<th style="text-align:center;">เทอม ${tn}${String(tn) === String(t) ? ' <span class="oca-term-live-badge" style="font-size:9.5px; padding:1px 5px;">LIVE</span>' : ''}</th>`).join('');
           roHead.innerHTML = `<th style="text-align:left;">รอบเวลาเรียน (ยุบรอบที่ตรงกัน)</th>${ths}`;
         }
+        ocaInvalidateFeeSettingsCache(`course_terms_${yr}`);
+        ocaInvalidateFeeSettingsCache(`term_fee_win_${yr}`);
+        ocaInvalidateFeeSettingsCache(`enroll5_${yr}`);
+        ocaInvalidateFeeSettingsCache(`round_open5_${yr}`);
         await Promise.all([
           _loadCourseTermsForYear(yr),
           _loadTermFeeWindowsForYear(yr),
