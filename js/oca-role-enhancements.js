@@ -4337,7 +4337,7 @@
       global.renderGroupedReceiptCourses(global.receiptCoursesList, document.getElementById('inpRcptCourseSearch')?.value || '');
     }
     const hint = document.getElementById('lblCourseTermMatrixHint');
-    if (hint) hint.textContent = `✓ บันทึกอัตโนมัติ: ${cleanCode} เปิดสอนเทอม [${uniq.join(', ') || 'ยังไม่เปิด'}]`;
+    if (hint) hint.textContent = '';
   }
 
   function _buildCentralizedEnrollNotice(kind, yearBE, term, mode, startIso, endIso) {
@@ -4448,7 +4448,7 @@
         '<div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:360px; overflow:auto; border:1px solid var(--border-soft); border-radius:10px;">',
         '  <table class="oca-fee-term-table"><thead><tr><th style="text-align:left;">รหัสคอร์ส</th><th style="text-align:left;">ชื่อรายวิชา</th><th style="text-align:center;">เทอม 1</th><th style="text-align:center;">เทอม 2</th><th style="text-align:center;">เทอม 3</th><th style="text-align:center;">เทอม 4</th><th style="text-align:center;">เทอม 5</th><th style="text-align:center;">ทุกเทอม</th></tr></thead><tbody id="tbodyCourseTermMatrix"></tbody></table>',
         '</div>',
-        '<div id="lblCourseTermMatrixHint" style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">ติ๊กช่องสี่เหลี่ยมเพื่อกำหนดเทอมที่เปิดสอน (บันทึกอัตโนมัติทันที)</div>'
+        '<div id="lblCourseTermMatrixHint" hidden style="display:none; font-size:11.5px; color:var(--text-muted); margin-top:8px;"></div>'
       ].join('');
       catView.appendChild(card);
       document.getElementById('inpCourseTermMatrixSearch')?.addEventListener('input', _renderCourseTermMatrixRows);
@@ -4561,7 +4561,7 @@
     }
     global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key });
     const stEl = document.getElementById('lblRowFeeSaveHint');
-    if (stEl) stEl.textContent = `✓ บันทึกอัตโนมัติ: ช่วงวันส่วนลด/ค่าปรับ เทอม ${termNo}/${yr} เรียบร้อย`;
+    if (stEl) stEl.textContent = '';
   }
 
   function _renderTermFeeWindowTable() {
@@ -4697,7 +4697,7 @@
             }
             global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: 'shippingFeeCalcMode' });
             const stEl = document.getElementById('lblRowFeeSaveHint');
-            if (stEl) stEl.textContent = `✓ บันทึกอัตโนมัติ: รูปแบบค่าจัดส่ง = ${modeVal === 'per_order' ? 'เหมาจ่ายต่อบิล' : 'คิดตามจำนวนเล่ม/ชุด'}`;
+            if (stEl) stEl.textContent = '';
           }
         });
       }
@@ -4742,7 +4742,7 @@
             if (typeof global.updateFeeMatrixRateBadges === 'function') global.updateFeeMatrixRateBadges();
             global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: dbKey });
             const stEl = document.getElementById('lblRowFeeSaveHint');
-            if (stEl) stEl.textContent = `✓ บันทึกอัตโนมัติ: ${dbLabel} = ฿${amt.toLocaleString('en-US')} เรียบร้อย`;
+            if (stEl) stEl.textContent = '';
           }
         });
       };
@@ -4791,7 +4791,7 @@
             }
             global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: dbKey });
             const stEl = document.getElementById('lblRowFeeSaveHint');
-            if (stEl) stEl.textContent = `✓ บันทึกอัตโนมัติ: ${dbLabel} (${isOn ? 'เปิดใช้งาน' : 'ปิดใช้งาน'})`;
+            if (stEl) stEl.textContent = '';
           }
         });
       };
@@ -4805,7 +4805,7 @@
             if (typeof global.saveFeeCourseDiscountMatrix === 'function') {
               await global.saveFeeCourseDiscountMatrix(true);
               const stEl = document.getElementById('lblRowFeeSaveHint');
-              if (stEl) stEl.textContent = '✓ บันทึกอัตโนมัติ: ตารางจัดหมวดหมู่ส่วนลด & ค่าปรับเรียบร้อย';
+              if (stEl) stEl.textContent = '';
             }
           } catch (err) {
             console.warn('[_scheduleFeeMatrixAutoSave]', err);
@@ -5429,7 +5429,7 @@
       if (error) { global.showToast?.('บันทึกวันเปิดเรียนรายรอบไม่สำเร็จ', error.message, 'error'); return; }
       ocaInvalidateFeeSettingsCache(`round_open5_${yr}`);
       if (isLive && typeof global.onReceiptScheduleChanged === 'function') global.onReceiptScheduleChanged();
-      if (st) st.textContent = `✓ บันทึกอัตโนมัติ: วันเปิดเรียนเทอม ${t}/${yr} เรียบร้อย${isLive ? ' (ซิงก์เข้าใบเสร็จทันที)' : ''}`;
+      if (st) st.textContent = '';
       global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: `round_open_date_${yr}_${t}` });
     }
     const _ocaSchedTermsCache = {};
@@ -5797,7 +5797,38 @@
       });
       _obs.observe(_appRootObs, { childList: true, subtree: true });
     }
-    setTimeout(() => { ocaStandardizeActionButtons(); }, 900);
+    function ocaBindSilentAutoSaveSettings() {
+      const bindDebounced = (containerId, selector, fn) => {
+        const box = document.getElementById(containerId);
+        if (!box || box.__ocaSilentAutoBound) return;
+        box.__ocaSilentAutoBound = true;
+        let tmr = null;
+        box.addEventListener('change', (ev) => {
+          if (!ev.target || !ev.target.matches(selector)) return;
+          if (tmr) clearTimeout(tmr);
+          tmr = setTimeout(() => { try { fn(); } catch (_) {} }, 450);
+        });
+      };
+      bindDebounced('cardTermOpeningClosingDates', 'input[type="date"]', () => {
+        if (typeof global.saveTermOpeningDatesFromUI === 'function') global.saveTermOpeningDatesFromUI();
+      });
+      bindDebounced('subviewSettingsSlipEmail', '#inpSlipGuardBankName, #inpSlipGuardAccName, #inpSlipGuardAccNo, #inpSlipGuardMaxAgeDays, #selSlipGuardBankApiProvider, #chkSlipGuardStrictCrc16, #chkSlipGuardAutoBlacklist', () => {
+        if (global.OcaEmailAdmin && typeof global.OcaEmailAdmin.saveSlipGuardSettingsFromUi === 'function') {
+          global.OcaEmailAdmin.saveSlipGuardSettingsFromUi();
+        }
+      });
+      const idleSel = document.getElementById('selSettingsIdleTimeout');
+      if (idleSel && !idleSel.__ocaSilentIdleBound) {
+        idleSel.__ocaSilentIdleBound = true;
+        idleSel.addEventListener('change', () => {
+          if (global.OcaEmailAdmin && typeof global.OcaEmailAdmin.handleSaveIdleTimeoutFromUi === 'function') {
+            global.OcaEmailAdmin.handleSaveIdleTimeoutFromUi();
+          }
+        });
+      }
+    }
+    global.ocaBindSilentAutoSaveSettings = ocaBindSilentAutoSaveSettings;
+    setTimeout(() => { ocaStandardizeActionButtons(); ocaBindSilentAutoSaveSettings(); }, 900);
     if (typeof global.applyRolePermissions === 'function' && !global.applyRolePermissions.__ocaV772Wrapped) {
       const _origRbac = global.applyRolePermissions;
       const _wrapRbac = function () {
