@@ -5362,7 +5362,7 @@
       if (st) st.textContent = `✓ บันทึกรอบเรียน [${schIds.join(', ')}] สำหรับเทอม [${uniq.join(', ') || 'ยังไม่เปิด'}] เรียบร้อย`;
       global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: `sched_terms_${yr}` });
     }
-    global.ocaIsScheduleOpenInTerm = (scheduleId, yearBE, termNo) => {
+      global.ocaIsScheduleOpenInTerm = (scheduleId, yearBE, termNo) => {
       const act = ocaResolveAuthoritativeActiveTerm();
       const yr = String(yearBE || act.yearBE || '2570').trim();
       const t = Number(termNo || act.term || 1);
@@ -5372,6 +5372,30 @@
       if (!Object.prototype.hasOwnProperty.call(_ocaSchedTermsCache, k)) return true;
       return _ocaSchedTermsCache[k].includes(t);
     };
+    if (typeof global.onReceiptCourseChanged === 'function' && !global.onReceiptCourseChanged.__ocaSchedTermsRcptWrapped) {
+      const _origRcptCourseChg = global.onReceiptCourseChanged;
+      const _wrapRcptCourseChg = function () {
+        const out = _origRcptCourseChg.apply(this, arguments);
+        try {
+          const selS = document.getElementById('selRcptSchedule');
+          const act = ocaResolveAuthoritativeActiveTerm();
+          const yr = document.getElementById('selRcptYear')?.value || act.yearBE;
+          const t = document.getElementById('selRcptTerm')?.value || act.term;
+          if (selS) {
+            Array.from(selS.options || []).forEach(opt => {
+              const sid = (opt.dataset && opt.dataset.id) || opt.value || '';
+              if (!sid || !opt.value) return;
+              const open = global.ocaIsScheduleOpenInTerm(sid, yr, t);
+              opt.hidden = !open;
+              opt.disabled = !open;
+            });
+          }
+        } catch (_) {}
+        return out;
+      };
+      _wrapRcptCourseChg.__ocaSchedTermsRcptWrapped = true;
+      global.onReceiptCourseChanged = _wrapRcptCourseChg;
+    }
     function _renderRoundOpen5Table() {
       const tbody = document.getElementById('tbodyRoundOpen5Terms');
       if (!tbody) return;
