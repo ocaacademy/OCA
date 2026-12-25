@@ -591,14 +591,17 @@
   let _retChartsInst = { dash: null, fin: null };
   let _retLatestNonReturning = [];
   function buildRetentionCardHtml(prefix) {
+    const csvBtn = prefix !== 'Dash'
+      ? `<button type="button" class="oca-btn-std-csv" onclick="window.OcaRoleEnhancements && window.OcaRoleEnhancements.exportRetentionLatestCsv()" style="height:32px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV ยังไม่ลงเทอมใหม่</button>`
+      : '';
     return `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
       <div>
         <div style="font-size:15px;font-weight:800;color:var(--text-main,#0F172A);display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-chart-column" style="color:#047857;"></i><span>วิเคราะห์อัตราการเรียนต่อระหว่างเทอม (ครบ 5 เทอม)</span></div>
         <div style="font-size:12px;color:#64748B;margin-top:2px;">เปรียบเทียบนักศึกษาเทอมก่อนที่กลับมาเรียนต่อทั้ง 5 เทอม ประจำปีที่เจ้าหน้าที่ตั้งค่า</div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span id="lbl${prefix}RetYear" style="display:inline-flex;align-items:center;height:32px;padding:0 11px;border-radius:999px;background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;font-size:12px;font-weight:800;">ปี -</span>
-        <button type="button" class="oca-btn-std-csv" onclick="window.OcaRoleEnhancements && window.OcaRoleEnhancements.exportRetentionLatestCsv()" style="height:32px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV ยังไม่ลงเทอมใหม่</button>
+        <span id="lbl${prefix}RetYear" style="display:inline-flex;align-items:center;height:32px;padding:0 11px;border-radius:999px;background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;font-size:12px;font-weight:800;">ปีการศึกษา -</span>
+        ${csvBtn}
       </div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px;">
@@ -645,6 +648,7 @@
         if (!r || !r.student_id || String(r.claim_status || '').toUpperCase() === 'VOIDED' || String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) return;
         const rt = String(r.receipt_type || '').trim().toLowerCase();
         if (rt && rt !== 'tuition') return;
+        if (String(r.item_name || '').includes('ค่าธรรมเนียมย้ายคอร์ส')) return;
         const rc = String(r.receipt_no || '');
         if (rc.length < 3) return;
         const key = rc.slice(0, 3);
@@ -675,7 +679,7 @@
       const avgPct = pctCnt > 0 ? (pctSum / pctCnt).toFixed(1) : '0.0';
       const ChartLib = global.Chart;
       ['Dash', 'Fin'].forEach((pfx) => {
-        const yEl = document.getElementById(`lbl${pfx}RetYear`); if (yEl) yEl.textContent = `ปีการศึกษาที่ตั้งค่า: ${yearBE}`;
+        const yEl = document.getElementById(`lbl${pfx}RetYear`); if (yEl) yEl.textContent = `ปีการศึกษา ${yearBE}`;
         const aEl = document.getElementById(`kpi${pfx}RetAvg`); if (aEl) aEl.textContent = `${avgPct}%`;
         const sEl = document.getElementById(`kpi${pfx}RetSum`); if (sEl) sEl.textContent = `${totalRet.toLocaleString()} คน`;
         const wEl = document.getElementById(`kpi${pfx}RetWait`); if (wEl) wEl.textContent = `${latestWait.toLocaleString()} คน`;
@@ -2433,6 +2437,7 @@
         if (!r || !r.student_id) return;
         const rt = String(r.receipt_type || '').trim().toLowerCase();
         if (rt && rt !== 'tuition') return;
+        if (String(r.item_name || '').includes('ค่าธรรมเนียมย้ายคอร์ส')) return;
         if (typeof global.isReceiptVoided === 'function' && global.isReceiptVoided(r)) return;
         const sid = String(r.student_id).trim();
         if (!latestBySid.has(sid)) latestBySid.set(sid, r);
@@ -3328,6 +3333,7 @@
         if (!r || (typeof global.isReceiptVoided === 'function' && global.isReceiptVoided(r))) return;
         const rt = String(r.receipt_type || '').trim().toLowerCase();
         if (rt && rt !== 'tuition') return;
+        if (String(r.item_name || '').includes('ค่าธรรมเนียมย้ายคอร์ส')) return;
         if (String(r.item_name || '').includes('ค่าธรรมเนียมย้ายคอร์ส')) return;
         const sid = String(r.student_id || '').trim();
         if (sid) set.add(sid);
@@ -4262,6 +4268,9 @@
       }
       if ((force || changed) && typeof global.loadDashData === 'function') {
         global.loadDashData(targetStr);
+      }
+      if (typeof mountAndRenderRetentionChartCards === 'function') {
+        mountAndRenderRetentionChartCards(act.yearBE);
       }
     } catch (_) {}
   }
