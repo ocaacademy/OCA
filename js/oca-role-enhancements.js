@@ -645,23 +645,6 @@
     }
     if (!sb) return;
     try {
-      const minRc = `${prevYy}50000`;
-      const maxRc = `${String(yearBE + 1).slice(-2)}00000`;
-      const rows = (typeof global.fetchAllPaginatedSupabaseRows === 'function')
-        ? await global.fetchAllPaginatedSupabaseRows(() => sb.from('receipts').select('receipt_no, student_id, buyer_name, item_code, item_name, receipt_type, claim_status, edit_notes').gte('receipt_no', minRc).lt('receipt_no', maxRc).or('claim_status.is.null,claim_status.neq.VOIDED').order('receipt_no', { ascending: true }), 1000, 15000)
-        : [];
-      const bucket = new Map();
-      (rows || []).forEach((r) => {
-        if (!r || !r.student_id || String(r.claim_status || '').toUpperCase() === 'VOIDED' || String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) return;
-        const rt = String(r.receipt_type || '').trim().toLowerCase();
-        if (rt && rt !== 'tuition') return;
-        if (String(r.item_name || '').includes('ค่าธรรมเนียมย้ายคอร์ส')) return;
-        const rc = String(r.receipt_no || '');
-        if (rc.length < 3) return;
-        const key = rc.slice(0, 3);
-        if (!bucket.has(key)) bucket.set(key, new Map());
-        bucket.get(key).set(String(r.student_id), [String(r.student_id), r.buyer_name || '-', r.item_code || '-']);
-      });
       const pairs = [
         { p: `${prevYy}5`, c: `${yy}1`, lbl: `เทอม 1 (เทียบ 5/${prevYy})` },
         { p: `${yy}1`, c: `${yy}2`, lbl: `เทอม 2 (เทียบ 1/${yy})` },
@@ -672,17 +655,56 @@
       const retArr = [], waitArr = [], pctArr = [];
       let totalRet = 0, pctSum = 0, pctCnt = 0, latestWait = 0;
       _retLatestNonReturning = [];
-      pairs.forEach((pr) => {
-        const pMap = bucket.get(pr.p) || new Map();
-        const cMap = bucket.get(pr.c) || new Map();
-        let ret = 0; const dropped = [];
-        pMap.forEach((info, sid) => { if (cMap.has(sid)) ret += 1; else dropped.push(info); });
-        const wait = Math.max(0, pMap.size - ret);
-        const pct = pMap.size > 0 ? Number(((ret * 100) / pMap.size).toFixed(1)) : 0;
-        retArr.push(ret); waitArr.push(wait); pctArr.push(pct);
-        totalRet += ret;
-        if (pMap.size > 0) { pctSum += pct; pctCnt += 1; latestWait = wait; _retLatestNonReturning = dropped; }
-      });
+      global._retLastLoadedYearBE = yearBE;
+
+      // Fast path: server-side Postgres RPC (<50ms, 5 rows instead of 15,000 rows)
+      let usedFastRpc = false;
+      try {
+        const { data: rpcData, error: rpcErr } = await sb.rpc('get_oca_retention_5term_summary', { p_year_be: yearBE });
+        if (!rpcErr && Array.isArray(rpcData) && rpcData.length === 5) {
+          usedFastRpc = true;
+          rpcData.forEach((row) => {
+            const prevTotal = Math.max(0, Number(row && row.prev_total || 0));
+            const ret = Math.max(0, Number(row && row.returned || 0));
+            const wait = Math.max(0, prevTotal - ret);
+            const pct = prevTotal > 0 ? Number(((ret * 100) / prevTotal).toFixed(1)) : 0;
+            retArr.push(ret); waitArr.push(wait); pctArr.push(pct);
+            totalRet += ret;
+            if (prevTotal > 0) { pctSum += pct; pctCnt += 1; latestWait = wait; }
+          });
+        }
+      } catch (_) { usedFastRpc = false; }
+
+      if (!usedFastRpc) {
+        const minRc = `${prevYy}50000`;
+        const maxRc = `${String(yearBE + 1).slice(-2)}00000`;
+        const rows = (typeof global.fetchAllPaginatedSupabaseRows === 'function')
+          ? await global.fetchAllPaginatedSupabaseRows(() => sb.from('receipts').select('receipt_no, student_id, buyer_name, item_code, item_name, receipt_type, claim_status, edit_notes').gte('receipt_no', minRc).lt('receipt_no', maxRc).or('claim_status.is.null,claim_status.neq.VOIDED').order('receipt_no', { ascending: true }), 1000, 15000)
+          : [];
+        const bucket = new Map();
+        (rows || []).forEach((r) => {
+          if (!r || !r.student_id || String(r.claim_status || '').toUpperCase() === 'VOIDED' || String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) return;
+          const rt = String(r.receipt_type || '').trim().toLowerCase();
+          if (rt && rt !== 'tuition') return;
+          if (String(r.item_name || '').includes('ค่าธรรมเนียมย้ายคอร์ส')) return;
+          const rc = String(r.receipt_no || '');
+          if (rc.length < 3) return;
+          const key = rc.slice(0, 3);
+          if (!bucket.has(key)) bucket.set(key, new Map());
+          bucket.get(key).set(String(r.student_id), [String(r.student_id), r.buyer_name || '-', r.item_code || '-']);
+        });
+        pairs.forEach((pr) => {
+          const pMap = bucket.get(pr.p) || new Map();
+          const cMap = bucket.get(pr.c) || new Map();
+          let ret = 0; const dropped = [];
+          pMap.forEach((info, sid) => { if (cMap.has(sid)) ret += 1; else dropped.push(info); });
+          const wait = Math.max(0, pMap.size - ret);
+          const pct = pMap.size > 0 ? Number(((ret * 100) / pMap.size).toFixed(1)) : 0;
+          retArr.push(ret); waitArr.push(wait); pctArr.push(pct);
+          totalRet += ret;
+          if (pMap.size > 0) { pctSum += pct; pctCnt += 1; latestWait = wait; _retLatestNonReturning = dropped; }
+        });
+      }
       const avgPct = pctCnt > 0 ? (pctSum / pctCnt).toFixed(1) : '0.0';
       const ChartLib = global.Chart;
       ['Dash', 'Fin'].forEach((pfx) => {
