@@ -1,4 +1,4 @@
-const CACHE_NAME = '817';
+const CACHE_NAME = '818';
 const IMMUTABLE_MEDIA_CACHE = 'oca-static-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
@@ -197,6 +197,11 @@ self.addEventListener('fetch', (event) => {
             return response;
           })
           .catch(() => null);
+        const fastNet = await Promise.race([
+          netPromise,
+          new Promise((resolve) => setTimeout(() => resolve(null), 3500))
+        ]);
+        if (fastNet && fastNet.status < 500) return fastNet;
         if (cached) {
           event.waitUntil(netPromise);
           return cached;
