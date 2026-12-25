@@ -337,10 +337,12 @@
       const sidList = Array.from(new Set(students.map((s) => String(s.student_id || '').trim()).filter(Boolean)));
       const receipts = [];
       const chunkSize = 200;
-      const rcPromises = [];
-      for (let i = 0; i < sidList.length; i += chunkSize) {
-        const chunk = sidList.slice(i, i + chunkSize);
-        rcPromises.push(
+      const sidChunks = [];
+      for (let i = 0; i < sidList.length; i += chunkSize) sidChunks.push(sidList.slice(i, i + chunkSize));
+      const CONCURRENCY = 4;
+      for (let i = 0; i < sidChunks.length; i += CONCURRENCY) {
+        const batch = sidChunks.slice(i, i + CONCURRENCY);
+        const batchRes = await Promise.all(batch.map((chunk) =>
           client.from('receipts')
             .select('receipt_no,student_id,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,grand_total,delivery_method,learning_mode,schedule,class_group,teacher_name,room,claim_status,edit_notes,created_at')
             .in('student_id', chunk)
@@ -350,11 +352,10 @@
               if (error) throw error;
               return Array.isArray(data) ? data : [];
             })
-        );
+        ));
+        batchRes.forEach((arr) => { receipts.push(...arr); });
       }
-      if (rcPromises.length > 0) {
-        const chunks = await Promise.all(rcPromises);
-        chunks.forEach((arr) => { receipts.push(...arr); });
+      if (receipts.length > 0) {
         receipts.sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
       }
       if (mySeq !== state.loadSeq) return;
