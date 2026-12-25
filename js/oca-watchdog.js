@@ -18,6 +18,8 @@
       const h = JSON.parse(rawHandoff);
       if (h && h.ts && (Date.now() - Number(h.ts)) <= 60000) {
         if (h.user && !sessionStorage.getItem('oca_current_user')) sessionStorage.setItem('oca_current_user', h.user);
+        if (h.sessSig && !sessionStorage.getItem('oca_sess_sig')) sessionStorage.setItem('oca_sess_sig', h.sessSig);
+        if (h.entered && !sessionStorage.getItem('oca_entered_dashboard')) sessionStorage.setItem('oca_entered_dashboard', h.entered);
         if (h.sbAuth && !sessionStorage.getItem('oca_staff_sb_auth')) sessionStorage.setItem('oca_staff_sb_auth', h.sbAuth);
         if (h.alive && !sessionStorage.getItem('oca_session_alive')) sessionStorage.setItem('oca_session_alive', h.alive);
       }
@@ -31,6 +33,8 @@
       localStorage.setItem(STAFF_HANDOFF_KEY, JSON.stringify({
         ts: Date.now(),
         user,
+        sessSig: sessionStorage.getItem('oca_sess_sig') || '',
+        entered: sessionStorage.getItem('oca_entered_dashboard') || '',
         sbAuth: sessionStorage.getItem('oca_staff_sb_auth') || '',
         alive: sessionStorage.getItem('oca_session_alive') || '1'
       }));
@@ -375,13 +379,19 @@
         if (!sb || !sb.auth || typeof sb.auth.getSession !== 'function') return;
         const sess = await sb.auth.getSession();
         if (!sess || !sess.data || !sess.data.session || !sess.data.session.access_token) return;
+        const appMeta = (sess.data.session.user && sess.data.session.user.app_metadata) || {};
+        const jwtRole = String(appMeta.oca_role || '').toUpperCase();
+        const isStuJwt = jwtRole === 'STUDENT' || Boolean(appMeta.oca_student_id);
+        const isTchJwt = /TEACHER|ครู|ผู้สอน|อาจารย์/i.test(jwtRole);
+        const tUser = isStuJwt ? String(appMeta.oca_student_id || 'STUDENT') : (isTchJwt ? String(appMeta.oca_username || portalName || 'Teacher') : String(portalName || 'StaffPortal'));
+        const tRole = isStuJwt ? 'STUDENT' : (isTchJwt ? 'Teacher' : 'System');
         const details = `[${entry.kind}] ${entry.msg}${entry.src ? ' @ ' + entry.src : ''}`.slice(0, 450);
         const { error } = await sb.from('security_audit_logs').insert({
           action: 'CLIENT_RUNTIME_ERROR',
           status: 'FAILED',
-          username: String(portalName || 'StaffPortal').slice(0, 80),
-          full_name: String(portalName || 'StaffPortal').slice(0, 80),
-          role: 'System',
+          username: tUser.slice(0, 80),
+          full_name: tUser.slice(0, 80),
+          role: tRole,
           device_id: 'OCA-WATCHDOG',
           details
         });
@@ -553,7 +563,7 @@
       const sb = typeof global._supabase !== 'undefined' ? global._supabase : null;
       if (sb) installStaffRpcCache(sb);
       return sb;
-    }, 'StaffPortal');
+    }, (typeof location !== 'undefined' && /\/student(?:\/|\.html|$)/i.test(location.pathname)) ? 'StudentPortal' : 'StaffPortal');
     const _rpcCacheTimer = setInterval(() => {
       if (typeof global._supabase !== 'undefined' && global._supabase) {
         if (installStaffRpcCache(global._supabase)) clearInterval(_rpcCacheTimer);
