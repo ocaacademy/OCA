@@ -1,4 +1,4 @@
-const CACHE_NAME = '824';
+const CACHE_NAME = '825';
 const IMMUTABLE_MEDIA_CACHE = 'oca-static-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
@@ -251,7 +251,8 @@ const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charse
     );
     return;
   }
-  const isVersionedAsset = isSameOrigin && /[?&]v=[^&]+/.test(event.request.url) && (reqPath.endsWith('.js') || reqPath.endsWith('.css'));
+  const isPinnedLegacyScript = isSameOrigin && /\/js\/oca-(?:notice-board|slip-guard|email-admin)\.js$/i.test(reqPath);
+  const isVersionedAsset = isSameOrigin && !isPinnedLegacyScript && /[?&]v=[^&]+/.test(event.request.url) && (reqPath.endsWith('.js') || reqPath.endsWith('.css'));
   if (isVersionedAsset) {
     event.respondWith(
       caches.match(event.request).then((cached) => {
