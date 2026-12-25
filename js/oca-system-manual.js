@@ -115,7 +115,8 @@
             'Open Classroom Management to view room assignments (seat counts removed for cleaner view). Over-capacity warnings remain visible only during transfer checks.',
             'To split a large group (e.g. Group A with 50 students into B 25 + C 25), use the Group Transfer / Split tool.',
             'Before deleting any room, review the active-course usage warning prompt.',
-            'Whenever staff updates classroom assignments or instructors in Courses, Term Timetable, or Batch Teacher Assignment, the system automatically syncs the active tuition receipts for the matching course, schedule, and group and refreshes Student Portal in real time.'
+            'Whenever staff updates classroom assignments or instructors in Courses, Term Timetable, or Batch Teacher Assignment, the system automatically syncs the active tuition receipts for the matching course, schedule, and group and refreshes Student Portal in real time.',
+            'All changes across fees, discounts, classrooms, HSK/YCT slips, notices, Central Data Hub, and student status propagate automatically in real time across every open staff device and Student Portal.'
           ],
           tip: 'Setting learning mode per course prevents students from selecting the wrong mode on Student Portal.',
           kw: 'courses classroom occupancy capacity split group transfer learning mode'
@@ -265,7 +266,8 @@
             '在教室管理中可清晰分配教室（隐藏座位数显示）；教务收据与学员学籍历史统一优先显示课程代码。',
             '使用分班/转组工具将大班（如 A 组 50 人）拆分为 B 25 人 + C 25 人。',
             '删除教室前系统会提示当前是否仍有课程占用。',
-            '在课程管理、学期课表或批量分配教师中更新教室或授课教师后，系统会自动同步至对应课程、时段与班组的有效学费收据，并实时刷新学生端。'
+            '在课程管理、学期课表或批量分配教师中更新教室或授课教师后，系统会自动同步至对应课程、时段与班组的有效学费收据，并实时刷新学生端。',
+            '费用、折扣、教室、HSK/YCT 水单、公告、中心资料库及学生状态的所有变更都会自动实时同步至所有在线教务终端与学生端。'
           ],
           tip: '按课程预设授课模式可防止学生端误选。',
           kw: '课程 教室 容量 分班 授课模式'
@@ -411,7 +413,8 @@
           'ในเมนู "จัดการห้องเรียน" นำจำนวนที่นั่งออกเพื่อให้ดูง่าย; ใบเสร็จรับเงิน ประวัติการศึกษา และหน้าสรุปต่างๆ แสดงรหัสคอร์สเรียน (เช่น C1001) เป็นหลักเพื่อความกระชับ',
           'หากกลุ่ม A มีคนเกิน (เช่น 50 คน) ใช้เครื่องมือแยก/โอนย้ายกลุ่มเรียนเพื่อแบ่งเป็น B 25 และ C 25 ได้ทันที',
           'ก่อนลบห้องเรียน ระบบจะแจ้งเตือนหากยังมีคอร์สใช้งานห้องนั้นอยู่',
-          'เมื่อเจ้าหน้าที่จัดห้องเรียนหรือเปลี่ยนอาจารย์ผู้สอนในหน้าคอร์สเรียน ตารางอาจารย์ หรือมอบหมายครูแบบกลุ่ม ระบบจะซิงก์ลงใบเสร็จค่าเล่าเรียนเดิมที่ตรงคอร์ส รอบเวลา และกลุ่มเรียนให้อัตโนมัติ พร้อมอัปเดตหน้าตรวจสอบประวัตินักศึกษาแบบเรียลไทม์'
+          'เมื่อเจ้าหน้าที่จัดห้องเรียนหรือเปลี่ยนอาจารย์ผู้สอนในหน้าคอร์สเรียน ตารางอาจารย์ หรือมอบหมายครูแบบกลุ่ม ระบบจะซิงก์ลงใบเสร็จค่าเล่าเรียนเดิมที่ตรงคอร์ส รอบเวลา และกลุ่มเรียนให้อัตโนมัติ พร้อมอัปเดตหน้าตรวจสอบประวัตินักศึกษาแบบเรียลไทม์',
+          'ทุกการแก้ไขด้านค่าธรรมเนียม ส่วนลด ห้องเรียน สลิป HSK/YCT ประกาศ ศูนย์ข้อมูลกลาง และสถานะนักศึกษาจะซิงก์แบบเรียลไทม์ไปยังเครื่องเจ้าหน้าที่ทุกเครื่องและระบบนักศึกษาโดยอัตโนมัติ'
         ],
         tip: 'การกำหนดรูปแบบเรียนรายคอร์สจะไปล็อกฝั่งระบบนักศึกษาอัตโนมัติ ลดปัญหา น.ศ. เลือกผิด',
         kw: 'courses คอร์ส ห้องเรียน ความจุ แยกกลุ่ม โอนย้าย รูปแบบการเรียน'
