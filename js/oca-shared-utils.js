@@ -205,7 +205,58 @@
   }
 
   const _signedSlipCache = new Map();
-  async function resolvePrivateStorageUrl(supabaseClient, bucket, objPath, ttlSec = 3600) {
+  let _slipJwtRefreshInflight = null;
+
+  async function _ensurePrivateStorageAuthReady(supabaseClient, forceRefresh = false) {
+    try {
+      if (!supabaseClient || !supabaseClient.auth) return false;
+      const hasWindow = typeof window !== 'undefined';
+      const hasSessStore = typeof sessionStorage !== 'undefined';
+      if (hasWindow && typeof window.ocaEnsureFreshStaffJwt === 'function') {
+        const staffRaw = hasSessStore ? sessionStorage.getItem('oca_staff_sb_auth') : null;
+        if (staffRaw) {
+          return await window.ocaEnsureFreshStaffJwt(Boolean(forceRefresh));
+        }
+      }
+      if (!forceRefresh && typeof supabaseClient.auth.getSession === 'function') {
+        const sRes = await supabaseClient.auth.getSession().catch(() => null);
+        if (sRes && sRes.data && sRes.data.session && sRes.data.session.access_token) {
+          return true;
+        }
+        const hasPendingAuth = hasSessStore && Boolean(
+          sessionStorage.getItem('oca_staff_sb_auth') || sessionStorage.getItem('oca_student_portal_session')
+        );
+        if (hasPendingAuth) {
+          for (let i = 0; i < 8; i++) {
+            await new Promise((r) => setTimeout(r, 250));
+            const poll = await supabaseClient.auth.getSession().catch(() => null);
+            if (poll && poll.data && poll.data.session && poll.data.session.access_token) {
+              return true;
+            }
+          }
+        }
+        return false;
+      }
+      if (forceRefresh && typeof supabaseClient.auth.refreshSession === 'function') {
+        if (_slipJwtRefreshInflight) return await _slipJwtRefreshInflight;
+        _slipJwtRefreshInflight = (async () => {
+          try {
+            const { data, error } = await supabaseClient.auth.refreshSession();
+            return Boolean(!error && data && data.session && data.session.access_token);
+          } catch (refEx) {
+            console.warn('[resolvePrivateSlipUrl] session refresh warn:', refEx && refEx.message ? refEx.message : refEx);
+            return false;
+          } finally {
+            _slipJwtRefreshInflight = null;
+          }
+        })();
+        return await _slipJwtRefreshInflight;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  async function resolvePrivateStorageUrl(supabaseClient, bucket, objPath, ttlSec = 3600, missingTtlMs = 15000) {
     const cleanBucket = String(bucket || '').trim();
     const cleanPath = String(objPath || '').trim().replace(/^\/+/, '');
     if (!cleanBucket || !cleanPath || !supabaseClient || !supabaseClient.storage) return '';
@@ -220,9 +271,9 @@
         _signedSlipCache.set(cacheKey, { url: data.signedUrl, exp: Date.now() + 1800000 });
         return data.signedUrl;
       }
-      _signedSlipCache.set(cacheKey, { url: '', missing: true, exp: Date.now() + 600000 });
+      _signedSlipCache.set(cacheKey, { url: '', missing: true, exp: Date.now() + (Number(missingTtlMs) || 15000) });
     } catch (_) {
-      _signedSlipCache.set(cacheKey, { url: '', missing: true, exp: Date.now() + 600000 });
+      _signedSlipCache.set(cacheKey, { url: '', missing: true, exp: Date.now() + (Number(missingTtlMs) || 15000) });
     }
     return '';
   }
@@ -243,16 +294,21 @@
       objPath = s.match(/\/(?:payment-slips|student-photos)\/((?:slips\/|student_slip_)[^?#]+)/i)[1];
     }
     if (objPath && supabaseClient && supabaseClient.storage) {
-      let signed = await resolvePrivateStorageUrl(supabaseClient, CONFIG.BUCKETS.PAYMENT_SLIPS, objPath, 3600);
-      if (!signed && supabaseClient.auth && typeof supabaseClient.auth.refreshSession === 'function') {
+      const authReady = await _ensurePrivateStorageAuthReady(supabaseClient, false);
+      let signed = await resolvePrivateStorageUrl(
+        supabaseClient,
+        CONFIG.BUCKETS.PAYMENT_SLIPS,
+        objPath,
+        3600,
+        authReady ? 600000 : 15000
+      );
+      if (!signed) {
         const cacheKey = CONFIG.BUCKETS.PAYMENT_SLIPS + '/' + String(objPath).trim().replace(/^\/+/, '');
         const cached = _signedSlipCache.get(cacheKey);
         if (cached && cached.missing) _signedSlipCache.delete(cacheKey);
-        try {
-          const { error: refErr } = await supabaseClient.auth.refreshSession();
-          if (!refErr) signed = await resolvePrivateStorageUrl(supabaseClient, CONFIG.BUCKETS.PAYMENT_SLIPS, objPath, 3600);
-        } catch (refEx) {
-          console.warn('[resolvePrivateSlipUrl] session refresh warn:', refEx && refEx.message ? refEx.message : refEx);
+        const refreshed = await _ensurePrivateStorageAuthReady(supabaseClient, true);
+        if (refreshed) {
+          signed = await resolvePrivateStorageUrl(supabaseClient, CONFIG.BUCKETS.PAYMENT_SLIPS, objPath, 3600, 600000);
         }
       }
       if (signed) return signed;
