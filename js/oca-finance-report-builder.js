@@ -1873,8 +1873,8 @@
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
           <button type="button" id="btnClsSelectAllCols" style="padding:4px 10px;border-radius:7px;border:1px solid #94A3B8;background:#FFFFFF;color:#0F172A;font-size:12px;font-weight:700;cursor:pointer;">เลือกทั้งหมด</button>
           <button type="button" id="btnClsResetCols" style="padding:4px 10px;border-radius:7px;border:1px solid #94A3B8;background:#FFFFFF;color:#0F172A;font-size:12px;font-weight:700;cursor:pointer;">รีเซ็ต (รหัส+ชื่อ)</button>
-          <button type="button" id="btnExportClassroomRosterCsv" style="padding:5px 12px;border-radius:7px;border:none;background:#047857;color:#FFFFFF;font-size:12px;font-weight:800;cursor:pointer;"><i class="fa-solid fa-file-csv" style="margin-right:5px;"></i>ส่งออก CSV</button>
-          <button type="button" id="btnExportAllTermClassroomsCsv" style="padding:5px 12px;border-radius:7px;border:1.5px solid #047857;background:#ECFDF5;color:#065F46;font-size:12px;font-weight:800;cursor:pointer;"><i class="fa-solid fa-file-export" style="margin-right:5px;"></i>ส่งออก CSV ทุกคอร์สในเทอมนี้</button>
+          <button type="button" id="btnExportClassroomRosterCsv" class="oca-btn-std-csv" style="padding:5px 12px;border-radius:7px;border:1px solid #B45309;background:#FEF3C7;color:#78350F;font-size:12px;font-weight:800;cursor:pointer;"><i class="fa-solid fa-file-csv" style="margin-right:5px;color:#78350F;"></i>ส่งออก CSV</button>
+          <button type="button" id="btnExportAllTermClassroomsCsv" class="oca-btn-std-csv" style="padding:5px 12px;border-radius:7px;border:1px solid #B45309;background:#FEF3C7;color:#78350F;font-size:12px;font-weight:800;cursor:pointer;"><i class="fa-solid fa-file-csv" style="margin-right:5px;color:#78350F;"></i>ส่งออก CSV ทุกคอร์สในเทอมนี้</button>
         </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:7px;">${grid}</div>`;
