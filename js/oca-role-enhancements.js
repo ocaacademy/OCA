@@ -2674,10 +2674,16 @@
   }
 
   // [v674] Student Cohort Type (NEW vs RETURNING) for Search Status badge & filter
-  function ocaGetStudentCohortType(studentId, yearBE) {
+  function ocaGetStudentCohortType(studentId, yearBE, termNo) {
     const sid = String(studentId || '').trim();
-    const yr = String(yearBE || '').trim();
+    const act = (typeof ocaResolveAuthoritativeActiveTerm === 'function') ? ocaResolveAuthoritativeActiveTerm() : { yearBE: '', term: '' };
+    const yr = String(yearBE || act.yearBE || '').trim();
+    const t = String(termNo || act.term || '').trim();
     if (!/^\d{4}$/.test(yr) || sid.length < 2) return '';
+    if (/^\d{7}$/.test(sid) && /^[1-5]$/.test(t)) {
+      const actPrefix3 = yr.slice(-2) + t;
+      return sid.slice(0, 3) >= actPrefix3 ? 'NEW' : 'RETURNING';
+    }
     return sid.slice(0, 2) === yr.slice(-2) ? 'NEW' : 'RETURNING';
   }
   function ocaRenderStudentCohortBadgeHtml(studentId, yearBE, status) {
@@ -5276,21 +5282,24 @@
       if (!tbody) return;
       const act = ocaResolveAuthoritativeActiveTerm();
       const yr = String(document.getElementById('selRoundOpen5Year')?.value || act.yearBE || '2570').trim();
-      const list = Array.isArray(global.cachedSchedulesList) ? global.cachedSchedulesList : [];
+      const list = (Array.isArray(global.cachedSchedulesList) ? global.cachedSchedulesList : []).filter(s => s && s.is_active !== false);
       const groupsMap = new Map();
       list.forEach(s => {
         const label = String(s.day_time || s.name || s.id || '').trim();
         if (!label) return;
         const norm = label.replace(/\s+/g, ' ').toLowerCase();
         if (!groupsMap.has(norm)) groupsMap.set(norm, { label, ids: [] });
-        groupsMap.get(norm).ids.push(String(s.id || label).trim());
+        const sid = String(s.id || label).trim();
+        if (sid && !groupsMap.get(norm).ids.includes(sid)) groupsMap.get(norm).ids.push(sid);
       });
       const groups = Array.from(groupsMap.values());
+      groups.forEach(g => g.ids.sort((a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' })));
       if (!groups.length) {
         tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px; color:var(--text-muted);">กำลังโหลดรอบเวลาเรียน...</td></tr>';
         return;
       }
       tbody.innerHTML = groups.map((g, idx) => {
+        const pillsHtml = g.ids.map(id => `<span class="oca-sched-code-pill" title="เชื่อมโยงกับเวลาที่เปิดสอน (Class Schedules)">${esc(id)}</span>`).join('');
         const cells = [1, 2, 3, 4, 5].map(t => {
           const isLive = (yr === String(act.yearBE) && String(t) === String(act.term));
           const rawVal = g.ids.map(id =>
@@ -5301,7 +5310,7 @@
           const isoVal = _ocaThaiOrIsoToIso(rawVal);
           return `<td style="text-align:center; padding:6px 4px;${isLive ? ' background:rgba(16,185,129,0.06);' : ''}"><input type="date" class="oca-input inp-ro5-date" data-gidx="${idx}" data-term="${t}" value="${esc(isoVal)}" style="height:30px; font-size:11.5px; width:124px;"></td>`;
         }).join('');
-        return `<tr><td style="font-weight:700; white-space:nowrap;">${esc(g.label)}</td>${cells}</tr>`;
+        return `<tr><td style="white-space:nowrap;"><div style="font-weight:700;">${esc(g.label)}</div><div class="oca-sched-code-pills-row">${pillsHtml}</div></td>${cells}</tr>`;
       }).join('');
       tbody.querySelectorAll('.inp-ro5-date').forEach(inp => {
         inp.addEventListener('change', async () => {
@@ -5317,6 +5326,42 @@
     async function ocaMount5TermRoundOpenDates() {
       const host = document.getElementById('boxPerRoundOpenDates');
       if (!host) return;
+      // [v782] Swap card order: Term Dates -> Online Enroll 5 Terms -> Per-Round Open Dates -> Class Schedules
+      const enrollCard = document.getElementById('cardOnlineEnrollSchedule');
+      let hostCard = document.getElementById('cardPerRoundOpenDatesHost');
+      if (!hostCard && enrollCard && enrollCard.parentNode) {
+        hostCard = document.createElement('div');
+        hostCard.id = 'cardPerRoundOpenDatesHost';
+        hostCard.className = 'oca-chart-card';
+        hostCard.style.cssText = 'border:1px solid rgba(56,189,248,0.28); background:var(--bg-card);';
+        enrollCard.parentNode.insertBefore(hostCard, enrollCard.nextSibling);
+      }
+      if (hostCard && host.parentNode !== hostCard) {
+        host.style.marginTop = '0';
+        host.style.paddingTop = '0';
+        host.style.borderTop = 'none';
+        hostCard.appendChild(host);
+      }
+      if (typeof global.renderSchedulesTable === 'function' && !global.renderSchedulesTable.__ocaRoundOpen5SyncWrapped) {
+        const _origRenderScheds = global.renderSchedulesTable;
+        const _wrapRenderScheds = function () {
+          const out = _origRenderScheds.apply(this, arguments);
+          try { _renderRoundOpen5Table(); } catch (_) {}
+          return out;
+        };
+        _wrapRenderScheds.__ocaRoundOpen5SyncWrapped = true;
+        global.renderSchedulesTable = _wrapRenderScheds;
+      }
+      if (typeof global.renderRoundOpenDatesInputs === 'function' && !global.renderRoundOpenDatesInputs.__ocaRoundOpen5SyncWrapped) {
+        const _origRenderRO = global.renderRoundOpenDatesInputs;
+        const _wrapRenderRO = function () {
+          const out = _origRenderRO.apply(this, arguments);
+          try { _renderRoundOpen5Table(); } catch (_) {}
+          return out;
+        };
+        _wrapRenderRO.__ocaRoundOpen5SyncWrapped = true;
+        global.renderRoundOpenDatesInputs = _wrapRenderRO;
+      }
       const act = ocaResolveAuthoritativeActiveTerm();
       let panel = document.getElementById('cardRoundOpenDates5Terms');
       if (!panel) {
@@ -5332,7 +5377,8 @@
         const yNow = Number(act.yearBE || 2570);
         const ths = [1, 2, 3, 4, 5].map(t => `<th style="text-align:center;">เทอม ${t}${String(t) === String(act.term) ? ' <span class="oca-term-live-badge" style="font-size:9.5px; padding:1px 5px;">LIVE</span>' : ''}</th>`).join('');
         panel.innerHTML = [
-          '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; margin-bottom:10px;">',
+          '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">',
+          '  <span style="font-size:11.5px; color:var(--text-muted); font-weight:600;"><i class="fa-solid fa-link" style="color:#0369A1; margin-right:4px;"></i>เชื่อมโยงอัตโนมัติกับเวลาที่เปิดสอน (Class Schedules) ด้านล่าง</span>',
           `  <span class="oca-central-year-pill" data-central-year-badge="1">ปีการศึกษา ${yNow}</span>`,
           '</div>',
           '<div class="oca-table-scroll-container oca-custom-scrollbar oca-round-open5-wrap">',
