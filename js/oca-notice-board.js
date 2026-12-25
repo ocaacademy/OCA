@@ -499,24 +499,23 @@
     if (modal) return modal;
     modal = document.createElement('div');
     modal.id = 'modalOcaNoticeManager';
-    modal.style.cssText = 'display:none;position:fixed;inset:0;z-index:100020;background:rgba(2,44,34,0.72);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;';
+    modal.style.cssText = 'display:none;width:100%;max-width:100%;padding:0;margin:0;box-sizing:border-box;';
     modal.innerHTML = `
-      <div style="width:100%;max-width:780px;max-height:92vh;overflow-y:auto;background:#FFFFFF;color:#0F172A;border-radius:18px;border:1.5px solid #D4AF37;box-shadow:0 24px 60px rgba(0,0,0,0.35);">
-        <div style="background:linear-gradient(135deg,#022C22 0%,#064E3B 100%);color:#FFFFFF;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #D4AF37;position:sticky;top:0;z-index:5;">
+      <div style="width:100%;max-width:100%;max-height:none;background:#FFFFFF;color:#0F172A;border-radius:16px;border:1.5px solid #D4AF37;box-shadow:0 4px 16px rgba(15,23,42,0.06);overflow:hidden;">
+        <div style="background:linear-gradient(135deg,#022C22 0%,#064E3B 100%);color:#FFFFFF;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #D4AF37;">
           <div>
             <div style="font-size:16px;font-weight:800;color:#FDE68A;"><i class="fa-solid fa-bullhorn"></i> จัดการบอร์ดประชาสัมพันธ์นักศึกษา</div>
             <div style="font-size:12px;color:#A7F3D0;">ข่าวที่บันทึกจะซิงก์ไปหน้าแรก Student WebApp ทันที</div>
           </div>
-          <button type="button" onclick="OcaNoticeBoard.closeStaffManagerModal()" style="background:rgba(255,255,255,0.16);color:#FFFFFF;border:1px solid rgba(255,255,255,0.35);border-radius:8px;width:34px;height:34px;cursor:pointer;font-weight:800;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div style="padding:18px 20px;display:flex;flex-direction:column;gap:16px;">
-          <form id="formOcaNoticeSave" onsubmit="OcaNoticeBoard.submitStaffNotice(event)" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+          <form id="formOcaNoticeSave" onsubmit="OcaNoticeBoard.submitStaffNotice(event)" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px;padding:16px;display:grid;grid-template-columns:1fr;gap:12px;">
             <input type="hidden" id="inpNoticeEditId" value="" />
-            <div style="grid-column:1 / -1;">
+            <div>
               <label for="inpNoticeTitle" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;">หัวข้อประกาศ * (สูงสุด 90 ตัวอักษร)</label>
               <input id="inpNoticeTitle" type="text" maxlength="90" required placeholder="เช่น เปิดรับสมัครเรียนภาคเรียนใหม่ หรือ แจ้งวันหยุดสถาบัน" style="width:100%;padding:9px 11px;border-radius:9px;border:1.5px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13.5px;box-sizing:border-box;" />
             </div>
-            <div style="grid-column:1 / -1;background:#FFFFFF;border:1px solid #CBD5E1;border-radius:10px;padding:10px 12px;">
+            <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:10px;padding:10px 12px;">
               <div style="font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:6px;"><i class="fa-solid fa-bullseye"></i> กลุ่มเป้าหมายผู้รับประกาศ</div>
               <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
                 <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#0F172A;cursor:pointer;">
@@ -533,65 +532,69 @@
                 <div style="font-size:11px;color:#5B21B6;margin-top:3px;line-height:1.35;">ประกาศเฉพาะรหัสจะไม่แสดงบนหน้า Login สาธารณะ โดยจะส่งเข้ากระดิ่งและแจ้งเตือนเฉพาะนักศึกษาที่ระบุเท่านั้น</div>
               </div>
             </div>
-            <div>
-              <label for="selNoticeCategory" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;">หมวดหมู่</label>
-              <select id="selNoticeCategory" style="width:100%;padding:9px 11px;border-radius:9px;border:1.5px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13px;">
-                <option value="GENERAL">ประกาศทั่วไป</option>
-                <option value="URGENT">ประกาศด่วน</option>
-                <option value="ACADEMIC">วิชาการ / สมัครเรียน</option>
-                <option value="SCHEDULE">ตารางเรียน / วันหยุด</option>
-              </select>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
+              <div>
+                <label for="selNoticeCategory" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;">หมวดหมู่</label>
+                <select id="selNoticeCategory" style="width:100%;padding:9px 11px;border-radius:9px;border:1.5px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13px;">
+                  <option value="GENERAL">ประกาศทั่วไป</option>
+                  <option value="URGENT">ประกาศด่วน</option>
+                  <option value="ACADEMIC">วิชาการ / สมัครเรียน</option>
+                  <option value="SCHEDULE">ตารางเรียน / วันหยุด</option>
+                </select>
+              </div>
+              <div>
+                <label for="selNoticeDuration" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;">ระยะเวลาประชาสัมพันธ์</label>
+                <select id="selNoticeDuration" onchange="OcaNoticeBoard.onDurationPresetChange()" style="width:100%;padding:9px 11px;border-radius:9px;border:1.5px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13px;">
+                  <option value="30" selected>30 วัน (ค่าเริ่มต้น)</option>
+                  <option value="7">7 วัน</option>
+                  <option value="14">14 วัน</option>
+                  <option value="60">60 วัน</option>
+                  <option value="custom">กำหนดวันเอง</option>
+                  <option value="forever">ไม่จำกัดวัน</option>
+                </select>
+              </div>
+              <div>
+                <label for="inpNoticeStart" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;">วันเริ่มแสดง</label>
+                <input id="inpNoticeStart" type="date" oninput="OcaNoticeBoard.onManualDateChange()" style="width:100%;padding:8px 10px;border-radius:9px;border:1.5px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13px;box-sizing:border-box;" />
+              </div>
+              <div>
+                <label for="inpNoticeEnd" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;">วันหมดอายุ</label>
+                <input id="inpNoticeEnd" type="date" oninput="OcaNoticeBoard.onManualDateChange()" style="width:100%;padding:8px 10px;border-radius:9px;border:1.5px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13px;box-sizing:border-box;" />
+              </div>
             </div>
             <div>
-              <label for="selNoticeDuration" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;">ระยะเวลาประชาสัมพันธ์</label>
-              <select id="selNoticeDuration" onchange="OcaNoticeBoard.onDurationPresetChange()" style="width:100%;padding:9px 11px;border-radius:9px;border:1.5px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13px;">
-                <option value="30" selected>30 วัน (ค่าเริ่มต้น)</option>
-                <option value="7">7 วัน</option>
-                <option value="14">14 วัน</option>
-                <option value="60">60 วัน</option>
-                <option value="custom">กำหนดวันเอง</option>
-                <option value="forever">ไม่จำกัดวัน</option>
-              </select>
-            </div>
-            <div>
-              <label for="inpNoticeStart" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;">วันเริ่มแสดง</label>
-              <input id="inpNoticeStart" type="date" oninput="OcaNoticeBoard.onManualDateChange()" style="width:100%;padding:8px 10px;border-radius:9px;border:1.5px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13px;box-sizing:border-box;" />
-            </div>
-            <div>
-              <label for="inpNoticeEnd" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;">วันหมดอายุ</label>
-              <input id="inpNoticeEnd" type="date" oninput="OcaNoticeBoard.onManualDateChange()" style="width:100%;padding:8px 10px;border-radius:9px;border:1.5px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13px;box-sizing:border-box;" />
-            </div>
-            <div style="grid-column:1 / -1;">
               <label for="inpNoticeBody" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;">รายละเอียดประกาศ (สูงสุด 500 ตัวอักษร)</label>
               <textarea id="inpNoticeBody" rows="3" maxlength="500" placeholder="รายละเอียดเพิ่มเติมสำหรับนักศึกษา..." style="width:100%;padding:9px 11px;border-radius:9px;border:1.5px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13px;box-sizing:border-box;"></textarea>
             </div>
-            <div style="grid-column:1 / -1;">
+            <div>
               <label for="inpNoticeLink" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;"><i class="fa-solid fa-link"></i> แนบลิงก์ภายนอก (ไม่บังคับ)</label>
               <input id="inpNoticeLink" type="text" placeholder="https://..." style="width:100%;padding:8px 10px;border-radius:9px;border:1.5px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13px;box-sizing:border-box;" />
             </div>
-            <div>
-              <label for="inpNoticeImageFile" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;"><i class="fa-regular fa-image"></i> แนบรูปภาพประกอบ (≤ 5MB)</label>
-              <input id="inpNoticeImageFile" type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.jfif" style="width:100%;font-size:12px;" />
-              <div style="font-size:11px;color:#475569;margin-top:3px;line-height:1.35;">หมายเหตุ: รองรับรูปภาพมาตรฐานทุกนามสกุล (JPG, PNG, WEBP, GIF, BMP, AVIF) ขนาด ≤ 5 MB (ปรับเป็น JPEG อัตโนมัติ)</div>
-              <input type="hidden" id="inpNoticeImagePath" value="" />
-              <div id="lblNoticeImageState" style="font-size:11px;color:#047857;margin-top:2px;"></div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;">
+              <div>
+                <label for="inpNoticeImageFile" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;"><i class="fa-regular fa-image"></i> แนบรูปภาพประกอบ (≤ 5MB)</label>
+                <input id="inpNoticeImageFile" type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.jfif" style="width:100%;font-size:12px;" />
+                <div style="font-size:11px;color:#475569;margin-top:3px;line-height:1.35;">หมายเหตุ: รองรับรูปภาพมาตรฐานทุกนามสกุล (JPG, PNG, WEBP, GIF, BMP, AVIF) ขนาด ≤ 5 MB (ปรับเป็น JPEG อัตโนมัติ)</div>
+                <input type="hidden" id="inpNoticeImagePath" value="" />
+                <div id="lblNoticeImageState" style="font-size:11px;color:#047857;margin-top:2px;"></div>
+              </div>
+              <div>
+                <label for="inpNoticeDocFile" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;"><i class="fa-regular fa-file-pdf"></i> แนบไฟล์เอกสารมาตรฐาน (≤ 10MB)</label>
+                <input id="inpNoticeDocFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.rtf,.odt,.ods,.odp,.zip" style="width:100%;font-size:12px;" />
+                <div style="font-size:11px;color:#475569;margin-top:3px;line-height:1.35;">หมายเหตุ: รองรับเอกสารมาตรฐาน (PDF, Word, Excel, PowerPoint, CSV, TXT, RTF, ODT/ODS/ODP, ZIP) ขนาด ≤ 10 MB</div>
+                <input type="hidden" id="inpNoticeDocPath" value="" />
+                <input type="hidden" id="inpNoticeDocName" value="" />
+                <div id="lblNoticeDocState" style="font-size:11px;color:#0369A1;margin-top:2px;"></div>
+              </div>
             </div>
-            <div>
-              <label for="inpNoticeDocFile" style="display:block;font-size:12.5px;font-weight:700;color:#0F172A;margin-bottom:4px;"><i class="fa-regular fa-file-pdf"></i> แนบไฟล์เอกสารมาตรฐาน (≤ 10MB)</label>
-              <input id="inpNoticeDocFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.rtf,.odt,.ods,.odp,.zip" style="width:100%;font-size:12px;" />
-              <div style="font-size:11px;color:#475569;margin-top:3px;line-height:1.35;">หมายเหตุ: รองรับเอกสารมาตรฐาน (PDF, Word, Excel, PowerPoint, CSV, TXT, RTF, ODT/ODS/ODP, ZIP) ขนาด ≤ 10 MB</div>
-              <input type="hidden" id="inpNoticeDocPath" value="" />
-              <input type="hidden" id="inpNoticeDocName" value="" />
-              <div id="lblNoticeDocState" style="font-size:11px;color:#0369A1;margin-top:2px;"></div>
-            </div>
-            <div style="grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:4px;border-top:1px solid #E2E8F0;">
               <label style="display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#0F172A;cursor:pointer;">
                 <input id="chkNoticePinned" type="checkbox" style="width:16px;height:16px;" />
                 ปักหมุดไว้บนสุด (Pin to Top)
               </label>
               <div style="display:flex;gap:8px;">
-                <button type="button" onclick="OcaNoticeBoard.resetStaffForm()" style="padding:8px 14px;border-radius:9px;border:1px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-weight:700;font-size:13px;cursor:pointer;">ล้างฟอร์ม</button>
-                <button type="submit" id="btnSubmitOcaNotice" style="padding:9px 18px;border-radius:9px;border:none;background:#047857;color:#FFFFFF;font-weight:800;font-size:13.5px;cursor:pointer;"><i class="fa-solid fa-paper-plane"></i> เผยแพร่ประกาศ</button>
+                <button type="button" class="oca-btn-std-neutral" onclick="OcaNoticeBoard.resetStaffForm()" style="height:38px;padding:0 16px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;">ล้างฟอร์ม</button>
+                <button type="submit" id="btnSubmitOcaNotice" class="oca-btn-std-save" style="height:38px;padding:0 18px;border-radius:8px;font-weight:800;font-size:13.5px;cursor:pointer;"><i class="fa-solid fa-paper-plane"></i> เผยแพร่ประกาศ</button>
               </div>
             </div>
           </form>
@@ -972,7 +975,7 @@
     }
   }
 
-  function openStaffManagerModal() {
+  function openStaffManagerModal(opts) {
     const staff = getActiveStaffSession();
     if (!staff) {
       if (typeof global.showToast === 'function') {
@@ -986,8 +989,15 @@
       if (typeof global.showToast === 'function') global.showToast('คุณไม่มีสิทธิ์เข้าถึงเมนูประชาสัมพันธ์สถาบัน', '', '!');
       return;
     }
+    if (!(opts && opts.__fromDocked) && typeof global.ocaOpenDockedFullPageView === 'function') {
+      global.ocaOpenDockedFullPageView('tabNoticeBoardPage', 'btnNavNoticeBoard', () => {
+        openStaffManagerModal({ __fromDocked: true });
+      }, 'modalOcaNoticeManager');
+      return;
+    }
     const modal = ensureStaffModal();
-    modal.style.display = 'flex';
+    modal.style.padding = '0';
+    modal.style.display = 'block';
     if (!document.getElementById('inpNoticeEditId')?.value) applyDefaultNoticeDates();
     refreshStaffNoticeList();
   }
