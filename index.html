@@ -76,28 +76,28 @@
     })();
   </script>
   <!-- OCA Modular Engines (v217/v550): Pricing Engine, Shared Utils, Slip Anti-Fraud Guard & Email/Admin Config -->
-  <script src="js/oca-pricing-engine.js?v=797"></script>
+  <script src="js/oca-pricing-engine.js?v=798"></script>
   <script src="js/oca-central-hub.js?v=785"></script>
-  <script src="js/oca-shared-utils.js?v=797"></script>
+  <script src="js/oca-shared-utils.js?v=798"></script>
   <script src="js/oca-slip-guard.js?v=217"></script>
-<script src="js/oca-hover-popover.js?v=797"></script>
-<script src="js/oca-student-notify.js?v=797"></script>
+<script src="js/oca-hover-popover.js?v=798"></script>
+<script src="js/oca-student-notify.js?v=798"></script>
 <script src="js/oca-notice-board.js?v=414"></script>
-  <script src="js/oca-staff-leave.js?v=797" defer></script>
-  <script src="js/oca-new-students-report.js?v=797" defer></script>
-  <script src="js/oca-idcard-draft.js?v=797" defer></script>
-  <script src="js/oca-external-exam-staff.js?v=797" defer></script>
-  <script src="js/oca-teacher-checkin-suite.js?v=797" defer></script>
+  <script src="js/oca-staff-leave.js?v=798" defer></script>
+  <script src="js/oca-new-students-report.js?v=798" defer></script>
+  <script src="js/oca-idcard-draft.js?v=798" defer></script>
+  <script src="js/oca-external-exam-staff.js?v=798" defer></script>
+  <script src="js/oca-teacher-checkin-suite.js?v=798" defer></script>
   <script src="js/oca-finance-report-builder.js?v=745" defer></script>
   <script src="js/oca-email-admin.js?v=217"></script>
-  <script src="js/oca-watchdog.js?v=797"></script>
-  <script src="js/oca-offline-queue.js?v=797"></script>
-  <script src="js/oca-rls-guard.js?v=797"></script>
-  <script src="js/oca-backup-ops.js?v=797"></script>
-  <script src="js/oca-i18n-inner.js?v=797"></script>
-  <script src="js/oca-role-enhancements.js?v=797"></script>
-  <script src="js/oca-system-manual.js?v=797"></script>
-  <script src="js/oca-camera-capture.js?v=797"></script>
+  <script src="js/oca-watchdog.js?v=798"></script>
+  <script src="js/oca-offline-queue.js?v=798"></script>
+  <script src="js/oca-rls-guard.js?v=798"></script>
+  <script src="js/oca-backup-ops.js?v=798"></script>
+  <script src="js/oca-i18n-inner.js?v=798"></script>
+  <script src="js/oca-role-enhancements.js?v=798"></script>
+  <script src="js/oca-system-manual.js?v=798"></script>
+  <script src="js/oca-camera-capture.js?v=798"></script>
   <style>
     html {
       font-size: 16px !important;
@@ -852,8 +852,8 @@
     text-overflow: ellipsis !important;
   }
 </style>
-<link rel="stylesheet" href="css/oca-design-tokens.css?v=797">
-<link rel="stylesheet" href="css/oca-core-part1.css?v=797">
+<link rel="stylesheet" href="css/oca-design-tokens.css?v=798">
+<link rel="stylesheet" href="css/oca-core-part1.css?v=798">
 <style>
     #oca-app-root select.oca-input {
       height: 42px !important;
@@ -2765,8 +2765,8 @@ body.printing-report #printReportContainer {
     }
 </style>
   <!-- [SELECTIVELY EXTRACTED ~1,896 CSS lines -> css/oca-staff-extracted.css (v750)] -->
-<link rel="stylesheet" href="css/oca-staff-extracted.css?v=797">
-<link rel="stylesheet" href="css/oca-core-part2.css?v=797">
+<link rel="stylesheet" href="css/oca-staff-extracted.css?v=798">
+<link rel="stylesheet" href="css/oca-core-part2.css?v=798">
 <style>
     /* 7. Smart Card Issuer (CR80) Responsive Scaling */
     @media (max-width: 1024px) {
@@ -6995,7 +6995,7 @@ body.printing-report #printReportContainer {
     flex-shrink: 0 !important;
   }
 </style>
-  <link rel="stylesheet" href="css/oca-staff-extracted-part2.css?v=797">
+  <link rel="stylesheet" href="css/oca-staff-extracted-part2.css?v=798">
   <link rel="stylesheet" href="css/oca-modular-v261.css?v=276">
 </head>
 
@@ -7012,7 +7012,7 @@ body.printing-report #printReportContainer {
   <script>
     /* PWA Auto-Buster v152: Instantly purges stale disk caches on mobile devices */
     (function() {
-      var LATEST_VERSION = '797';
+      var LATEST_VERSION = '798';
       window.LATEST_VERSION = LATEST_VERSION;
       try {
         var active = localStorage.getItem('oca_pwa_build_id');
@@ -25855,12 +25855,26 @@ if (action === 'getDashboardStats') {
               message: `ไม่สามารถจ่ายตำราได้: ใบเสร็จเลขที่ ${rcpt.receipt_no || '-'} ถูกยกเลิก (VOID) แล้ว`
             };
           }
-          // Auto-resolve exact course materials from courses table whenever item_code matches
-          let effectiveMaterial = rcpt.material_type || '';
-          if (rcpt.item_code) {
+          // Auto-resolve exact course materials from courses table whenever item_code or course name matches
+          let effectiveMaterial = String(rcpt.material_type || '').trim();
+          const isGenericOrDeliveryMat = !effectiveMaterial || effectiveMaterial === 'หนังสือและสมุด' || effectiveMaterial === 'ตำราเรียน' || /รับเอกสารที่โรงเรียน|จัดส่งทางพัสดุ|Delivery\s*By\s*Post/i.test(effectiveMaterial);
+          const resolvedItemCode = String(rcpt.item_code || (String(rcpt.item_name || '').match(/\b([A-Z]{1,3}\d{3,5})\b/i)?.[1] || '')).trim();
+          if (isGenericOrDeliveryMat) {
             try {
-              const { data: cData } = await _supabase.from('courses').select('code, name, linked_book').eq('code', rcpt.item_code).limit(1);
-              if (cData && cData.length > 0 && cData[0].linked_book && (!effectiveMaterial || effectiveMaterial === 'หนังสือและสมุด' || effectiveMaterial === 'ตำราเรียน')) {
+              let cData = null;
+              if (resolvedItemCode) {
+                const { data: cd } = await _supabase.from('courses').select('code, name, linked_book').eq('code', resolvedItemCode).limit(1);
+                cData = cd;
+              }
+              if ((!cData || cData.length === 0) && rcpt.item_name) {
+                const nmClean = String(rcpt.item_name).replace(/\s+/g, ' ').trim();
+                const allC = Array.isArray(window.cachedCourses) ? window.cachedCourses : (Array.isArray(window.coursesCache) ? window.coursesCache : []);
+                const hit = allC.find(c => c && c.name && nmClean.includes(String(c.name).trim()));
+                if (hit && (hit.linkedBook || hit.linked_book)) {
+                  cData = [{ code: hit.code, name: hit.name, linked_book: hit.linkedBook || hit.linked_book }];
+                }
+              }
+              if (cData && cData.length > 0 && cData[0].linked_book) {
                 effectiveMaterial = cData[0].linked_book;
               }
             } catch (_) {}
@@ -25875,14 +25889,17 @@ if (action === 'getDashboardStats') {
               if (Array.isArray(arr)) parsedExtraBooks = arr.filter(x => x && (x.id || x.name));
             } catch (_) {}
           }
-          // Scenario 17 Fraud Protection: Card replacement, transfer fee, or receipts with NO textbook entitlement
+          // Scenario 17 Fraud Protection: Card replacement, exam-only, transfer fee, or receipts with NO textbook entitlement
           const matStr = String(rcpt.material_type || '').trim();
           const rcptTypeNorm = String(rcpt.receipt_type || '').trim().toUpperCase();
-          const isCardOnly = parsedExtraBooks.length === 0 && (
-            rcptTypeNorm === 'CARD' || rcptTypeNorm === 'CARD_FEE' || rcptTypeNorm === 'OTHER' ||
-            (rcpt.item_name && (rcpt.item_name.includes('บัตร') || rcpt.item_name.includes('ค่าธรรมเนียมย้าย')))
-          );
+          const itemNameStr = String(rcpt.item_name || '');
+          const hasCourseRef = Boolean(resolvedItemCode || rcptTypeNorm === 'TUITION' || rcptTypeNorm === 'COURSE' || /หลักสูตร/.test(itemNameStr));
+          const isExamOnly = parsedExtraBooks.length === 0 && (rcptTypeNorm === 'EXAM' || (/HSK\||YCT\||ค่าสมัครสอบ/i.test(itemNameStr) && !/หลักสูตร/.test(itemNameStr)));
+          const isCardOnly = parsedExtraBooks.length === 0 && !hasCourseRef && (rcptTypeNorm === 'CARD' || rcptTypeNorm === 'CARD_FEE' || rcptTypeNorm === 'OTHER' || /ค่าทำบัตร|บัตรประจำตัวนักศึกษา|ค่าธรรมเนียมย้าย/i.test(itemNameStr));
           const hasNoBook = parsedExtraBooks.length === 0 && (matStr === 'NONE' || matStr === 'ไม่มี' || matStr === 'ไม่มีอุปกรณ์' || matStr.includes('ไม่มี') || matStr === 'บัตรนักศึกษา' || rcpt.claim_status === 'NO_BOOK_CLAIM' || rcpt.claim_status === 'NOT_REQUIRED');
+          if (isExamOnly) {
+            return { success: false, isCardReceipt: true, message: 'ใบเสร็จสมัครสอบ HSK/YCT ไม่มีสิทธิ์ขอรับตำราเรียน' };
+          }
           if (isCardOnly || hasNoBook) {
             return {
               success: false,
@@ -25897,6 +25914,7 @@ if (action === 'getDashboardStats') {
             return {
               success: false,
               deliveryOrder: true,
+              itemCode: resolvedItemCode,
               itemTitle: rcpt.item_name || 'ตำราเรียน',
               materialType: effectiveMaterial || rcpt.material_type || 'หนังสือและสมุด',
               editNotes: rcpt.edit_notes || '',
@@ -26105,9 +26123,9 @@ if (action === 'getDashboardStats') {
           }
           let mapped = (data || [])
             .filter(r => {
-              if (r.receipt_type === 'CARD_FEE') return false;
               const isVoided = String(r.claim_status || '').toUpperCase() === 'VOIDED' || String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ');
-              return !isVoided;
+              if (isVoided) return false;
+              return (typeof isTextbookClaimEligibleReceipt === 'function') ? isTextbookClaimEligibleReceipt(r) : (String(r.receipt_type || '').toUpperCase() !== 'CARD_FEE');
             })
             .map(r => safeNormalizeReceipt(r));
           if (params && params.status) {
@@ -49653,7 +49671,74 @@ if (action === 'getDashboardStats') {
         }
       });
     }
+    function isTextbookClaimEligibleReceipt(r) {
+      if (!r) return false;
+      const rt = String(r.receipt_type || r.receiptType || r.type || '').trim().toUpperCase();
+      const notes = String(r.edit_notes || r.editNotes || '');
+      if (notes.includes('[EXTRA_BOOKS:') || rt === 'TEXTBOOK') return true;
+      const name = String(r.item_name || r.itemName || '');
+      const code = String(r.item_code || r.itemCode || '').trim();
+      const hasCourse = Boolean(code || /[A-Z]{1,3}\d{3,5}/i.test(name) || /หลักสูตร/.test(name));
+      if (rt === 'EXAM' || (/ค่าสมัครสอบ|HSK\||YCT\|/i.test(name) && !/หลักสูตร/.test(name))) return false;
+      if ((rt === 'CARD' || rt === 'CARD_FEE' || rt === 'OTHER') && !hasCourse) return false;
+      if (/ค่าทำบัตร|บัตรประจำตัวนักศึกษา/i.test(name) && !hasCourse) return false;
+      return true;
+    }
+    window.isTextbookClaimEligibleReceipt = isTextbookClaimEligibleReceipt;
     function showClaimAlertPopup(title, message, icon = 'fa-triangle-exclamation', iconColor = '#ef4444', customOpts = {}) {
+      if (customOpts && customOpts.compactScan && customOpts.scanData) {
+        const d = customOpts.scanData;
+        const st = customOpts.statusType || 'error';
+        const theme = st === 'preview'
+          ? { bg: '#FEF3C7', fg: '#78350F', bd: '#D97706', hdr: 'พร้อมส่งมอบ • ยังไม่ตัดสิทธิ์', ic: 'fa-clipboard-check', pickLbl: 'รายการที่ต้องหยิบส่งมอบ', pickCls: '#047857', btnCls: 'oca-btn-std-save', btnTxt: 'ยืนยันจ่ายตำราเรียน' }
+          : st === 'delivery'
+          ? { bg: '#E0F2FE', fg: '#0C4A6E', bd: '#0284C7', hdr: 'จัดส่งทางพัสดุ • ไม่ต้องจ่ายที่เคาน์เตอร์', ic: 'fa-truck-fast', pickLbl: 'รายการที่ต้องแพ็กจัดส่ง', pickCls: '#0369A1', btnCls: 'oca-btn-std-print', btnTxt: 'รับทราบ' }
+          : st === 'success'
+          ? { bg: '#ECFDF5', fg: '#065F46', bd: '#059669', hdr: 'ตัดสิทธิ์และจ่ายตำราสำเร็จ', ic: 'fa-circle-check', pickLbl: 'รายการที่ส่งมอบแล้ว', pickCls: '#047857', btnCls: 'oca-btn-std-save', btnTxt: 'ตกลง' }
+          : { bg: '#FEF2F2', fg: '#991B1B', bd: '#DC2626', hdr: title || 'รับตำราไปแล้ว • ห้ามส่งมอบซ้ำ', ic: 'fa-ban', pickLbl: 'รายการอุปกรณ์', pickCls: '#991B1B', btnCls: 'oca-btn-std-danger', btnTxt: 'รับทราบ' };
+        let modal = document.getElementById('modalOcaClaimScanCompact');
+        if (!modal) {
+          modal = document.createElement('div');
+          modal.id = 'modalOcaClaimScanCompact';
+          modal.style.cssText = 'display:none;position:fixed;inset:0;z-index:100050;background:rgba(15,23,42,0.62);align-items:center;justify-content:center;padding:16px;';
+          document.body.appendChild(modal);
+        }
+        const closeCompact = (confirmed) => {
+          modal.style.display = 'none';
+          if (confirmed && typeof customOpts.onConfirm === 'function') customOpts.onConfirm();
+          else if (!confirmed && typeof customOpts.onCancel === 'function') customOpts.onCancel();
+          const tabTb = document.getElementById('tabTextbooks');
+          if (tabTb && tabTb.classList.contains('active')) {
+            setTimeout(() => { const inp = document.getElementById('txtManualTokenClaim'); if (inp) inp.focus(); }, 60);
+          }
+        };
+        const code = String(d.itemCode || (String(d.itemTitle || '').match(/\b([A-Z]{1,3}\d{3,5})\b/i)?.[1] || '')).trim();
+        const codePill = code ? `<span class="oca-course-code-pill">${escapeHtml(code)}</span>` : '';
+        const pickRows = [];
+        const parsed = parseCourseMaterialItems(d.materialType, d.itemTitle, d.editNotes, d.extraBooks, code);
+        if (parsed.hasBook && !(parsed.extraBooks && parsed.extraBooks.length && !parsed.courseItems.length)) {
+          pickRows.push(`<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;font-size:15px;font-weight:700;color:#0F172A;border-top:1px dashed #E2E8F0;"><span style="display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-book" style="color:#0369A1;"></i>หนังสือเรียน ${codePill || escapeHtml(d.itemTitle || '')}</span><span style="background:#F1F5F9;border:1px solid #CBD5E1;border-radius:6px;padding:1px 8px;font-family:monospace;font-size:13px;font-weight:800;">&times; 1</span></div>`);
+        }
+        if (parsed.hasNotebook) {
+          const nbName = parsed.courseItems.find(x => x.includes('สมุด')) || 'สมุดคัดจีน';
+          pickRows.push(`<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;font-size:15px;font-weight:700;color:#0F172A;border-top:1px dashed #E2E8F0;"><span style="display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-book-open" style="color:#047857;"></i>${escapeHtml(nbName.replace(/\s*1\s*เล่ม$/, ''))}</span><span style="background:#F1F5F9;border:1px solid #CBD5E1;border-radius:6px;padding:1px 8px;font-family:monospace;font-size:13px;font-weight:800;">&times; 1</span></div>`);
+        }
+        (parsed.extraBooks || []).forEach(b => {
+          const bName = b.name || b.title || b.code || b.id || 'ตำราเรียน';
+          const bQty = Math.max(1, Number(b.qty) || 1);
+          pickRows.push(`<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;font-size:14.5px;font-weight:700;color:#0F172A;border-top:1px dashed #E2E8F0;"><span style="display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-book" style="color:#0369A1;"></i>${escapeHtml(bName)}</span><span style="background:#F1F5F9;border:1px solid #CBD5E1;border-radius:6px;padding:1px 8px;font-family:monospace;font-size:13px;font-weight:800;">&times; ${bQty}</span></div>`);
+        });
+        const addrHtml = (st === 'delivery' && d.address) ? `<div style="background:#F0F9FF;border:1px solid #BAE6FD;border-radius:10px;padding:9px 12px;font-size:12.5px;color:#0F172A;"><strong style="display:block;font-size:11.5px;color:#0369A1;margin-bottom:2px;"><i class="fa-solid fa-location-dot"></i> ที่อยู่จัดส่ง</strong>${escapeHtml(d.address)}</div>` : '';
+        const pickHtml = (pickRows.length && st !== 'alreadyClaimed') ? `<div style="background:#FFFFFF;border:1px solid #CBD5E1;border-left:4px solid ${theme.pickCls};border-radius:10px;padding:11px 13px;"><div style="font-size:12px;font-weight:800;color:${theme.pickCls};margin-bottom:4px;"><i class="fa-solid fa-boxes-stacked"></i> ${theme.pickLbl}</div>${pickRows.join('')}</div>` : '';
+        const footHtml = st === 'alreadyClaimed' ? `<div style="font-size:12.5px;color:#991B1B;background:#FEF2F2;border:1px solid #FCA5A5;border-radius:8px;padding:8px 11px;font-weight:700;"><i class="fa-solid fa-triangle-exclamation"></i> รับเมื่อ: ${escapeHtml(toArabicDigits(d.claimedAt || '-'))} • โดย: ${escapeHtml(d.claimedBy || '-')}</div>` : (st === 'success' ? `<div style="font-size:12px;color:#475569;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:7px 11px;"><i class="fa-solid fa-user-check" style="color:#047857;"></i> บันทึกโดย: <strong>${escapeHtml(d.claimedBy || '-')}</strong> • ${escapeHtml(toArabicDigits(d.claimedAt || '-'))}</div>` : '');
+        const cancelBtn = customOpts.cancelText ? `<button type="button" id="btnCompactScanCancel" class="oca-btn-std-neutral" style="flex:0 0 108px;height:42px;border-radius:8px;font-size:13.5px;font-weight:800;cursor:pointer;">${escapeHtml(customOpts.cancelText)}</button>` : '';
+        modal.innerHTML = `<div style="width:100%;max-width:440px;background:#FFFFFF;color:#0F172A;border:1px solid #CBD5E1;border-radius:16px;overflow:hidden;box-shadow:0 18px 42px rgba(15,23,42,0.28);"><div style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;background:${theme.bg};color:${theme.fg};border-bottom:1.5px solid ${theme.bd};font-size:14.5px;font-weight:800;"><span><i class="fa-solid ${theme.ic}" style="margin-right:7px;"></i>${escapeHtml(theme.hdr)}</span><button type="button" id="btnCompactScanClose" style="border:none;background:transparent;color:${theme.fg};font-size:20px;line-height:1;cursor:pointer;" aria-label="ปิด">&times;</button></div><div style="padding:16px;display:flex;flex-direction:column;gap:12px;"><div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:10px 13px;"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><strong style="font-size:15.5px;color:#0F172A;">${escapeHtml(d.buyerName || '-')}</strong><span style="font-family:monospace;font-size:13px;font-weight:700;color:#475569;">รหัส ${escapeHtml(toArabicDigits(d.buyerId || '-'))}</span></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:#334155;font-weight:600;margin-top:4px;"><span>ใบเสร็จ <strong style="font-family:monospace;color:#0F172A;">${escapeHtml(toArabicDigits(d.receiptNo || '-'))}</strong></span><span style="color:#94A3B8;">•</span><span>คอร์ส ${codePill || escapeHtml(d.itemTitle || '-')}</span></div></div>${addrHtml}${pickHtml}${footHtml}<div style="display:flex;gap:10px;">${cancelBtn}<button type="button" id="btnCompactScanOk" class="${theme.btnCls}" style="flex:1;height:42px;border-radius:8px;font-size:13.5px;font-weight:800;cursor:pointer;">${escapeHtml(customOpts.confirmText || theme.btnTxt)}</button></div></div></div>`;
+        modal.style.display = 'flex';
+        modal.querySelector('#btnCompactScanClose')?.addEventListener('click', () => closeCompact(false));
+        modal.querySelector('#btnCompactScanCancel')?.addEventListener('click', () => closeCompact(false));
+        modal.querySelector('#btnCompactScanOk')?.addEventListener('click', () => closeCompact(true));
+        return;
+      }
       const isLightTheme = document.documentElement.getAttribute('data-theme') === 'light';
       const isGreen = (iconColor === '#10b981' || iconColor === 'green' || iconColor === '#059669' || customOpts.statusType === 'success');
       const isBlue = (iconColor === '#38bdf8' || iconColor === '#0284c7' || customOpts.statusType === 'delivery');
@@ -51466,36 +51551,7 @@ if (action === 'getDashboardStats') {
     let tbScanInFlight = false;
     let tbFrameBusy = false;
     function playOcaScanBeep(type = 'success') {
-      try {
-        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-          navigator.vibrate(type === 'error' ? [90, 50, 90] : 50);
-        }
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const playTone = (freq, startOffset, duration, vol = 0.14) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = type === 'error' ? 'sawtooth' : 'sine';
-          osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
-          gain.gain.setValueAtTime(vol, ctx.currentTime + startOffset);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startOffset + duration);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(ctx.currentTime + startOffset);
-          osc.stop(ctx.currentTime + startOffset + duration);
-        };
-        if (type === 'preview') {
-          playTone(780, 0, 0.1, 0.12);
-        } else if (type === 'error') {
-          playTone(260, 0, 0.12, 0.14);
-          playTone(220, 0.15, 0.15, 0.14);
-        } else {
-          playTone(880, 0, 0.09, 0.12);
-          playTone(1175, 0.1, 0.14, 0.14);
-        }
-        setTimeout(() => { try { ctx.close(); } catch (_) {} }, 500);
-      } catch (_) {}
+      return;
     }
     function getAuthoritativeLoggedInStaff() {
       let user = null;
@@ -51889,7 +51945,7 @@ if (action === 'getDashboardStats') {
         const statusFilter = (statusSelect ? statusSelect.value : 'ALL').toUpperCase();
         const filtered = (cachedTextbookClaimLogs || []).filter(row => {
           const isVoided = String(row.claimStatus || '').toUpperCase() === 'VOIDED' || String(row.editNotes || '').includes('[ยกเลิกใบเสร็จ');
-          if (isVoided) return false;
+          if (isVoided || !isTextbookClaimEligibleReceipt(row)) return false;
           // Status matching
           const isClaimed = String(row.claimStatus || '').toUpperCase() === 'CLAIMED';
           if (statusFilter === 'CLAIMED' && !isClaimed) return false;
@@ -51958,14 +52014,11 @@ if (action === 'getDashboardStats') {
       const buyerIdBadgeHtml = hasBuyerId
         ? '<span style="display:inline-flex; align-items:center; gap:5px; font-family:monospace; font-weight:700; font-size:12.5px; color:var(--text-main); background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); padding:3px 10px; border-radius:6px; white-space:nowrap !important; word-break:keep-all !important; font-variant-numeric:tabular-nums;"><i class="fa-regular fa-id-badge" style="color:#38bdf8; font-size:11px;"></i>' + escapeHtml(toArabicDigits(row.buyerId)) + '</span>'
         : '<span style="display:inline-flex; align-items:center; justify-content:center; font-family:monospace; font-size:12px; color:var(--text-muted); background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); padding:2px 10px; border-radius:6px;">-</span>';
-      // Material Badge
+      // Concise Material Display (Course Code pill + essential book/notebook only)
       let matBadge = '';
-      if (row.materialType) {
+      if (row.materialType && !/รับเอกสารที่โรงเรียน|จัดส่งทางพัสดุ|Delivery\s*By\s*Post/i.test(row.materialType)) {
         const isNoMat = row.materialType.includes('ไม่มี') || row.materialType === 'NONE';
-        const badgeBg = isNoMat ? 'rgba(148,163,184,0.15)' : 'rgba(59,130,246,0.18)';
-        const badgeBorder = isNoMat ? 'rgba(148,163,184,0.3)' : 'rgba(59,130,246,0.35)';
-        const badgeColor = isNoMat ? 'var(--text-muted)' : 'var(--accent-sky)';
-        matBadge = ' <span style="background:' + badgeBg + '; border:1px solid ' + badgeBorder + '; color:' + badgeColor + '; padding:1px 6px; border-radius:4px; font-size:11px; margin-left:4px; white-space:nowrap;">' + escapeHtml(row.materialType) + '</span>';
+        matBadge = isNoMat ? '' : ' <span style="background:rgba(59,130,246,0.12); border:1px solid rgba(2,132,199,0.3); color:#0369A1; padding:1px 6px; border-radius:4px; font-size:11px; margin-left:4px; white-space:nowrap;">' + escapeHtml(row.materialType) + '</span>';
       }
       // Officer Display
       let officerHtml = '';
@@ -51993,9 +52046,11 @@ if (action === 'getDashboardStats') {
           '</div>';
       }
       const rawItemStr = String(row.itemName || '-');
-      const itemDisplayHtml = (rawItemStr.includes(',') && rawItemStr.includes('เล่ม)'))
-        ? rawItemStr.split(',').map(part => '<div style="font-size:12.5px; color:var(--text-main); line-height:1.4;">• ' + escapeHtml(part.trim()) + '</div>').join('')
-        : '<span style="font-size:13px; color:var(--text-main);">' + escapeHtml(rawItemStr) + '</span>';
+      const itemDisplayHtml = (typeof renderCourseCodeBadgeHtml === 'function' && (row.itemCode || /[A-Z]{1,3}\d{3,5}/i.test(rawItemStr)))
+        ? renderCourseCodeBadgeHtml(rawItemStr, row.itemCode || '')
+        : ((rawItemStr.includes(',') && rawItemStr.includes('เล่ม)'))
+          ? rawItemStr.split(',').map(part => '<div style="font-size:12.5px; color:var(--text-main); line-height:1.4;">• ' + escapeHtml(part.trim()) + '</div>').join('')
+          : '<span style="font-size:13px; color:var(--text-main);">' + escapeHtml(rawItemStr) + '</span>');
       tr.innerHTML =
         '<td style="padding:13px 16px 13px 28px !important; white-space:nowrap; border-bottom:1px solid rgba(255,255,255,0.06); vertical-align:middle;">' + dateHtml + '</td>' +
         '<td style="padding:13px 14px !important; white-space:nowrap; border-bottom:1px solid rgba(255,255,255,0.06); vertical-align:middle;">' + receiptBadgeHtml + '</td>' +
@@ -52360,8 +52415,8 @@ if (action === 'getDashboardStats') {
         }, autoDismissSec * 1000);
       }
     }
-    function parseCourseMaterialItems(rawType, fallbackCourseTitle = '', editNotes = '', extraBooksOverride = null) {
-      let s = (rawType || '').toString().trim();
+    function parseCourseMaterialItems(rawType, fallbackCourseTitle = '', editNotes = '', extraBooksOverride = null, itemCode = '') {
+      let s = (rawType || '').toString().replace(/รับเอกสารที่โรงเรียน|จัดส่งทางพัสดุ|Delivery\s*By\s*Post/gi, '').trim();
       if (!s && fallbackCourseTitle) s = fallbackCourseTitle.trim();
       let extraCourses = [];
       if (editNotes) {
@@ -52611,41 +52666,14 @@ if (action === 'getDashboardStats') {
               '</div>',
               0
             );
-            const parsedPrev = parseCourseMaterialItems(res.materialType, res.itemTitle, res.editNotes, res.extraBooks);
-            const prevItemsHtml = parsedPrev.items.map((it) => '<div style="padding:2px 0;">• ' + escapeHtml(it) + '</div>').join('');
-            const previewModalBody =
-              '<div style="background:rgba(245,158,11,0.16); border:2px solid #f59e0b; border-radius:10px; padding:12px 14px; margin-bottom:14px;">' +
-              '  <div style="font-size:14px; font-weight:800; color:#fbbf24; display:flex; align-items:center; gap:8px; margin-bottom:4px;">' +
-              '    <i class="fa-solid fa-clipboard-check" style="font-size:18px; color:#f59e0b;"></i>' +
-              '    <span>ตรวจสอบรายการก่อนส่งมอบ (ยังไม่ตัดสิทธิ์)</span>' +
-              '  </div>' +
-              '  <div style="font-size:12.5px; color:var(--text-main); line-height:1.45;">' +
-              '    กรุณาตรวจสอบชื่อผู้เรียนและรายการตำราให้ตรงกัน แล้วกดปุ่ม <strong>"ยืนยันจ่ายตำราเรียน"</strong> ด้านล่าง' +
-              '  </div>' +
-              '</div>' +
-              '<div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:12px 14px; font-size:13px; line-height:1.6; color:var(--text-main);">' +
-              '  <div><strong>ผู้รับ:</strong> ' + escapeHtml(res.buyerName || '-') + ' (รหัส: ' + toArabicDigits(res.buyerId || '-') + ')</div>' +
-              '  <div><strong>เลขที่ใบเสร็จ:</strong> ' + toArabicDigits(res.receiptNo || '-') + '</div>' +
-              '  <div><strong>หลักสูตร:</strong> ' + (res.itemCode ? '[' + escapeHtml(res.itemCode) + '] ' : '') + escapeHtml(res.itemTitle || '-') + '</div>' +
-              '  <div style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(255,255,255,0.12);">' +
-              '    <strong style="color:#fbbf24;">รายการอุปกรณ์ที่ต้องส่งมอบ:</strong>' +
-              '    <div style="margin-left:6px; margin-top:4px; color:var(--text-main);">' + prevItemsHtml + '</div>' +
-              '  </div>' +
-              '</div>';
-            showClaimAlertPopup(
-              'ตรวจสอบสิทธิ์รับตำราเรียน',
-              previewModalBody,
-              'fa-book-open',
-              '#f59e0b',
-              {
-                statusType: 'preview',
-                isHtml: true,
-                subtitle: 'กรุณาตรวจสอบรายการหนังสือให้ถูกต้องก่อนกดยืนยันตัดสิทธิ์',
-                confirmText: 'ยืนยันจ่ายตำราเรียน',
-                cancelText: 'ยกเลิก',
-                onConfirm: () => handleScannedQrToken(res.claimToken || res.receiptNo || cleanToken, { confirmCommit: true })
-              }
-            );
+            showClaimAlertPopup('ตรวจสอบสิทธิ์รับตำราเรียน', '', 'fa-book-open', '#f59e0b', {
+              compactScan: true,
+              statusType: 'preview',
+              scanData: res,
+              confirmText: 'ยืนยันจ่ายตำราเรียน',
+              cancelText: 'ยกเลิก',
+              onConfirm: () => handleScannedQrToken(res.claimToken || res.receiptNo || cleanToken, { confirmCommit: true })
+            });
             return;
           }
           if (res && res.isVoided) {
@@ -52708,40 +52736,12 @@ if (action === 'getDashboardStats') {
               '  <i class="fa-solid fa-truck-fast" style="margin-right:4px;"></i> สถาบันจะจัดส่งพัสดุตามที่อยู่ข้างต้น ไม่ต้องจ่ายอุปกรณ์ที่เคาน์เตอร์' +
               '</div>'
             );
-            const parsedDeliv = parseCourseMaterialItems(res.materialType, res.itemTitle, res.editNotes, res.extraBooks);
-            const delivItemsHtml = parsedDeliv.items.map((it) => '<div style="padding:2px 0;">• ' + escapeHtml(it) + '</div>').join('');
-            const delivModalBody =
-              '<div style="background:rgba(56,189,248,0.15); border:1.5px solid #38bdf8; border-radius:10px; padding:12px 14px; margin-bottom:14px;">' +
-              '  <div style="font-size:14px; font-weight:800; color:var(--accent-sky); display:flex; align-items:center; gap:8px; margin-bottom:4px;">' +
-              '    <i class="fa-solid fa-truck-fast" style="font-size:18px; color:#38bdf8;"></i>' +
-              '    <span>สถานะ: รายการนี้จัดส่งทางพัสดุตามที่อยู่</span>' +
-              '  </div>' +
-              '  <div style="font-size:12px; color:#bfdbfe; line-height:1.4;">' +
-              '    สถาบันจะจัดส่งพัสดุตามที่อยู่ข้างต้น <strong>ไม่ต้องจ่ายอุปกรณ์ที่เคาน์เตอร์</strong>' +
-              '  </div>' +
-              '</div>' +
-              '<div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:12px 14px; font-size:13px; line-height:1.6; color:var(--text-main);">' +
-              '  <div><strong>ผู้รับ:</strong> ' + escapeHtml(res.buyerName || '-') + ' (รหัส: ' + toArabicDigits(res.buyerId || '-') + ')</div>' +
-              '  <div><strong>เลขที่ใบเสร็จ:</strong> ' + toArabicDigits(res.receiptNo || '-') + '</div>' +
-              '  <div><strong>หลักสูตร:</strong> ' + (res.itemCode ? '[' + escapeHtml(res.itemCode) + '] ' : '') + escapeHtml(res.itemTitle || '-') + '</div>' +
-              '  <div><strong>ที่อยู่จัดส่ง:</strong> ' + escapeHtml(res.address || '-') + '</div>' +
-              '  <div style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(255,255,255,0.12);">' +
-              '    <strong style="color:#38bdf8;">รายการอุปกรณ์ที่ต้องจัดส่ง:</strong>' +
-              '    <div style="margin-left:6px; margin-top:4px; color:var(--text-main);">' + delivItemsHtml + '</div>' +
-              '  </div>' +
-              '</div>';
-            showClaimAlertPopup(
-              'รายการนี้จัดส่งทางพัสดุตามที่อยู่',
-              delivModalBody,
-              'fa-truck',
-              '#38bdf8',
-              {
-                statusType: 'delivery',
-                isHtml: true,
-                subtitle: 'จัดส่งทางพัสดุตามที่อยู่ (Delivery By Post)',
-                confirmText: 'รับทราบ (จัดส่งทางพัสดุ)'
-              }
-            );
+            showClaimAlertPopup('รายการนี้จัดส่งทางพัสดุตามที่อยู่', '', 'fa-truck', '#0284C7', {
+              compactScan: true,
+              statusType: 'delivery',
+              scanData: res,
+              confirmText: 'รับทราบ'
+            });
             return;
           }
           if (res && res.alreadyClaimed) {
@@ -52765,43 +52765,12 @@ if (action === 'getDashboardStats') {
               '  สแกนซ้ำไม่ได้: รหัส QR Code นี้ถูกใช้ตัดสิทธิ์ไปแล้ว' +
               '</div>'
             );
-            const parsedClaim = parseCourseMaterialItems(res.materialType, res.itemTitle, res.editNotes, res.extraBooks);
-            const claimItemsHtml = parsedClaim.items.map((it) => '<div style="padding:2px 0;">• ' + escapeHtml(it) + '</div>').join('');
-            const alreadyClaimedModalBody =
-              '<div style="background:rgba(239,68,68,0.18); border:2px solid #ef4444; border-radius:10px; padding:12px 14px; margin-bottom:14px;">' +
-              '  <div style="font-size:14px; font-weight:800; color:#f87171; display:flex; align-items:center; gap:8px; margin-bottom:4px;">' +
-              '    <i class="fa-solid fa-triangle-exclamation" style="font-size:18px; color:#ef4444;"></i>' +
-              '    <span>สถานะ: สิทธิ์นี้ถูกตัดรับไปแล้ว (สแกนซ้ำ)</span>' +
-              '  </div>' +
-              '  <div style="font-size:12.5px; color:var(--accent-crimson); line-height:1.45;">' +
-              '    ใบเสร็จนี้เคยถูกใช้ตัดสิทธิ์รับตำราเรียนไปแล้วในระบบ <strong>ห้ามส่งมอบอุปกรณ์ซ้ำเด็ดขาด</strong>' +
-              '  </div>' +
-              '</div>' +
-              '<div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:12px 14px; font-size:13px; line-height:1.6; color:var(--text-main);">' +
-              '  <div><strong>ผู้รับ:</strong> ' + escapeHtml(res.buyerName || '-') + ' (รหัส: ' + toArabicDigits(res.buyerId || '-') + ')</div>' +
-              '  <div><strong>เลขที่ใบเสร็จ:</strong> ' + toArabicDigits(res.receiptNo || '-') + '</div>' +
-              '  <div><strong>หลักสูตร:</strong> ' + (res.itemCode ? '[' + escapeHtml(res.itemCode) + '] ' : '') + escapeHtml(res.itemTitle || '-') + '</div>' +
-              '  <div style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(255,255,255,0.12);">' +
-              '    <strong style="color:#fbbf24;">รายการอุปกรณ์ตามสิทธิ์:</strong>' +
-              '    <div style="margin-left:6px; margin-top:4px; color:var(--text-main);">' + claimItemsHtml + '</div>' +
-              '  </div>' +
-              '  <div style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(255,255,255,0.12); color:var(--accent-crimson); font-size:12px;">' +
-              '    <div><i class="fa-solid fa-clock" style="margin-right:4px;"></i><strong>รับไปแล้วเมื่อ:</strong> ' + toArabicDigits(res.claimedAt || '-') + '</div>' +
-              '    <div><i class="fa-solid fa-user-check" style="margin-right:4px;"></i><strong>โดยเจ้าหน้าที่:</strong> ' + escapeHtml(res.claimedBy || '-') + '</div>' +
-              '  </div>' +
-              '</div>';
-            showClaimAlertPopup(
-              'ตำราเรียนนี้ถูกรับไปแล้ว! (สแกนซ้ำ)',
-              alreadyClaimedModalBody,
-              'fa-circle-xmark',
-              '#ef4444',
-              {
-                statusType: 'alreadyClaimed',
-                isHtml: true,
-                subtitle: 'สแกนซ้ำ: สิทธิ์นี้ถูกใช้ไปแล้ว (Already Claimed - Duplicate Scan)',
-                confirmText: 'รับทราบ (ห้ามส่งมอบซ้ำ)'
-              }
-            );
+            showClaimAlertPopup('รับตำราไปแล้ว • ห้ามส่งมอบซ้ำ', '', 'fa-circle-xmark', '#DC2626', {
+              compactScan: true,
+              statusType: 'alreadyClaimed',
+              scanData: res,
+              confirmText: 'รับทราบ'
+            });
           } else if (res && res.isCardReceipt) {
             playOcaScanBeep('error');
             displayClaimFeedbackCard('warning',
@@ -52842,43 +52811,12 @@ if (action === 'getDashboardStats') {
             loadTextbooksData();
             loadReceiptsHistoryTable();
           if (typeof invalidateOcaReportCaches === 'function') invalidateOcaReportCaches('receipts');
-            const parsedSucc = parseCourseMaterialItems(res.materialType, res.itemTitle, res.editNotes, res.extraBooks);
-            const succItemsHtml = parsedSucc.items.map((it) => '<div style="padding:2px 0;">• ' + escapeHtml(it) + '</div>').join('');
-            const successModalBody =
-              '<div style="background:rgba(16,185,129,0.18); border:2px solid #10b981; border-radius:10px; padding:12px 14px; margin-bottom:14px;">' +
-              '  <div style="font-size:14px; font-weight:800; color:var(--accent-emerald); display:flex; align-items:center; gap:8px; margin-bottom:4px;">' +
-              '    <i class="fa-solid fa-circle-check" style="font-size:18px; color:#10b981;"></i>' +
-              '    <span>สถานะ: ผ่านการตรวจสอบ (สแกนครั้งแรก)</span>' +
-              '  </div>' +
-              '  <div style="font-size:12.5px; color:var(--accent-emerald); line-height:1.45;">' +
-              '    ตัดสิทธิ์ในระบบสำเร็จ อนุญาตให้ส่งมอบตำรา/อุปกรณ์การเรียนตามรายการได้' +
-              '  </div>' +
-              '</div>' +
-              '<div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:12px 14px; font-size:13px; line-height:1.6; color:var(--text-main);">' +
-              '  <div><strong>ผู้รับ:</strong> ' + escapeHtml(res.buyerName || '-') + ' (รหัส: ' + toArabicDigits(res.buyerId || '-') + ')</div>' +
-              '  <div><strong>เลขที่ใบเสร็จ:</strong> ' + toArabicDigits(res.receiptNo || '-') + '</div>' +
-              '  <div><strong>หลักสูตร:</strong> ' + (res.itemCode ? '[' + escapeHtml(res.itemCode) + '] ' : '') + escapeHtml(res.itemTitle || '-') + '</div>' +
-              '  <div style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(255,255,255,0.12);">' +
-              '    <strong style="color:var(--accent-emerald);">รายการอุปกรณ์ที่ต้องส่งมอบ:</strong>' +
-              '    <div style="margin-left:6px; margin-top:4px; color:var(--text-main);">' + succItemsHtml + '</div>' +
-              '  </div>' +
-              '  <div style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(255,255,255,0.12); color:var(--text-muted); font-size:12px;">' +
-              '    <div><i class="fa-solid fa-clock" style="margin-right:4px;"></i><strong>วันเวลาบันทึก:</strong> ' + toArabicDigits(res.claimedAt || '-') + '</div>' +
-              '    <div><i class="fa-solid fa-user-check" style="margin-right:4px;"></i><strong>ผู้บันทึกจ่าย:</strong> ' + escapeHtml(res.claimedBy || '-') + '</div>' +
-              '  </div>' +
-              '</div>';
-            showClaimAlertPopup(
-              'สแกนรับอุปกรณ์การเรียนสำเร็จ!',
-              successModalBody,
-              'fa-circle-check',
-              '#10b981',
-              {
-                statusType: 'success',
-                isHtml: true,
-                subtitle: '✓ สแกนครั้งแรก: ผ่านการตรวจสอบสิทธิ์ (First Scan Verified)',
-                confirmText: 'ตกลง (ส่งมอบอุปกรณ์เรียบร้อย)'
-              }
-            );
+            showClaimAlertPopup('ตัดสิทธิ์และจ่ายตำราสำเร็จ', '', 'fa-circle-check', '#059669', {
+              compactScan: true,
+              statusType: 'success',
+              scanData: res,
+              confirmText: 'ตกลง'
+            });
           } else {
             playOcaScanBeep('error');
             displayClaimFeedbackCard('warning',
@@ -84094,7 +84032,7 @@ function openPublicRegisterView() {
         : (window.location.pathname.endsWith('.html')
             ? window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
             : window.location.pathname + '/');
-      const swPath = basePath + 'sw.js?v=797';
+      const swPath = basePath + 'sw.js?v=798';
       const swVerMatch = swPath.match(/\?v=v?(\d+)/i);
       const swVer = swVerMatch ? swVerMatch[1] : '0';
       const hadSwController = Boolean(navigator.serviceWorker.controller);
@@ -84268,7 +84206,7 @@ function openPublicRegisterView() {
         }
       });
       navigator.serviceWorker.register(swPath, { updateViaCache: 'none' }).then(function(reg) {
-        console.log('OCA PWA ServiceWorker Active (797):', reg.scope);
+        console.log('OCA PWA ServiceWorker Active (798):', reg.scope);
         if (reg.waiting && navigator.serviceWorker.controller) {
           showOcaPwaUpdateBanner(reg.waiting);
         }
