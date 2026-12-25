@@ -8537,6 +8537,10 @@
   }
 
   function isStudentBusyInForm() {
+    const sidEl = document.getElementById('inpLoginSid');
+    const dobEl = document.getElementById('inpLoginSecret');
+    const loginBtn = document.getElementById('btnStudentLoginSubmit');
+    if ((sidEl && String(sidEl.value || '').trim()) || (dobEl && String(dobEl.value || '').trim()) || (loginBtn && loginBtn.disabled)) return true;
     const ae = document.activeElement;
     if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '')) return true;
     if (_camStream) return true;
@@ -8559,7 +8563,7 @@
       if (!bar) {
         bar = document.createElement('div');
         bar.id = 'ocaStudentPwaUpdateBanner';
-        bar.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:99999;background:#022C22;color:#FFFFFF;border:1px solid #D4AF37;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 28px rgba(0,0,0,0.35);font-size:13px;font-weight:600;max-width:calc(100vw - 32px);';
+        bar.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:99999;pointer-events:none;background:#022C22;color:#FFFFFF;border:1px solid #D4AF37;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 28px rgba(0,0,0,0.35);font-size:13px;font-weight:600;max-width:calc(100vw - 32px);';
         document.body.appendChild(bar);
       }
       bar.innerHTML = `<span>${msg}</span>`;
@@ -8570,7 +8574,7 @@
         try {
           if (isStudentBusyInForm()) return;
           const lastTs = Number(sessionStorage.getItem('oca_student_sw_last_reload_ts') || 0);
-          if (!global._ocaStudentSwReloaded && (Date.now() - lastTs) >= 10000) {
+          if (!global._ocaStudentSwReloaded && (Date.now() - lastTs) >= 300000) {
             global._ocaStudentSwReloaded = true;
             sessionStorage.setItem('oca_student_sw_last_reload_ts', String(Date.now()));
             sessionStorage.setItem('oca_student_just_updated', '1');
@@ -8591,7 +8595,7 @@
       const msg = lang === 'en' ? 'Update ready — will auto-refresh when idle' : (lang === 'zh' ? '新版本已就绪 — 空闲时将自动更新' : 'มีเวอร์ชันใหม่ — จะอัปเดตอัตโนมัติเมื่อทำรายการเสร็จ');
       const bar = document.createElement('div');
       bar.id = 'ocaStudentPwaUpdateBanner';
-      bar.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:99999;background:#022C22;color:#FFFFFF;border:1px solid #D4AF37;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 28px rgba(0,0,0,0.35);font-size:13px;font-weight:600;max-width:calc(100vw - 32px);';
+      bar.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:99999;pointer-events:none;background:#022C22;color:#FFFFFF;border:1px solid #D4AF37;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 28px rgba(0,0,0,0.35);font-size:13px;font-weight:600;max-width:calc(100vw - 32px);';
       bar.innerHTML = `<span>${msg}</span>`;
       document.body.appendChild(bar);
       setTimeout(() => { if (bar && bar.parentNode) bar.remove(); }, 3000);
@@ -8677,7 +8681,7 @@
         if (!hadStudentSwController || _studentSwRefreshing) return;
         try {
           const lastTs = Number(sessionStorage.getItem('oca_student_sw_last_reload_ts') || 0);
-          if ((Date.now() - lastTs) < 10000) {
+          if ((Date.now() - lastTs) < 300000) {
             document.getElementById('ocaStudentPwaUpdateBanner')?.remove();
             return;
           }
@@ -8716,8 +8720,12 @@
             }
           });
         });
+        let lastStuSwUpdateCheckTs = Date.now();
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+          if (document.visibilityState === 'visible' && (Date.now() - lastStuSwUpdateCheckTs) >= 600000) {
+            lastStuSwUpdateCheckTs = Date.now();
+            reg.update().catch(() => {});
+          }
         });
         setInterval(() => { reg.update().catch(() => {}); }, 15 * 60 * 1000);
       }).catch(() => {});
