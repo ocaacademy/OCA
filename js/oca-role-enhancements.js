@@ -624,6 +624,9 @@
     const yearBE = Number(targetYearBE || (document.getElementById('dashYearSelect')?.value) || act.yearBE || (new Date().getFullYear() + 543));
     const yy = String(yearBE).slice(-2);
     const prevYy = String(yearBE - 1).slice(-2);
+    // Request sequence guard: prevents stale async renders (e.g. 2569) from overwriting newer year (2570)
+    const _reqSeq = (mountAndRenderRetentionChartCards._seq = (mountAndRenderRetentionChartCards._seq || 0) + 1);
+    const _cacheMap = (mountAndRenderRetentionChartCards._cache = mountAndRenderRetentionChartCards._cache || new Map());
     const dashTab = document.getElementById('tabDashboard');
     if (dashTab && !document.getElementById('cardDashRetention5T')) {
       const c = document.createElement('div');
@@ -676,10 +679,23 @@
       }
       mountAndRenderRetentionChartCards._jwtRetried = false;
 
-      // Fast path: server-side Postgres RPC (<50ms, 5 rows instead of 15,000 rows)
+      // Fast path: 60s in-memory cache + server-side Postgres RPC
       let usedFastRpc = false;
       try {
-        const { data: rpcData, error: rpcErr } = await sb.rpc('get_oca_retention_5term_summary', { p_year_be: yearBE });
+        const cachedEntry = _cacheMap.get(yearBE);
+        let rpcData = null;
+        let rpcErr = null;
+        if (cachedEntry && (Date.now() - cachedEntry.ts) < 60000) {
+          rpcData = cachedEntry.data;
+        } else {
+          const r = await sb.rpc('get_oca_retention_5term_summary', { p_year_be: yearBE });
+          rpcData = r.data;
+          rpcErr = r.error;
+          if (!rpcErr && Array.isArray(rpcData) && rpcData.length === 5) {
+            _cacheMap.set(yearBE, { ts: Date.now(), data: rpcData });
+          }
+        }
+        if (_reqSeq !== mountAndRenderRetentionChartCards._seq) return;
         if (!rpcErr && Array.isArray(rpcData) && rpcData.length === 5) {
           usedFastRpc = true;
           rpcData.forEach((row) => {
@@ -697,6 +713,7 @@
           global._retLatestTermPair = _retLatestTermPair;
         }
       } catch (_) { usedFastRpc = false; }
+      if (_reqSeq !== mountAndRenderRetentionChartCards._seq) return;
 
       if (!usedFastRpc) {
         const minRc = `${prevYy}50000`;
@@ -716,6 +733,7 @@
           if (!bucket.has(key)) bucket.set(key, new Map());
           bucket.get(key).set(String(r.student_id), [String(r.student_id), r.buyer_name || '-', r.item_code || '-']);
         });
+        if (_reqSeq !== mountAndRenderRetentionChartCards._seq) return;
         pairs.forEach((pr) => {
           const pMap = bucket.get(pr.p) || new Map();
           const cMap = bucket.get(pr.c) || new Map();
