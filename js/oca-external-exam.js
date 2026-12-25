@@ -117,8 +117,20 @@
     const client = sb();
     if (!client || !box) return;
     try {
-      const { data, error } = await client.from('fee_settings').select('key, name, amount, mode, start_date, end_date').or('key.like.exam_cfg:%,key.like.exam_window:%,key.like.exam_seat:%,key.eq.bank_account_info,key.eq.hsk_result_shipping_fee').order('key', { ascending: true });
+      const [{ data, error }, bankAppRes, seatRes] = await Promise.all([
+        client.from('fee_settings').select('key, name, amount, mode, start_date, end_date').or('key.like.exam_cfg:%,key.like.exam_window:%,key.like.exam_seat:%,key.eq.bank_account_info,key.eq.hsk_result_shipping_fee').order('key', { ascending: true }),
+        client.from('app_settings').select('value').eq('key', 'slip_guard_config').maybeSingle(),
+        callBridge({ action: 'exam_seat_usage' }).catch(() => null)
+      ]);
       if (error) throw error;
+      if (bankAppRes && !bankAppRes.error && bankAppRes.data && bankAppRes.data.value) {
+        try {
+          const sgCfg = typeof bankAppRes.data.value === 'string' ? JSON.parse(bankAppRes.data.value) : bankAppRes.data.value;
+          if (sgCfg && sgCfg.bankAccountNo && !_bankInfo.accountNo) _bankInfo.accountNo = String(sgCfg.bankAccountNo).trim();
+          if (sgCfg && sgCfg.bankName) _bankInfo.bankName = String(sgCfg.bankName).trim();
+        } catch (_) {}
+      }
+      const seatUsageMap = (seatRes && seatRes.success && seatRes.usage && typeof seatRes.usage === 'object') ? seatRes.usage : {};
       _exams = [];
       _hskResultShipFee = 0;
       _hskResultShipEnabled = false;
@@ -128,8 +140,11 @@
         const k = String(r.key || '');
         if (k.startsWith('exam_window:')) {
           winMap.set(k.replace(/^exam_window:/, ''), { start: String(r.start_date || ''), end: String(r.end_date || '') });
-        } else if (k.startsWith('exam_seat:') && String(r.mode || '').toLowerCase() === 'locked') {
-          seatLockSet.add(k.replace(/^exam_seat:/, '').trim());
+        } else if (k.startsWith('exam_seat:')) {
+          const suf = k.replace(/^exam_seat:/, '').trim();
+          const maxS = Math.max(0, Number(r.amount || 0));
+          const usedS = Math.max(0, Number(seatUsageMap[suf.toLowerCase()] || 0));
+          if (String(r.mode || '').toLowerCase() === 'locked' || (maxS > 0 && usedS >= maxS)) seatLockSet.add(suf);
         }
       });
       const todayIso = todayBkkIso();
