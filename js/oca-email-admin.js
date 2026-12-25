@@ -112,7 +112,7 @@
       if (global.OcaAppConfig && typeof global.OcaAppConfig.get === 'function') {
         const stored = await global.OcaAppConfig.get('email_config', null, force);
         if (stored && typeof stored === 'object') {
-          _cachedEmailConfig = { ...DEFAULT_EMAIL_CONFIG, ...stored };
+          _cachedEmailConfig = { ...DEFAULT_EMAIL_CONFIG, ...stored, autoEmailOnApprove: false, autoEmailOnReject: false };
           global._ocaEmailConfigLoaded = true;
           return { ..._cachedEmailConfig };
         }
@@ -130,8 +130,8 @@
       ...(partialCfg || {})
     };
     merged.brevoLowQuotaThreshold = Math.max(5, Math.min(300, Number(merged.brevoLowQuotaThreshold) || 50));
-    merged.autoEmailOnApprove = Boolean(merged.autoEmailOnApprove);
-    merged.autoEmailOnReject = Boolean(merged.autoEmailOnReject);
+    merged.autoEmailOnApprove = false;
+    merged.autoEmailOnReject = false;
     _cachedEmailConfig = merged;
     global._ocaEmailConfigLoaded = true;
     if (global.OcaAppConfig && typeof global.OcaAppConfig.set === 'function') {
