@@ -210,12 +210,20 @@
       const bkkToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(now);
       const bkkYm = bkkToday.slice(0, 7);
       const startIso = new Date(`${bkkYm}-01T00:00:00+07:00`).toISOString();
-      const { data, error } = await sb
-        .from('receipts')
-        .select('created_at, payment_method, grand_total, claim_status, edit_notes')
-        .gte('created_at', startIso)
-        .limit(5000);
-      if (error) throw error;
+      const data = [];
+      for (let page = 0; page < 10; page++) {
+        const from = page * 1000;
+        const { data: chunk, error } = await sb
+          .from('receipts')
+          .select('created_at, payment_method, grand_total, claim_status, edit_notes')
+          .gte('created_at', startIso)
+          .order('receipt_no', { ascending: false })
+          .range(from, from + 999);
+        if (error) throw error;
+        if (!Array.isArray(chunk) || chunk.length === 0) break;
+        data.push(...chunk);
+        if (chunk.length < 1000) break;
+      }
       const byDay = new Map();
       (data || []).forEach((r) => {
         if (String(r.claim_status || '').toUpperCase() === 'VOIDED' || String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) return;
@@ -5061,7 +5069,7 @@
           const rE = (cached && cached.rE !== undefined) ? cached.rE : (liveRet ? String(liveRet.end_date || liveRet.endDate || '').split('T')[0] : '');
           return `<tr class="${isLive ? 'is-live' : ''}" data-enr-ret-term="${t}">
             <td style="font-weight:800; white-space:nowrap;">เทอม ${t}${isLive ? ' <span class="oca-term-live-badge" style="margin-left:3px;">LIVE</span>' : ''}</td>
-            <td style="white-space:nowrap;"><div style="display:inline-flex; align-items:center; gap:4px;"><input type="date" class="oca-input inp-enr-rs" value="${esc(rS)}" style="height:31px; font-size:12px; width:126px;"><span>–</span><input type="date" class="oca-input inp-enr-re" value="${esc(rE)}" style="height:31px; font-size:12px; width:126px;"></div></td>
+            <td style="white-space:nowrap;"><div class="oca-enroll5-date-pair"><input type="date" class="oca-input inp-enr-rs" value="${esc(rS)}" style="height:31px; font-size:12px; width:126px;"><span>–</span><input type="date" class="oca-input inp-enr-re" value="${esc(rE)}" style="height:31px; font-size:12px; width:126px;"></div></td>
             <td style="text-align:center; white-space:nowrap;">${mkBadge(Boolean(rS || rE), isLive)}</td>
           </tr>`;
         }).join('');
@@ -5085,7 +5093,7 @@
           const nE = (cached && cached.nE !== undefined) ? cached.nE : (liveNew ? String(liveNew.end_date || liveNew.endDate || '').split('T')[0] : '');
           return `<tr class="${isLive ? 'is-live' : ''}" data-enr-new-term="${t}">
             <td style="font-weight:800; white-space:nowrap;">เทอม ${t}${isLive ? ' <span class="oca-term-live-badge" style="margin-left:3px;">LIVE</span>' : ''}</td>
-            <td style="white-space:nowrap;"><div style="display:inline-flex; align-items:center; gap:4px;"><input type="date" class="oca-input inp-enr-ns" value="${esc(nS)}" style="height:31px; font-size:12px; width:126px;"><span>–</span><input type="date" class="oca-input inp-enr-ne" value="${esc(nE)}" style="height:31px; font-size:12px; width:126px;"></div></td>
+            <td style="white-space:nowrap;"><div class="oca-enroll5-date-pair"><input type="date" class="oca-input inp-enr-ns" value="${esc(nS)}" style="height:31px; font-size:12px; width:126px;"><span>–</span><input type="date" class="oca-input inp-enr-ne" value="${esc(nE)}" style="height:31px; font-size:12px; width:126px;"></div></td>
             <td style="text-align:center; white-space:nowrap;">${mkBadge(Boolean(nS || nE), isLive)}</td>
           </tr>`;
         }).join('');
@@ -5111,12 +5119,12 @@
         panel.id = 'cardEnrollSchedule5Terms';
         const yNow = Number(act.yearBE || 2570);
         panel.innerHTML = [
-          '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border-soft); margin-bottom:12px;">',
+          '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding-bottom:12px; border-bottom:1px solid var(--border-soft); margin-bottom:14px;">',
           '  <div><div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><strong style="font-size:15px; color:var(--text-main);"><i class="fa-solid fa-calendar-check" style="color:var(--color-gold); margin-right:6px;"></i>กำหนดวันเปิด-ปิดรับสมัครออนไลน์ 5 เทอม (แยกตั้งค่าอิสระ น.ศ.เก่า / น.ศ.ใหม่)</strong><span class="oca-term-live-badge">Auto-Save</span></div><div style="font-size:12px; color:var(--text-muted); margin-top:2px;">ทั้ง 2 กล่องแยกโหมดเปิด-ปิด ข้อความประกาศ และวันที่ทั้ง 5 เทอมออกจากกันโดยสิ้นเชิง • ตัดรอบเที่ยงคืน (00:00 น.) ทุกช่อง</div></div>',
           `  <select id="selEnroll5TermYear" class="oca-input" style="height:34px; width:auto; font-weight:700; font-size:12.5px;"><option value="${yNow}" selected>ปีการศึกษา ${yNow}</option><option value="${yNow + 1}">ปีการศึกษา ${yNow + 1}</option><option value="${yNow - 1}">ปีการศึกษา ${yNow - 1}</option></select>`,
           '</div>',
-          '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:14px;">',
-          '  <div id="cardEnroll5Returning" style="background:var(--bg-subcard); border:1px solid rgba(5,150,105,0.35); border-top:3px solid #047857; border-radius:12px; padding:12px; min-width:0;">',
+          '<div class="oca-enroll5-grid">',
+          '  <div id="cardEnroll5Returning" style="background:var(--bg-subcard); border:1px solid rgba(5,150,105,0.35); border-top:3px solid #047857; border-radius:12px; padding:16px; min-width:0; box-sizing:border-box;">',
           '    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">',
           '      <strong style="font-size:13.5px; color:#065F46;"><i class="fa-solid fa-user-check" style="margin-right:5px;"></i>นักศึกษาเก่า (เมนูลงทะเบียนและแนบสลิป)</strong>',
           '      <select id="selEnroll5RetMode" class="oca-input" style="height:32px; width:auto; font-size:12px; font-weight:700;"><option value="SCHEDULED">ตามตาราง 5 เทอม</option><option value="ALWAYS_OPEN">เปิดตลอดเวลา</option><option value="FORCE_CLOSED">ปิดชั่วคราว</option></select>',
@@ -5127,7 +5135,7 @@
           '    </div>',
           '    <div id="lblEnroll5RetHint" style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">บันทึกแยกอิสระสำหรับนักศึกษาเก่าเท่านั้น (ไม่กระทบนักศึกษาใหม่)</div>',
           '  </div>',
-          '  <div id="cardEnroll5NewStudent" style="background:var(--bg-subcard); border:1px solid rgba(3,105,161,0.35); border-top:3px solid #0369A1; border-radius:12px; padding:12px; min-width:0;">',
+          '  <div id="cardEnroll5NewStudent" style="background:var(--bg-subcard); border:1px solid rgba(3,105,161,0.35); border-top:3px solid #0369A1; border-radius:12px; padding:16px; min-width:0; box-sizing:border-box;">',
           '    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">',
           '      <strong style="font-size:13.5px; color:#0369A1;"><i class="fa-solid fa-user-plus" style="margin-right:5px;"></i>นักศึกษาใหม่ (ปุ่มลงทะเบียนใหม่หน้า Login)</strong>',
           '      <select id="selEnroll5NewMode" class="oca-input" style="height:32px; width:auto; font-size:12px; font-weight:700;"><option value="SCHEDULED">ตามตาราง 5 เทอม</option><option value="ALWAYS_OPEN">เปิดตลอดเวลา</option><option value="FORCE_CLOSED">ปิดชั่วคราว</option></select>',
@@ -5258,10 +5266,13 @@
         return `<tr><td style="font-weight:700; white-space:nowrap;">${esc(g.label)}</td>${cells}</tr>`;
       }).join('');
       tbody.querySelectorAll('.inp-ro5-date').forEach(inp => {
-        inp.addEventListener('change', () => {
+        inp.addEventListener('change', async () => {
           const g = groups[Number(inp.dataset.gidx)];
           const t = Number(inp.dataset.term);
-          if (g) _saveRoundOpen5Cell(yr, t, g.ids, inp.value);
+          if (g) {
+            try { await _saveRoundOpen5Cell(yr, t, g.ids, inp.value); }
+            catch (err) { console.warn('[_saveRoundOpen5Cell]', err); }
+          }
         });
       });
     }
@@ -5275,6 +5286,8 @@
         const oldTermSel = document.getElementById('selRoundOpenDateTerm');
         if (oldGrid) oldGrid.style.display = 'none';
         if (oldTermSel) oldTermSel.style.display = 'none';
+        const oldAddBtn = document.getElementById('btnAddCustomRoundOpenDate');
+        if (oldAddBtn) oldAddBtn.style.display = 'none';
         host.querySelectorAll('button[onclick*="saveRoundOpenDatesFromUI"]').forEach(b => { b.style.display = 'none'; });
         panel = document.createElement('div');
         panel.id = 'cardRoundOpenDates5Terms';
@@ -5285,8 +5298,8 @@
           '  <span class="oca-term-live-badge">Auto-Save 5 เทอม</span>',
           `  <select id="selRoundOpen5Year" class="oca-input" style="height:32px; width:auto; font-weight:700; font-size:12px;"><option value="${yNow}" selected>ปีการศึกษา ${yNow}</option><option value="${yNow + 1}">ปีการศึกษา ${yNow + 1}</option><option value="${yNow - 1}">ปีการศึกษา ${yNow - 1}</option></select>`,
           '</div>',
-          '<div class="oca-table-scroll-container oca-custom-scrollbar" style="overflow-x:auto; border:1px solid var(--border-soft); border-radius:10px;">',
-          `  <table class="oca-fee-term-table"><thead><tr><th style="text-align:left;">รอบเวลาเรียน (ยุบรอบที่ตรงกัน)</th>${ths}</tr></thead><tbody id="tbodyRoundOpen5Terms"></tbody></table>`,
+          '<div class="oca-table-scroll-container oca-custom-scrollbar oca-round-open5-wrap">',
+          `  <table class="oca-fee-term-table oca-round-open5-table"><thead><tr><th style="text-align:left;">รอบเวลาเรียน (ยุบรอบที่ตรงกัน)</th>${ths}</tr></thead><tbody id="tbodyRoundOpen5Terms"></tbody></table>`,
           '</div>',
           '<div id="lblRoundOpen5Hint" style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">เลือกวันที่เพื่อบันทึกอัตโนมัติ (วันเปิดเรียนของเทอม LIVE จะถูกดึงไปแสดงในใบเสร็จอัตโนมัติ)</div>'
         ].join('');
@@ -5599,7 +5612,7 @@
     const first = await runOnce();
     const errText = String((first && first.error && (first.error.message || first.error.status || '')) || '');
     const statusCode = Number((first && first.error && (first.error.status || (first.error.context && first.error.context.status))) || 0);
-    if (statusCode === 401 || /\b401\b|unauthoriz|jwt/i.test(errText)) {
+    if (statusCode === 401 || statusCode === 403 || /\b(401|403)\b|unauthoriz|forbid|jwt/i.test(errText)) {
       const refreshed = await ocaEnsureFreshStaffJwt(true);
       if (refreshed) return await runOnce();
     }
