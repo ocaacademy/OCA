@@ -2292,6 +2292,11 @@
     const sel = _buildYearFilterSelect('selShippingYear', 'กรองปี พ.ศ. รายการจัดส่งพัสดุ', () => {
       if (typeof global.filterShippingOrders === 'function') global.filterShippingOrders(true);
     });
+    sel.style.height = '40px';
+    sel.style.width = '130px';
+    sel.style.flex = '0 0 auto';
+    sel.style.borderRadius = '8px';
+    sel.style.boxSizing = 'border-box';
     statusSel.parentElement.insertBefore(sel, statusSel);
   }
   function ocaFilterShippingOrdersByYear(list) {
@@ -4919,6 +4924,7 @@
     if (modal) {
       modal.classList.add('oca-docked-fullpage-modal');
       if (modal.parentElement !== host) host.appendChild(modal);
+      modal.style.padding = '0';
       modal.style.display = 'block';
       const innerBox = modal.firstElementChild;
       if (innerBox && innerBox.style) {
@@ -4932,6 +4938,7 @@
       });
     }
   }
+  global.ocaOpenDockedFullPageView = ocaOpenDockedFullPageView;
   function ocaMountTransferHubSubmenu() {
     const regRail = document.querySelector('#catRegistration .oca-tree-rail');
     if (!regRail) return;
