@@ -595,20 +595,26 @@
     const csvBtn = prefix !== 'Dash'
       ? `<button type="button" class="oca-btn-std-csv" onclick="window.OcaRoleEnhancements && window.OcaRoleEnhancements.exportRetentionLatestCsv()" style="height:32px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV ยังไม่ลงเทอมใหม่</button>`
       : '';
-    return `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
+    const yearPill = prefix !== 'Dash'
+      ? `<span id="lbl${prefix}RetYear" style="display:inline-flex;align-items:center;height:32px;padding:0 11px;border-radius:999px;background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;font-size:12px;font-weight:800;">ปีการศึกษา -</span>`
+      : '';
+    const subDesc = prefix === 'Dash'
+      ? 'เปรียบเทียบนักศึกษาเทอมก่อนที่กลับมาเรียนต่อทั้ง 5 เทอม (ยึดตามปีการศึกษาด้านบนแดชบอร์ด)'
+      : 'เปรียบเทียบนักศึกษาเทอมก่อนที่กลับมาเรียนต่อทั้ง 5 เทอม ประจำปีที่เจ้าหน้าที่ตั้งค่า';
+    return `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border-soft,#E2E8F0);">
       <div>
         <div style="font-size:15px;font-weight:800;color:var(--text-main,#0F172A);display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-chart-column" style="color:#047857;"></i><span>วิเคราะห์อัตราการเรียนต่อระหว่างเทอม (ครบ 5 เทอม)</span></div>
-        <div style="font-size:12px;color:#64748B;margin-top:2px;">เปรียบเทียบนักศึกษาเทอมก่อนที่กลับมาเรียนต่อทั้ง 5 เทอม ประจำปีที่เจ้าหน้าที่ตั้งค่า</div>
+        <div style="font-size:12px;color:var(--text-muted,#64748B);margin-top:2px;">${subDesc}</div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span id="lbl${prefix}RetYear" style="display:inline-flex;align-items:center;height:32px;padding:0 11px;border-radius:999px;background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;font-size:12px;font-weight:800;">ปีการศึกษา -</span>
+        ${yearPill}
         ${csvBtn}
       </div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px;">
-      <div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;padding:9px 12px;"><div style="font-size:11.5px;font-weight:700;color:#1E3A8A;">เฉลี่ยอัตราเรียนต่อทั้งปี (5 เทอม)</div><div id="kpi${prefix}RetAvg" style="font-size:20px;font-weight:800;color:#0369A1;font-family:monospace;">0.0%</div></div>
-      <div style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:10px;padding:9px 12px;"><div style="font-size:11.5px;font-weight:700;color:#065F46;">กลับมาเรียนต่อสะสม</div><div id="kpi${prefix}RetSum" style="font-size:20px;font-weight:800;color:#047857;font-family:monospace;">0 คน</div></div>
-      <div style="background:#FFFBEB;border:1px solid #FCD34D;border-radius:10px;padding:9px 12px;"><div style="font-size:11.5px;font-weight:700;color:#92400E;">ยังไม่ลงเทอมถัดไป (เทอมล่าสุด)</div><div id="kpi${prefix}RetWait" style="font-size:20px;font-weight:800;color:#B45309;font-family:monospace;">0 คน</div></div>
+      <div class="oca-kpi-tone-blue" style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;padding:9px 12px;"><div class="oca-kpi-tone-title" style="font-size:11.5px;font-weight:700;color:#1E3A8A;">เฉลี่ยอัตราเรียนต่อทั้งปี (5 เทอม)</div><div id="kpi${prefix}RetAvg" class="oca-kpi-tone-val" style="font-size:20px;font-weight:800;color:#0369A1;font-family:monospace;">0.0%</div></div>
+      <div class="oca-kpi-tone-green" style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:10px;padding:9px 12px;"><div class="oca-kpi-tone-title" style="font-size:11.5px;font-weight:700;color:#065F46;">กลับมาเรียนต่อสะสม</div><div id="kpi${prefix}RetSum" class="oca-kpi-tone-val" style="font-size:20px;font-weight:800;color:#047857;font-family:monospace;">0 คน</div></div>
+      <div class="oca-kpi-tone-amber" style="background:#FFFBEB;border:1px solid #FCD34D;border-radius:10px;padding:9px 12px;"><div class="oca-kpi-tone-title" style="font-size:11.5px;font-weight:700;color:#92400E;">ยังไม่ลงเทอมถัดไป (เทอมล่าสุด)</div><div id="kpi${prefix}RetWait" class="oca-kpi-tone-val" style="font-size:20px;font-weight:800;color:#B45309;font-family:monospace;">0 คน</div></div>
     </div>
     <div style="position:relative;height:285px;width:100%;"><canvas id="canvas${prefix}Retention5T"></canvas></div>`;
   }
@@ -6567,8 +6573,87 @@
       global.OcaCentralHub.load(true).catch(() => {});
     }
   }
+  // [v814] Staff PWA App Badge, hashchange deep-link routing & push subscription auto re-sync
+  function ocaSyncStaffAppBadge() {
+    try {
+      if (typeof navigator === 'undefined') return;
+      const badgeIds = ['badgeFinancialPendingCount', 'badgePendingSlipsSidebar', 'badgeFinancialEmbeddedPendingCount', 'badgeShippingPendingCount'];
+      let total = 0;
+      const seen = new Set();
+      badgeIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el || seen.has(id)) return;
+        seen.add(id);
+        const raw = parseInt(String(el.textContent || '').replace(/[^\d]/g, ''), 10);
+        if (!Number.isNaN(raw) && raw > 0) {
+          if (id === 'badgeFinancialEmbeddedPendingCount' && document.getElementById('badgeFinancialPendingCount')) return;
+          total += raw;
+        }
+      });
+      if (total > 0 && typeof navigator.setAppBadge === 'function') {
+        navigator.setAppBadge(total).catch(() => {});
+      } else if (typeof navigator.clearAppBadge === 'function') {
+        navigator.clearAppBadge().catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  function initStaffPwaRuntimeHooks() {
+    if (typeof window === 'undefined' || window.__ocaStaffPwaHooksBound) return;
+    window.__ocaStaffPwaHooksBound = true;
+    const _normHashNav = (h) => {
+      const clean = String(h || '').replace(/^#/, '').trim().toLowerCase();
+      if (!clean) return '';
+      const map = { leave: 'staff-leave', finance: 'financial', cashier: 'receipts', reports: 'report', textbook: 'textbooks', course: 'courses', setting: 'settings', student: 'enroll', students: 'enroll' };
+      return map[clean] || clean;
+    };
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('hashchange', () => {
+        try {
+          const u = typeof global.getSavedCurrentUser === 'function' ? global.getSavedCurrentUser() : null;
+          if (!u) return;
+          const nav = _normHashNav(window.location.hash);
+          const valid = ['dashboard', 'enroll', 'search', 'courses', 'card', 'receipts', 'financial', 'textbooks', 'shipping', 'report', 'settings', 'teacher', 'staff-leave'];
+          if (!valid.includes(nav) || typeof global.switchNav !== 'function') return;
+          if (typeof global.hasUserPermission === 'function' && !global.hasUserPermission(nav)) return;
+          global.switchNav(nav);
+        } catch (_) {}
+      });
+    }
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof navigator.serviceWorker.addEventListener === 'function') {
+      navigator.serviceWorker.addEventListener('message', (ev) => {
+        if (!ev || !ev.data || ev.data.type !== 'OCA_PUSH_SUB_CHANGED') return;
+        try {
+          const u = typeof global.getSavedCurrentUser === 'function' ? global.getSavedCurrentUser() : null;
+          if (u && typeof global.isStaffPhoneNotifyEnabled === 'function' && global.isStaffPhoneNotifyEnabled() && typeof global.syncStaffWebPushSubscription === 'function') {
+            global.syncStaffWebPushSubscription(u, true);
+          }
+        } catch (_) {}
+      });
+    }
+    let _lastStaffPushSyncMs = 0;
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        ocaSyncStaffAppBadge();
+        const now = Date.now();
+        if (now - _lastStaffPushSyncMs < 10 * 60 * 1000) return;
+        _lastStaffPushSyncMs = now;
+        try {
+          const u = typeof global.getSavedCurrentUser === 'function' ? global.getSavedCurrentUser() : null;
+          if (u && typeof global.Notification !== 'undefined' && global.Notification.permission === 'granted' && typeof global.isStaffPhoneNotifyEnabled === 'function' && global.isStaffPhoneNotifyEnabled() && typeof global.syncStaffWebPushSubscription === 'function') {
+            global.syncStaffWebPushSubscription(u, true);
+          }
+        } catch (_) {}
+      });
+    }
+    setTimeout(ocaSyncStaffAppBadge, 2500);
+  }
+  initStaffPwaRuntimeHooks();
+
   global.ocaHandleChainRealtimeFeeSettings = ocaHandleChainRealtimeFeeSettings;
   global.ocaRefreshExtraRealtimeViews = ocaRefreshExtraRealtimeViews;
+  global.ocaSyncStaffAppBadge = ocaSyncStaffAppBadge;
 
   global.OcaRoleSuite = {
     openQuickCardQrLookup,
