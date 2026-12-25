@@ -6819,9 +6819,41 @@
   }
   initStaffDynamicI18nBridge();
 
+  global.ocaEnsureFreshStaffJwt = ocaEnsureFreshStaffJwt;
   global.ocaHandleChainRealtimeFeeSettings = ocaHandleChainRealtimeFeeSettings;
   global.ocaRefreshExtraRealtimeViews = ocaRefreshExtraRealtimeViews;
   global.ocaSyncStaffAppBadge = ocaSyncStaffAppBadge;
+
+  // v825: Wrap setOcaTheme once to suppress mid-transition white-on-white flash
+  (function installZeroFlashThemeSwitch() {
+    if (typeof window === 'undefined' || typeof document === 'undefined' || !document.documentElement) return;
+    const applyWrap = () => {
+      if (typeof global.setOcaTheme !== 'function' || global.setOcaTheme._ocaZeroFlashThemeWrapped) return;
+      const origSetOcaTheme = global.setOcaTheme;
+      const wrapped = function (mode) {
+        const htmlEl = document.documentElement;
+        if (!htmlEl) return origSetOcaTheme.apply(this, arguments);
+        htmlEl.classList.add('oca-theme-switching');
+        try {
+          return origSetOcaTheme.apply(this, arguments);
+        } finally {
+          try { void htmlEl.offsetHeight; } catch (_) {}
+          const clearCls = () => { try { htmlEl.classList.remove('oca-theme-switching'); } catch (_) {} };
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => requestAnimationFrame(clearCls));
+          } else if (typeof setTimeout === 'function') {
+            setTimeout(clearCls, 32);
+          } else {
+            clearCls();
+          }
+        }
+      };
+      wrapped._ocaZeroFlashThemeWrapped = true;
+      global.setOcaTheme = wrapped;
+    };
+    applyWrap();
+    if (typeof setTimeout === 'function') setTimeout(applyWrap, 400);
+  })();
 
   global.OcaRoleSuite = {
     openQuickCardQrLookup,
