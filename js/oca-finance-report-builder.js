@@ -805,7 +805,7 @@
       return '<td></td>';
     }).join('');
     const hdrHtml = (typeof global.buildOfficialOcaPrintHeaderHtml === 'function')
-      ? global.buildOfficialOcaPrintHeaderHtml('รายงานสรุปรายรับการเงิน', `ช่วงวันที่: ${sDate} ถึง ${eDate}`)
+      ? global.buildOfficialOcaPrintHeaderHtml('รายงานสรุปรายรับการเงิน', `ช่วงวันที่: ${fmtThaiShortIso(sDate)} ถึง ${fmtThaiShortIso(eDate)}`)
       : `<h2>รายงานสรุปรายรับการเงิน (OCA)</h2><div>ช่วงวันที่: <strong>${esc(sDate)}</strong> ถึง <strong>${esc(eDate)}</strong></div>`;
     let pagesHtml = '';
     for (let p = 0; p < totalPages; p++) {
@@ -2389,6 +2389,19 @@
     return list1.find((c) => c.id === cId || c.code === cId) || list2.find((c) => c.id === cId || c.code === cId) || null;
   }
 
+  function fmtThaiShortIso(iso) {
+    const s = String(iso || '').trim();
+    if (!s) return '';
+    if (typeof global.formatThaiShortDate === 'function') {
+      const r = global.formatThaiShortDate(s);
+      if (r && r !== '-') return r;
+    }
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return s;
+    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const y = Number(m[1]);
+    return `${Number(m[3])} ${months[Number(m[2]) - 1] || m[2]} ${y < 2400 ? y + 543 : y}`;
+  }
   function renderLatePenaltyStatusCard() {
     const card = document.getElementById('cardRcptLatePenaltyStatus');
     if (!card) return;
@@ -2403,10 +2416,10 @@
     let badgeBg = '#F1F5F9', badgeFg = '#334155', badgeBd = '#CBD5E1', statusText = 'ปิดใช้งาน';
     if (lp && lp.active && Number(lp.amount) > 0) {
       badgeBg = '#ECFDF5'; badgeFg = '#065F46'; badgeBd = '#10B981';
-      statusText = lp.mode === 'always' ? 'ใช้ตลอดไป' : (lp.endDate ? `กำลังใช้งาน (ถึง ${lp.endDate})` : 'กำลังใช้งาน');
+      statusText = lp.mode === 'always' ? 'ใช้ตลอดไป' : (lp.endDate ? `กำลังใช้งาน (ถึง ${fmtThaiShortIso(lp.endDate)})` : 'กำลังใช้งาน');
     } else if (rawPen.mode === 'period') {
       badgeBg = '#FEF2F2'; badgeFg = '#991B1B'; badgeBd = '#FCA5A5';
-      statusText = rawPen.endDate ? `นอกช่วงเวลา (${rawPen.startDate || ''} - ${rawPen.endDate})` : 'นอกช่วงเวลา';
+      statusText = rawPen.endDate ? `นอกช่วงเวลา (${rawPen.startDate ? fmtThaiShortIso(rawPen.startDate) : ''} – ${fmtThaiShortIso(rawPen.endDate)})` : 'นอกช่วงเวลา';
     }
     const curAmt = (lp && lp.active) ? Number(lp.amount || 0) : 0;
     const appliedNote = isApplied
