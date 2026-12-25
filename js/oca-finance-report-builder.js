@@ -1391,19 +1391,34 @@
     try {
       const yy = yStr.slice(-2);
       const nextYy = String(Number(yy) + 1).padStart(2, '0');
-      const adYear = Number(yStr) - 543;
-      const [rcRes, extRes] = await Promise.all([
-        _supabase.from('receipts').select('receipt_no, item_code, item_name, claim_status, grand_total, edit_notes').gte('receipt_no', yy + '00000').lt('receipt_no', nextYy + '00000').in('receipt_type', ['exam', 'hsk', 'yct']).limit(2000),
-        _supabase.from('hsk_external_registrations').select('ref_code, status, total_amount, exam_reg_codes, exam_items, created_at').gte('created_at', `${adYear}-01-01T00:00:00Z`).lt('created_at', `${adYear + 1}-01-01T00:00:00Z`).limit(2000)
-      ]);
+      const rcRowsAll = [];
+      for (let pg = 0; pg < 5; pg++) {
+        const { data: chunk, error: cErr } = await _supabase.from('receipts').select('receipt_no, student_id, item_code, item_name, claim_status, grand_total, edit_notes').gte('receipt_no', yy + '00000').lt('receipt_no', nextYy + '00000').in('receipt_type', ['exam', 'hsk', 'yct']).order('receipt_no', { ascending: true }).range(pg * 1000, pg * 1000 + 999);
+        if (cErr) { console.warn('[loadDashboardHskChart] rc err:', cErr.message); break; }
+        if (!Array.isArray(chunk) || !chunk.length) break;
+        rcRowsAll.push(...chunk);
+        if (chunk.length < 1000) break;
+      }
+      const extRowsAll = [];
+      for (let pg = 0; pg < 5; pg++) {
+        const { data: chunk, error: eErr } = await _supabase.from('hsk_external_registrations').select('ref_code, receipt_no, status, total_amount, exam_reg_codes, exam_items, year_be').eq('year_be', Number(yStr)).order('ref_code', { ascending: true }).range(pg * 1000, pg * 1000 + 999);
+        if (eErr) { console.warn('[loadDashboardHskChart] ext err:', eErr.message); break; }
+        if (!Array.isArray(chunk) || !chunk.length) break;
+        extRowsAll.push(...chunk);
+        if (chunk.length < 1000) break;
+      }
+      const seenExtRc = new Set();
       const entries = [];
-      ((rcRes && !rcRes.error && rcRes.data) || []).forEach((r) => {
+      rcRowsAll.forEach((r) => {
         if (String(r.claim_status || '').toUpperCase() === 'VOIDED' || String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) return;
+        if (r.receipt_no) seenExtRc.add(String(r.receipt_no));
+        if (r.student_id && String(r.student_id).startsWith('EX')) seenExtRc.add(String(r.student_id).toUpperCase());
         const parsed = parseReceiptRow(r);
         (parsed._examEntries || []).forEach((ex) => entries.push(ex));
       });
-      ((extRes && !extRes.error && extRes.data) || []).forEach((er) => {
+      extRowsAll.forEach((er) => {
         if (String(er.status || '').toUpperCase() === 'REJECTED') return;
+        if ((er.receipt_no && seenExtRc.has(String(er.receipt_no))) || (er.ref_code && seenExtRc.has(String(er.ref_code).toUpperCase()))) return;
         const codes = Array.isArray(er.exam_reg_codes) ? er.exam_reg_codes : (typeof er.exam_reg_codes === 'string' && er.exam_reg_codes ? er.exam_reg_codes.split(',') : []);
         codes.map((s) => String(s || '').trim()).filter(Boolean).forEach((code) => {
           const ch = code.charAt(0).toUpperCase();
@@ -1417,7 +1432,9 @@
         _dashHskEntries = entries;
         renderDashboardHskChart();
       }
-    } catch (_) {}
+    } catch (hskErr) {
+      console.warn('[loadDashboardHskChart] exception:', hskErr && hskErr.message ? hskErr.message : hskErr);
+    }
   }
 
   // [v734] Unified Auto-Save + Right Slide-In Toast + Delta-Only Save (Zero 424-row matrix dumps)
@@ -1717,7 +1734,7 @@
     });
 
     // F. Kiosk Category Locks
-    const svLock = document.getElementById('subviewCourseLock');
+    const svLock = document.getElementById('subviewCourseKioskLocks');
     if (svLock && !svLock.__ocaAutoSaveBound) {
       svLock.__ocaAutoSaveBound = true;
       svLock.addEventListener('change', () => { ocaShowAutoSaveSlideToast('saved', 'บันทึกสถานะหมวดสมัครออนไลน์แล้ว'); });
@@ -1978,17 +1995,24 @@
     const yr = String(yearBE || actYT.yearBE).slice(-2);
     const tPrefix = yr + String(termNo || actYT.term);
     const nextTPrefix = (termNo < 5) ? (yr + String(termNo + 1)) : (String(Number(yr) + 1) + '0');
-    const schedFilter = String(document.getElementById('selModalRosterSchedule')?.value || 'ALL').trim();
-    const modeFilter = String(document.getElementById('selModalRosterMode')?.value || 'ALL').trim();
+    const schedFilter = String(document.getElementById('selRosterSchedule')?.value || 'ALL').trim();
+    const modeFilter = String(document.getElementById('selRosterLearningMode')?.value || 'ALL').trim();
 
-    // Query 1: single indexed term range on receipts
-    const { data: rcRows, error: rcErr } = await _supabase
-      .from('receipts')
-      .select('receipt_no, student_id, buyer_name, item_code, item_name, schedule, class_group, room, teacher_name, learning_mode, claim_status, receipt_type, edit_notes, created_at')
-      .gte('receipt_no', tPrefix + '0000')
-      .lt('receipt_no', nextTPrefix + '0000')
-      .limit(3000);
-    if (rcErr) throw rcErr;
+    // Query 1: paginated indexed term range on receipts (avoids 1,000-row silent truncation)
+    const rcRows = [];
+    for (let pg = 0; pg < 10; pg++) {
+      const { data: chunk, error: rcErr } = await _supabase
+        .from('receipts')
+        .select('receipt_no, student_id, buyer_name, item_code, item_name, schedule, class_group, room, teacher_name, learning_mode, claim_status, receipt_type, edit_notes, created_at')
+        .gte('receipt_no', tPrefix + '0000')
+        .lt('receipt_no', nextTPrefix + '0000')
+        .order('receipt_no', { ascending: true })
+        .range(pg * 1000, pg * 1000 + 999);
+      if (rcErr) throw rcErr;
+      if (!Array.isArray(chunk) || chunk.length === 0) break;
+      rcRows.push(...chunk);
+      if (chunk.length < 1000) break;
+    }
 
     const groupMap = new Map();
     const allSidSet = new Set();
