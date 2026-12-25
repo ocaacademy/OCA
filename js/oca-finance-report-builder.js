@@ -1203,6 +1203,7 @@
     }
     const nEl = document.getElementById('inpNewCustomFeeName'); if (nEl) nEl.value = '';
     const aEl = document.getElementById('inpNewCustomFeeAmt'); if (aEl) aEl.value = '';
+    global.broadcastOcaDataSync?.('fee_settings', 'UPSERT', { key: `custom_fee:${slug}` });
     await loadDynamicCustomFees();
     if (typeof global.showToast === 'function') global.showToast('เพิ่มหัวข้อใหม่แล้ว', `${name} (ขึ้นใน Checkbox อัตโนมัติ)`, 'success');
   }
@@ -1214,6 +1215,7 @@
       if (typeof global.showToast === 'function') global.showToast('ลบไม่สำเร็จ', error.message, 'error');
       return;
     }
+    global.broadcastOcaDataSync?.('fee_settings', 'DELETE', { key });
     await loadDynamicCustomFees();
     if (typeof global.showToast === 'function') global.showToast('ลบหัวข้อค่าใช้จ่ายแล้ว', '', 'trash');
   }
@@ -1614,6 +1616,7 @@
         global._feeMatrixPenaltySaved[cId] = val;
       }
       if (typeof global.ocaInvalidateFeeSettingsCache === 'function') global.ocaInvalidateFeeSettingsCache();
+      global.broadcastOcaDataSync?.('fee_settings', 'UPSERT', { key });
       ocaShowAutoSaveSlideToast('saved');
     } catch (err) {
       ocaShowAutoSaveSlideToast('error', 'บันทึกคอร์สไม่สำเร็จ: ' + ((err && err.message) || err));
