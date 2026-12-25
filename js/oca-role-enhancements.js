@@ -655,7 +655,26 @@
       const retArr = [], waitArr = [], pctArr = [];
       let totalRet = 0, pctSum = 0, pctCnt = 0, latestWait = 0;
       _retLatestNonReturning = [];
+      let _retLatestTermPair = null;
       global._retLastLoadedYearBE = yearBE;
+
+      // JWT Ready Guard: wait for Staff access token before firing SECURITY DEFINER RPC
+      let hasStaffToken = false;
+      try {
+        hasStaffToken = (typeof sessionStorage !== 'undefined') && Boolean(sessionStorage.getItem('oca_staff_sb_auth'));
+        if (hasStaffToken && sb.auth && typeof sb.auth.getSession === 'function') {
+          const _sessRes = await sb.auth.getSession();
+          hasStaffToken = Boolean(_sessRes && _sessRes.data && _sessRes.data.session && _sessRes.data.session.access_token);
+        }
+      } catch (_) { hasStaffToken = false; }
+      if (!hasStaffToken) {
+        if (!mountAndRenderRetentionChartCards._jwtRetried) {
+          mountAndRenderRetentionChartCards._jwtRetried = true;
+          setTimeout(() => { mountAndRenderRetentionChartCards(targetYearBE); }, 1500);
+        }
+        return;
+      }
+      mountAndRenderRetentionChartCards._jwtRetried = false;
 
       // Fast path: server-side Postgres RPC (<50ms, 5 rows instead of 15,000 rows)
       let usedFastRpc = false;
@@ -670,8 +689,12 @@
             const pct = prevTotal > 0 ? Number(((ret * 100) / prevTotal).toFixed(1)) : 0;
             retArr.push(ret); waitArr.push(wait); pctArr.push(pct);
             totalRet += ret;
-            if (prevTotal > 0) { pctSum += pct; pctCnt += 1; latestWait = wait; }
+            if (prevTotal > 0) {
+              pctSum += pct; pctCnt += 1; latestWait = wait;
+              _retLatestTermPair = { prevKey: String(row.prev_key || ''), curKey: String(row.cur_key || '') };
+            }
           });
+          global._retLatestTermPair = _retLatestTermPair;
         }
       } catch (_) { usedFastRpc = false; }
 
@@ -741,9 +764,43 @@
       });
     } catch (e) { console.warn('[Retention5T] load warn:', e && e.message ? e.message : e); }
   }
-  function exportRetentionLatestCsv() {
-    if (global.OcaSharedUtils && global.OcaSharedUtils.downloadExcelCsv) {
-      global.OcaSharedUtils.downloadExcelCsv(`OCA_NonReturning_${new Date().toISOString().slice(0, 10)}.csv`, ['รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'รหัสคอร์สเดิม'], _retLatestNonReturning);
+  async function exportRetentionLatestCsv() {
+    try {
+      const sb = getSb();
+      const pair = global._retLatestTermPair;
+      if ((!Array.isArray(_retLatestNonReturning) || _retLatestNonReturning.length === 0) && sb && pair && pair.prevKey && pair.curKey) {
+        const fetchPrefix = async (pfx) => {
+          const lo = `${pfx}0000`;
+          const hi = `${pfx}9999`;
+          return (typeof global.fetchAllPaginatedSupabaseRows === 'function')
+            ? await global.fetchAllPaginatedSupabaseRows(() => sb.from('receipts').select('receipt_no, student_id, buyer_name, item_code, item_name, receipt_type, claim_status, edit_notes').gte('receipt_no', lo).lte('receipt_no', hi).or('claim_status.is.null,claim_status.neq.VOIDED').order('receipt_no', { ascending: true }), 1000, 10000)
+            : [];
+        };
+        const [prevRows, curRows] = await Promise.all([fetchPrefix(pair.prevKey), fetchPrefix(pair.curKey)]);
+        const isValidTuition = (r) => {
+          if (!r || !r.student_id || String(r.claim_status || '').toUpperCase() === 'VOIDED' || String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) return false;
+          const rt = String(r.receipt_type || '').trim().toLowerCase();
+          if (rt && rt !== 'tuition') return false;
+          if (String(r.item_name || '').includes('ค่าธรรมเนียมย้ายคอร์ส')) return false;
+          return true;
+        };
+        const curSet = new Set();
+        (curRows || []).forEach((r) => { if (isValidTuition(r)) curSet.add(String(r.student_id)); });
+        const prevMap = new Map();
+        (prevRows || []).forEach((r) => { if (isValidTuition(r)) prevMap.set(String(r.student_id), [String(r.student_id), r.buyer_name || '-', r.item_code || '-']); });
+        const dropped = [];
+        prevMap.forEach((info, sid) => { if (!curSet.has(sid)) dropped.push(info); });
+        _retLatestNonReturning = dropped;
+      }
+      if (!Array.isArray(_retLatestNonReturning) || _retLatestNonReturning.length === 0) {
+        if (typeof global.showToast === 'function') global.showToast('ไม่มีรายชื่อนักศึกษาที่ยังไม่ลงเทอมถัดไป', '', 'info');
+        return;
+      }
+      if (global.OcaSharedUtils && global.OcaSharedUtils.downloadExcelCsv) {
+        global.OcaSharedUtils.downloadExcelCsv(`OCA_NonReturning_${new Date().toISOString().slice(0, 10)}.csv`, ['รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'รหัสคอร์สเดิม'], _retLatestNonReturning);
+      }
+    } catch (err) {
+      if (typeof global.showToast === 'function') global.showToast('ส่งออก CSV ไม่สำเร็จ', (err && err.message) || '', 'error');
     }
   }
   function ocaGetChartThemePalette() {
