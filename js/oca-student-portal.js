@@ -2520,6 +2520,7 @@
       const todayBkk = getBangkokTodayIso();
       const sRaw = _enrollWindowNew.start_date ? String(_enrollWindowNew.start_date).trim().split(/[T ]/)[0] : '';
       const eRaw = _enrollWindowNew.end_date ? String(_enrollWindowNew.end_date).trim().split(/[T ]/)[0] : '';
+      if (!sRaw && !eRaw) return false;
       if (sRaw) {
         const sMs = Date.parse(`${sRaw}T00:00:00+07:00`);
         if (!isNaN(sMs) ? (nowMs < sMs) : (todayBkk < sRaw)) return false;
@@ -5199,6 +5200,7 @@
       const todayBkk = getBangkokTodayIso();
       const sRaw = activeWin.start_date ? String(activeWin.start_date).trim().split(/[T ]/)[0] : '';
       const eRaw = activeWin.end_date ? String(activeWin.end_date).trim().split(/[T ]/)[0] : '';
+      if (!sRaw && !eRaw) return false;
       const sTime = '00:00';
       if (sRaw) {
         const sMs = Date.parse(`${sRaw}T${sTime}:00+07:00`);
