@@ -1839,8 +1839,12 @@
     let missingCnt = 0;
     if (_needsDobSetup || !String(_student.birth_date || _student.dob || '').trim()) missingCnt++;
     if (!String(_student.citizen_id || _student.passport_no || '').trim()) missingCnt++;
-    if (!String(_student.phone_number || '').trim()) missingCnt++;
-    if (!String(_student.photo_url || '').trim()) missingCnt++;
+    if (!_hasIdCardCopy) missingCnt++;
+    if (!String(_student.ethnicity || '').trim()) missingCnt++;
+    if (!String(_student.nationality || '').trim()) missingCnt++;
+    if (!String(_student.email || '').trim()) missingCnt++;
+    if (!String(_student.emergency_name || '').trim()) missingCnt++;
+    if (!splitDualPhoneNumbers(_student.phone_number, _student.emergency_phone).emergency) missingCnt++;
     setNavBadge('badgeStNavProfile', missingCnt > 0 ? String(missingCnt) : '', 'warn');
     const hasUid = Boolean(String(_student.smart_card_uid || '').trim());
     const isPrinted = String(_student.notes || '').includes('[CARD_PRINTED');
@@ -2465,6 +2469,7 @@
       global.OcaIdCardDraft.renderInlineIdCardPreview(previewHost, _sb, sid, { canUpload: false, compact: false }).catch(() => {});
     }
     if (typeof renderHeaderAndProfile === 'function') renderHeaderAndProfile();
+    if (typeof updateStudentNavBadges === 'function') updateStudentNavBadges();
   }
   async function onProfIdCardSelected(inp) {
     const f = inp && inp.files && inp.files[0];
