@@ -623,6 +623,7 @@
       if (error) throw error;
       const { error: cleanPendErr } = await _supabase.from('fee_settings').delete().like('key', 'pending_slip%:' + cleanRef);
       if (cleanPendErr) console.warn('[decideExternalHskSlip] cleanup pending_slip warn:', cleanPendErr.message);
+      global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: 'exam_hsk_slip:' + cleanRef });
       if (typeof global.showToast === 'function') {
         global.showToast(
           isApprove ? (issuedReceiptNo ? `อนุมัติ & ออกใบเสร็จ ${issuedReceiptNo} แล้ว` : 'อนุมัติสลิป HSK แล้ว') : 'ปฏิเสธสลิป HSK แล้ว',
@@ -1647,6 +1648,7 @@
       }], { onConflict: 'key' });
       if (error) throw error;
       if (typeof global.ocaInvalidateFeeSettingsCache === 'function') global.ocaInvalidateFeeSettingsCache();
+      global.broadcastOcaDataSync?.('fee_settings', 'UPSERT', { key: 'hsk_result_shipping_fee' });
       const syncInp = document.getElementById('inpCfgHskShippingFee'); if (syncInp) syncInp.value = String(fee);
       const syncChk = document.getElementById('chkCfgHskShippingEnabled'); if (syncChk) syncChk.checked = enabled;
       if (typeof global.logSecurityAuditAction === 'function') global.logSecurityAuditAction('HSK_SHIPPING_FEE_SAVED', `ตั้งค่าจัดส่งผลสอบ HSK/YCT: ฿${fee} (${enabled ? 'เปิด' : 'ปิด'})`, 1);
@@ -1797,6 +1799,7 @@
     if (upRows.length > 0 && typeof _supabase !== 'undefined' && _supabase) {
       const { error } = await _supabase.from('fee_settings').upsert(upRows, { onConflict: 'key' });
       if (error) console.warn('[printHskShippingLabels] status update err:', error.message);
+      else global.broadcastOcaDataSync?.('fee_settings', 'UPSERT', { key: 'hsk_ship_status:batch' });
       if (typeof global.logSecurityAuditAction === 'function') global.logSecurityAuditAction('HSK_SHIPPING_LABELS_PRINTED', `พิมพ์ใบปะหน้าจัดส่งผลสอบ HSK/YCT จำนวน ${upRows.length} ใบ`, upRows.length);
     }
     await loadHskResultShippingData();
@@ -1823,6 +1826,7 @@
         if (typeof global.showToast === 'function') global.showToast('อัปเดตสถานะไม่สำเร็จ', error.message, 'error');
         return;
       }
+      global.broadcastOcaDataSync?.('fee_settings', 'UPSERT', { key: 'hsk_ship_status:dispatched' });
       if (typeof global.logSecurityAuditAction === 'function') global.logSecurityAuditAction('HSK_SHIPPING_DISPATCHED', `ยืนยันจัดส่งผลสอบ HSK/YCT แล้ว ${upRows.length} รายการ`, upRows.length);
       if (typeof global.showToast === 'function') global.showToast('ยืนยันจัดส่งแล้ว', `${upRows.length} รายการ`, 'success');
     }
