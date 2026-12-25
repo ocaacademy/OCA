@@ -8815,6 +8815,8 @@
     if (_camStream) return true;
     const regView = document.getElementById('viewStudentRegister');
     if (regView && !regView.classList.contains('st-hidden')) return true;
+    const extView = document.getElementById('viewExternalHsk');
+    if (extView && !extView.classList.contains('st-hidden')) return true;
     const busyModals = ['modalStudentCheckout', 'modalStudentIdLookup', 'modalRegSuccessSid'];
     return busyModals.some(id => {
       const el = document.getElementById(id);
@@ -9000,7 +9002,7 @@
         });
         let lastStuSwUpdateCheckTs = Date.now();
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible' && (Date.now() - lastStuSwUpdateCheckTs) >= 600000) {
+          if (document.visibilityState === 'visible' && (Date.now() - lastStuSwUpdateCheckTs) >= 120000) {
             lastStuSwUpdateCheckTs = Date.now();
             reg.update().catch(() => {});
           }
