@@ -6651,6 +6651,70 @@
   }
   initStaffPwaRuntimeHooks();
 
+  // [v817] Dynamic Box/Modal/Toast/Placeholder i18n bridge (translates dynamically mounted JS UI in ZH/EN)
+  function initStaffDynamicI18nBridge() {
+    if (typeof window === 'undefined' || window.__ocaDynamicI18nBridgeBound) return;
+    window.__ocaDynamicI18nBridgeBound = true;
+    const tr = (s) => {
+      const lang = window._currentSystemLang || 'th';
+      if (lang === 'th' || !s || typeof s !== 'string') return s;
+      if (typeof window.translateSingleString === 'function') {
+        try { return window.translateSingleString(s, lang); } catch (_) { return s; }
+      }
+      return s;
+    };
+    const wrapShowToast = () => {
+      if (typeof window.showToast === 'function' && !window.showToast.__ocaI18nWrapped) {
+        const orig = window.showToast;
+        const wrapped = function (title, msg, icon) {
+          return orig.call(this, tr(title), tr(msg), icon);
+        };
+        wrapped.__ocaI18nWrapped = true;
+        window.showToast = wrapped;
+      }
+    };
+    wrapShowToast();
+    if (typeof setTimeout === 'function') setTimeout(wrapShowToast, 1200);
+    if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.body) {
+      let _i18nTimer = null;
+      const _pendingRoots = new Set();
+      const flush = () => {
+        _i18nTimer = null;
+        const lang = window._currentSystemLang || 'th';
+        if (lang === 'th' || typeof window.translateContainerTree !== 'function') {
+          _pendingRoots.clear();
+          return;
+        }
+        const roots = Array.from(_pendingRoots);
+        _pendingRoots.clear();
+        roots.forEach((node) => {
+          if (node && node.isConnected && node.nodeType === 1) {
+            try { window.translateContainerTree(node, lang); } catch (_) {}
+          }
+        });
+      };
+      const obs = new MutationObserver((muts) => {
+        const lang = window._currentSystemLang || 'th';
+        if (lang === 'th') return;
+        for (let i = 0; i < muts.length; i++) {
+          const added = muts[i].addedNodes;
+          for (let j = 0; j < added.length; j++) {
+            const n = added[j];
+            if (n && n.nodeType === 1 && !n.hasAttribute('data-i18n-locked')) {
+              _pendingRoots.add(n);
+            }
+          }
+        }
+        if (_pendingRoots.size > 0 && !_i18nTimer && typeof setTimeout === 'function') {
+          _i18nTimer = setTimeout(flush, 120);
+        }
+      });
+      const rootEl = document.getElementById('oca-app-root') || document.body;
+      try { obs.observe(rootEl, { childList: true, subtree: true }); } catch (_) {}
+    }
+  }
+  initStaffDynamicI18nBridge();
+
   global.ocaHandleChainRealtimeFeeSettings = ocaHandleChainRealtimeFeeSettings;
   global.ocaRefreshExtraRealtimeViews = ocaRefreshExtraRealtimeViews;
   global.ocaSyncStaffAppBadge = ocaSyncStaffAppBadge;
