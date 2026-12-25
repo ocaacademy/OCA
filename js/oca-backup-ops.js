@@ -20,7 +20,7 @@
     if (!mountEl) return;
 
     mountEl.innerHTML = `
-      <div class="oca-mod-card" id="cardOcaScheduledBackupOps">
+      <div class="oca-mod-card" id="cardOcaScheduledBackupOps" hidden style="display:none;">
         <div class="oca-mod-card-header">
           <div>
             <h3 class="oca-mod-card-title">
