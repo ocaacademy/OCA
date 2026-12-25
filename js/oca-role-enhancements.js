@@ -4789,6 +4789,48 @@
   }
   global.exportDeferralSummaryCsv = exportDeferralSummaryCsv;
 
+  function ocaHideAllDockedFullPages() {
+    ['tabTransferHub', 'tabNoticeBoardPage', 'tabHskLevelLocksPage'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.style.display = 'none'; el.classList.remove('active'); }
+    });
+  }
+  async function ocaOpenDockedFullPageView(tabId, sidebarBtnId, openFn, modalId) {
+    const refTab = document.getElementById('tabSearch') || document.querySelector('.oca-view-tab');
+    const canvas = refTab && refTab.parentElement;
+    if (!canvas) { if (typeof openFn === 'function') await openFn(); return; }
+    let host = document.getElementById(tabId);
+    if (!host) {
+      host = document.createElement('div');
+      host.id = tabId;
+      host.className = 'oca-view-tab oca-docked-fullpage-host';
+      host.style.display = 'none';
+      canvas.appendChild(host);
+    }
+    if (typeof global.switchNav === 'function' && !global.switchNav.__ocaFullPageDockWrapped) {
+      const _origSwitchNav = global.switchNav;
+      const _wrapSwitchNav = function () {
+        ocaHideAllDockedFullPages();
+        return _origSwitchNav.apply(this, arguments);
+      };
+      _wrapSwitchNav.__ocaFullPageDockWrapped = true;
+      global.switchNav = _wrapSwitchNav;
+    }
+    document.querySelectorAll('.oca-view-tab').forEach(v => { v.style.display = 'none'; v.classList.remove('active'); });
+    host.style.display = 'block';
+    host.classList.add('active');
+    document.querySelectorAll('.oca-sidebar .oca-menu-item-btn, .oca-sub-item-btn').forEach(el => el.classList.remove('active'));
+    const sbBtn = document.getElementById(sidebarBtnId);
+    if (sbBtn) sbBtn.classList.add('active');
+    if (typeof global.toggleSidebar === 'function' && global.innerWidth <= 1024) global.toggleSidebar(false);
+    if (typeof openFn === 'function') await openFn();
+    const modal = document.getElementById(modalId);
+    if (modal) {
+      modal.classList.add('oca-docked-fullpage-modal');
+      if (modal.parentElement !== host) host.appendChild(modal);
+      modal.style.display = 'block';
+    }
+  }
   function ocaMountTransferHubSubmenu() {
     const regRail = document.querySelector('#catRegistration .oca-tree-rail');
     if (!regRail) return;
@@ -4799,10 +4841,24 @@
       b.className = 'oca-menu-item-btn';
       b.innerHTML = '<svg class="oca-duotone-svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="8" fill="#022c22"/><path d="M10 15h17l-4.5-4.5" fill="none" stroke="#E5D3B3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 25H13l4.5 4.5" fill="none" stroke="#D4B996" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span style="white-space:normal; line-height:1.25;">เปลี่ยนคอร์สและเลื่อนภาคการเรียน</span>';
       b.addEventListener('click', () => {
-        if (typeof global.switchNav === 'function') global.switchNav('search');
-        setTimeout(() => { if (typeof global.openGroupTransferModal === 'function') global.openGroupTransferModal(); ocaMountTransferHubActionsTab(); }, 180);
+        ocaOpenDockedFullPageView('tabTransferHub', 'btnSubNavTransferHub', () => {
+          if (typeof global.openGroupTransferModal === 'function') global.openGroupTransferModal();
+          ocaMountTransferHubActionsTab();
+        }, 'modalGroupTransfer');
       });
       regRail.appendChild(b);
+    }
+    const noticeBtn = document.getElementById('btnNavNoticeBoard');
+    if (noticeBtn && !noticeBtn.__ocaDockedWired) {
+      noticeBtn.__ocaDockedWired = true;
+      noticeBtn.removeAttribute('onclick');
+      noticeBtn.addEventListener('click', () => {
+        ocaOpenDockedFullPageView('tabNoticeBoardPage', 'btnNavNoticeBoard', () => {
+          if (global.OcaNoticeBoard && typeof global.OcaNoticeBoard.openStaffManagerModal === 'function') {
+            global.OcaNoticeBoard.openStaffManagerModal();
+          }
+        }, 'modalOcaNoticeManager');
+      });
     }
     if (!document.getElementById('btnSubNavDeferralSummary')) {
       const bd = document.createElement('button');
@@ -5277,11 +5333,51 @@
       if (st) st.textContent = `✓ บันทึกอัตโนมัติ: วันเปิดเรียนเทอม ${t}/${yr} เรียบร้อย${isLive ? ' (ซิงก์เข้าใบเสร็จทันที)' : ''}`;
       global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: `round_open_date_${yr}_${t}` });
     }
+    const _ocaSchedTermsCache = {};
+    async function _loadSchedTermsForYear(yr) {
+      if (typeof _supabase === 'undefined' || !_supabase) return;
+      try {
+        const _q = () => _supabase.from('fee_settings').select('key, name').like('key', `sched_terms_${yr}_%`);
+        const { data, error } = await ocaCachedFeeSettingsQuery(`sched_terms_${yr}`, _q, 30000, false);
+        if (error || !Array.isArray(data)) return;
+        data.forEach(r => {
+          const sid = String(r.key || '').replace(`sched_terms_${yr}_`, '').trim();
+          if (!sid) return;
+          _ocaSchedTermsCache[`${yr}_${sid}`] = String(r.name || '').split(',').map(x => Number(x.trim())).filter(n => n >= 1 && n <= 5);
+        });
+      } catch (_) {}
+    }
+    async function _saveSchedTermsGroup(yr, schIds, termsArr) {
+      if (typeof _supabase === 'undefined' || !_supabase) return;
+      const uniq = Array.from(new Set((termsArr || []).filter(n => n >= 1 && n <= 5))).sort((a, b) => a - b);
+      const nowIso = new Date().toISOString();
+      const rows = schIds.map(sid => {
+        _ocaSchedTermsCache[`${yr}_${sid}`] = uniq;
+        return { key: `sched_terms_${yr}_${sid}`.slice(0, 95), name: uniq.join(',').slice(0, 90), amount: uniq.length, mode: 'SCHED_TERMS', updated_at: nowIso };
+      });
+      const { error } = await _supabase.from('fee_settings').upsert(rows, { onConflict: 'key' });
+      const st = document.getElementById('lblRoundOpen5Hint');
+      if (error) { global.showToast?.('บันทึกเทอมที่เปิดใช้รอบเรียนไม่สำเร็จ', error.message, 'error'); return; }
+      ocaInvalidateFeeSettingsCache(`sched_terms_${yr}`);
+      if (st) st.textContent = `✓ บันทึกรอบเรียน [${schIds.join(', ')}] สำหรับเทอม [${uniq.join(', ') || 'ยังไม่เปิด'}] เรียบร้อย`;
+      global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: `sched_terms_${yr}` });
+    }
+    global.ocaIsScheduleOpenInTerm = (scheduleId, yearBE, termNo) => {
+      const act = ocaResolveAuthoritativeActiveTerm();
+      const yr = String(yearBE || act.yearBE || '2570').trim();
+      const t = Number(termNo || act.term || 1);
+      const sid = String(scheduleId || '').trim();
+      if (!sid) return true;
+      const k = `${yr}_${sid}`;
+      if (!Object.prototype.hasOwnProperty.call(_ocaSchedTermsCache, k)) return true;
+      return _ocaSchedTermsCache[k].includes(t);
+    };
     function _renderRoundOpen5Table() {
       const tbody = document.getElementById('tbodyRoundOpen5Terms');
       if (!tbody) return;
       const act = ocaResolveAuthoritativeActiveTerm();
-      const yr = String(document.getElementById('selRoundOpen5Year')?.value || act.yearBE || '2570').trim();
+      const yr = String(act.yearBE || '2570').trim();
+      const liveTerm = Number(act.term || 1);
       const list = (Array.isArray(global.cachedSchedulesList) ? global.cachedSchedulesList : []).filter(s => s && s.is_active !== false);
       const groupsMap = new Map();
       list.forEach(s => {
@@ -5295,31 +5391,57 @@
       const groups = Array.from(groupsMap.values());
       groups.forEach(g => g.ids.sort((a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' })));
       if (!groups.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px; color:var(--text-muted);">กำลังโหลดรอบเวลาเรียน...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:16px; color:var(--text-muted);">กำลังโหลดรอบเวลาเรียน...</td></tr>';
         return;
       }
+      const getGroupTerms = (g) => {
+        for (const id of g.ids) {
+          const k = `${yr}_${id}`;
+          if (Object.prototype.hasOwnProperty.call(_ocaSchedTermsCache, k)) return _ocaSchedTermsCache[k];
+        }
+        return [1, 2, 3, 4, 5];
+      };
       tbody.innerHTML = groups.map((g, idx) => {
         const pillsHtml = g.ids.map(id => `<span class="oca-sched-code-pill" title="เชื่อมโยงกับเวลาที่เปิดสอน (Class Schedules)">${esc(id)}</span>`).join('');
-        const cells = [1, 2, 3, 4, 5].map(t => {
-          const isLive = (yr === String(act.yearBE) && String(t) === String(act.term));
-          const rawVal = g.ids.map(id =>
-            _ocaRoundOpen5Cache[`round_open_date_${yr}_${t}_${id}`]
-            || (global._ocaRoundOpenDatesMap && (global._ocaRoundOpenDatesMap[`${yr}_${t}_${id}`] || (isLive ? (global._ocaRoundOpenDatesMap[`t${t}_${id}`] || global._ocaRoundOpenDatesMap[id]) : '')))
-            || ''
-          ).find(Boolean) || '';
-          const isoVal = _ocaThaiOrIsoToIso(rawVal);
-          return `<td style="text-align:center; padding:6px 4px;${isLive ? ' background:rgba(16,185,129,0.06);' : ''}"><input type="date" class="oca-input inp-ro5-date" data-gidx="${idx}" data-term="${t}" value="${esc(isoVal)}" style="height:30px; font-size:11.5px; width:124px;"></td>`;
-        }).join('');
-        return `<tr><td style="white-space:nowrap;"><div style="font-weight:700;">${esc(g.label)}</div><div class="oca-sched-code-pills-row">${pillsHtml}</div></td>${cells}</tr>`;
+        const rawVal = g.ids.map(id =>
+          _ocaRoundOpen5Cache[`round_open_date_${yr}_${liveTerm}_${id}`]
+          || (global._ocaRoundOpenDatesMap && (global._ocaRoundOpenDatesMap[`${yr}_${liveTerm}_${id}`] || global._ocaRoundOpenDatesMap[`t${liveTerm}_${id}`] || global._ocaRoundOpenDatesMap[id]))
+          || ''
+        ).find(Boolean) || '';
+        const isoVal = _ocaThaiOrIsoToIso(rawVal);
+        const terms = getGroupTerms(g);
+        const chks = [1, 2, 3, 4, 5].map(t => `<td style="text-align:center;${t === liveTerm ? ' background:rgba(16,185,129,0.06);' : ''}"><input type="checkbox" class="chk-ro5-term" data-gidx="${idx}" data-term="${t}" ${terms.includes(t) ? 'checked' : ''} style="width:17px; height:17px; accent-color:#047857; cursor:pointer;"></td>`).join('');
+        const allChecked = terms.length === 5;
+        return `<tr><td style="white-space:nowrap;"><div style="font-weight:700;">${esc(g.label)}</div><div class="oca-sched-code-pills-row">${pillsHtml}</div></td><td style="text-align:center; white-space:nowrap; background:rgba(16,185,129,0.06);"><input type="date" class="oca-input inp-ro5-date" data-gidx="${idx}" data-term="${liveTerm}" value="${esc(isoVal)}" style="height:30px; font-size:11.5px; width:124px;"></td>${chks}<td style="text-align:center;"><input type="checkbox" class="chk-ro5-all" data-gidx="${idx}" ${allChecked ? 'checked' : ''} style="width:17px; height:17px; accent-color:#0369A1; cursor:pointer;"></td></tr>`;
       }).join('');
       tbody.querySelectorAll('.inp-ro5-date').forEach(inp => {
         inp.addEventListener('change', async () => {
           const g = groups[Number(inp.dataset.gidx)];
-          const t = Number(inp.dataset.term);
           if (g) {
-            try { await _saveRoundOpen5Cell(yr, t, g.ids, inp.value); }
+            try { await _saveRoundOpen5Cell(yr, liveTerm, g.ids, inp.value); }
             catch (err) { console.warn('[_saveRoundOpen5Cell]', err); }
           }
+        });
+      });
+      tbody.querySelectorAll('.chk-ro5-term').forEach(chk => {
+        chk.addEventListener('change', async () => {
+          const g = groups[Number(chk.dataset.gidx)];
+          if (!g) return;
+          const tr = chk.closest('tr');
+          const next = Array.from(tr.querySelectorAll('.chk-ro5-term')).filter(el => el.checked).map(el => Number(el.dataset.term));
+          const allChk = tr.querySelector('.chk-ro5-all');
+          if (allChk) allChk.checked = next.length === 5;
+          await _saveSchedTermsGroup(yr, g.ids, next);
+        });
+      });
+      tbody.querySelectorAll('.chk-ro5-all').forEach(allChk => {
+        allChk.addEventListener('change', async () => {
+          const g = groups[Number(allChk.dataset.gidx)];
+          if (!g) return;
+          const tr = allChk.closest('tr');
+          const next = allChk.checked ? [1, 2, 3, 4, 5] : [];
+          tr.querySelectorAll('.chk-ro5-term').forEach(el => { el.checked = allChk.checked; });
+          await _saveSchedTermsGroup(yr, g.ids, next);
         });
       });
     }
@@ -5378,20 +5500,20 @@
         const ths = [1, 2, 3, 4, 5].map(t => `<th style="text-align:center;">เทอม ${t}${String(t) === String(act.term) ? ' <span class="oca-term-live-badge" style="font-size:9.5px; padding:1px 5px;">LIVE</span>' : ''}</th>`).join('');
         panel.innerHTML = [
           '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">',
-          '  <span style="font-size:11.5px; color:var(--text-muted); font-weight:600;"><i class="fa-solid fa-link" style="color:#0369A1; margin-right:4px;"></i>เชื่อมโยงอัตโนมัติกับเวลาที่เปิดสอน (Class Schedules) ด้านล่าง</span>',
+          '  <span style="font-size:11.5px; color:var(--text-muted); font-weight:600;"><i class="fa-solid fa-link" style="color:#0369A1; margin-right:4px;"></i>เชื่อมโยงอัตโนมัติกับเวลาที่เปิดสอน (Class Schedules) • ติ๊กเลือกเทอมที่ต้องการนำรอบเรียนไปใช้</span>',
           `  <span class="oca-central-year-pill" data-central-year-badge="1">ปีการศึกษา ${yNow}</span>`,
           '</div>',
           '<div class="oca-table-scroll-container oca-custom-scrollbar oca-round-open5-wrap">',
-          `  <table class="oca-fee-term-table oca-round-open5-table"><thead><tr id="trRoundOpen5Head"><th style="text-align:left;">รอบเวลาเรียน (ยุบรอบที่ตรงกัน)</th>${ths}</tr></thead><tbody id="tbodyRoundOpen5Terms"></tbody></table>`,
+          `  <table class="oca-fee-term-table oca-round-open5-table"><thead><tr id="trRoundOpen5Head"><th style="text-align:left;">รอบเวลาเรียน (ยุบรอบที่ตรงกัน)</th><th style="text-align:center;">วันเปิดเรียน (เทอม ${act.term} <span class="oca-term-live-badge" style="font-size:9px; padding:1px 5px;">LIVE</span>)</th>${ths}<th style="text-align:center;">ทุกเทอม</th></tr></thead><tbody id="tbodyRoundOpen5Terms"></tbody></table>`,
           '</div>',
-          '<div id="lblRoundOpen5Hint" style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">เลือกวันที่เพื่อบันทึกอัตโนมัติ (วันเปิดเรียนของเทอม LIVE จะถูกดึงไปแสดงในใบเสร็จอัตโนมัติ)</div>'
+          '<div id="lblRoundOpen5Hint" style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">เลือกวันเปิดเรียนสำหรับดึงไปแสดงในใบเสร็จเทอม LIVE และติ๊กช่องเทอม 1–5 เพื่อเลือกรอบเรียนที่เปิดใช้ในแต่ละเทอม</div>'
         ].join('');
         if (oldGrid && oldGrid.parentNode) oldGrid.parentNode.insertBefore(panel, oldGrid);
         else host.appendChild(panel);
       }
       const yr = String(act.yearBE || '2570');
       _syncAllCentralYearBadges(yr);
-      await _loadRoundOpen5ForYear(yr);
+      await Promise.all([_loadRoundOpen5ForYear(yr), _loadSchedTermsForYear(yr)]);
       _renderRoundOpen5Table();
     }
     // [v769] Item 31: Move HSK/YCT Kiosk exam lock control into HSK Center sidebar group (full per-level modal)
@@ -5404,11 +5526,13 @@
       b.className = 'oca-sub-item-btn';
       b.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" style="margin-right:2px; flex-shrink:0;"><rect width="24" height="24" rx="5" fill="#022c22"/><rect x="6.5" y="11" width="11" height="8" rx="2" fill="#D4B996"/><path d="M8.5 11V8.5a3.5 3.5 0 0 1 7 0V11" fill="none" stroke="#E5D3B3" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="15" r="1.2" fill="#022c22"/></svg><span style="white-space:normal; line-height:1.25;">ล็อก/ปลดล็อกระดับสอบ HSK/YCT</span>';
       b.addEventListener('click', () => {
-        if (global.OcaExternalExamStaff && typeof global.OcaExternalExamStaff.openHskLevelLocksModal === 'function') {
-          global.OcaExternalExamStaff.openHskLevelLocksModal();
-        } else if (typeof global.toggleKioskCategoryLock === 'function') {
-          global.toggleKioskCategoryLock('exam');
-        }
+        ocaOpenDockedFullPageView('tabHskLevelLocksPage', 'btnSubHskExamLockToggle', () => {
+          if (global.OcaExternalExamStaff && typeof global.OcaExternalExamStaff.openHskLevelLocksModal === 'function') {
+            return global.OcaExternalExamStaff.openHskLevelLocksModal();
+          } else if (typeof global.toggleKioskCategoryLock === 'function') {
+            return global.toggleKioskCategoryLock('exam');
+          }
+        }, 'modalHskCenterLevelLocks');
       });
       rail.appendChild(b);
     }
@@ -5565,17 +5689,19 @@
         const roHead = document.getElementById('trRoundOpen5Head');
         if (roHead) {
           const ths = [1, 2, 3, 4, 5].map(tn => `<th style="text-align:center;">เทอม ${tn}${String(tn) === String(t) ? ' <span class="oca-term-live-badge" style="font-size:9.5px; padding:1px 5px;">LIVE</span>' : ''}</th>`).join('');
-          roHead.innerHTML = `<th style="text-align:left;">รอบเวลาเรียน (ยุบรอบที่ตรงกัน)</th>${ths}`;
+          roHead.innerHTML = `<th style="text-align:left;">รอบเวลาเรียน (ยุบรอบที่ตรงกัน)</th><th style="text-align:center;">วันเปิดเรียน (เทอม ${t} <span class="oca-term-live-badge" style="font-size:9px; padding:1px 5px;">LIVE</span>)</th>${ths}<th style="text-align:center;">ทุกเทอม</th>`;
         }
         ocaInvalidateFeeSettingsCache(`course_terms_${yr}`);
         ocaInvalidateFeeSettingsCache(`term_fee_win_${yr}`);
         ocaInvalidateFeeSettingsCache(`enroll5_${yr}`);
         ocaInvalidateFeeSettingsCache(`round_open5_${yr}`);
+        ocaInvalidateFeeSettingsCache(`sched_terms_${yr}`);
         await Promise.all([
           _loadCourseTermsForYear(yr),
           _loadTermFeeWindowsForYear(yr),
           _loadEnroll5ForYear(yr),
-          _loadRoundOpen5ForYear(yr)
+          _loadRoundOpen5ForYear(yr),
+          _loadSchedTermsForYear(yr)
         ]);
         ocaUpdateFeesReadOnlyTermBanner();
         _renderCourseTermMatrixRows();
