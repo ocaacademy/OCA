@@ -7550,7 +7550,7 @@
         <div style="border-left:4px solid #0284C7;padding-left:9px;font-size:15px;font-weight:800;color:#0F172A;">${esc(t('rcPaperSub'))}</div>
         <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:6px;padding:6px 10px;font-size:11px;min-width:165px;line-height:1.5;">
           <div style="display:flex;justify-content:space-between;gap:8px;"><span style="color:#475569;">เลขที่ / No.</span><strong class="oca-dm-blue" style="font-family:monospace;">${esc(r.receipt_no)}</strong></div>
-          <div style="display:flex;justify-content:space-between;gap:8px;"><span style="color:#475569;">ภาค/ปี / Term:</span><strong class="oca-dm-blue">${esc(r.term || '-')}/${esc(r.year_be || '-')}</strong></div>
+          <div style="display:flex;justify-content:space-between;gap:8px;"><span style="color:#475569;">ภาค/ปี / Term:</span><strong class="oca-dm-blue">${esc((() => { const _rcTermRawDigits = String(r.term || '').replace(/[^0-9]/g, ''); const _rcTermClean = (_rcTermRawDigits.length > 1 && /^[1-5]$/.test(_rcTermRawDigits.slice(-1))) ? _rcTermRawDigits.slice(-1) : (r.term || '-'); return _rcTermClean; })())}/${esc(r.year_be || '-')}</strong></div>
           <div style="display:flex;justify-content:space-between;gap:8px;"><span style="color:#475569;">วันที่ / Date:</span><strong class="oca-dm-blue">${esc(dtStr)}</strong></div>
         </div>
       </div>
