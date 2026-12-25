@@ -9206,5 +9206,27 @@
     global.__ocaPendingEnterLogin = false;
     enterLoginFromWelcome();
   }
+  function standardizeStudentActionButtons() {
+    document.querySelectorAll('button').forEach((btn) => {
+      if (btn.dataset && btn.dataset.stdDone === '1') return;
+      if (btn.hasAttribute('data-std-skip') || btn.getAttribute('role') === 'tab') return;
+      const txt = String(btn.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!txt || txt.length > 28) return;
+      if (/^(พิมพ์|Print|打印)/i.test(txt)) btn.classList.add('oca-btn-std-print');
+      else if (/^(บันทึก|ยืนยัน|ส่งคำขอ|Save|Confirm)/i.test(txt)) btn.classList.add('oca-btn-std-save');
+      else if (/^(ลบ|ปฏิเสธ|ยกเลิกคำขอ|Delete|Reject)/i.test(txt)) btn.classList.add('oca-btn-std-danger');
+      else if (/^(ปิด|ยกเลิก|Close|Cancel)/i.test(txt)) btn.classList.add('oca-btn-std-neutral');
+      else return;
+      if (btn.dataset) btn.dataset.stdDone = '1';
+    });
+  }
+  if (typeof MutationObserver === 'function' && document.body) {
+    let _stBtnTmr = null;
+    new MutationObserver(() => {
+      if (_stBtnTmr) clearTimeout(_stBtnTmr);
+      _stBtnTmr = setTimeout(() => { try { standardizeStudentActionButtons(); } catch (_) {} }, 250);
+    }).observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => { try { standardizeStudentActionButtons(); } catch (_) {} }, 400);
+  }
   loadNewStudentEnrollWindowPreLogin();
 })(window);
