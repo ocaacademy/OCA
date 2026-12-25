@@ -3886,6 +3886,7 @@
       const extMatch = String(file.name || '').toLowerCase().match(/\.(jpg|jpeg|png|webp)$/);
       const ext = extMatch ? extMatch[1] : 'jpg';
       const storagePath = `slips/extra_${cleanId}_${Date.now()}.${ext}`.slice(0, 90);
+      if (typeof global.ocaEnsureFreshStaffJwt === 'function') await global.ocaEnsureFreshStaffJwt();
       const { error: upErr } = await global._supabase.storage.from('payment-slips').upload(storagePath, file, {
         upsert: true,
         contentType: file.type || 'image/jpeg'
@@ -5696,13 +5697,12 @@
       btnSubReportMinistry: 'subviewReportMinistry',
       btnSubReportTextbookSales: 'subviewReportTextbookSales',
       btnSubReportLeave: 'subviewReportStaffLeave',
-      btnSubReportNewStudents: 'subviewReportNewStudents'
+      btnSubReportNewStudents: 'subviewReportNewStudents',
+      btnSubReportExamReg: 'subviewReportExamReg',
+      btnSubReportExamRooms: 'subviewReportExamRooms'
     };
     function ocaRenumberVisibleSidebarSubmenus() {
-      const hiddenIds = new Set(['btnSubReportChecker', 'btnSubReportDeferral']);
-      const hskRail = document.querySelector('#subcatHskCenter .oca-tree-rail');
-      const hskLockBtn = document.getElementById('btnSubHskExamLockToggle');
-      if (hskRail && hskLockBtn && hskRail.lastElementChild !== hskLockBtn) hskRail.appendChild(hskLockBtn);
+      const hiddenIds = new Set(['btnSubReportChecker', 'btnSubReportDeferral', 'btnSubHskExamLockToggle']);
       ['subcatReports', 'subcatHskCenter'].forEach((cid) => {
         const container = document.getElementById(cid);
         if (!container) return;
@@ -5726,6 +5726,16 @@
               const heading = viewEl.querySelector('h2 > span:first-of-type, h3 > span:first-of-type, .oca-chart-header span');
               if (heading && heading.childElementCount === 0 && /^\d+\.\s+/.test(String(heading.textContent || '').trim())) {
                 heading.textContent = `${num}. ${String(heading.textContent).trim().replace(/^\d+\.\s+/, '')}`;
+              } else {
+                const directH = viewEl.querySelector('h2, h3');
+                if (directH) {
+                  for (const node of Array.from(directH.childNodes)) {
+                    if (node.nodeType === 3 && /^\s*\d+\.\s+/.test(node.nodeValue || '')) {
+                      node.nodeValue = String(node.nodeValue).replace(/^\s*\d+\.\s+/, ` ${num}. `);
+                      break;
+                    }
+                  }
+                }
               }
             }
           }
@@ -5734,9 +5744,18 @@
       });
       if (typeof global.syncReportHubModuleCount === 'function') global.syncReportHubModuleCount();
     }
-    // [v791] Option 2 Hybrid Unified OCA Action Button Standard (Icon+Label headers, Icon-Only 32x32 table rows)
+    // [v791/v796] Option 2 Hybrid Unified OCA Action Button Standard (Icon+Label headers, Icon-Only 32x32 table rows)
     function ocaStandardizeActionButtons(root) {
       const scope = root && root.querySelectorAll ? root : document.getElementById('oca-app-root') || document;
+      const stripConflictingInline = (btn) => {
+        if (!btn || !btn.style) return;
+        btn.style.removeProperty('background');
+        btn.style.removeProperty('background-color');
+        btn.style.removeProperty('border');
+        btn.style.removeProperty('border-color');
+        btn.style.removeProperty('color');
+        btn.style.removeProperty('border-radius');
+      };
       scope.querySelectorAll('button').forEach((btn) => {
         if (btn.dataset && btn.dataset.stdDone === '1') return;
         if (btn.closest('.oca-sidebar') || btn.classList.contains('oca-menu-item-btn') || btn.classList.contains('oca-sub-item-btn') || btn.getAttribute('role') === 'tab' || btn.hasAttribute('data-std-skip')) return;
@@ -5744,6 +5763,7 @@
         if (!txt) return;
         const inRow = Boolean(btn.closest('tbody td'));
         const setIconOnly = (cls, iconCls, tip) => {
+          stripConflictingInline(btn);
           btn.classList.add(cls, 'oca-btn-std-icon');
           if (!btn.title) btn.title = tip;
           if (!btn.getAttribute('aria-label')) btn.setAttribute('aria-label', tip);
@@ -5751,6 +5771,7 @@
           if (btn.dataset) btn.dataset.stdDone = '1';
         };
         const ensureHeaderIcon = (cls, iconCls) => {
+          stripConflictingInline(btn);
           btn.classList.add(cls);
           if (!btn.querySelector('i')) {
             const ic = document.createElement('i');
@@ -5760,30 +5781,45 @@
           }
           if (btn.dataset) btn.dataset.stdDone = '1';
         };
+        const applyStdClass = (cls) => {
+          stripConflictingInline(btn);
+          btn.classList.add(cls);
+          if (btn.dataset) btn.dataset.stdDone = '1';
+        };
         if (inRow && txt.length <= 16 && btn.querySelectorAll('span, div').length === 0) {
           if (/^(แก้ไข|Edit|编辑)$/i.test(txt)) return setIconOnly('oca-btn-std-edit', 'fa-solid fa-pen-to-square', txt);
           if (/^(ลบ|Delete|删除)$/i.test(txt)) return setIconOnly('oca-btn-std-danger', 'fa-solid fa-trash-can', txt);
           if (/^(พิมพ์|พิมพ์\s*A5|พิมพ์ใบเสร็จ|Print|打印)$/i.test(txt)) return setIconOnly('oca-btn-std-print', 'fa-solid fa-print', txt);
           if (/^(ดู|ดูรายละเอียด|View|查看)$/i.test(txt)) return setIconOnly('oca-btn-std-neutral', 'fa-solid fa-eye', txt);
+          if (/^(อนุมัติ|Approve|批准)$/i.test(txt)) return setIconOnly('oca-btn-std-save', 'fa-solid fa-check', txt);
+          if (/^(ปฏิเสธ|Reject|拒绝)$/i.test(txt)) return setIconOnly('oca-btn-std-danger', 'fa-solid fa-xmark', txt);
         } else if (!inRow) {
           const inModal = Boolean(btn.closest('.oca-custom-modal-backdrop, .oca-modal-overlay'));
-          if (/^(พิมพ์\s*A4|พิมพ์\s*A5|พิมพ์หัวเข็ม|พิมพ์ใบเสร็จ|พิมพ์รายชื่อ|พิมพ์รายงาน|พิมพ์บัตร|พิมพ์ใบปิดกะ|พิมพ์คู่มือ|พิมพ์ทั้งหมด|พิมพ์ทุกคอร์ส|สั่งพิมพ์|Print\s*A4|打印)/i.test(txt)) {
+          if (/^(พิมพ์\s*A4|พิมพ์\s*A5|พิมพ์หัวเข็ม|พิมพ์ใบเสร็จ|พิมพ์ใบแจ้ง|พิมพ์รายชื่อ|พิมพ์รายงาน|พิมพ์บัตร|พิมพ์ใบปิดกะ|พิมพ์คู่มือ|พิมพ์ทั้งหมด|พิมพ์ทุกคอร์ส|สั่งพิมพ์|Print\s*A4|打印)/i.test(txt)) {
             return ensureHeaderIcon('oca-btn-std-print', 'fa-solid fa-print');
           }
-          if (/^(ส่งออก\s*CSV|Export\s*CSV|导出\s*CSV)/i.test(txt)) {
+          if (/^(ส่งออก\s*CSV|Export\s*CSV|ดาวน์โหลด\s*CSV|ส่งออก\s*Excel|导出\s*CSV)/i.test(txt)) {
             return ensureHeaderIcon('oca-btn-std-csv', 'fa-solid fa-file-csv');
           }
-          if (inModal && txt.length <= 16 && !/^[✕×]$/.test(txt)) {
-            if (/^(ยกเลิก|ปิดหน้าต่าง|Cancel|Close|取消)$/i.test(txt)) {
-              btn.classList.add('oca-btn-std-neutral');
-              if (btn.dataset) btn.dataset.stdDone = '1';
-              return;
+          if (/^(\+\s*เพิ่ม|เพิ่ม|สร้างใหม่|Add\b|新增|添加)/i.test(txt) && txt.length <= 28) {
+            return ensureHeaderIcon('oca-btn-std-add', 'fa-solid fa-plus');
+          }
+          if (/^(อนุมัติ|ยืนยัน|บันทึก|Approve|Confirm|Save)/i.test(txt) && txt.length <= 28) {
+            return applyStdClass('oca-btn-std-save');
+          }
+          if (/^(ปฏิเสธ|ยืนยันลบ|ลบรายการ|ล็อกปิดรับ|ยกเลิกใบเสร็จ|ดรอป|Reject|Confirm Delete|Void)/i.test(txt) && txt.length <= 28) {
+            return applyStdClass('oca-btn-std-danger');
+          }
+          if (/^(แก้ไข|Edit|编辑)/i.test(txt) && txt.length <= 20) {
+            return ensureHeaderIcon('oca-btn-std-edit', 'fa-solid fa-pen-to-square');
+          }
+          if (inModal && txt.length <= 20 && !/^[✕×]$/.test(txt)) {
+            if (/^(ยกเลิก|ปิด|ปิดหน้าต่าง|Cancel|Close|取消|关闭)$/i.test(txt)) {
+              return applyStdClass('oca-btn-std-neutral');
             }
-            if (/^(ยืนยันลบ|ปฏิเสธสลิป|Confirm Delete|Reject)$/i.test(txt)) {
-              btn.classList.add('oca-btn-std-danger');
-              if (btn.dataset) btn.dataset.stdDone = '1';
-              return;
-            }
+          }
+          if (/^(รีเฟรช|ดูสำเนาบัตร|Refresh|View ID)/i.test(txt) && txt.length <= 24) {
+            return applyStdClass('oca-btn-std-neutral');
           }
         }
       });
