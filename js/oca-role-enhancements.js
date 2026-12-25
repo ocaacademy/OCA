@@ -579,6 +579,7 @@
       if (typeof ocaPromoteTeacherMenuToTopLevel === 'function') ocaPromoteTeacherMenuToTopLevel();
       if (typeof ocaRenderTeacherGroupSwitcherBar === 'function') ocaRenderTeacherGroupSwitcherBar();
       ocaHideDuplicateStaffButtons();
+      ocaApplyTeacherPortalRoleView();
       mountAndRenderRetentionChartCards();
       if (typeof global.OcaAutoSync === 'object' && global.OcaAutoSync && typeof global.OcaAutoSync.start === 'function') {
         global.OcaAutoSync.start();
@@ -716,10 +717,38 @@
   global.OcaRoleEnhancements.mountAndRenderRetentionChartCards = mountAndRenderRetentionChartCards;
   global.OcaRoleEnhancements.exportRetentionLatestCsv = exportRetentionLatestCsv;
 
+  // [v801] Option A: Non-teacher roles see ONLY Clock-In/Out & Attendance History table (no duplicate Student Attendance UI)
+  function ocaApplyTeacherPortalRoleView() {
+    try {
+      const u = (typeof global.curUser === 'function' ? global.curUser() : null) || global.loggedInUser || global.currentUser || {};
+      const role = String(u.role || '').trim();
+      const isTeacherRole = /teacher|ครู/i.test(role);
+      const attPanel = document.getElementById('panelTeacherAttendance');
+      const crmPanel = document.getElementById('panelTeacherContacts');
+      const tabAttBtn = document.getElementById('btnTeacherTabAttendance');
+      const tabSwitcher = tabAttBtn ? tabAttBtn.closest('div[style*="border-radius"], div[style*="justify-content:space-between"]') : null;
+      if (!isTeacherRole && role) {
+        if (attPanel) attPanel.style.display = 'none';
+        if (crmPanel) crmPanel.style.display = 'none';
+        if (tabSwitcher) tabSwitcher.style.display = 'none';
+      } else {
+        if (attPanel && attPanel.style.display === 'none' && !document.getElementById('btnTeacherTabContacts')?.classList.contains('active')) {
+          attPanel.style.display = '';
+        }
+        if (tabSwitcher) tabSwitcher.style.display = '';
+      }
+      const grpBar = document.getElementById('ocaTeacherMultiGroupBar');
+      const ddWrap = document.querySelector('#tabTeacher .oca-tp-course-group-select-wrap');
+      if (ddWrap) ddWrap.style.display = (grpBar && grpBar.style.display !== 'none') ? 'none' : '';
+    } catch (_) {}
+  }
+  global.ocaApplyTeacherPortalRoleView = ocaApplyTeacherPortalRoleView;
   function ocaHideDuplicateStaffButtons() {
     [
       '#btnRoleChannelCsv',
       '#btnRoleRetentionReport',
+      '#btnOpenDailyShiftClosingReceipts',
+      '#btnRoleTeacherHours',
       '#btnFinShortcutExamReg',
       '#btnFinShortcutTextbookSales',
       '#btnOpenDailyShiftClosingFin',
