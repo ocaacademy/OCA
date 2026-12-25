@@ -1813,6 +1813,7 @@
       setNavBadge('badgeStNavFinance', '', 'warn');
       setNavBadge('badgeStNavProfile', '', 'warn');
       setNavBadge('badgeStNavCard', '', 'warn');
+      try { if (typeof navigator !== 'undefined' && typeof navigator.clearAppBadge === 'function') navigator.clearAppBadge().catch(() => {}); } catch (_) {}
       return;
     }
     const hasShortfall = Boolean(_pendingShortfall && Number(_pendingShortfall.amount || 0) > 0);
@@ -1851,6 +1852,14 @@
     if (!hasUid && isPrinted) setNavBadge('badgeStNavCard', 'OK', 'ok');
     else if (!String(_student.photo_url || '').trim()) setNavBadge('badgeStNavCard', '!', 'warn');
     else setNavBadge('badgeStNavCard', '', 'warn');
+    try {
+      if (typeof navigator !== 'undefined') {
+        const finAlert = (hasActiveSlipRejection() || hasShortfall) ? 1 : ((Array.isArray(_pendingSlips) ? _pendingSlips.length : 0));
+        const badgeTotal = finAlert + (missingCnt > 0 ? 1 : 0);
+        if (badgeTotal > 0 && typeof navigator.setAppBadge === 'function') navigator.setAppBadge(badgeTotal).catch(() => {});
+        else if (typeof navigator.clearAppBadge === 'function') navigator.clearAppBadge().catch(() => {});
+      }
+    } catch (_) {}
   }
 
   function syncHomePendingBadge() {
@@ -4971,7 +4980,7 @@
                 <div style="font-size:14px;font-weight:900;font-family:monospace;">${esc(pw.lastCode)}</div>
                 <div style="font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(lName)}">${esc(lName)}</div>
               </div>
-              <div style="font-size:12px;font-weight:900;color:#D97706;display:flex;align-items:center;gap:4px;">
+              <div style="font-size:12px;font-weight:900;color:#B45309;display:flex;align-items:center;gap:4px;">
                 <span>NEXT</span> <i class="fa-solid fa-arrow-right"></i>
               </div>
               <div class="oca-pathway-node next">
@@ -6898,7 +6907,7 @@
         const bBody = String(p.body || 'กรุณาเปิดแอปนักศึกษาเพื่อดูรายละเอียด');
         try { localStorage.setItem('oca_apk_last_notice_ms', String(evTs || Date.now())); } catch (_) {}
         showToast(bTitle);
-        if (!sendAndroidBridgeNotification(bTitle, bBody) && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+        if (document.visibilityState !== 'visible' && !sendAndroidBridgeNotification(bTitle, bBody) && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
           try {
             const reg = await navigator.serviceWorker.ready;
             if (!_student) return;
@@ -6907,6 +6916,8 @@
                 body: bBody,
                 icon: '../student-icon-192.png',
                 badge: '../student-favicon.png',
+                tag: 'oca-notice-' + (evTs || 'latest'),
+                renotify: true,
                 data: { url: './' },
                 vibrate: [150, 80, 150]
               });
@@ -6965,7 +6976,7 @@
         if (p.receiptNo) openReceiptDetail(p.receiptNo);
         const rcTitle = t('rcIssuedToast') + (p.receiptNo || '');
         const rcBody = (p.itemName || 'OCA') + ' • ฿' + Number(p.grandTotal || 0).toLocaleString('en-US');
-        if (!sendAndroidBridgeNotification(rcTitle, rcBody) && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+        if (document.visibilityState !== 'visible' && !sendAndroidBridgeNotification(rcTitle, rcBody) && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
           try {
             const reg = await navigator.serviceWorker.ready;
             if (!_student || String(_student.student_id || '').trim() !== sid) return;
@@ -6974,6 +6985,8 @@
                 body: rcBody,
                 icon: '../student-icon-192.png',
                 badge: '../student-favicon.png',
+                tag: 'oca-rc-' + (p.receiptNo || 'latest'),
+                renotify: true,
                 data: { url: './?tab=finance' }
               });
             }
@@ -7006,7 +7019,7 @@
         const bBody = p.body || 'กรุณาเปิดแอปเพื่อดูรายละเอียด';
         showToast(`${bTitle}${bBody ? ': ' + bBody : ''}`);
         const sentByBridge = sendAndroidBridgeNotification(bTitle, bBody);
-        if (!sentByBridge && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+        if (document.visibilityState !== 'visible' && !sentByBridge && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
           try {
             const reg = await navigator.serviceWorker.ready;
             if (!_student || String(_student.student_id || '').trim() !== sid) return;
@@ -7015,6 +7028,8 @@
                 body: bBody,
                 icon: '../student-icon-192.png',
                 badge: '../student-favicon.png',
+                tag: 'oca-notice-direct-' + (p.ts || 'latest'),
+                renotify: true,
                 image: p.image || undefined,
                 data: { url: './?tab=home' }
               });
@@ -7039,7 +7054,7 @@
           const ev = String((payload && payload.eventType) || '').toUpperCase();
           if (ev === 'INSERT' && k.startsWith('student_notice:') && payload && payload.new) {
             const noticeBody = payload.new.name || 'มีประกาศใหม่จากสถาบัน';
-            if (!sendAndroidBridgeNotification('ประกาศใหม่จากสถาบัน OCA', noticeBody) && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+            if (document.visibilityState !== 'visible' && !sendAndroidBridgeNotification('ประกาศใหม่จากสถาบัน OCA', noticeBody) && 'Notification' in global && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
               try {
                 const reg = await navigator.serviceWorker.ready;
                 if (!_student || String(_student.student_id || '').trim() !== sid) return;
@@ -7048,6 +7063,8 @@
                     body: noticeBody,
                     icon: '../student-icon-192.png',
                     badge: '../student-favicon.png',
+                    tag: 'oca-notice-' + k.replace('student_notice:', ''),
+                    renotify: true,
                     data: { url: './?tab=home' },
                     vibrate: [150, 80, 150]
                   });
@@ -7371,6 +7388,16 @@
         if (!ev || !ev.data || ev.data.type !== 'OCA_PUSH_SUB_CHANGED') return;
         if (_student) enableNotifications(true).catch(() => {});
         else registerGuestPushSubscription(false).catch(() => {});
+      });
+      let _lastStPushResyncMs = 0;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        const now = Date.now();
+        if (now - _lastStPushResyncMs < 10 * 60 * 1000) return;
+        _lastStPushResyncMs = now;
+        if (_student && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          enableNotifications(true).catch(() => {});
+        }
       });
     }
     try { if (localStorage.getItem('oca_student_auto_notif_prompted') === '1') return; } catch (_) {}
