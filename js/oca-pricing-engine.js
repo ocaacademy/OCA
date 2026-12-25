@@ -62,6 +62,7 @@
       const today = toLocalIsoDate(nowDate);
       const start = String(rule.startDate || rule.start_date || '').split('T')[0];
       const end = String(rule.endDate || rule.end_date || '').split('T')[0];
+      if (!start && !end) return false;
       if (start && today < start) return false;
       if (end && today > end) return false;
     }
