@@ -679,7 +679,7 @@
       }
       mountAndRenderRetentionChartCards._jwtRetried = false;
 
-      // Fast path: 60s in-memory cache + server-side Postgres RPC
+      // Fast path: 60s in-memory cache + in-flight request deduplication (prevents boot stampede timeouts!)
       let usedFastRpc = false;
       try {
         const cachedEntry = _cacheMap.get(yearBE);
@@ -688,9 +688,16 @@
         if (cachedEntry && (Date.now() - cachedEntry.ts) < 60000) {
           rpcData = cachedEntry.data;
         } else {
-          const r = await sb.rpc('get_oca_retention_5term_summary', { p_year_be: yearBE });
-          rpcData = r.data;
-          rpcErr = r.error;
+          const _inflightMap = (mountAndRenderRetentionChartCards._inflight = mountAndRenderRetentionChartCards._inflight || new Map());
+          let p = _inflightMap.get(yearBE);
+          if (!p) {
+            p = Promise.resolve(sb.rpc('get_oca_retention_5term_summary', { p_year_be: yearBE }))
+              .finally(() => { _inflightMap.delete(yearBE); });
+            _inflightMap.set(yearBE, p);
+          }
+          const r = await p;
+          rpcData = r && r.data;
+          rpcErr = r && r.error;
           if (!rpcErr && Array.isArray(rpcData) && rpcData.length === 5) {
             _cacheMap.set(yearBE, { ts: Date.now(), data: rpcData });
           }
