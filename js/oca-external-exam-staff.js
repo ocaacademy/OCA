@@ -565,7 +565,10 @@
         issuedReceiptNo = row.receipt_no || null;
         if (!issuedReceiptNo && typeof global.callGasApi === 'function') {
           const examLabel = eList.length > 0
-            ? 'ค่าสมัครสอบ HSK/YCT (' + eList.map((ex) => String(ex && (ex.name || ex.level) || 'HSK/YCT').trim()).join(', ') + ')'
+            ? 'ค่าสมัครสอบ HSK/YCT (' + eList.map((ex) => {
+                const raw = String(ex && (ex.name || ex.level) || 'HSK/YCT').trim();
+                return raw.includes('|') ? raw.split('|').slice(1, 3).map((s) => s.trim()).filter(Boolean).join(' ') : raw;
+              }).join(', ') + ')'
             : 'ค่าสมัครสอบ HSK/YCT (บุคคลภายนอก)';
           const amt = Number(row.total_amount || 0);
           const shipFee = Number(row.result_shipping_fee || 0);
@@ -593,6 +596,7 @@
             shippingFee: shipFee,
             grandTotal: amt,
             paymentMethod: 'โอนเงิน',
+            paymentRef: row.slip_ref || '',
             materialType: 'ไม่มี',
             deliveryMethod: deliv,
             learningMode: '-',
@@ -617,6 +621,8 @@
         .update(updPayload)
         .eq('ref_code', cleanRef);
       if (error) throw error;
+      const { error: cleanPendErr } = await _supabase.from('fee_settings').delete().like('key', 'pending_slip%:' + cleanRef);
+      if (cleanPendErr) console.warn('[decideExternalHskSlip] cleanup pending_slip warn:', cleanPendErr.message);
       if (typeof global.showToast === 'function') {
         global.showToast(
           isApprove ? (issuedReceiptNo ? `อนุมัติ & ออกใบเสร็จ ${issuedReceiptNo} แล้ว` : 'อนุมัติสลิป HSK แล้ว') : 'ปฏิเสธสลิป HSK แล้ว',
@@ -1019,6 +1025,8 @@
       _extRowsCache = Array.isArray(extRows) ? extRows : [];
       const pendingExt = _extRowsCache.filter((r) => r.status === 'PENDING');
       const pendingOcaHsk = (Array.isArray(pendRows) ? pendRows : []).filter((r) => {
+        const kUp = String(r.key || '').toUpperCase();
+        if (kUp.startsWith('PENDING_SLIP:EX')) return false;
         const txt = `${r.key || ''} ${r.name || ''} ${r.mode || ''}`.toUpperCase();
         return txt.includes('HSK') || txt.includes('YCT') || txt.includes('EXAM');
       });
@@ -1522,11 +1530,10 @@
           try {
             if (typeof _supabase !== 'undefined' && _supabase) {
               const refCode = String(studentId || '').trim().toUpperCase();
-              const { data: extUpdRows, error } = await _supabase.from('hsk_external_registrations').update({
-                status: 'APPROVED',
-                receipt_no: (rcPayload && rcPayload.receiptNo) || null,
-                updated_at: new Date().toISOString()
-              }).eq('ref_code', refCode).select('ref_code');
+              const nextRcNo = (rcPayload && (rcPayload.receiptNo || rcPayload.receipt_no)) || (info && info.receiptNo) || '';
+              const extPatch = { status: 'APPROVED', updated_at: new Date().toISOString() };
+              if (nextRcNo) extPatch.receipt_no = nextRcNo;
+              const { data: extUpdRows, error } = await _supabase.from('hsk_external_registrations').update(extPatch).eq('ref_code', refCode).select('ref_code');
               if (error || !Array.isArray(extUpdRows) || extUpdRows.length === 0) {
                 console.error('[OcaExternalExamStaff] approve update failed/0-row:', error || '0 rows updated', refCode);
                 if (typeof global.showToast === 'function') {
@@ -1856,7 +1863,9 @@
       }
       _examSeatMap = map;
       _examSeatUsage = (useRes && !useRes.error && useRes.data && typeof useRes.data === 'object') ? useRes.data : {};
-    } catch (_) {} finally {
+    } catch (seatErr) {
+      console.warn('[loadExamSeatConfigAndUsage] warn:', seatErr && seatErr.message ? seatErr.message : seatErr);
+    } finally {
       _examSeatLoadedOnce = true;
     }
   }
