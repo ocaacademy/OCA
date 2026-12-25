@@ -5766,11 +5766,24 @@
           if (/^(พิมพ์|พิมพ์\s*A5|พิมพ์ใบเสร็จ|Print|打印)$/i.test(txt)) return setIconOnly('oca-btn-std-print', 'fa-solid fa-print', txt);
           if (/^(ดู|ดูรายละเอียด|View|查看)$/i.test(txt)) return setIconOnly('oca-btn-std-neutral', 'fa-solid fa-eye', txt);
         } else if (!inRow) {
-          if (/^(พิมพ์\s*A4|พิมพ์\s*A5|พิมพ์ใบเสร็จ|พิมพ์รายชื่อ|พิมพ์รายงาน|พิมพ์บัตร|Print\s*A4|打印)/i.test(txt)) {
+          const inModal = Boolean(btn.closest('.oca-custom-modal-backdrop, .oca-modal-overlay'));
+          if (/^(พิมพ์\s*A4|พิมพ์\s*A5|พิมพ์หัวเข็ม|พิมพ์ใบเสร็จ|พิมพ์รายชื่อ|พิมพ์รายงาน|พิมพ์บัตร|พิมพ์ใบปิดกะ|พิมพ์คู่มือ|พิมพ์ทั้งหมด|พิมพ์ทุกคอร์ส|สั่งพิมพ์|Print\s*A4|打印)/i.test(txt)) {
             return ensureHeaderIcon('oca-btn-std-print', 'fa-solid fa-print');
           }
           if (/^(ส่งออก\s*CSV|Export\s*CSV|导出\s*CSV)/i.test(txt)) {
             return ensureHeaderIcon('oca-btn-std-csv', 'fa-solid fa-file-csv');
+          }
+          if (inModal && txt.length <= 16 && !/^[✕×]$/.test(txt)) {
+            if (/^(ยกเลิก|ปิดหน้าต่าง|Cancel|Close|取消)$/i.test(txt)) {
+              btn.classList.add('oca-btn-std-neutral');
+              if (btn.dataset) btn.dataset.stdDone = '1';
+              return;
+            }
+            if (/^(ยืนยันลบ|ปฏิเสธสลิป|Confirm Delete|Reject)$/i.test(txt)) {
+              btn.classList.add('oca-btn-std-danger');
+              if (btn.dataset) btn.dataset.stdDone = '1';
+              return;
+            }
           }
         }
       });
