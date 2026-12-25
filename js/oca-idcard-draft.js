@@ -384,15 +384,68 @@
     const sid = String(studentId || '').trim();
     const toast = typeof global.showToast === 'function' ? global.showToast : null;
     if (!sb || !sid) return false;
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     try {
       const url = await getIdCardSignedUrl(sb, sid, false);
-      if (!url) {
-        if (toast) toast('ไม่พบสำเนาบัตรประชาชน', `รหัส ${sid} ยังไม่ได้แนบสำเนาบัตรประชาชนในระบบ`, 'warning');
-        return false;
+      let modal = document.getElementById('modalOcaIdCardLightbox');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'modalOcaIdCardLightbox';
+        modal.className = 'oca-custom-modal-backdrop';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.72);display:none;align-items:center;justify-content:center;padding:16px;';
+        modal.addEventListener('click', (ev) => {
+          if (ev.target === modal) modal.style.display = 'none';
+        });
+        document.body.appendChild(modal);
       }
-      const win = global.open(url, '_blank', 'noopener,noreferrer');
-      if (!win && toast) toast('เบราว์เซอร์บล็อกป๊อปอัป', 'กรุณาอนุญาตป๊อปอัปเพื่อดูสำเนาบัตรประชาชน', 'warning');
-      return true;
+      const inpId = 'inpLightboxIdCardUpload';
+      const bodyHtml = url
+        ? `<div style="text-align:center;margin-bottom:14px;">
+            <img src="${esc(url)}" alt="ID Card ${esc(sid)}" style="max-width:100%;max-height:66vh;border-radius:10px;border:1.5px solid #CBD5E1;background:#F8FAFC;object-fit:contain;" />
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;">
+            <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="oca-btn-std-neutral" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-size:13px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa-solid fa-up-right-from-square"></i> เปิดแท็บใหม่</a>
+            <label for="${inpId}" class="oca-btn-std-edit" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-size:13px;font-weight:700;border-radius:8px;cursor:pointer;"><i class="fa-solid fa-upload"></i> เปลี่ยนรูปสำเนาบัตร</label>
+            <input id="${inpId}" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" />
+            <button type="button" class="oca-btn-std-neutral" style="padding:7px 14px;font-size:13px;font-weight:700;border-radius:8px;cursor:pointer;" onclick="document.getElementById('modalOcaIdCardLightbox').style.display='none'">ปิด</button>
+          </div>`
+        : `<div style="padding:20px;border-radius:10px;border:1.5px dashed #D97706;background:#FFFBEB;color:#78350F;text-align:center;margin-bottom:14px;">
+            <div style="font-size:32px;margin-bottom:8px;"><i class="fa-regular fa-id-card"></i></div>
+            <div style="font-size:14px;font-weight:800;margin-bottom:4px;">ไม่พบสำเนาบัตรประชาชน</div>
+            <div style="font-size:12.5px;">รหัส <strong>${esc(sid)}</strong> ยังไม่ได้แนบสำเนาบัตรประชาชนในระบบ สามารถอัปโหลดได้ทันทีด้านล่าง</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;">
+            <label for="${inpId}" class="oca-btn-std-add" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-size:13px;font-weight:800;border-radius:8px;cursor:pointer;"><i class="fa-solid fa-upload"></i> อัปโหลดสำเนาบัตร</label>
+            <input id="${inpId}" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" />
+            <button type="button" class="oca-btn-std-neutral" style="padding:7px 14px;font-size:13px;font-weight:700;border-radius:8px;cursor:pointer;" onclick="document.getElementById('modalOcaIdCardLightbox').style.display='none'">ปิด</button>
+          </div>`;
+      modal.innerHTML = `<div style="width:100%;max-width:680px;background:#FFFFFF;border-radius:14px;padding:18px;box-shadow:0 20px 45px rgba(15,23,42,0.35);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
+          <h3 style="margin:0;font-size:15px;font-weight:800;color:#0F172A;"><i class="fa-regular fa-id-card" style="color:#047857;margin-right:6px;"></i>สำเนาบัตรประชาชน • ${esc(sid)}</h3>
+          <button type="button" style="border:none;background:transparent;font-size:20px;line-height:1;color:#64748B;cursor:pointer;" onclick="document.getElementById('modalOcaIdCardLightbox').style.display='none'" aria-label="ปิด">&times;</button>
+        </div>
+        ${bodyHtml}
+      </div>`;
+      modal.style.display = 'flex';
+      const inp = modal.querySelector('#' + inpId);
+      if (inp) {
+        inp.addEventListener('change', async () => {
+          const f = inp.files && inp.files[0];
+          if (!f) return;
+          try {
+            if (toast) toast('กำลังอัปโหลดสำเนาบัตร...', sid, 'info');
+            const res = await uploadIdCardCopy(sb, f, { studentId: sid, mode: 'auth' });
+            await saveIdCardMetaKey(sb, sid, res.path);
+            if (toast) toast('บันทึกสำเนาบัตรเรียบร้อยแล้ว', sid, 'success');
+            await openIdCardSignedPreview(sb, sid);
+          } catch (err) {
+            if (toast) toast('อัปโหลดสำเนาบัตรไม่สำเร็จ', err && err.message ? err.message : String(err), 'error');
+          } finally {
+            inp.value = '';
+          }
+        });
+      }
+      return Boolean(url);
     } catch (err) {
       if (toast) toast('เปิดสำเนาบัตรไม่สำเร็จ', err && err.message ? err.message : String(err), 'error');
       return false;
