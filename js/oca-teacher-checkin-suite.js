@@ -19,7 +19,6 @@
   let _globalCfg = { ...DEFAULT_GLOBAL };
   let _teacherCfgMap = new Map();
   let _teachersList = [];
-  let _selectedUsernames = new Set();
   let _searchTerm = '';
   let _loaded = false;
   let _selectedPhotoBlob = null;
@@ -129,24 +128,49 @@
   }
 
   async function loadTeachersDirectory() {
-    if (typeof _supabase === 'undefined' || !_supabase) return [];
-    try {
-      const { data, error } = await _supabase
-        .from('staff_users')
-        .select('username, full_name, role, is_active')
-        .eq('is_active', true)
-        .order('full_name', { ascending: true });
-      if (error) {
-        console.warn('[OcaTeacherCheckinSuite] loadTeachersDirectory error:', error.message);
+    let rawUsers = null;
+    if (typeof _supabase !== 'undefined' && _supabase) {
+      try {
+        const { data: rpcUsers, error: rpcErr } = await _supabase.rpc('get_safe_staff_users');
+        if (!rpcErr && Array.isArray(rpcUsers) && rpcUsers.length > 0) {
+          rawUsers = rpcUsers;
+        }
+      } catch (e) {
+        console.warn('[OcaTeacherCheckinSuite] get_safe_staff_users RPC fallback:', e);
+      }
+    }
+    if (!rawUsers && Array.isArray(global.cachedUsersList) && global.cachedUsersList.length > 0) {
+      rawUsers = global.cachedUsersList;
+    }
+    if (!rawUsers && typeof _supabase !== 'undefined' && _supabase) {
+      try {
+        const { data, error } = await _supabase
+          .from('staff_users')
+          .select('username, full_name, role, is_active')
+          .order('full_name', { ascending: true });
+        if (error) {
+          console.warn('[OcaTeacherCheckinSuite] loadTeachersDirectory error:', error.message);
+          return [];
+        }
+        rawUsers = data;
+      } catch (e) {
+        console.warn('[OcaTeacherCheckinSuite] loadTeachersDirectory exception:', e);
         return [];
       }
-      _teachersList = (Array.isArray(data) ? data : []).filter((u) => {
+    }
+    _teachersList = (Array.isArray(rawUsers) ? rawUsers : [])
+      .filter((u) => {
+        if (!u || u.is_active === false || u.isActive === false) return false;
         const r = String(u.role || '').toLowerCase();
         return /(teacher|ครู|ผู้สอน|อาจารย์)/.test(r);
-      });
-    } catch (e) {
-      console.warn('[OcaTeacherCheckinSuite] loadTeachersDirectory exception:', e);
-    }
+      })
+      .map((u) => ({
+        username: String(u.username || '').trim(),
+        full_name: String(u.full_name || u.fullName || u.username || '').trim(),
+        role: String(u.role || 'Teacher').trim()
+      }))
+      .filter((u) => u.username)
+      .sort((a, b) => a.full_name.localeCompare(b.full_name, 'th'));
     return _teachersList;
   }
 
@@ -227,20 +251,15 @@
     if (!view) return;
     view.innerHTML = `
       <div style="background:var(--bg-card); border:1px solid var(--border-soft); border-radius:14px; padding:18px 20px; margin-bottom:16px; box-shadow:var(--shadow-card);">
-        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-          <div>
-            <h3 style="margin:0; font-size:17px; font-weight:800; color:var(--text-main);">
-              <i class="fa-solid fa-user-clock" style="color:var(--color-gold); margin-right:8px;"></i>ตั้งค่าเวลาเข้า-ออก &amp; วิธีลงเวลาครูผู้สอน (Auto-Save)
-            </h3>
-            <div style="font-size:12.5px; color:var(--text-muted); margin-top:2px;">
-              กำหนดค่ามาตรฐานกลาง และเลือกเฉพาะรายบุคคลได้ว่าจะให้สแกนนิ้ว (ที่สถาบัน), แนบภาพ (สอน Online ที่บ้าน) หรือใช้ได้ทั้ง 2 ระบบ
-            </div>
+        <div style="padding-bottom:12px; border-bottom:1px solid var(--border-soft); margin-bottom:14px;">
+          <h3 style="margin:0; font-size:17px; font-weight:800; color:var(--text-main);">
+            <i class="fa-solid fa-user-clock" style="color:var(--color-gold); margin-right:8px;"></i>ตั้งค่าเวลาเข้า-ออก &amp; รูปแบบลงเวลาครูผู้สอน
+          </h3>
+          <div style="font-size:12.5px; color:var(--text-muted); margin-top:3px;">
+            ดึงรายชื่อเฉพาะสิทธิ์ “ครูผู้สอน” จากเมนูผู้ใช้และสิทธิ์อัตโนมัติ (เปลี่ยนแปลงแล้วบันทึกทันที)
           </div>
-          <span style="font-size:11.5px; font-weight:700; padding:4px 10px; border-radius:999px; background:rgba(16,185,129,0.14); color:#047857; border:1px solid rgba(16,185,129,0.35);">
-            <i class="fa-solid fa-bolt"></i> บันทึกอัตโนมัติ
-          </span>
         </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; align-items:end;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; align-items:end;">
           <div>
             <label style="display:block; font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:4px;">เวลาเข้ามาตรฐาน</label>
             <input type="time" id="cfgTchStdIn" class="oca-input" value="${esc(_globalCfg.stdIn)}" style="width:100%; height:36px;">
@@ -253,13 +272,6 @@
             <label style="display:block; font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:4px;">ผ่อนผันสาย (นาที)</label>
             <input type="number" id="cfgTchGrace" class="oca-input" min="0" max="180" value="${esc(_globalCfg.graceMin)}" style="width:100%; height:36px;">
           </div>
-          <div>
-            <label style="display:block; font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:4px;">เมื่อลงเวลานอกช่วง</label>
-            <select id="cfgTchEnforce" class="oca-input" style="width:100%; height:36px;">
-              <option value="WARN" ${_globalCfg.enforceMode === 'WARN' ? 'selected' : ''}>แจ้งเตือนแต่บันทึกได้ (แนะนำ)</option>
-              <option value="BLOCK" ${_globalCfg.enforceMode === 'BLOCK' ? 'selected' : ''}>บล็อกนอกเวลา (Strict)</option>
-            </select>
-          </div>
           <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600; color:var(--text-main); cursor:pointer; padding:8px 10px; border-radius:10px; border:1px solid var(--border-soft); background:var(--bg-app); min-height:36px;">
             <input type="checkbox" id="cfgTchPushSelf" ${_globalCfg.pushTeacher ? 'checked' : ''} style="width:16px; height:16px; accent-color:#047857;">
             <span>แจ้งเตือนมือถือครูเจ้าของบัญชี</span>
@@ -269,32 +281,16 @@
 
       <div style="background:var(--bg-card); border:1px solid var(--border-soft); border-radius:14px; padding:18px 20px; box-shadow:var(--shadow-card);">
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-          <input type="text" id="inpTchCfgSearch" class="oca-input" placeholder="ค้นหาชื่อหรือ username ครู..." value="${esc(_searchTerm)}" style="min-width:240px; flex:1; max-width:340px; height:36px;">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span id="lblTchSelectedCount" style="font-size:12px; font-weight:700; color:var(--text-muted);">เลือก ${_selectedUsernames.size} คน</span>
-            <select id="selTchBatchMethod" class="oca-input" style="height:34px; font-size:12px;">
-              <option value="">-- ตั้งโหมดแบบกลุ่ม --</option>
-              <option value="BIOMETRIC">สแกนนิ้ว + GPS</option>
-              <option value="PHOTO">แนบภาพ (Online ที่บ้าน)</option>
-              <option value="BOTH">ใช้ได้ทั้ง 2 ระบบ</option>
-            </select>
-            <input type="time" id="inpTchBatchIn" class="oca-input" title="เวลาเข้าแบบกลุ่ม" style="height:34px; font-size:12px;">
-            <input type="time" id="inpTchBatchOut" class="oca-input" title="เวลาออกแบบกลุ่ม" style="height:34px; font-size:12px;">
-            <button type="button" id="btnTchBatchApply" class="oca-btn-primary" style="height:34px; padding:0 12px; font-size:12px; font-weight:700; border-radius:8px; border:none; cursor:pointer; background:#047857; color:#FFFFFF;">
-              <i class="fa-solid fa-layer-group"></i> ใช้กับที่เลือก
-            </button>
-          </div>
+          <input type="text" id="inpTchCfgSearch" class="oca-input" placeholder="ค้นหาชื่อหรือ username ครู..." value="${esc(_searchTerm)}" style="min-width:220px; flex:1; max-width:340px; height:36px;">
+          <span id="lblTchDirectoryCount" style="font-size:12px; font-weight:700; padding:4px 12px; border-radius:999px; color:#065F46; background:#ECFDF5; border:1px solid #A7F3D0; white-space:nowrap;">ครูผู้สอนทั้งหมด 0 คน</span>
         </div>
-        <div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:520px; overflow:auto !important; border:1px solid var(--border-soft); border-radius:10px;">
+        <div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:540px; overflow:auto !important; border:1px solid var(--border-soft); border-radius:10px;">
           <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
             <thead>
               <tr style="background:var(--bg-app);">
-                <th style="position:sticky; top:0; background:var(--bg-app); z-index:2; padding:10px 8px; text-align:center; white-space:nowrap; width:40px;"><input type="checkbox" id="chkTchCfgAll"></th>
-                <th style="position:sticky; top:0; background:var(--bg-app); z-index:2; padding:10px 12px; text-align:left; white-space:nowrap;">ครูผู้สอน</th>
-                <th style="position:sticky; top:0; background:var(--bg-app); z-index:2; padding:10px 10px; text-align:center; white-space:nowrap;">เวลาเข้า</th>
-                <th style="position:sticky; top:0; background:var(--bg-app); z-index:2; padding:10px 10px; text-align:center; white-space:nowrap;">เวลาออก</th>
-                <th style="position:sticky; top:0; background:var(--bg-app); z-index:2; padding:10px 10px; text-align:center; white-space:nowrap;">วิธีลงเวลาที่อนุญาต</th>
-                <th style="position:sticky; top:0; background:var(--bg-app); z-index:2; padding:10px 10px; text-align:center; white-space:nowrap;">สถานะ</th>
+                <th style="position:sticky; top:0; background:var(--bg-app); z-index:2; padding:10px 14px; text-align:left; white-space:nowrap;">ครูผู้สอน (จากผู้ใช้และสิทธิ์)</th>
+                <th style="position:sticky; top:0; background:var(--bg-app); z-index:2; padding:10px 12px; text-align:center; white-space:nowrap;">เวลาเข้า – เวลาออก</th>
+                <th style="position:sticky; top:0; background:var(--bg-app); z-index:2; padding:10px 14px; text-align:left; white-space:nowrap;">รูปแบบเช็คเวลาเข้า-ออก</th>
               </tr>
             </thead>
             <tbody id="tbodyTchCfgList"></tbody>
@@ -309,46 +305,10 @@
     bindGlobal('cfgTchStdIn', (e) => saveGlobalConfig({ stdIn: e.target.value || '08:30' }));
     bindGlobal('cfgTchStdOut', (e) => saveGlobalConfig({ stdOut: e.target.value || '17:30' }));
     bindGlobal('cfgTchGrace', (e) => saveGlobalConfig({ graceMin: Math.max(0, Math.min(180, parseInt(e.target.value, 10) || 0)) }));
-    bindGlobal('cfgTchEnforce', (e) => saveGlobalConfig({ enforceMode: e.target.value === 'BLOCK' ? 'BLOCK' : 'WARN' }));
     bindGlobal('cfgTchPushSelf', (e) => saveGlobalConfig({ pushTeacher: Boolean(e.target.checked) }));
 
     const sEl = document.getElementById('inpTchCfgSearch');
     if (sEl) sEl.addEventListener('input', (e) => { _searchTerm = e.target.value || ''; renderSettingsTable(); });
-    const allEl = document.getElementById('chkTchCfgAll');
-    if (allEl) allEl.addEventListener('change', (e) => {
-      const visible = getFilteredTeachers();
-      if (e.target.checked) visible.forEach((t) => _selectedUsernames.add(t.username));
-      else visible.forEach((t) => _selectedUsernames.delete(t.username));
-      renderSettingsTable();
-    });
-    const batchBtn = document.getElementById('btnTchBatchApply');
-    if (batchBtn) batchBtn.addEventListener('click', async () => {
-      if (_selectedUsernames.size === 0) {
-        showRightToast('กรุณาเลือกครูก่อน', 'ติ๊กเลือกครูอย่างน้อย 1 คนเพื่อตั้งค่าแบบกลุ่ม', 'warning');
-        return;
-      }
-      const bm = document.getElementById('selTchBatchMethod')?.value || '';
-      const bi = document.getElementById('inpTchBatchIn')?.value || '';
-      const bo = document.getElementById('inpTchBatchOut')?.value || '';
-      if (!bm && !bi && !bo) {
-        showRightToast('ยังไม่ได้เลือกค่าที่จะใช้', 'กรุณาเลือกโหมดลงเวลา หรือเวลาเข้า/ออกแบบกลุ่ม', 'warning');
-        return;
-      }
-      const items = Array.from(_selectedUsernames).map((uname) => {
-        const cur = _teacherCfgMap.get(safeAsciiKey(uname)) || { inTime: '', outTime: '', graceMin: null, method: 'BIOMETRIC', enforceMode: '' };
-        return {
-          username: uname,
-          inTime: bi || cur.inTime,
-          outTime: bo || cur.outTime,
-          graceMin: cur.graceMin,
-          method: bm || cur.method,
-          enforceMode: cur.enforceMode
-        };
-      });
-      await saveTeacherConfigsBatch(items);
-      _selectedUsernames.clear();
-      renderSettingsTable();
-    });
     renderSettingsTable();
   }
 
@@ -363,49 +323,45 @@
 
   function renderSettingsTable() {
     const tbody = document.getElementById('tbodyTchCfgList');
-    const lblCnt = document.getElementById('lblTchSelectedCount');
-    if (lblCnt) lblCnt.textContent = `เลือก ${_selectedUsernames.size} คน`;
-    if (!tbody) return;
+    const lblCnt = document.getElementById('lblTchDirectoryCount');
     const rows = getFilteredTeachers();
+    if (lblCnt) {
+      lblCnt.textContent = _searchTerm.trim()
+        ? `แสดง ${rows.length} / ${_teachersList.length} คน`
+        : `ครูผู้สอนทั้งหมด ${_teachersList.length} คน`;
+    }
+    if (!tbody) return;
     if (rows.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" style="padding:26px; text-align:center; color:var(--text-muted);">ไม่พบรายชื่อครูผู้สอน</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="3" style="padding:26px; text-align:center; color:var(--text-muted);">ไม่พบรายชื่อครูผู้สอน</td></tr>';
       return;
     }
     tbody.innerHTML = rows.map((t) => {
       const ov = _teacherCfgMap.get(safeAsciiKey(t.username)) || { inTime: '', outTime: '', graceMin: null, method: 'BIOMETRIC', enforceMode: '' };
-      const checked = _selectedUsernames.has(t.username) ? 'checked' : '';
-      const modeBadge = ov.method === 'PHOTO'
-        ? '<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:rgba(14,165,233,0.16); color:#0369A1;">แนบภาพ</span>'
-        : ov.method === 'BOTH'
-          ? '<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:rgba(215,166,0,0.2); color:#92400E;">ทั้ง 2 ระบบ</span>'
-          : '<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:rgba(16,185,129,0.16); color:#047857;">สแกนนิ้ว</span>';
       return `<tr style="border-top:1px solid var(--border-soft);" data-tch-user="${esc(t.username)}">
-        <td style="padding:8px; text-align:center;"><input type="checkbox" class="chk-tch-row" data-u="${esc(t.username)}" ${checked}></td>
-        <td style="padding:8px 12px;">
-          <div style="font-weight:700; color:var(--text-main);">${esc(t.full_name || t.username)}</div>
-          <div style="font-size:11px; color:var(--text-muted); font-family:monospace;">@${esc(t.username)}</div>
+        <td style="padding:10px 14px; min-width:220px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font-weight:700; color:var(--text-main);">${esc(t.full_name || t.username)}</span>
+            <span style="display:inline-block; white-space:nowrap; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; color:#065F46; background:#ECFDF5; border:1px solid #A7F3D0;">ครูผู้สอน</span>
+          </div>
+          <div style="font-size:11.5px; color:var(--text-muted); font-family:monospace; margin-top:2px;">@${esc(t.username)}</div>
         </td>
-        <td style="padding:8px 10px; text-align:center;"><input type="time" class="oca-input inp-tch-in" data-u="${esc(t.username)}" value="${esc(ov.inTime)}" title="เว้นว่าง = ${_globalCfg.stdIn}" style="height:32px; font-size:12px;"></td>
-        <td style="padding:8px 10px; text-align:center;"><input type="time" class="oca-input inp-tch-out" data-u="${esc(t.username)}" value="${esc(ov.outTime)}" title="เว้นว่าง = ${_globalCfg.stdOut}" style="height:32px; font-size:12px;"></td>
-        <td style="padding:8px 10px; text-align:center;">
-          <select class="oca-input sel-tch-method" data-u="${esc(t.username)}" style="height:32px; font-size:12px;">
+        <td style="padding:10px 12px; text-align:center; white-space:nowrap;">
+          <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:nowrap;">
+            <input type="time" class="oca-input inp-tch-in" data-u="${esc(t.username)}" value="${esc(ov.inTime || _globalCfg.stdIn)}" title="เวลาเข้า (ค่าเริ่มต้น ${_globalCfg.stdIn})" style="height:32px; font-size:12px; width:116px;">
+            <span style="color:var(--text-muted); font-size:12px;">–</span>
+            <input type="time" class="oca-input inp-tch-out" data-u="${esc(t.username)}" value="${esc(ov.outTime || _globalCfg.stdOut)}" title="เวลาออก (ค่าเริ่มต้น ${_globalCfg.stdOut})" style="height:32px; font-size:12px; width:116px;">
+          </div>
+        </td>
+        <td style="padding:10px 14px; min-width:190px;">
+          <select class="oca-input sel-tch-method" data-u="${esc(t.username)}" style="height:32px; font-size:12px; font-weight:600; width:100%; max-width:240px;">
             <option value="BIOMETRIC" ${ov.method === 'BIOMETRIC' ? 'selected' : ''}>สแกนนิ้ว + GPS</option>
-            <option value="PHOTO" ${ov.method === 'PHOTO' ? 'selected' : ''}>แนบภาพ (Online ที่บ้าน)</option>
+            <option value="PHOTO" ${ov.method === 'PHOTO' ? 'selected' : ''}>แนบภาพ (Online)</option>
             <option value="BOTH" ${ov.method === 'BOTH' ? 'selected' : ''}>ใช้ได้ทั้ง 2 ระบบ</option>
           </select>
         </td>
-        <td style="padding:8px 10px; text-align:center; white-space:nowrap;">${modeBadge}</td>
       </tr>`;
     }).join('');
 
-    tbody.querySelectorAll('.chk-tch-row').forEach((cb) => {
-      cb.addEventListener('change', (e) => {
-        const u = e.target.dataset.u;
-        if (e.target.checked) _selectedUsernames.add(u); else _selectedUsernames.delete(u);
-        const lc = document.getElementById('lblTchSelectedCount');
-        if (lc) lc.textContent = `เลือก ${_selectedUsernames.size} คน`;
-      });
-    });
     const saveRow = (u) => {
       const tr = Array.from(tbody.querySelectorAll('tr[data-tch-user]')).find((r) => r.dataset.tchUser === u);
       if (!tr) return;
