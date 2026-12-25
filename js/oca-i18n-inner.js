@@ -3015,7 +3015,8 @@ const OCA_INNER_CONTENT_I18N = {
     "SUM ค่าส่งตำรา": "教材邮寄费合计",
     "รวมผู้สอบ HSK / YCT": "HSK/YCT 考生合计",
     "รวมจำนวนคอร์ส": "课程总数",
-    "รวมใบเสร็จทั้งหมด": "收据总数"
+    "รวมใบเสร็จทั้งหมด": "收据总数",
+    "แจ้งเตือนการส่งออก CSV: เลือกครบทั้ง 3 รายการ (ค่าส่งผลสอบ + ค่าส่งตำรา + ค่าทำบัตร) — ระบบจะรวมยอดเป็น 1 คอลัมน์เดียวชื่อ \"ค่าอื่นๆ\" ในไฟล์ CSV อัตโนมัติ": "CSV 导出提示：已同时勾选全部 3 项（成绩邮寄费 + 教材邮寄费 + 制卡费）— 系统将在 CSV 文件中自动合并为“其他费用”一列"
   },
   en: {
     "กำหนดวันเปิด-ปิดรับสมัครแบบกลุ่ม (Apply All)": "Bulk Exam Registration Window (Apply All)",
@@ -6085,7 +6086,8 @@ const OCA_INNER_CONTENT_I18N = {
     "SUM ค่าส่งตำรา": "SUM Book Shipping",
     "รวมผู้สอบ HSK / YCT": "Total HSK/YCT",
     "รวมจำนวนคอร์ส": "Total Courses",
-    "รวมใบเสร็จทั้งหมด": "Total Receipts"
+    "รวมใบเสร็จทั้งหมด": "Total Receipts",
+    "แจ้งเตือนการส่งออก CSV: เลือกครบทั้ง 3 รายการ (ค่าส่งผลสอบ + ค่าส่งตำรา + ค่าทำบัตร) — ระบบจะรวมยอดเป็น 1 คอลัมน์เดียวชื่อ \"ค่าอื่นๆ\" ในไฟล์ CSV อัตโนมัติ": "CSV Export Notice: All 3 items selected (Result Shipping + Textbook Shipping + Card Fee) — automatically merged into a single \"Other Fees\" column in CSV"
   }
 };
 window.OCA_INNER_CONTENT_I18N = OCA_INNER_CONTENT_I18N;
@@ -6109,6 +6111,39 @@ window.ocaTranslateDynamicPattern = function ocaTranslateDynamicPattern(str, tar
   res = res.replace(/^แสดงเพิ่มเติม\s*\(\+([0-9,]+)\s*รายการ\s*•\s*เหลืออีก\s*([0-9,]+)\s*รายการ\)$/, (m, a, b) => lang === 'zh' ? `加载更多 (+${a} 条 • 剩余 ${b} 条)` : `Show More (+${a} items • ${b} remaining)`);
   res = res.replace(/^ตรวจเมื่อ:\s*(.+)$/, (m, t) => lang === 'zh' ? `核验时间：${t}` : `Verified: ${t}`);
   res = res.replace(/^เลือกแล้ว\s*([0-9,]+)\s*\/\s*([0-9,]+)\s*หัวข้อ\s*\(เรียงคอลัมน์\s*CSV\s*ตามลำดับที่คลิกติ๊ก\)$/, (m, a, b) => lang === 'zh' ? `已选 ${a} / ${b} 项字段（按勾选顺序排列 CSV 列）` : `Selected ${a} / ${b} fields (CSV columns follow check order)`);
+  res = res.replace(/^ลำดับคอลัมน์ใน CSV:\s*(.+)$/, (m, rest) => {
+    const tMap = [
+      ['เลขใบเสร็จ', lang === 'zh' ? '收据号' : 'Receipt No.'],
+      ['รหัส น.ศ.', lang === 'zh' ? '学号' : 'Student ID'],
+      ['รหัสสอบ HSK/YCT', lang === 'zh' ? 'HSK/YCT编号' : 'HSK/YCT Code'],
+      ['จำนวนเงิน', lang === 'zh' ? '金额' : 'Amount'],
+      ['ประเภทจ่าย', lang === 'zh' ? '支付方式' : 'Method'],
+      ['ค่าลงทะเบียนอื่น', lang === 'zh' ? '其他注册费' : 'Other Reg.'],
+      ['ค่าลงทะเบียน', lang === 'zh' ? '注册费' : 'Reg. Fee'],
+      ['ค่าเรียน', lang === 'zh' ? '学费' : 'Tuition'],
+      ['ส่วนลดปกติ', lang === 'zh' ? '常规折扣' : 'Normal Disc.'],
+      ['ส่วนลดอื่นๆ', lang === 'zh' ? '其他折扣' : 'Other Disc.'],
+      ['สมุด+ตำรา', lang === 'zh' ? '书本+教材' : 'Books'],
+      ['รายรับ HSK', lang === 'zh' ? 'HSK收入' : 'HSK Rev.'],
+      ['ค่าส่งผลสอบ', lang === 'zh' ? '成绩邮寄费' : 'Result Ship'],
+      ['ค่าส่งตำรา', lang === 'zh' ? '教材邮寄费' : 'Book Ship'],
+      ['ค่าทำบัตร', lang === 'zh' ? '制卡费' : 'Card Fee'],
+      ['ผู้สอบ (คน)', lang === 'zh' ? '考生(人)' : 'Applicants'],
+      ['คอร์สเรียน', lang === 'zh' ? '课程' : 'Courses'],
+      ['คน/คอร์ส', lang === 'zh' ? '人/课' : 'Std/Course'],
+      ['วันที่ใบเสร็จ', lang === 'zh' ? '日期' : 'Date'],
+      ['ผู้ชำระ', lang === 'zh' ? '付款人' : 'Payer'],
+      ['อ้างอิงสลิป', lang === 'zh' ? '转账参考号' : 'Slip Ref.']
+    ];
+    let out = rest;
+    tMap.forEach(([k, v]) => { out = out.split(k).join(v); });
+    return (lang === 'zh' ? 'CSV 列顺序：' : 'CSV Column Order: ') + out;
+  });
+  res = res.replace(/^หมายเหตุการส่งออก CSV:\s*รายการที่เลือก\s*\(([^)]+)\)\s*จะถูกรวมเป็น 1 คอลัมน์เดียวชื่อ\s*"ค่าอื่นๆ"\s*ในไฟล์ CSV$/, (m, names) => {
+    let out = names;
+    [['ค่าส่งผลสอบ', lang === 'zh' ? '成绩邮寄费' : 'Result Shipping'], ['ค่าส่งตำรา', lang === 'zh' ? '教材邮寄费' : 'Textbook Shipping'], ['ค่าทำบัตร', lang === 'zh' ? '制卡费' : 'Card Fee']].forEach(([k, v]) => { out = out.split(k).join(v); });
+    return lang === 'zh' ? `CSV 导出说明：所选项目（${out}）将在 CSV 文件中合并为“其他费用”一列` : `CSV Export Note: Selected items (${out}) will be merged into a single "Other Fees" column in CSV`;
+  });
   res = res.replace(/^([0-9,]+)\s*ใบ$/, (m, n) => lang === 'zh' ? `${n} 份` : `${n} slips`);
   const mMap = { 'ม.ค.': ['1', 'Jan'], 'ก.พ.': ['2', 'Feb'], 'มี.ค.': ['3', 'Mar'], 'เม.ย.': ['4', 'Apr'], 'พ.ค.': ['5', 'May'], 'มิ.ย.': ['6', 'Jun'], 'ก.ค.': ['7', 'Jul'], 'ส.ค.': ['8', 'Aug'], 'ก.ย.': ['9', 'Sep'], 'ต.ค.': ['10', 'Oct'], 'พ.ย.': ['11', 'Nov'], 'ธ.ค.': ['12', 'Dec'] };
   res = res.replace(/(\d{1,2})\s*(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(25\d{2})/g, (m, d, mon, y) => {
