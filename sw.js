@@ -1,4 +1,4 @@
-const CACHE_NAME = '785';
+const CACHE_NAME = '786';
 const IMMUTABLE_MEDIA_CACHE = 'oca-static-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
@@ -14,6 +14,7 @@ const ASSETS_TO_CACHE = [
   './manifest.json',
   './css/oca-design-tokens.css',
   './js/oca-pricing-engine.js',
+  './js/oca-central-hub.js',
   './js/oca-shared-utils.js',
   './js/oca-slip-guard.js',
   './js/oca-idcard-draft.js',
