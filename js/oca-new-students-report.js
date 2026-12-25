@@ -546,16 +546,16 @@
           <div style="min-width:220px;">
             <h2 style="margin:0;font-size:18px;font-weight:800;color:#0F172A;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <i class="fa-solid fa-user-plus" style="color:#047857;"></i>
-              <span>${esc(_lt('14. รายงานนักศึกษาใหม่', '14. New Students Report', '14. 新生统计报表'))}</span>
+              <span>${esc(_lt('10. รายงานนักศึกษาใหม่', '10. New Students Report', '10. 新生统计报表'))}</span>
               <span style="font-size:11.5px;font-weight:800;padding:2px 10px;border-radius:999px;background:#E0F2FE;color:#0369A1;">${esc(_lt('รหัสขึ้นต้น', 'ID Prefix', '学号前缀'))} ${esc(yy)}*</span>
             </h2>
             <p style="margin:4px 0 0;font-size:12.5px;color:#475569;">${esc(_lt(`สรุปรายชื่อนักศึกษาใหม่ปีการศึกษา ${activeYear} แยกตามภาคเรียน ช่องทางสมัคร คอร์สเรียน และสถานะการชำระเงิน`, `New students enrolled in academic year ${activeYear} by term, channel, course, and payment status`, `${activeYear} 学年新生汇总，按学期、报名渠道、课程及缴费状态统计`))}</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button type="button" id="btnNewStdRepPrint" style="padding:8px 13px;border-radius:8px;border:1px solid #0F3D2E;background:#0F3D2E;color:#FFFFFF;font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" onclick="OcaNewStudentsReport.printReport()">
+            <button type="button" id="btnNewStdRepPrint" class="oca-btn-std-print" style="padding:8px 13px;border-radius:8px;font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" onclick="OcaNewStudentsReport.printReport()">
               <i class="fa-solid fa-print"></i> ${esc(_lt('พิมพ์ A4', 'Print A4', '打印'))}
             </button>
-            <button type="button" id="btnNewStdRepCsv" style="padding:8px 13px;border-radius:8px;border:1px solid #B45309;background:#FEF3C7;color:#92400E;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" onclick="OcaNewStudentsReport.exportCsv()">
+            <button type="button" id="btnNewStdRepCsv" class="oca-btn-std-csv" style="padding:8px 13px;border-radius:8px;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" onclick="OcaNewStudentsReport.exportCsv()">
               <i class="fa-solid fa-file-csv"></i> ${esc(_lt('ส่งออก CSV', 'Export CSV', '导出表格'))}
             </button>
           </div>
