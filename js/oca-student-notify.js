@@ -123,16 +123,20 @@
           ts: Date.now()
         });
       } else {
-        targets.forEach((chSid) => {
-          broadcastToStudentChannel(sb, chSid, 'student_broadcast_notice', {
-            studentId: chSid,
-            targeted: true,
-            title: safeTitle,
-            body: safeBody,
-            image: safeImg,
-            ts: Date.now()
+        const bcastBatchSize = 10;
+        for (let i = 0; i < targets.length; i += bcastBatchSize) {
+          targets.slice(i, i + bcastBatchSize).forEach((chSid) => {
+            broadcastToStudentChannel(sb, chSid, 'student_broadcast_notice', {
+              studentId: chSid,
+              targeted: true,
+              title: safeTitle,
+              body: safeBody,
+              image: safeImg,
+              ts: Date.now()
+            });
           });
-        });
+          if (i + bcastBatchSize < targets.length) await new Promise((r) => setTimeout(r, 150));
+        }
       }
 
       const { data: pushFlag, error: flagErr } = await sb
