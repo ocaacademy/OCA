@@ -3726,7 +3726,7 @@
       }
     }
     const staticKeys = [
-      'active_academic_term', 'regFee', 'otherRegFee', 'shippingFee', 'shippingFeeCalcMode', 'discountNormal', 'discountKids', 'discount_kids',
+      'active_academic_term', 'regFee', 'cardFee', 'hsk_result_shipping_fee', 'otherRegFee', 'shippingFee', 'shippingFeeCalcMode', 'discountNormal', 'discountKids', 'discount_kids',
       'discountOther', 'lateRegPenalty', 'lateRegPenaltyKids', 'shipping_fee', 'textbook_shipping',
       'idle_timeout_minutes', 'cfg_cashier_payee', 'online_enroll_schedule', 'online_enroll_schedule_new'
     ];
@@ -9097,19 +9097,23 @@
       try {
         let slipRef = '';
         if (global.OcaSlipGuard && typeof global.OcaSlipGuard.verifySlipBeforeUpload === 'function') {
-          const vr = await global.OcaSlipGuard.verifySlipBeforeUpload(f, _sb, { requireBankQr: true, checkAge: true, reserve: false, amount: feeAmt });
+          const vr = await global.OcaSlipGuard.verifySlipBeforeUpload(f, _sb, { requireBankQr: true, checkAge: true, reserve: true, studentId: String(_student.student_id).trim(), amount: feeAmt });
           if (vr && vr.blocked) throw new Error(vr.reason || 'สลิปไม่ผ่านการตรวจสอบ');
           slipRef = vr && vr.transRef ? vr.transRef : '';
         }
         const sid = String(_student.student_id).trim();
-        const path = `slips/slip_card_${sid}_${Date.now()}.jpg`;
+        const path = `student_slip_${sid}_card_${Date.now()}.jpg`;
         const { error: upErr } = await _sb.storage.from('payment-slips').upload(path, f, { contentType: f.type || 'image/jpeg', upsert: true });
         if (upErr) throw upErr;
+        const { error: clrErr } = await _sb.from('fee_settings').delete().like('key', `pending_slip_c%:${sid}`);
+        if (clrErr) console.warn('[submitCardReplaceSlip] stale chunk cleanup warn:', clrErr.message);
         const nowIso = new Date().toISOString();
-        const meta = JSON.stringify({ fullName: _student.full_name || sid, course: `ค่าทำบัตรประจำตัวนักศึกษา (${reason})`, cardFee: feeAmt, expectedFee: feeAmt, slipAmount: feeAmt, slipRef, reason, yearBE: (_activeYearTerm && _activeYearTerm.yearBE) || 2570, term: (_activeYearTerm && _activeYearTerm.term) || 1 });
+        const yrNow = (_activeYearTerm && _activeYearTerm.yearBE) || (new Date().getFullYear() + 543);
+        const tNow = (_activeYearTerm && _activeYearTerm.term) || 1;
+        const meta = JSON.stringify({ fn: _student.full_name || sid, fullName: _student.full_name || sid, c: `ค่าทำบัตรประจำตัวนักศึกษา (${reason})`, course: `ค่าทำบัตรประจำตัวนักศึกษา (${reason})`, cf: feeAmt, cardFee: feeAmt, bf: feeAmt, expectedFee: feeAmt, slipAmount: feeAmt, slipRef, reason, y: yrNow, yearBE: yrNow, t: tNow, term: tNow });
         const rows = [
           { key: `pending_slip:${sid}`, name: `${_student.full_name || sid} | ทำบัตรใหม่ (${reason})`.slice(0, 95), amount: feeAmt, mode: slipRef || 'CARD_REPLACE', updated_at: nowIso },
-          { key: `pending_slip_url:${sid}`, name: path.slice(0, 95), amount: feeAmt, mode: 'SLIP_URL', updated_at: nowIso }
+          { key: `pending_slip_url:${sid}`, name: ('payment-slips/' + path).slice(0, 95), amount: feeAmt, mode: 'SLIP_URL', updated_at: nowIso }
         ];
         for (let i = 0; i < meta.length; i += 85) {
           rows.push({ key: `pending_slip_c${Math.floor(i / 85)}:${sid}`, name: meta.slice(i, i + 85), amount: Math.floor(i / 85), mode: 'META', updated_at: nowIso });
