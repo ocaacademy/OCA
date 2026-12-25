@@ -53,7 +53,7 @@
     'HSK Computer': 'HSK Com (3-6)',
     'YCT Paper': 'YCT Paper (1-4)'
   };
-  let _dashHskChartMode = 'level';
+  let _dashHskChartMode = 'monthly';
   let _dashHskChartInst = null;
   let _dashHskLastYear = '';
   let _dashHskEntries = [];
@@ -504,11 +504,12 @@
       });
     }
 
-    // 2. HSK / YCT Stacked Chart (OCA vs External)
+    // 2. HSK / YCT Stacked Chart (OCA vs External) — Always show all 14 levels separated
     const bucketMap = new Map();
     const orderKeys = _hskChartMode === 'type'
       ? ['HSK Paper', 'HSK Computer', 'YCT Paper']
       : ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'I3', 'I4', 'I5', 'I6', 'Y1', 'Y2', 'Y3', 'Y4'];
+    orderKeys.forEach((k) => bucketMap.set(k, { ocaCnt: 0, extCnt: 0, ocaAmt: 0, extAmt: 0 }));
     _lastHskEntries = [];
     _computedRows.forEach((r) => {
       (r._examEntries || []).forEach((ex) => {
@@ -520,19 +521,20 @@
         bucketMap.set(key, prev);
       });
     });
-    const labels = orderKeys.filter((k) => bucketMap.has(k));
+    const labels = orderKeys;
     const displayLabels = labels.map((k) => HSK_LEVEL_LABELS[k] || HSK_TYPE_LABELS[k] || k);
+    const hasHskData = _lastHskEntries.length > 0;
     if (_hskChartInst) { try { _hskChartInst.destroy(); } catch (_) {} _hskChartInst = null; }
-    if (hEmpty) hEmpty.style.display = labels.length ? 'none' : 'flex';
-    if (hCanvas) hCanvas.style.display = labels.length ? 'block' : 'none';
-    if (ChartLib && hCanvas && labels.length) {
+    if (hEmpty) hEmpty.style.display = hasHskData ? 'none' : 'flex';
+    if (hCanvas) hCanvas.style.display = hasHskData ? 'block' : 'none';
+    if (ChartLib && hCanvas && hasHskData) {
       _hskChartInst = new ChartLib(hCanvas.getContext('2d'), {
         type: 'bar',
         data: {
           labels: displayLabels,
           datasets: [
-            { label: 'น.ศ. OCA', data: labels.map((k) => bucketMap.get(k).ocaCnt), backgroundColor: '#0369A1', borderRadius: 4 },
-            { label: 'บุคคลภายนอก', data: labels.map((k) => bucketMap.get(k).extCnt), backgroundColor: '#D97706', borderRadius: 4 }
+            { label: 'น.ศ. OCA', data: labels.map((k) => bucketMap.get(k).ocaCnt), backgroundColor: '#0369A1', borderRadius: 4, maxBarThickness: 36 },
+            { label: 'บุคคลภายนอก', data: labels.map((k) => bucketMap.get(k).extCnt), backgroundColor: '#D97706', borderRadius: 4, maxBarThickness: 36 }
           ]
         },
         options: {
@@ -1286,8 +1288,9 @@
       '<div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">',
       '<div style="font-size:14.5px; font-weight:800; color:var(--text-main,#0F172A);"><i class="fa-solid fa-file-signature" style="color:#6D28D9; margin-right:6px;"></i>สถิติผู้สมัครสอบ HSK / YCT ประจำปี <span id="lblDashHskYear">-</span></div>',
       '<div style="display:flex; gap:6px; flex-wrap:wrap;">',
-      '<button type="button" id="btnDashHskModeLevel" onclick="window.OcaFinanceReportBuilder.setDashHskMode(\'level\')" style="padding:4px 10px; border-radius:6px; font-size:11.5px; font-weight:700; border:1px solid #0369A1; background:#0369A1; color:#FFFFFF; cursor:pointer;">แยกตามระดับ (Paper/Com)</button>',
-      '<button type="button" id="btnDashHskModeType" onclick="window.OcaFinanceReportBuilder.setDashHskMode(\'type\')" style="padding:4px 10px; border-radius:6px; font-size:11.5px; font-weight:700; border:1px solid #CBD5E1; background:#FFFFFF; color:#334155; cursor:pointer;">แยกประเภท</button>',
+      '<button type="button" id="btnDashHskModeMonthly" onclick="window.OcaFinanceReportBuilder.setDashHskMode(\'monthly\')" style="padding:4px 10px; border-radius:8px; font-size:11.5px; font-weight:700; border:1px solid #0369A1; background:#0369A1; color:#FFFFFF; cursor:pointer;">12 เดือน แยกรายระดับ</button>',
+      '<button type="button" id="btnDashHskModeLevel" onclick="window.OcaFinanceReportBuilder.setDashHskMode(\'level\')" style="padding:4px 10px; border-radius:8px; font-size:11.5px; font-weight:700; border:1px solid #CBD5E1; background:#FFFFFF; color:#334155; cursor:pointer;">รวมทั้งปี 14 ระดับ</button>',
+      '<button type="button" id="btnDashHskModeType" onclick="window.OcaFinanceReportBuilder.setDashHskMode(\'type\')" style="padding:4px 10px; border-radius:8px; font-size:11.5px; font-weight:700; border:1px solid #CBD5E1; background:#FFFFFF; color:#334155; cursor:pointer;">แยกประเภท</button>',
       '</div></div>',
       '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; margin-bottom:10px;">',
       '<div style="background:#F5F3FF; border:1px solid #C4B5FD; border-radius:9px; padding:8px 10px;"><div style="font-size:11px; font-weight:700; color:#5B21B6;">รวมผู้สมัครสอบ</div><div id="kpiDashHskTotal" style="font-size:18px; font-weight:800; color:#0F172A; font-family:monospace;">0 คน</div></div>',
@@ -1324,23 +1327,15 @@
     mountDashboardHskCard();
     const canvas = document.getElementById('canvasDashHskChart');
     const emptyEl = document.getElementById('lblDashHskEmpty');
+    const monBtn = document.getElementById('btnDashHskModeMonthly');
     const lvlBtn = document.getElementById('btnDashHskModeLevel');
     const typBtn = document.getElementById('btnDashHskModeType');
-    if (lvlBtn) { lvlBtn.style.background = _dashHskChartMode === 'level' ? '#0369A1' : '#FFFFFF'; lvlBtn.style.color = _dashHskChartMode === 'level' ? '#FFFFFF' : '#334155'; }
-    if (typBtn) { typBtn.style.background = _dashHskChartMode === 'type' ? '#0369A1' : '#FFFFFF'; typBtn.style.color = _dashHskChartMode === 'type' ? '#FFFFFF' : '#334155'; }
-    const orderKeys = _dashHskChartMode === 'type'
-      ? ['HSK Paper', 'HSK Computer', 'YCT Paper']
-      : ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'I3', 'I4', 'I5', 'I6', 'Y1', 'Y2', 'Y3', 'Y4'];
-    const bucketMap = new Map();
-    orderKeys.forEach((k) => bucketMap.set(k, { ocaCnt: 0, extCnt: 0 }));
+    const styleModeBtn = (b, act) => { if (!b) return; b.style.background = act ? '#0369A1' : '#FFFFFF'; b.style.color = act ? '#FFFFFF' : '#334155'; b.style.borderColor = act ? '#0369A1' : '#CBD5E1'; };
+    styleModeBtn(monBtn, _dashHskChartMode === 'monthly');
+    styleModeBtn(lvlBtn, _dashHskChartMode === 'level');
+    styleModeBtn(typBtn, _dashHskChartMode === 'type');
     let ocaSum = 0; let extSum = 0;
-    _dashHskEntries.forEach((ex) => {
-      const k = _dashHskChartMode === 'type' ? ex.type : ex.level;
-      if (!bucketMap.has(k)) return;
-      const rec = bucketMap.get(k);
-      if (ex.isExt) { rec.extCnt += ex.count; extSum += ex.count; }
-      else { rec.ocaCnt += ex.count; ocaSum += ex.count; }
-    });
+    _dashHskEntries.forEach((ex) => { if (ex.isExt) extSum += ex.count; else ocaSum += ex.count; });
     const tEl = document.getElementById('kpiDashHskTotal'); if (tEl) tEl.textContent = `${(ocaSum + extSum).toLocaleString()} คน`;
     const oEl = document.getElementById('kpiDashHskOca'); if (oEl) oEl.textContent = `${ocaSum.toLocaleString()} คน`;
     const eEl = document.getElementById('kpiDashHskExt'); if (eEl) eEl.textContent = `${extSum.toLocaleString()} คน`;
@@ -1350,14 +1345,64 @@
     if (canvas) canvas.style.display = hasData ? 'block' : 'none';
     const ChartLib = global.Chart;
     if (!ChartLib || !canvas || !hasData) return;
+    if (_dashHskChartMode === 'monthly') {
+      const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      const groups = [
+        { key: 'HSK1', label: 'HSK1', color: '#0EA5E9', match: (lv) => /^[HI]1$/.test(lv) },
+        { key: 'HSK2', label: 'HSK2', color: '#0284C7', match: (lv) => /^[HI]2$/.test(lv) },
+        { key: 'HSK3', label: 'HSK3', color: '#047857', match: (lv) => /^[HI]3$/.test(lv) },
+        { key: 'HSK4', label: 'HSK4', color: '#D97706', match: (lv) => /^[HI]4$/.test(lv) },
+        { key: 'HSK5', label: 'HSK5', color: '#7C3AED', match: (lv) => /^[HI]5$/.test(lv) },
+        { key: 'HSK6', label: 'HSK6', color: '#DC2626', match: (lv) => /^[HI]6$/.test(lv) },
+        { key: 'YCT', label: 'YCT1–4', color: '#14B8A6', match: (lv) => /^Y/.test(lv) }
+      ];
+      const buckets = groups.map(() => new Array(12).fill(0));
+      _dashHskEntries.forEach((ex) => {
+        const mIdx = (typeof ex.monthIdx === 'number' && ex.monthIdx >= 0 && ex.monthIdx < 12) ? ex.monthIdx : 0;
+        const gIdx = groups.findIndex((g) => g.match(String(ex.level || '').toUpperCase()));
+        if (gIdx >= 0) buckets[gIdx][mIdx] += ex.count;
+      });
+      _dashHskChartInst = new ChartLib(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: MONTHS,
+          datasets: groups.map((g, idx) => ({ label: g.label, data: buckets[idx], backgroundColor: g.color, borderRadius: 3, maxBarThickness: 32 }))
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 11, font: { size: 11 } } },
+            tooltip: { backgroundColor: '#0F172A', titleColor: '#F8FAFC', bodyColor: '#FFFFFF', borderColor: '#334155', borderWidth: 1, padding: 10 }
+          },
+          scales: {
+            x: { stacked: true, ticks: { autoSkip: false, color: '#0F172A', font: { size: 11.5, weight: '700' } } },
+            y: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: '#334155' } }
+          }
+        }
+      });
+      return;
+    }
+    const orderKeys = _dashHskChartMode === 'type'
+      ? ['HSK Paper', 'HSK Computer', 'YCT Paper']
+      : ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'I3', 'I4', 'I5', 'I6', 'Y1', 'Y2', 'Y3', 'Y4'];
+    const bucketMap = new Map();
+    orderKeys.forEach((k) => bucketMap.set(k, { ocaCnt: 0, extCnt: 0 }));
+    _dashHskEntries.forEach((ex) => {
+      const k = _dashHskChartMode === 'type' ? ex.type : ex.level;
+      if (!bucketMap.has(k)) return;
+      const rec = bucketMap.get(k);
+      if (ex.isExt) rec.extCnt += ex.count;
+      else rec.ocaCnt += ex.count;
+    });
     const displayLabels = orderKeys.map((k) => HSK_LEVEL_LABELS[k] || HSK_TYPE_LABELS[k] || k);
     _dashHskChartInst = new ChartLib(canvas.getContext('2d'), {
       type: 'bar',
       data: {
         labels: displayLabels,
         datasets: [
-          { label: 'น.ศ. OCA', data: orderKeys.map((k) => bucketMap.get(k).ocaCnt), backgroundColor: '#0284C7', borderRadius: 4 },
-          { label: 'บุคคลภายนอก', data: orderKeys.map((k) => bucketMap.get(k).extCnt), backgroundColor: '#7C3AED', borderRadius: 4 }
+          { label: 'น.ศ. OCA', data: orderKeys.map((k) => bucketMap.get(k).ocaCnt), backgroundColor: '#0369A1', borderRadius: 4, maxBarThickness: 32 },
+          { label: 'บุคคลภายนอก', data: orderKeys.map((k) => bucketMap.get(k).extCnt), backgroundColor: '#D97706', borderRadius: 4, maxBarThickness: 32 }
         ]
       },
       options: {
@@ -1376,7 +1421,7 @@
   }
 
   function setDashHskMode(mode) {
-    _dashHskChartMode = mode === 'type' ? 'type' : 'level';
+    _dashHskChartMode = (mode === 'type' || mode === 'level') ? mode : 'monthly';
     renderDashboardHskChart();
   }
 
@@ -1393,7 +1438,7 @@
       const nextYy = String(Number(yy) + 1).padStart(2, '0');
       const rcRowsAll = [];
       for (let pg = 0; pg < 5; pg++) {
-        const { data: chunk, error: cErr } = await _supabase.from('receipts').select('receipt_no, student_id, item_code, item_name, claim_status, grand_total, edit_notes').gte('receipt_no', yy + '00000').lt('receipt_no', nextYy + '00000').in('receipt_type', ['exam', 'hsk', 'yct']).order('receipt_no', { ascending: true }).range(pg * 1000, pg * 1000 + 999);
+        const { data: chunk, error: cErr } = await _supabase.from('receipts').select('receipt_no, student_id, item_code, item_name, claim_status, grand_total, edit_notes, created_at').gte('receipt_no', yy + '00000').lt('receipt_no', nextYy + '00000').in('receipt_type', ['exam', 'hsk', 'yct']).order('receipt_no', { ascending: true }).range(pg * 1000, pg * 1000 + 999);
         if (cErr) { console.warn('[loadDashboardHskChart] rc err:', cErr.message); break; }
         if (!Array.isArray(chunk) || !chunk.length) break;
         rcRowsAll.push(...chunk);
@@ -1401,31 +1446,39 @@
       }
       const extRowsAll = [];
       for (let pg = 0; pg < 5; pg++) {
-        const { data: chunk, error: eErr } = await _supabase.from('hsk_external_registrations').select('ref_code, receipt_no, status, total_amount, exam_reg_codes, exam_items, year_be').eq('year_be', Number(yStr)).order('ref_code', { ascending: true }).range(pg * 1000, pg * 1000 + 999);
+        const { data: chunk, error: eErr } = await _supabase.from('hsk_external_registrations').select('ref_code, receipt_no, status, total_amount, exam_reg_codes, exam_items, year_be, exam_month, created_at').eq('year_be', Number(yStr)).order('ref_code', { ascending: true }).range(pg * 1000, pg * 1000 + 999);
         if (eErr) { console.warn('[loadDashboardHskChart] ext err:', eErr.message); break; }
         if (!Array.isArray(chunk) || !chunk.length) break;
         extRowsAll.push(...chunk);
         if (chunk.length < 1000) break;
       }
+      const deriveMonthIdx = (ym, iso) => {
+        const m1 = String(ym || '').match(/(\d{4})-(\d{2})/);
+        if (m1) return Math.max(0, Math.min(11, Number(m1[2]) - 1));
+        if (iso) { const dt = new Date(iso); if (!Number.isNaN(dt.getTime())) return dt.getMonth(); }
+        return 0;
+      };
       const seenExtRc = new Set();
       const entries = [];
       rcRowsAll.forEach((r) => {
         if (String(r.claim_status || '').toUpperCase() === 'VOIDED' || String(r.edit_notes || '').includes('[ยกเลิกใบเสร็จ')) return;
         if (r.receipt_no) seenExtRc.add(String(r.receipt_no));
         if (r.student_id && String(r.student_id).startsWith('EX')) seenExtRc.add(String(r.student_id).toUpperCase());
+        const mIdx = deriveMonthIdx('', r.created_at);
         const parsed = parseReceiptRow(r);
-        (parsed._examEntries || []).forEach((ex) => entries.push(ex));
+        (parsed._examEntries || []).forEach((ex) => entries.push({ ...ex, monthIdx: mIdx }));
       });
       extRowsAll.forEach((er) => {
         if (String(er.status || '').toUpperCase() === 'REJECTED') return;
         if ((er.receipt_no && seenExtRc.has(String(er.receipt_no))) || (er.ref_code && seenExtRc.has(String(er.ref_code).toUpperCase()))) return;
+        const mIdx = deriveMonthIdx(er.exam_month, er.created_at);
         const codes = Array.isArray(er.exam_reg_codes) ? er.exam_reg_codes : (typeof er.exam_reg_codes === 'string' && er.exam_reg_codes ? er.exam_reg_codes.split(',') : []);
         codes.map((s) => String(s || '').trim()).filter(Boolean).forEach((code) => {
           const ch = code.charAt(0).toUpperCase();
           const lv = code.charAt(1);
           const prefix = ch === 'I' ? 'I' : (ch === 'Y' ? 'Y' : 'H');
           const type = ch === 'I' ? 'HSK Computer' : (ch === 'Y' ? 'YCT Paper' : 'HSK Paper');
-          entries.push({ level: `${prefix}${lv}`, type, isExt: true, count: 1, amount: 0 });
+          entries.push({ level: `${prefix}${lv}`, type, isExt: true, count: 1, amount: 0, monthIdx: mIdx });
         });
       });
       if (_dashHskLastYear === yStr) {
