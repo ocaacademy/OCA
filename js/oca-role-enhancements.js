@@ -5685,7 +5685,19 @@
       const p = document.getElementById('btnReportSubnavChecker');
       if (p) p.style.display = 'none';
     };
-    // [v772] Auto-renumber visible sidebar submenus sequentially (1..N) after RBAC / i18n
+    // [v772/v791] Auto-renumber visible sidebar submenus sequentially (1..N) & sync inner report headings
+    const _reportBtnToSubviewMap = {
+      btnSubReportClassroom: 'subviewReportClassroom',
+      btnSubReportTeacher: 'subviewReportTeacher',
+      btnSubReportAttTrack: 'subviewReportAttTrack',
+      btnSubReportTeacherTracker: 'subviewReportTeacherTracker',
+      btnSubReportTermTimetable: 'subviewReportTermTimetable',
+      btnSubReportCourseBreakdown: 'subviewReportCourseBreakdown',
+      btnSubReportMinistry: 'subviewReportMinistry',
+      btnSubReportTextbookSales: 'subviewReportTextbookSales',
+      btnSubReportLeave: 'subviewReportStaffLeave',
+      btnSubReportNewStudents: 'subviewReportNewStudents'
+    };
     function ocaRenumberVisibleSidebarSubmenus() {
       const hiddenIds = new Set(['btnSubReportChecker', 'btnSubReportDeferral']);
       const hskRail = document.querySelector('#subcatHskCenter .oca-tree-rail');
@@ -5707,12 +5719,85 @@
           const raw = String(span.textContent || '').replace(/^\d+\.\s*/, '').trim();
           if (!raw) return;
           span.textContent = `${num}. ${raw}`;
+          const targetViewId = _reportBtnToSubviewMap[btn.id];
+          if (targetViewId) {
+            const viewEl = document.getElementById(targetViewId);
+            if (viewEl) {
+              const heading = viewEl.querySelector('h2 > span:first-of-type, h3 > span:first-of-type, .oca-chart-header span');
+              if (heading && heading.childElementCount === 0 && /^\d+\.\s+/.test(String(heading.textContent || '').trim())) {
+                heading.textContent = `${num}. ${String(heading.textContent).trim().replace(/^\d+\.\s+/, '')}`;
+              }
+            }
+          }
           num += 1;
         });
       });
       if (typeof global.syncReportHubModuleCount === 'function') global.syncReportHubModuleCount();
     }
+    // [v791] Option 2 Hybrid Unified OCA Action Button Standard (Icon+Label headers, Icon-Only 32x32 table rows)
+    function ocaStandardizeActionButtons(root) {
+      const scope = root && root.querySelectorAll ? root : document.getElementById('oca-app-root') || document;
+      scope.querySelectorAll('button').forEach((btn) => {
+        if (btn.dataset && btn.dataset.stdDone === '1') return;
+        if (btn.closest('.oca-sidebar') || btn.classList.contains('oca-menu-item-btn') || btn.classList.contains('oca-sub-item-btn') || btn.getAttribute('role') === 'tab' || btn.hasAttribute('data-std-skip')) return;
+        const txt = String(btn.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!txt) return;
+        const inRow = Boolean(btn.closest('tbody td'));
+        const setIconOnly = (cls, iconCls, tip) => {
+          btn.classList.add(cls, 'oca-btn-std-icon');
+          if (!btn.title) btn.title = tip;
+          if (!btn.getAttribute('aria-label')) btn.setAttribute('aria-label', tip);
+          btn.innerHTML = `<i class="${iconCls}"></i>`;
+          if (btn.dataset) btn.dataset.stdDone = '1';
+        };
+        const ensureHeaderIcon = (cls, iconCls) => {
+          btn.classList.add(cls);
+          if (!btn.querySelector('i')) {
+            const ic = document.createElement('i');
+            ic.className = iconCls;
+            ic.style.marginRight = '6px';
+            btn.insertBefore(ic, btn.firstChild);
+          }
+          if (btn.dataset) btn.dataset.stdDone = '1';
+        };
+        if (inRow && txt.length <= 16 && btn.querySelectorAll('span, div').length === 0) {
+          if (/^(แก้ไข|Edit|编辑)$/i.test(txt)) return setIconOnly('oca-btn-std-edit', 'fa-solid fa-pen-to-square', txt);
+          if (/^(ลบ|Delete|删除)$/i.test(txt)) return setIconOnly('oca-btn-std-danger', 'fa-solid fa-trash-can', txt);
+          if (/^(พิมพ์|พิมพ์\s*A5|พิมพ์ใบเสร็จ|Print|打印)$/i.test(txt)) return setIconOnly('oca-btn-std-print', 'fa-solid fa-print', txt);
+          if (/^(ดู|ดูรายละเอียด|View|查看)$/i.test(txt)) return setIconOnly('oca-btn-std-neutral', 'fa-solid fa-eye', txt);
+        } else if (!inRow) {
+          if (/^(พิมพ์\s*A4|พิมพ์\s*A5|พิมพ์ใบเสร็จ|พิมพ์รายชื่อ|พิมพ์รายงาน|พิมพ์บัตร|Print\s*A4|打印)/i.test(txt)) {
+            return ensureHeaderIcon('oca-btn-std-print', 'fa-solid fa-print');
+          }
+          if (/^(ส่งออก\s*CSV|Export\s*CSV|导出\s*CSV)/i.test(txt)) {
+            return ensureHeaderIcon('oca-btn-std-csv', 'fa-solid fa-file-csv');
+          }
+        }
+      });
+    }
+    global.ocaStandardizeActionButtons = ocaStandardizeActionButtons;
     global.ocaRenumberVisibleSidebarSubmenus = ocaRenumberVisibleSidebarSubmenus;
+    if (typeof global.navigateToReportSubTab === 'function' && !global.navigateToReportSubTab.__ocaV791NumSyncWrapped) {
+      const _origNavRep = global.navigateToReportSubTab;
+      const _wrapNavRep = function () {
+        const r = _origNavRep.apply(this, arguments);
+        setTimeout(() => { ocaRenumberVisibleSidebarSubmenus(); ocaStandardizeActionButtons(); }, 180);
+        return r;
+      };
+      _wrapNavRep.__ocaV791NumSyncWrapped = true;
+      global.navigateToReportSubTab = _wrapNavRep;
+    }
+    let _stdBtnObsTimer = null;
+    const _appRootObs = document.getElementById('oca-app-root');
+    if (_appRootObs && typeof MutationObserver === 'function' && !_appRootObs.__ocaStdBtnObsAttached) {
+      _appRootObs.__ocaStdBtnObsAttached = true;
+      const _obs = new MutationObserver(() => {
+        if (_stdBtnObsTimer) clearTimeout(_stdBtnObsTimer);
+        _stdBtnObsTimer = setTimeout(() => { try { ocaStandardizeActionButtons(); } catch (_) {} }, 220);
+      });
+      _obs.observe(_appRootObs, { childList: true, subtree: true });
+    }
+    setTimeout(() => { ocaStandardizeActionButtons(); }, 900);
     if (typeof global.applyRolePermissions === 'function' && !global.applyRolePermissions.__ocaV772Wrapped) {
       const _origRbac = global.applyRolePermissions;
       const _wrapRbac = function () {
