@@ -114,7 +114,8 @@
             'In "Available Courses", use the 5-Term Course Availability Matrix (Terms 1–5) to pre-configure which courses open each term with Auto-Save, without affecting the currently open term (both Staff Cashier and Student Portal automatically hide courses unchecked for the active term). In "Academic Term Setup", Returning Students and New Students each have their own completely independent enrollment mode, notice message, and 5-term date table, alongside 5-term per-round open dates for receipts (existing Thai dates convert cleanly). The system automatically distinguishes Returning vs New students by active-term ID prefix and tuition history (applying the matching enrollment window, one-time entry fee, and automatic late-penalty exemption for new students). Switching the Active Term automatically activates all pre-configured 5-term schedules, course visibility, receipt open dates, and discount/penalty date ranges. In "Fees & Discounts", use the row-based layout with two rate columns (no kids/adult wording), ON/OFF Auto-Save switches for New Student Entry Fee and Textbook Shipping Fee, shipping calculation mode, auto-saving course discount & late-penalty matrix, any legacy custom fees, and a 5-term discount/penalty date table (all changes save automatically and all date cutoffs happen at 00:00 midnight Thailand time).',
             'Open Classroom Management to view room assignments (seat counts removed for cleaner view). Over-capacity warnings remain visible only during transfer checks.',
             'To split a large group (e.g. Group A with 50 students into B 25 + C 25), use the Group Transfer / Split tool.',
-            'Before deleting any room, review the active-course usage warning prompt.'
+            'Before deleting any room, review the active-course usage warning prompt.',
+            'Whenever staff updates classroom assignments or instructors in Courses, Term Timetable, or Batch Teacher Assignment, the system automatically syncs the active tuition receipts for the matching course, schedule, and group and refreshes Student Portal in real time.'
           ],
           tip: 'Setting learning mode per course prevents students from selecting the wrong mode on Student Portal.',
           kw: 'courses classroom occupancy capacity split group transfer learning mode'
@@ -263,7 +264,8 @@
             '在“开设课程信息”中通过 1–5 学期课程矩阵勾选各学期开放课程（自动保存，不影响当前开放学期；收银端与学生端均会自动筛选当前学期开放的课程）。在“设置学期”中老生与新生各自拥有完全独立的开放模式、公告提示与全年 5 学期报名日期表，并可设置 5 学期各时段收据自动开学日期（兼容既有泰文日期自动转换）。系统依据当前学期学号前缀与缴费记录自动区分老生与新生（自动套用对应开放报名时间、一次性入学费及新生免收滞纳金规则）；切换当前学期时系统会自动启用该学期预设的课程、报名时间、收据开学日期及折扣/滞纳金日期范围。在“费用与折扣”中使用行式布局（不再区分少儿/成人字样），提供新生入学费与教材运费的启用/停用自动保存开关、运费计费方式、自动保存的课程折扣与滞纳金矩阵、历史自定义费用项及 5 学期折扣/滞纳金日期表（全部改动自动保存，定时规则统一于泰国时间 00:00 零点截止）。',
             '在教室管理中可清晰分配教室（隐藏座位数显示）；教务收据与学员学籍历史统一优先显示课程代码。',
             '使用分班/转组工具将大班（如 A 组 50 人）拆分为 B 25 人 + C 25 人。',
-            '删除教室前系统会提示当前是否仍有课程占用。'
+            '删除教室前系统会提示当前是否仍有课程占用。',
+            '在课程管理、学期课表或批量分配教师中更新教室或授课教师后，系统会自动同步至对应课程、时段与班组的有效学费收据，并实时刷新学生端。'
           ],
           tip: '按课程预设授课模式可防止学生端误选。',
           kw: '课程 教室 容量 分班 授课模式'
@@ -408,7 +410,8 @@
           'ในเมนู "ข้อมูลรายวิชาที่เปิดสอน" สามารถติ๊กเลือกคอร์สเปิดสอนล่วงหน้าได้ครบ 5 เทอม (Auto-Save) โดยไม่กระทบเทอมที่เปิดอยู่ (ทั้งหน้าออกใบเสร็จและระบบนักศึกษาจะกรองเฉพาะคอร์สที่เปิดในเทอมปัจจุบันอัตโนมัติ) ในเมนู "กำหนดเทอมการศึกษา" นักศึกษาเก่าและนักศึกษาใหม่มีกล่องตั้งค่าแยกอิสระจากกันทั้งหมด (แยกโหมดเปิด-ปิด ข้อความประกาศ และตารางวันที่ 5 เทอม ไม่ใช้ร่วมกัน) พร้อมตารางวันเปิดเรียนรายรอบสำหรับใบเสร็จครบ 5 เทอมในปีเดียว (แปลงวันที่ภาษาไทยเดิมให้อัตโนมัติ) ระบบแยกนักศึกษาเก่าและนักศึกษาใหม่อัตโนมัติจากรหัสประจำเทอมและประวัติการชำระค่าเล่าเรียน (ใช้ช่วงเวลารับสมัครตามกลุ่ม คิดค่าแรกเข้าครั้งเดียว และยกเว้นค่าปรับล่าช้าให้นักศึกษาใหม่) เมื่อเปลี่ยนเทอมปัจจุบัน ระบบจะดึงค่าที่ตั้งล่วงหน้าไว้ทั้ง 4 ส่วนมาใช้งานทันที ในเมนู "ค่าธรรมเนียมและส่วนลด" ปรับเป็นแบบแถว (ไม่มีคำว่าคอร์สเด็ก/ผู้ใหญ่) พร้อมสวิตช์เปิด/ปิดการใช้งานค่าแรกเข้าและค่าจัดส่งตำราเรียนแบบ Auto-Save ตัวเลือกรูปแบบคิดค่าจัดส่ง ตารางจัดหมวดหมู่ส่วนลดและค่าปรับรายคอร์สที่บันทึกอัตโนมัติ (ไม่มีปุ่มบันทึกซ้ำ) รายการค่าธรรมเนียมเพิ่มเติมเดิม และตารางวันส่วนลดและค่าปรับ 5 เทอม (ทุกระบบตัดรอบเวลาเที่ยงคืน 00:00 น. เวลาไทย)',
           'ในเมนู "จัดการห้องเรียน" นำจำนวนที่นั่งออกเพื่อให้ดูง่าย; ใบเสร็จรับเงิน ประวัติการศึกษา และหน้าสรุปต่างๆ แสดงรหัสคอร์สเรียน (เช่น C1001) เป็นหลักเพื่อความกระชับ',
           'หากกลุ่ม A มีคนเกิน (เช่น 50 คน) ใช้เครื่องมือแยก/โอนย้ายกลุ่มเรียนเพื่อแบ่งเป็น B 25 และ C 25 ได้ทันที',
-          'ก่อนลบห้องเรียน ระบบจะแจ้งเตือนหากยังมีคอร์สใช้งานห้องนั้นอยู่'
+          'ก่อนลบห้องเรียน ระบบจะแจ้งเตือนหากยังมีคอร์สใช้งานห้องนั้นอยู่',
+          'เมื่อเจ้าหน้าที่จัดห้องเรียนหรือเปลี่ยนอาจารย์ผู้สอนในหน้าคอร์สเรียน ตารางอาจารย์ หรือมอบหมายครูแบบกลุ่ม ระบบจะซิงก์ลงใบเสร็จค่าเล่าเรียนเดิมที่ตรงคอร์ส รอบเวลา และกลุ่มเรียนให้อัตโนมัติ พร้อมอัปเดตหน้าตรวจสอบประวัตินักศึกษาแบบเรียลไทม์'
         ],
         tip: 'การกำหนดรูปแบบเรียนรายคอร์สจะไปล็อกฝั่งระบบนักศึกษาอัตโนมัติ ลดปัญหา น.ศ. เลือกผิด',
         kw: 'courses คอร์ส ห้องเรียน ความจุ แยกกลุ่ม โอนย้าย รูปแบบการเรียน'
