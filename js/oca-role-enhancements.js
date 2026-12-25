@@ -5103,7 +5103,7 @@
       _syncAllCentralYearBadges(yr);
       const tbodyRet = document.getElementById('tbodyEnroll5RetTerms');
       const tbodyNew = document.getElementById('tbodyEnroll5NewTerms');
-      const mkBadge = (hasSet, isLive) => `<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:${hasSet ? 'rgba(16,185,129,0.16)' : 'rgba(148,163,184,0.16)'}; color:${hasSet ? '#065F46' : 'var(--text-muted)'};">${hasSet ? (isLive ? 'ใช้งานอยู่' : 'ตั้งล่วงหน้าแล้ว') : 'ยังไม่ตั้ง'}</span>`;
+      const mkBadge = (hasSet, isLive) => `<span style="display:inline-block; white-space:nowrap; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:${hasSet ? 'rgba(16,185,129,0.16)' : 'rgba(148,163,184,0.16)'}; color:${hasSet ? '#065F46' : 'var(--text-muted)'};">${hasSet ? (isLive ? 'ใช้งานอยู่' : 'ตั้งล่วงหน้าแล้ว') : 'ยังไม่ตั้ง'}</span>`;
       if (tbodyRet) {
         tbodyRet.innerHTML = [1, 2, 3, 4, 5].map(t => {
           const key = `term_enroll_win_${yr}_${t}`;
@@ -5114,7 +5114,7 @@
           const rE = (cached && cached.rE !== undefined) ? cached.rE : (liveRet ? String(liveRet.end_date || liveRet.endDate || '').split('T')[0] : '');
           return `<tr class="${isLive ? 'is-live' : ''}" data-enr-ret-term="${t}">
             <td style="font-weight:800; white-space:nowrap;">เทอม ${t}${isLive ? ' <span class="oca-term-live-badge" style="margin-left:3px;">LIVE</span>' : ''}</td>
-            <td style="white-space:nowrap;"><div class="oca-enroll5-date-pair"><input type="date" class="oca-input inp-enr-rs" value="${esc(rS)}" style="height:31px; font-size:12px; width:126px;"><span>–</span><input type="date" class="oca-input inp-enr-re" value="${esc(rE)}" style="height:31px; font-size:12px; width:126px;"></div></td>
+            <td style="white-space:nowrap;"><div class="oca-enroll5-date-pair"><input type="date" class="oca-input inp-enr-rs" value="${esc(rS)}" style="height:31px; font-size:12px; width:118px;"><span>–</span><input type="date" class="oca-input inp-enr-re" value="${esc(rE)}" style="height:31px; font-size:12px; width:118px;"></div></td>
             <td style="text-align:center; white-space:nowrap;">${mkBadge(Boolean(rS || rE), isLive)}</td>
           </tr>`;
         }).join('');
@@ -5138,7 +5138,7 @@
           const nE = (cached && cached.nE !== undefined) ? cached.nE : (liveNew ? String(liveNew.end_date || liveNew.endDate || '').split('T')[0] : '');
           return `<tr class="${isLive ? 'is-live' : ''}" data-enr-new-term="${t}">
             <td style="font-weight:800; white-space:nowrap;">เทอม ${t}${isLive ? ' <span class="oca-term-live-badge" style="margin-left:3px;">LIVE</span>' : ''}</td>
-            <td style="white-space:nowrap;"><div class="oca-enroll5-date-pair"><input type="date" class="oca-input inp-enr-ns" value="${esc(nS)}" style="height:31px; font-size:12px; width:126px;"><span>–</span><input type="date" class="oca-input inp-enr-ne" value="${esc(nE)}" style="height:31px; font-size:12px; width:126px;"></div></td>
+            <td style="white-space:nowrap;"><div class="oca-enroll5-date-pair"><input type="date" class="oca-input inp-enr-ns" value="${esc(nS)}" style="height:31px; font-size:12px; width:118px;"><span>–</span><input type="date" class="oca-input inp-enr-ne" value="${esc(nE)}" style="height:31px; font-size:12px; width:118px;"></div></td>
             <td style="text-align:center; white-space:nowrap;">${mkBadge(Boolean(nS || nE), isLive)}</td>
           </tr>`;
         }).join('');
