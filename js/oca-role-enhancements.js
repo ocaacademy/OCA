@@ -541,6 +541,7 @@
             }));
             const { error: upErr } = await sb.from('fee_settings').upsert(payload, { onConflict: 'key' });
             if (upErr) throw upErr;
+            global.broadcastOcaDataSync?.('fee_settings', 'UPSERT', { key: 'cl_room_seat_caps' });
             if (typeof global.showToast === 'function') global.showToast('บันทึก Seat Cap สำเร็จ (' + payload.length + ' คอร์ส)', 'success');
             closeRoleModal();
           } catch (saveErr) {
@@ -2390,8 +2391,11 @@
           const nextNotes = curNotes ? `${curNotes} ${tag}` : tag;
           const { error: updErr } = await _supabase.from('students').update({ notes: nextNotes }).eq('student_id', r.student_id);
           if (updErr) console.warn('[ocaMarkStudentsCardPrinted] update warn:', updErr.message);
-          else if (global.OcaStudentNotify && typeof global.OcaStudentNotify.notifyStudentEvent === 'function') {
-            global.OcaStudentNotify.notifyStudentEvent(r.student_id, 'CARD_READY', 'บัตรนักศึกษาพร้อมรับแล้ว', 'สถาบันดำเนินการพิมพ์บัตรประจำตัวนักศึกษาเรียบร้อยแล้ว สามารถติดต่อรับบัตรได้ที่สถาบัน', { url: './student/?tab=card' });
+          else {
+            global.broadcastOcaDataSync?.('students', 'UPDATE', { student_id: r.student_id });
+            if (global.OcaStudentNotify && typeof global.OcaStudentNotify.notifyStudentEvent === 'function') {
+              global.OcaStudentNotify.notifyStudentEvent(r.student_id, 'CARD_READY', 'บัตรนักศึกษาพร้อมรับแล้ว', 'สถาบันดำเนินการพิมพ์บัตรประจำตัวนักศึกษาเรียบร้อยแล้ว สามารถติดต่อรับบัตรได้ที่สถาบัน', { url: './student/?tab=card' });
+            }
           }
         }
       } catch (err) {
@@ -3079,6 +3083,7 @@
     };
     const { error: uErr } = await supabaseClient.from('receipts').update(rcUpdatePayload).eq('receipt_no', targetRc.receipt_no);
     if (uErr) throw uErr;
+    global.broadcastOcaDataSync?.('receipts', 'UPDATE', { receipt_no: targetRc.receipt_no, student_id: opts.studentId || '' });
     return targetRc.receipt_no;
   }
   global.ocaSyncTuitionReceiptOnTransfer = ocaSyncTuitionReceiptOnTransfer;
@@ -3230,6 +3235,7 @@
         const key = `t_ack:${gk}:${sid}`.slice(0, 50);
         const { error } = await sb.from('fee_settings').upsert([{ key, name: 'ACK', amount: 1, mode: 'teacher_ack', updated_at: new Date().toISOString() }], { onConflict: 'key' });
         if (error) throw error;
+        global.broadcastOcaDataSync?.('fee_settings', 'UPSERT', { key });
       } catch (err) {
         console.warn('[ocaAckTeacherNewStudent] save err:', err && err.message ? err.message : err);
       }
@@ -3630,6 +3636,7 @@
     };
     const { data: upd, error: uErr } = await sb.from('receipts').update(payload).in('id', targetIds).select('id');
     if (uErr) throw uErr;
+    global.broadcastOcaDataSync?.('receipts', 'UPDATE', { item_code: opts.itemCode || '' });
     return Array.isArray(upd) ? upd.length : 0;
   }
   function ocaMatchesRosterInstructor(rowTeacher, selectedInstructor) {
@@ -3981,6 +3988,7 @@
         const { error: delErr } = await global._supabase.from('fee_settings').delete().in('key', delKeys);
         if (delErr) console.warn('[ocaTransferPendingSlipsToReceipt] delete warn:', delErr.message);
       }
+      global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: 'pending_slip:' + String(targetId || '') });
       const totalCount = 1 + validExtras.length;
       if (!global._receiptSlipsCountMap) global._receiptSlipsCountMap = new Map();
       global._receiptSlipsCountMap.set(cleanRc, totalCount);
@@ -4149,6 +4157,7 @@
         updated_at: new Date().toISOString()
       }], { onConflict: 'key' });
       if (fsErr) throw fsErr;
+      global.broadcastOcaDataSync?.('fee_settings', 'UPSERT', { key });
       if (typeof global.logSecurityAuditAction === 'function') {
         global.logSecurityAuditAction('SLIP_EXTRA_ATTACHED', `แนบสลิปโอนเพิ่ม (ใบที่ ${nextIdx}) ให้รายการ ${cleanId}`, 1);
       }
@@ -6204,6 +6213,7 @@
         if (!enErr) {
           global.CACHED_ONLINE_ENROLL_SCHEDULE = retCachedObj;
           try { localStorage.setItem('oca_online_enroll_schedule', JSON.stringify(retCachedObj)); } catch (_) {}
+          global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: 'online_enroll_schedule' });
           activated.push('วันเปิด-ปิดรับสมัครออนไลน์');
         }
         global._ocaRoundOpenDatesMap = global._ocaRoundOpenDatesMap || {};
@@ -6428,6 +6438,87 @@
       setTimeout(() => ocaSyncDashboardToActiveAcademicYear(false), 2400);
     }
   }
+
+  let _chRealtimeReloadTimer = null;
+  function ocaHandleChainRealtimeFeeSettings(fk, isDeleteEv, activeFeeRow) {
+    if (!fk) return false;
+    const key = String(fk);
+    if (key === 'active_academic_term') {
+      if (typeof ocaSyncDashboardToActiveAcademicYear === 'function') ocaSyncDashboardToActiveAcademicYear(false);
+      if (typeof global.mountAndRenderRetentionChartCards === 'function') {
+        const yr = Number((activeFeeRow && String(activeFeeRow.name || '').split(':')[0]) || 0);
+        if (yr >= 2560) global.mountAndRenderRetentionChartCards(yr);
+      }
+      if (document.getElementById('tabDashboard')?.classList.contains('active') && typeof global.loadDashData === 'function') {
+        global.loadDashData();
+      }
+      if (typeof global.loadCoursesManager === 'function') global.loadCoursesManager(false, true);
+      if (global.OcaCentralHub && typeof global.OcaCentralHub.load === 'function') global.OcaCentralHub.load(true).catch(() => {});
+      return true;
+    }
+    if (key.startsWith('school_profile_') || key.startsWith('bank_payment_') || key.startsWith('receipt_footer_') || key.startsWith('course_next_')) {
+      if (_chRealtimeReloadTimer) clearTimeout(_chRealtimeReloadTimer);
+      _chRealtimeReloadTimer = setTimeout(() => {
+        if (global.OcaCentralHub && typeof global.OcaCentralHub.load === 'function') global.OcaCentralHub.load(true).catch(() => {});
+      }, 400);
+      return true;
+    }
+    if (key.startsWith('cl_room_')) {
+      if (typeof global.loadClassroomsManager === 'function') global.loadClassroomsManager();
+      if (typeof global.populateGlobalLecturerAndRoomDatalists === 'function') global.populateGlobalLecturerAndRoomDatalists();
+      return true;
+    }
+    if (key.startsWith('online_enroll_schedule') || key.startsWith('term_enroll_win_') || key.startsWith('sched_terms_') || key.startsWith('course_terms_') || key.startsWith('course_late_penalty_') || key.startsWith('late_penalty_rule_')) {
+      if (typeof global.loadGeneralFeeSettings === 'function') global.loadGeneralFeeSettings(true);
+      if (typeof global.loadCoursesManager === 'function') global.loadCoursesManager(false, true);
+      if (typeof global.renderFeeCourseDiscountMatrix === 'function') global.renderFeeCourseDiscountMatrix();
+      if (typeof global.calcReceiptTotals === 'function') global.calcReceiptTotals();
+      return true;
+    }
+    if (key.startsWith('exam_') || key.startsWith('kiosk_cat_lock:')) {
+      if (typeof global.loadExamRoundsConfig === 'function') global.loadExamRoundsConfig();
+      if (global.OcaExternalExamStaff && typeof global.OcaExternalExamStaff.refresh === 'function') global.OcaExternalExamStaff.refresh();
+      if (typeof global.loadCoursesManager === 'function') global.loadCoursesManager(false, true);
+      return true;
+    }
+    if (key.startsWith('student_notice:') || key.startsWith('student_notice_b:') || key.startsWith('student_notice_m:')) {
+      const nbHost = document.getElementById('ocaNoticeBoardDockedHost');
+      if (nbHost && nbHost.style.display !== 'none' && global.OcaNoticeBoard && typeof global.OcaNoticeBoard.loadNotices === 'function') {
+        global.OcaNoticeBoard.loadNotices();
+      }
+      return true;
+    }
+    if (key.startsWith('staff_leave:')) {
+      const lvHost = document.getElementById('ocaStaffLeaveDockedHost');
+      if (lvHost && lvHost.style.display !== 'none' && global.OcaStaffLeave && typeof global.OcaStaffLeave.refresh === 'function') {
+        global.OcaStaffLeave.refresh();
+      }
+      return true;
+    }
+    return false;
+  }
+  function ocaRefreshExtraRealtimeViews(tabId, table) {
+    if (tabId === 'tabFinancial' || table === 'receipts') {
+      if (typeof global.loadPendingSlipsQueue === 'function') global.loadPendingSlipsQueue();
+      if (typeof global.renderFinancialEmbeddedSlipsQueue === 'function') global.renderFinancialEmbeddedSlipsQueue();
+      if (tabId === 'tabFinancial' && typeof global.loadFinancialReport === 'function') global.loadFinancialReport();
+    }
+    if (tabId === 'tabTeacher') {
+      if (typeof global.loadTeacherClassroomStudents === 'function') global.loadTeacherClassroomStudents();
+      if (typeof global.loadTeacherCourseContacts === 'function') global.loadTeacherCourseContacts(true);
+    }
+    if (document.getElementById('ocaNoticeBoardDockedHost')?.style.display === 'block' && global.OcaNoticeBoard?.loadNotices) {
+      global.OcaNoticeBoard.loadNotices();
+    }
+    if (document.getElementById('ocaStaffLeaveDockedHost')?.style.display === 'block' && global.OcaStaffLeave?.refresh) {
+      global.OcaStaffLeave.refresh();
+    }
+    if (document.getElementById('ocaCentralHubDockedHost')?.style.display === 'block' && global.OcaCentralHub?.load) {
+      global.OcaCentralHub.load(true).catch(() => {});
+    }
+  }
+  global.ocaHandleChainRealtimeFeeSettings = ocaHandleChainRealtimeFeeSettings;
+  global.ocaRefreshExtraRealtimeViews = ocaRefreshExtraRealtimeViews;
 
   global.OcaRoleSuite = {
     openQuickCardQrLookup,
