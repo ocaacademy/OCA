@@ -2899,7 +2899,12 @@
         const origDash = global.loadDashData;
         const wrappedDash = function (targetYear) {
           const r = origDash.apply(this, arguments);
-          setTimeout(() => { updateDashModalityUnitNote(); loadDashboardHskChart(targetYear || document.getElementById('dashYearSelect')?.value); }, 350);
+          setTimeout(() => {
+            const yr = targetYear || document.getElementById('dashYearSelect')?.value;
+            updateDashModalityUnitNote();
+            loadDashboardHskChart(yr);
+            if (typeof global.mountAndRenderRetentionChartCards === 'function') global.mountAndRenderRetentionChartCards(yr);
+          }, 350);
           return r;
         };
         wrappedDash.__ocaDashHskWrapped = true;
