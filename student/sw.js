@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oca-student-782';
+const CACHE_NAME = 'oca-student-783';
 const IMMUTABLE_MEDIA_CACHE = 'oca-student-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
