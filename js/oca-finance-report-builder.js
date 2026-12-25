@@ -896,6 +896,7 @@
     if (!builder || !builder.parentNode) return;
     if (!document.getElementById('btnToggleLegacyFinStats')) {
       const toggleBar = document.createElement('div');
+      toggleBar.id = 'boxLegacyFinStatsToggleBar';
       toggleBar.style.cssText = 'margin:8px 0 12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:10px 14px; border:1px dashed #CBD5E1; border-radius:10px; background:#F8FAFC;';
       toggleBar.innerHTML = '<div style="font-size:12px; color:#475569;">สถิติย้อนหลังรายปี (2552–ปัจจุบัน) และรายเทอมถูกพับเก็บไว้เพื่อให้หน้าจอสะอาด (กรองตัดปีผิดปกติ 2578/2579 อัตโนมัติ)</div>' +
         '<button type="button" id="btnToggleLegacyFinStats" onclick="window.OcaFinanceReportBuilder.toggleLegacyFinanceStats()" style="padding:6px 12px; border-radius:8px; border:1px solid #0284C7; background:#E0F2FE; color:#0369A1; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap;"><i class="fa-solid fa-chart-line"></i> ดูสถิติย้อนหลังรายปี / รายเทอม (ผู้บริหาร)</button>';
