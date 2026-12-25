@@ -4925,6 +4925,10 @@
         innerBox.style.maxWidth = '100%';
         innerBox.style.maxHeight = 'none';
       }
+      modal.querySelectorAll('#btnCloseHskLevelLocksModal, [onclick*="closeGroupTransferModal"], [onclick*="closeStaffManagerModal"], button[title*="ปิด"]').forEach(btn => {
+        btn.hidden = true;
+        btn.style.setProperty('display', 'none', 'important');
+      });
     }
   }
   function ocaMountTransferHubSubmenu() {
