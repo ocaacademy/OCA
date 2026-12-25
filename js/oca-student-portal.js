@@ -3770,6 +3770,10 @@
       'key.like.course_mode_%',
       'key.like.course_terms_%',
       'key.like.sched_terms_%',
+      'key.like.school_profile_%',
+      'key.like.bank_payment_%',
+      'key.like.receipt_footer_%',
+      'key.like.course_next_%',
       'key.like.term_enroll_win_%',
       'key.like.exam_%',
       'key.like.tb:%',
@@ -3976,6 +3980,9 @@
           _enrollWindowNew = { ...(_feeRules.online_enroll_schedule_new || {}), mode: 'SCHEDULED|00:00|00:00', start_date: p[2] || null, end_date: p[3] || null };
         }
       }
+    }
+    if (global.OcaCentralHub && typeof global.OcaCentralHub.hydrateFromRows === 'function') {
+      global.OcaCentralHub.hydrateFromRows(allCfgRows);
     }
     _courseTermsByYearCode = {};
     _schedTermsMap = {};
@@ -4839,7 +4846,13 @@
       const meta = OCA_BOOK_CURRICULUM_MAP[lastCode] || null;
       let nextCourse = null;
       let altCourse = null;
-      if (meta && Array.isArray(meta.nextCodes)) {
+      const customHubNext = (global.OcaCentralHub && typeof global.OcaCentralHub.getNextCourseCode === 'function')
+        ? global.OcaCentralHub.getNextCourseCode(lastCode)
+        : '';
+      if (customHubNext) {
+        nextCourse = findCourseByCode(customHubNext);
+      }
+      if (!nextCourse && meta && Array.isArray(meta.nextCodes)) {
         for (const nc of meta.nextCodes) {
           const found = findCourseByCode(nc);
           if (found) {
@@ -7559,12 +7572,12 @@
     document.getElementById('boxRcDetailBody').innerHTML = `
       <div style="text-align:center;margin-bottom:10px;">
         <img src="./oca_logo.png" alt="OCA" style="width:42px;height:42px;object-fit:contain;display:block;margin:0 auto 4px auto;" />
-        <div class="oca-weibei-brand" style="font-size:21px;font-weight:800;color:#8A5A00;line-height:1.15;">東方文化書院</div>
-        <div style="font-size:13px;font-weight:800;color:#0F172A;margin-top:2px;">วิทยสถานแห่งวัฒนธรรมตะวันออก</div>
-        <div style="font-size:10.5px;font-weight:700;color:#334155;letter-spacing:0.6px;">ORIENTAL CULTURE ACADEMY (OCA)</div>
-        <div style="font-size:10px;color:#475569;margin-top:2px;">64/28 ถ.รองเมือง ซอย 1 แขวงรองเมือง เขตปทุมวัน กรุงเทพมหานคร 10330</div>
-        <div style="font-size:10px;color:#334155;margin-top:2px;"><strong>เบอร์โทรศัพท์ :</strong> 02-216-2826, 02-216-2827, 02-216-2828 &nbsp; <i class="fa-brands fa-line" style="color:#16A34A;"></i> <strong>Line Official :</strong> @OCANIHAO</div>
-        <div style="font-size:10px;color:#475569;margin-top:1px;"><i class="fa-brands fa-facebook" style="color:#1D4ED8;"></i> <strong>Facebook :</strong> โรงเรียนวิทยสถานแห่งวัฒนธรรมตะวันออก &nbsp; <i class="fa-brands fa-tiktok"></i> <strong>TikTok :</strong> orientalcultureacademy</div>
+        ${(() => { const _sp = (global.OcaCentralHub && typeof global.OcaCentralHub.getSchoolProfile === 'function') ? global.OcaCentralHub.getSchoolProfile() : { nameZh: '東方文化書院', nameTh: 'วิทยสถานแห่งวัฒนธรรมตะวันออก', nameEn: 'ORIENTAL CULTURE ACADEMY (OCA)', address: '64/28 ถ.รองเมือง ซอย 1 แขวงรองเมือง เขตปทุมวัน กรุงเทพมหานคร 10330', phone: '02-216-2826, 02-216-2827, 02-216-2828', line: '@OCANIHAO', facebook: 'โรงเรียนวิทยสถานแห่งวัฒนธรรมตะวันออก', tiktok: 'orientalcultureacademy' }; return `<div class="oca-weibei-brand" style="font-size:21px;font-weight:800;color:#8A5A00;line-height:1.15;">${esc(_sp.nameZh)}</div>
+        <div style="font-size:13px;font-weight:800;color:#0F172A;margin-top:2px;">${esc(_sp.nameTh)}</div>
+        <div style="font-size:10.5px;font-weight:700;color:#334155;letter-spacing:0.6px;">${esc(_sp.nameEn)}</div>
+        <div style="font-size:10px;color:#475569;margin-top:2px;">${esc(_sp.address)}</div>
+        <div style="font-size:10px;color:#334155;margin-top:2px;"><strong>เบอร์โทรศัพท์ :</strong> ${esc(_sp.phone)} &nbsp; <i class="fa-brands fa-line" style="color:#16A34A;"></i> <strong>Line Official :</strong> ${esc(_sp.line)}</div>
+        <div style="font-size:10px;color:#475569;margin-top:1px;"><i class="fa-brands fa-facebook" style="color:#1D4ED8;"></i> <strong>Facebook :</strong> ${esc(_sp.facebook)} &nbsp; <i class="fa-brands fa-tiktok"></i> <strong>TikTok :</strong> ${esc(_sp.tiktok)}</div>`; })()}
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 8px 0;">
@@ -7613,7 +7626,8 @@
           if (String(r.receipt_type || '').toLowerCase() === 'exam' && exRm) {
             return `<div><strong>หมายเหตุสอบ:</strong> <strong class="oca-dm-blue">${esc(exRm)}</strong></div>`;
           }
-          return `<div><strong>หมายเหตุ:</strong> กำหนดวันเปิดเรียน วันที่ <strong class="oca-dm-blue">${esc(termDateText)}</strong> <span style="color:#0369A1;">(ห้องเรียนสามารถมาดูได้ในวันเปิดเรียน)</span></div>${exRm ? `<div style="font-size:11px;margin-top:2px;color:#0369A1;"><strong>ข้อมูลสอบ:</strong> ${esc(exRm)}</div>` : ''}`;
+          const _rf = (global.OcaCentralHub && typeof global.OcaCentralHub.getReceiptFooter === 'function') ? global.OcaCentralHub.getReceiptFooter() : { roomNote: '(ห้องเรียนสามารถมาดูได้ในวันเปิดเรียน)', policyNote: '' };
+          return `<div><strong>หมายเหตุ:</strong> กำหนดวันเปิดเรียน วันที่ <strong class="oca-dm-blue">${esc(termDateText)}</strong> <span style="color:#0369A1;">${esc(_rf.roomNote)}</span></div>${_rf.policyNote ? `<div style="font-size:10.5px;margin-top:2px;color:#475569;">${esc(_rf.policyNote)}</div>` : ''}${exRm ? `<div style="font-size:11px;margin-top:2px;color:#0369A1;"><strong>ข้อมูลสอบ:</strong> ${esc(exRm)}</div>` : ''}`;
         })()}
         ${(r.class_group || r.teacher_name) ? `<div style="font-size:11px;margin-top:2px;color:#334155;">${r.class_group ? `กลุ่ม: <strong class="oca-dm-blue">${esc(r.class_group)}</strong> ` : ''}${r.teacher_name ? `| อาจารย์ผู้สอน: <strong class="oca-dm-blue">${esc(r.teacher_name)}</strong>` : ''}</div>` : ''}
         ${r.tracking_number ? `<div style="font-size:11.5px;font-weight:800;color:#0369A1;margin-top:3px;">Tracking: <span style="font-family:monospace;">${esc(r.tracking_number)}</span></div>` : ''}
