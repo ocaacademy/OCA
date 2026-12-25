@@ -6108,6 +6108,7 @@ window.ocaTranslateDynamicPattern = function ocaTranslateDynamicPattern(str, tar
   res = res.replace(/^รอบ:\s*(.+)$/, (m, r) => lang === 'zh' ? `时段：${r}` : `Schedule: ${r}`);
   res = res.replace(/^แสดงเพิ่มเติม\s*\(\+([0-9,]+)\s*รายการ\s*•\s*เหลืออีก\s*([0-9,]+)\s*รายการ\)$/, (m, a, b) => lang === 'zh' ? `加载更多 (+${a} 条 • 剩余 ${b} 条)` : `Show More (+${a} items • ${b} remaining)`);
   res = res.replace(/^ตรวจเมื่อ:\s*(.+)$/, (m, t) => lang === 'zh' ? `核验时间：${t}` : `Verified: ${t}`);
+  res = res.replace(/^เลือกแล้ว\s*([0-9,]+)\s*\/\s*([0-9,]+)\s*หัวข้อ\s*\(เรียงคอลัมน์\s*CSV\s*ตามลำดับที่คลิกติ๊ก\)$/, (m, a, b) => lang === 'zh' ? `已选 ${a} / ${b} 项字段（按勾选顺序排列 CSV 列）` : `Selected ${a} / ${b} fields (CSV columns follow check order)`);
   res = res.replace(/^([0-9,]+)\s*ใบ$/, (m, n) => lang === 'zh' ? `${n} 份` : `${n} slips`);
   const mMap = { 'ม.ค.': ['1', 'Jan'], 'ก.พ.': ['2', 'Feb'], 'มี.ค.': ['3', 'Mar'], 'เม.ย.': ['4', 'Apr'], 'พ.ค.': ['5', 'May'], 'มิ.ย.': ['6', 'Jun'], 'ก.ค.': ['7', 'Jul'], 'ส.ค.': ['8', 'Aug'], 'ก.ย.': ['9', 'Sep'], 'ต.ค.': ['10', 'Oct'], 'พ.ย.': ['11', 'Nov'], 'ธ.ค.': ['12', 'Dec'] };
   res = res.replace(/(\d{1,2})\s*(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(25\d{2})/g, (m, d, mon, y) => {
