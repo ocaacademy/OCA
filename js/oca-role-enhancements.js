@@ -4563,14 +4563,18 @@
   }
 
   function ocaDetectSlipCardTermKey(cardEl, actKey) {
+    const attrKey = String(cardEl.getAttribute('data-term-key') || '').trim();
+    if (/^25\d{2}\/[1-5]$/.test(attrKey)) return attrKey;
     const txt = String(cardEl.textContent || '');
     const m1 = txt.match(/(?:เทอม|ภาคเรียนที่)\s*([1-5])\s*[/\-]\s*(25\d{2})/);
     if (m1) return `${m1[2]}/${m1[1]}`;
     const m2 = txt.match(/\b([1-5])\/(25\d{2})\b/);
     if (m2) return `${m2[2]}/${m2[1]}`;
-    const mSid = txt.match(/\b(\d{2})([1-5])\d{4}\b/);
-    if (mSid && Number(mSid[1]) >= 60 && Number(mSid[1]) <= 99) {
-      return `25${mSid[1]}/${mSid[2]}`;
+    if (!cardEl.classList.contains('oca-fin-slip-card')) {
+      const mSid = txt.match(/\b(\d{2})([1-5])\d{4}\b/);
+      if (mSid && Number(mSid[1]) >= 60 && Number(mSid[1]) <= 99) {
+        return `25${mSid[1]}/${mSid[2]}`;
+      }
     }
     return actKey;
   }
@@ -4587,19 +4591,14 @@
       if (!qBox || !sel) return;
       const act = ocaResolveAuthoritativeActiveTerm();
       const actKey = act.key;
-      const cards = Array.from(qBox.children).filter((el) => {
-        if (!el || el.nodeType !== 1) return false;
-        const txt = String(el.textContent || '').trim();
-        if (!txt || txt.includes('กำลังโหลดคิวสลิป') || txt.includes('ไม่มีรายการสลิป')) return false;
-        return true;
-      });
+      const cards = Array.from(qBox.querySelectorAll('.oca-fin-slip-card, .oca-fin-checked-slip-card'));
       const countsByTerm = {};
       const pendingByTerm = {};
       cards.forEach((card) => {
         const tk = ocaDetectSlipCardTermKey(card, actKey);
         card.dataset.ocaTermKey = tk;
         countsByTerm[tk] = (countsByTerm[tk] || 0) + 1;
-        const isPending = /รอตรวจ|PENDING|โอนขาด|แนบสลิปโอนเพิ่ม/i.test(String(card.textContent || '')) && !/ตรวจแล้ว|VERIFIED|อนุมัติแล้ว/i.test(String(card.textContent || ''));
+        const isPending = card.classList.contains('oca-fin-slip-card');
         if (isPending) pendingByTerm[tk] = (pendingByTerm[tk] || 0) + 1;
         if (!card.querySelector('.oca-slip-term-tag')) {
           const [yy, tt] = tk.split('/');
@@ -5576,6 +5575,8 @@
           if (descEl) descEl.textContent = actionDesc || 'กรุณาตรวจสอบรายละเอียดกิจกรรมที่ต้องการลบ/ดำเนินการก่อนกดยืนยัน';
           const inpWrap = inpEl ? (inpEl.closest('.oca-pass-wrap') || inpEl.parentElement) : null;
           if (inpWrap) inpWrap.style.display = 'none';
+          const lblPin = modal.querySelector('label[for="inpVerifySecurityPin"]');
+          if (lblPin) lblPin.style.display = 'none';
           if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
           btnOk.textContent = 'ยืนยันดำเนินการ';
           let settled = false;
