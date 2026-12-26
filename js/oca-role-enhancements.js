@@ -357,7 +357,7 @@
           </div>
         </div>
         <div style="display:flex;justify-content:flex-end;">
-          <button type="button" id="btnExportNonReturningCsv" style="background:#047857;color:#FFFFFF;border:none;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;">
+          <button type="button" id="btnExportNonReturningCsv" class="oca-btn-std-csv" style="border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;">
             <i class="fa-solid fa-file-csv"></i> ดาวน์โหลดรายชื่อ น.ศ. ที่ยังไม่ลงเทอมใหม่ (${droppedList.length} คน)
           </button>
         </div>
@@ -571,7 +571,8 @@
   function mountRoleToolbars() {
     try {
       const finBar = document.querySelector('#tabFinancial > div:first-child');
-      injectBtn(finBar, 'btnRoleChannelCsv', '<i class="fa-solid fa-cash-register"></i> สรุปเงินสด vs โอน (CSV)', '#047857', '#FFFFFF', exportDailyChannelReconciliation);
+      injectBtn(finBar, 'btnRoleChannelCsv', '<i class="fa-solid fa-cash-register"></i> สรุปเงินสด vs โอน (CSV)', '#FEF3C7', '#78350F', exportDailyChannelReconciliation);
+      document.getElementById('btnRoleChannelCsv')?.classList.add('oca-btn-std-csv');
       injectBtn(finBar, 'btnRoleRetentionReport', '<i class="fa-solid fa-chart-line"></i> วิเคราะห์อัตราเรียนต่อ', '#0F172A', '#FDE68A', openTermRetentionModal);
 
       const teacherBar = document.querySelector('#tabTeacher .oca-tp-control-ribbon') || document.querySelector('#tabTeacher > div:first-child');
