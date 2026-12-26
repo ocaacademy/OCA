@@ -1679,8 +1679,8 @@
             </div>
           </div>
           <div style="display:flex; gap:8px;">
-            <button type="button" onclick="window.OcaStaffLeave.printReportA4()" style="height:38px; padding:0 14px; border-radius:8px; border:none; background:#0369A1; color:#ffffff; font-weight:700; font-size:13px; cursor:pointer; white-space:nowrap;"><i class="fa-solid fa-print"></i> พิมพ์ A4</button>
-            <button type="button" onclick="window.OcaStaffLeave.exportReportCsv()" style="height:38px; padding:0 14px; border-radius:8px; border:none; background:#047857; color:#ffffff; font-weight:700; font-size:13px; cursor:pointer; white-space:nowrap;"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV</button>
+            <button type="button" class="oca-btn-print" onclick="window.OcaStaffLeave.printReportA4()" style="height:38px; padding:0 14px; border-radius:8px; font-weight:700; font-size:13px; cursor:pointer; white-space:nowrap;"><i class="fa-solid fa-print"></i> พิมพ์ A4</button>
+            <button type="button" class="oca-btn-std-csv" onclick="window.OcaStaffLeave.exportReportCsv()" style="height:38px; padding:0 14px; border-radius:8px; font-weight:700; font-size:13px; cursor:pointer; white-space:nowrap;"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV</button>
           </div>
         </div>
         <div id="ocaLeaveReportBody"></div>
