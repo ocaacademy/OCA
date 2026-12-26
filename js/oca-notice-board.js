@@ -722,11 +722,11 @@
     onTargetModeChange();
     const imgLbl = document.getElementById('lblNoticeImageState');
     if (imgLbl) imgLbl.innerHTML = item.imagePath
-      ? 'มีรูปภาพแนบแล้ว <button type="button" style="margin-left:6px;padding:1px 7px;font-size:11px;border-radius:6px;border:1px solid #DC2626;background:#FEE2E2;color:#991B1B;cursor:pointer;" onclick="document.getElementById(\'inpNoticeImagePath\').value=\'\';document.getElementById(\'inpNoticeImageFile\').value=\'\';this.parentElement.textContent=\'\';">ลบรูปแนบ</button>'
+      ? 'มีรูปภาพแนบแล้ว <button type="button" class="oca-btn-std-danger" style="margin-left:6px;padding:1px 7px;font-size:11px;border-radius:6px;cursor:pointer;" onclick="document.getElementById(\'inpNoticeImagePath\').value=\'\';document.getElementById(\'inpNoticeImageFile\').value=\'\';this.parentElement.textContent=\'\';"><i class="fa-solid fa-trash-can" style="margin-right:3px;"></i>ลบรูปแนบ</button>'
       : '';
     const docLbl = document.getElementById('lblNoticeDocState');
     if (docLbl) docLbl.innerHTML = item.docName
-      ? ('ไฟล์เดิม: ' + escHtml(item.docName) + ' <button type="button" style="margin-left:6px;padding:1px 7px;font-size:11px;border-radius:6px;border:1px solid #DC2626;background:#FEE2E2;color:#991B1B;cursor:pointer;" onclick="document.getElementById(\'inpNoticeDocPath\').value=\'\';document.getElementById(\'inpNoticeDocName\').value=\'\';document.getElementById(\'inpNoticeDocFile\').value=\'\';this.parentElement.textContent=\'\';">ลบไฟล์แนบ</button>')
+      ? ('ไฟล์เดิม: ' + escHtml(item.docName) + ' <button type="button" class="oca-btn-std-danger" style="margin-left:6px;padding:1px 7px;font-size:11px;border-radius:6px;cursor:pointer;" onclick="document.getElementById(\'inpNoticeDocPath\').value=\'\';document.getElementById(\'inpNoticeDocName\').value=\'\';document.getElementById(\'inpNoticeDocFile\').value=\'\';this.parentElement.textContent=\'\';"><i class="fa-solid fa-trash-can" style="margin-right:3px;"></i>ลบไฟล์แนบ</button>')
       : '';
     document.getElementById('chkNoticePinned').checked = Boolean(item.pinned);
   }
@@ -783,8 +783,8 @@
               ${n.body ? `<div style="font-size:12.5px;color:#475569;margin-top:3px;white-space:pre-line;">${escHtml(n.body)}</div>` : ''}
             </div>
             <div style="display:flex;gap:6px;flex-shrink:0;">
-              <button type="button" onclick="OcaNoticeBoard.editStaffNotice('${escHtml(n.id)}')" style="padding:6px 10px;border-radius:8px;border:1px solid #CBD5E1;background:#F8FAFC;color:#0F172A;font-size:12px;font-weight:700;cursor:pointer;">แก้ไข</button>
-              <button type="button" onclick="OcaNoticeBoard.removeStaffNotice('${escHtml(n.id)}', this)" style="padding:6px 10px;border-radius:8px;border:1px solid #FCA5A5;background:#FEF2F2;color:#991B1B;font-size:12px;font-weight:700;cursor:pointer;">ลบ</button>
+              <button type="button" class="oca-btn-std-edit" onclick="OcaNoticeBoard.editStaffNotice('${escHtml(n.id)}')" style="padding:6px 10px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;"><i class="fa-solid fa-pen-to-square" style="margin-right:4px;"></i>แก้ไข</button>
+              <button type="button" class="oca-btn-std-danger" onclick="OcaNoticeBoard.removeStaffNotice('${escHtml(n.id)}', this)" style="padding:6px 10px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;"><i class="fa-solid fa-trash-can" style="margin-right:4px;"></i>ลบ</button>
             </div>
           </div>`;
       }).join('');
