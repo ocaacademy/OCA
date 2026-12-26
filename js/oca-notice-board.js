@@ -98,13 +98,20 @@
   async function fetchNotices(sb, opts) {
     const options = opts || {};
     if (!sb) return [];
-    const { data, error } = await sb
-      .from('fee_settings')
-      .select('key,name,amount,mode,start_date,end_date,updated_at')
-      .like('key', 'student_notice%');
-    if (error) throw error;
-
-    const rows = Array.isArray(data) ? data : [];
+    const rows = [];
+    for (let pg = 0; pg < 20; pg++) {
+      const from = pg * 1000;
+      const { data, error } = await sb
+        .from('fee_settings')
+        .select('key,name,amount,mode,start_date,end_date,updated_at')
+        .like('key', 'student_notice%')
+        .order('key', { ascending: true })
+        .range(from, from + 999);
+      if (error) throw error;
+      const batch = Array.isArray(data) ? data : [];
+      rows.push(...batch);
+      if (batch.length < 1000) break;
+    }
     const map = new Map();
     const bodyMap = new Map();
     const metaMap = new Map();
@@ -696,6 +703,8 @@
     if (sel) sel.value = item.end_date ? 'custom' : 'forever';
     document.getElementById('inpNoticeBody').value = item.body || '';
     document.getElementById('inpNoticeLink').value = item.linkUrl || '';
+    document.getElementById('inpNoticeImageFile') && (document.getElementById('inpNoticeImageFile').value = '');
+    document.getElementById('inpNoticeDocFile') && (document.getElementById('inpNoticeDocFile').value = '');
     document.getElementById('inpNoticeImagePath').value = item.imagePath || '';
     document.getElementById('inpNoticeDocPath').value = item.docPath || '';
     document.getElementById('inpNoticeDocName').value = item.docName || '';
@@ -712,9 +721,13 @@
     }
     onTargetModeChange();
     const imgLbl = document.getElementById('lblNoticeImageState');
-    if (imgLbl) imgLbl.textContent = item.imagePath ? 'มีรูปภาพแนบแล้ว' : '';
+    if (imgLbl) imgLbl.innerHTML = item.imagePath
+      ? 'มีรูปภาพแนบแล้ว <button type="button" style="margin-left:6px;padding:1px 7px;font-size:11px;border-radius:6px;border:1px solid #DC2626;background:#FEE2E2;color:#991B1B;cursor:pointer;" onclick="document.getElementById(\'inpNoticeImagePath\').value=\'\';document.getElementById(\'inpNoticeImageFile\').value=\'\';this.parentElement.textContent=\'\';">ลบรูปแนบ</button>'
+      : '';
     const docLbl = document.getElementById('lblNoticeDocState');
-    if (docLbl) docLbl.textContent = item.docName ? ('ไฟล์เดิม: ' + item.docName) : '';
+    if (docLbl) docLbl.innerHTML = item.docName
+      ? ('ไฟล์เดิม: ' + escHtml(item.docName) + ' <button type="button" style="margin-left:6px;padding:1px 7px;font-size:11px;border-radius:6px;border:1px solid #DC2626;background:#FEE2E2;color:#991B1B;cursor:pointer;" onclick="document.getElementById(\'inpNoticeDocPath\').value=\'\';document.getElementById(\'inpNoticeDocName\').value=\'\';document.getElementById(\'inpNoticeDocFile\').value=\'\';this.parentElement.textContent=\'\';">ลบไฟล์แนบ</button>')
+      : '';
     document.getElementById('chkNoticePinned').checked = Boolean(item.pinned);
   }
 
@@ -731,7 +744,8 @@
       const today = todayIso();
       box.innerHTML = _staffCache.map((n) => {
         const cat = CATEGORIES[n.category] || CATEGORIES.GENERAL;
-        const dtStr = n.createdMs ? new Date(n.createdMs).toLocaleDateString('th-TH', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+        const dtLoc = String(global._currentSystemLang || 'th').toLowerCase() === 'en' ? 'en-GB' : (String(global._currentSystemLang || 'th').toLowerCase() === 'zh' ? 'zh-CN' : 'th-TH');
+        const dtStr = n.createdMs ? new Date(n.createdMs).toLocaleDateString(dtLoc, { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
         let statusBadge = '<span style="background:#DCFCE7;color:#166534;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;">กำลังแสดง</span>';
         if (n.isExpired) {
           statusBadge = '<span style="background:#FEE2E2;color:#991B1B;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;">หมดอายุแล้ว</span>';
@@ -1024,6 +1038,7 @@
     onDurationPresetChange,
     onManualDateChange,
     onTargetModeChange,
+    refresh: refreshStaffNoticeList,
     parseTargetSids
   };
 })(window);
