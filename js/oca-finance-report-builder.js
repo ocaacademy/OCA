@@ -2,6 +2,11 @@
 (function (global) {
   'use strict';
 
+  function _finChartT(th, en, zh) {
+    const l = String(global._currentSystemLang || (typeof document !== 'undefined' ? document.documentElement.lang : '') || 'th').toLowerCase().slice(0, 2);
+    return l === 'zh' ? zh : (l === 'en' ? en : th);
+  }
+
   const FIN16_COLUMNS = [
     { key: 'receipt_no', label: '1. เลขที่ใบเสร็จ', short: 'เลขใบเสร็จ', type: 'text', align: 'left' },
     { key: 'student_id', label: '2. รหัสนักศึกษา', short: 'รหัส น.ศ.', type: 'text', align: 'left' },
@@ -465,7 +470,7 @@
         data: {
           labels: topCourses.map(([k]) => k),
           datasets: [{
-            label: 'ผู้สมัคร (คน)',
+            label: _finChartT('ผู้สมัคร (คน)', 'Applicants', '报名人数（人）'),
             data: topCourses.map(([, v]) => v.count),
             backgroundColor: '#0284C7',
             borderRadius: 5
@@ -535,8 +540,8 @@
         data: {
           labels: displayLabels,
           datasets: [
-            { label: 'น.ศ. OCA', data: labels.map((k) => bucketMap.get(k).ocaCnt), backgroundColor: '#0369A1', borderRadius: 4, maxBarThickness: 36 },
-            { label: 'บุคคลภายนอก', data: labels.map((k) => bucketMap.get(k).extCnt), backgroundColor: '#D97706', borderRadius: 4, maxBarThickness: 36 }
+            { label: _finChartT('น.ศ. OCA', 'OCA Students', '本校学员'), data: labels.map((k) => bucketMap.get(k).ocaCnt), backgroundColor: '#0369A1', borderRadius: 4, maxBarThickness: 36 },
+            { label: _finChartT('บุคคลภายนอก', 'External', '校外考生'), data: labels.map((k) => bucketMap.get(k).extCnt), backgroundColor: '#D97706', borderRadius: 4, maxBarThickness: 36 }
           ]
         },
         options: {
@@ -1291,7 +1296,7 @@
     card.style.cssText = 'margin-top:16px; padding:14px 16px; border:1px solid #CBD5E1; border-radius:12px; background:var(--bg-card,#FFFFFF);';
     card.innerHTML = [
       '<div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">',
-      '<div style="font-size:14.5px; font-weight:800; color:var(--text-main,#0F172A);"><i class="fa-solid fa-file-signature" style="color:#6D28D9; margin-right:6px;"></i>สถิติผู้สมัครสอบ HSK / YCT ประจำปี <span id="lblDashHskYear">-</span></div>',
+      '<div style="font-size:14.5px; font-weight:800; color:var(--text-main,#0F172A);"><i class="fa-solid fa-file-signature" style="color:#6D28D9; margin-right:6px;"></i><span>สถิติผู้สมัครสอบ HSK / YCT ประจำปี</span> <span id="lblDashHskYear">-</span></div>',
       '<div style="display:flex; gap:6px; flex-wrap:wrap;">',
       '<button type="button" id="btnDashHskModeMonthly" onclick="window.OcaFinanceReportBuilder.setDashHskMode(\'monthly\')" style="padding:4px 10px; border-radius:8px; font-size:11.5px; font-weight:700; border:1px solid #0369A1; background:#0369A1; color:#FFFFFF; cursor:pointer;">12 เดือน แยกรายระดับ</button>',
       '<button type="button" id="btnDashHskModeLevel" onclick="window.OcaFinanceReportBuilder.setDashHskMode(\'level\')" style="padding:4px 10px; border-radius:8px; font-size:11.5px; font-weight:700; border:1px solid #CBD5E1; background:#FFFFFF; color:#334155; cursor:pointer;">รวมทั้งปี 14 ระดับ</button>',
@@ -1408,8 +1413,8 @@
       data: {
         labels: displayLabels,
         datasets: [
-          { label: 'น.ศ. OCA', data: orderKeys.map((k) => bucketMap.get(k).ocaCnt), backgroundColor: '#0369A1', borderRadius: 4, maxBarThickness: 32 },
-          { label: 'บุคคลภายนอก', data: orderKeys.map((k) => bucketMap.get(k).extCnt), backgroundColor: '#D97706', borderRadius: 4, maxBarThickness: 32 }
+          { label: _finChartT('น.ศ. OCA', 'OCA Students', '本校学员'), data: orderKeys.map((k) => bucketMap.get(k).ocaCnt), backgroundColor: '#0369A1', borderRadius: 4, maxBarThickness: 32 },
+          { label: _finChartT('บุคคลภายนอก', 'External', '校外考生'), data: orderKeys.map((k) => bucketMap.get(k).extCnt), backgroundColor: '#D97706', borderRadius: 4, maxBarThickness: 32 }
         ]
       },
       options: {
