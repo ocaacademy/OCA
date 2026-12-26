@@ -3506,7 +3506,12 @@ const OCA_INNER_CONTENT_I18N = {
     "ค้นหาชื่อหรือรหัสนักศึกษาเพื่อพิมพ์บัตร...": "搜索姓名或学号以打印学生证...",
     "เลือก N คนแรก": "选择前 N 人",
     "แบ่งครึ่ง (50%)": "对半选择 (50%)",
-    "สรุปภาพรวมก่อนยืนยันการโอนย้ายกลุ่มเรียน:": "确认调班前汇总信息："
+    "สรุปภาพรวมก่อนยืนยันการโอนย้ายกลุ่มเรียน:": "确认调班前汇总信息：",
+    "ปลายทาง:": "目标班级：",
+    "ปลายทางใหม่:": "新目标班级：",
+    "ห้อง:": "教室：",
+    "| ห้อง:": "| 教室：",
+    "ครู:": "教师："
   },
   en: {
     "(ควบคุมรวมศูนย์ที่เมนู กำหนดเทอมการศึกษา)": "(Centrally managed in Term Settings)",
@@ -7088,7 +7093,12 @@ const OCA_INNER_CONTENT_I18N = {
     "ค้นหาชื่อหรือรหัสนักศึกษาเพื่อพิมพ์บัตร...": "Search student name or ID to print card...",
     "เลือก N คนแรก": "Select First N",
     "แบ่งครึ่ง (50%)": "Split Half (50%)",
-    "สรุปภาพรวมก่อนยืนยันการโอนย้ายกลุ่มเรียน:": "Summary before confirming batch group transfer:"
+    "สรุปภาพรวมก่อนยืนยันการโอนย้ายกลุ่มเรียน:": "Summary before confirming batch group transfer:",
+    "ปลายทาง:": "Target:",
+    "ปลายทางใหม่:": "New Target:",
+    "ห้อง:": "Room:",
+    "| ห้อง:": "| Room:",
+    "ครู:": "Teacher:"
   }
 };
 window.OCA_INNER_CONTENT_I18N = OCA_INNER_CONTENT_I18N;
@@ -7184,6 +7194,9 @@ window.ocaTranslateDynamicPattern = function ocaTranslateDynamicPattern(str, tar
   res = res.replace(/^ช่องใหญ่\s*\(฿([0-9,\.]+)\)$/, (m, n) => lang === 'zh' ? `大栏（${n} 泰铢）` : `Large Box (฿${n})`);
   res = res.replace(/^ช่องเล็ก\s*\(฿([0-9,\.]+)\)$/, (m, n) => lang === 'zh' ? `小栏（${n} 泰铢）` : `Small Box (฿${n})`);
   res = res.replace(/^กำลังดูกลุ่ม:\s*(.+)$/, (m, g) => lang === 'zh' ? `当前查看班级：${g}` : `Viewing Group: ${g}`);
+  res = res.replace(/^\|\s*ห้อง:\s*(.*)$/, (m, r) => lang === 'zh' ? `| 教室：${r}` : `| Room: ${r}`);
+  res = res.replace(/^\|\s*ครู:\s*(.*)$/, (m, t) => lang === 'zh' ? `| 教师：${t}` : `| Teacher: ${t}`);
+  res = res.replace(/^ปลายทางใหม่:\s*(.+)$/, (m, g) => lang === 'zh' ? `新目标班级：${g}` : `New Target: ${g}`);
   res = res.replace(/^ปลายทาง:\s*(.+)$/, (m, g) => {
     let out = g;
     out = out.replace(/ห้อง:\s*/g, lang === 'zh' ? '教室：' : 'Room: ');
