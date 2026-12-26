@@ -1,7 +1,8 @@
-const CACHE_NAME = 'oca-student-857';
+const CACHE_NAME = 'oca-student-858';
 const IMMUTABLE_MEDIA_CACHE = 'oca-student-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
+  if (s.includes('bank_payment_qr')) return false;
   if (s.includes('thai_address_compact.json')) return true;
   return /\.(?:jpg|jpeg|png|webp|svg|ico)(?:\?|$)/i.test(s);
 }
@@ -128,7 +129,7 @@ const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charse
   }
 
   const reqPath = url.split('?')[0].toLowerCase();
-  const isStaticImg = /\.(?:jpg|jpeg|png|webp|svg|ico)$/i.test(reqPath);
+  const isStaticImg = !reqPath.includes('bank_payment_qr') && /\.(?:jpg|jpeg|png|webp|svg|ico)$/i.test(reqPath);
   if (isStaticImg) {
     event.respondWith(
       caches.match(event.request, { ignoreSearch: true }).then((cached) => {
