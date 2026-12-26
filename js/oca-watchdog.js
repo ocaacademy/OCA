@@ -489,6 +489,12 @@
     _cloudRpcCacheAt = 0;
     try { sessionStorage.removeItem(CLOUD_CACHE_KEY); } catch (_) {}
   }
+  function clearStaffRpcCache() {
+    _staffRpcCacheVal = null;
+    _staffRpcCacheAt = 0;
+    _staffRpcInflight = null;
+    clearCloudMetricsCache();
+  }
   function installStaffRpcCache(sb) {
     if (!sb || typeof sb.rpc !== 'function' || sb.__ocaStaffRpcCached) return false;
     sb.__ocaStaffRpcCached = true;
@@ -551,6 +557,7 @@
     isPrivilegedFinanceRole,
     installRuntimeErrorTelemetry,
     installStaffRpcCache,
+    clearStaffRpcCache,
     clearCloudMetricsCache,
     saveStaffUpdateHandoff,
     getRuntimeErrors,
