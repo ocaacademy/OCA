@@ -6132,12 +6132,14 @@
       btnSubReportClassroom: 'subviewReportClassroom',
       btnSubReportTeacher: 'subviewReportTeacher',
       btnSubReportAttTrack: 'subviewReportAttTrack',
+      btnSubReportAttendance: 'subviewReportAttTrack',
       btnSubReportTeacherTracker: 'subviewReportTeacherTracker',
       btnSubReportTermTimetable: 'subviewReportTermTimetable',
       btnSubReportCourseBreakdown: 'subviewReportCourseBreakdown',
       btnSubReportMinistry: 'subviewReportMinistry',
       btnSubReportTextbookSales: 'subviewReportTextbookSales',
       btnSubReportLeave: 'subviewReportStaffLeave',
+      btnSubReportStaffLeave: 'subviewReportStaffLeave',
       btnSubReportNewStudents: 'subviewReportNewStudents',
       btnSubReportExamReg: 'subviewReportExamReg',
       btnSubReportExamRooms: 'subviewReportExamRooms'
@@ -6159,7 +6161,20 @@
           if (!span) return;
           const raw = String(span.textContent || '').replace(/^\d+\.\s*/, '').trim();
           if (!raw) return;
-          span.textContent = `${num}. ${raw}`;
+          let baseTh = span.dataset.ocaBaseTh || '';
+          if (!baseTh) {
+            baseTh = (typeof global.getThaiSourceString === 'function') ? global.getThaiSourceString(raw) : raw;
+            baseTh = String(baseTh || raw).replace(/^\d+\.\s*/, '').trim();
+            if (/[\u0E00-\u0E7F]/.test(baseTh)) span.dataset.ocaBaseTh = baseTh;
+          }
+          const curLang = (typeof global._currentSystemLang === 'string' && global._currentSystemLang) || 'th';
+          const localizedBase = (curLang !== 'th' && baseTh && typeof global.translateSingleString === 'function')
+            ? global.translateSingleString(baseTh, curLang)
+            : (baseTh || raw);
+          span.textContent = `${num}. ${localizedBase}`;
+          if (span.firstChild && span.firstChild.nodeType === 3 && baseTh) {
+            span.firstChild._origTh = `${num}. ${baseTh}`;
+          }
           const targetViewId = _reportBtnToSubviewMap[btn.id];
           if (targetViewId) {
             const viewEl = document.getElementById(targetViewId);
@@ -6527,6 +6542,12 @@
       };
       _wrapLang.__ocaV772Wrapped = true;
       global.switchSystemLanguage = _wrapLang;
+    }
+    if (typeof global.addEventListener === 'function' && !global.__ocaV850RenumberLangBound) {
+      global.__ocaV850RenumberLangBound = true;
+      global.addEventListener('oca-system-language-changed', () => {
+        setTimeout(ocaRenumberVisibleSidebarSubmenus, 100);
+      });
     }
     async function ocaApply5TermConfigsForActiveTerm(yearBE, termNo) {
       if (typeof _supabase === 'undefined' || !_supabase) return;
