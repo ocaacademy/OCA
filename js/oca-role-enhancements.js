@@ -6264,9 +6264,32 @@
     }
     global.ocaStandardizeActionButtons = ocaStandardizeActionButtons;
     global.ocaRunUiConsistencyAudit = function () {
+      const vw = window.innerWidth || document.documentElement.clientWidth || 1440;
+      const viewportTier = vw <= 640 ? 'mobile' : (vw <= 1024 ? 'tablet' : 'desktop');
       const duplicateIcons = [];
       const duplicateActionBars = [];
+      const overflowModals = [];
+      const lowContrastItems = [];
+      const untranslatedThaiNodes = [];
       const seenBars = new Set();
+      const parseRgb = (s) => {
+        const m = String(s || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+        return m ? { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) } : null;
+      };
+      const relLum = (c) => {
+        const f = (v) => { const n = v / 255; return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4); };
+        return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+      };
+      const getEffectiveBg = (el) => {
+        let cur = el;
+        while (cur && cur.nodeType === 1) {
+          const c = parseRgb(window.getComputedStyle(cur).backgroundColor);
+          if (c && c.a >= 0.85) return c;
+          cur = cur.parentElement;
+        }
+        return { r: 255, g: 255, b: 255, a: 1 };
+      };
+      const activeLang = String(global._currentSystemLang || document.documentElement.lang || 'th').toLowerCase().slice(0, 2);
       document.querySelectorAll('button').forEach((btn) => {
         if (!btn || btn.offsetParent === null) return;
         const isNavOrDrop = btn.closest('.oca-sidebar') || btn.classList.contains('oca-sidebar-cat-btn') || btn.classList.contains('oca-has-subcat') || btn.classList.contains('oca-menu-item-btn');
@@ -6288,8 +6311,38 @@
           if (visPrint.length > 1) duplicateActionBars.push({ type: 'print', count: visPrint.length, parentId: parent.id || parent.className || '' });
         }
       });
+      document.querySelectorAll('.oca-custom-modal-backdrop > div, [id^="modal"]').forEach((m) => {
+        if (!m || m.offsetParent === null) return;
+        const cs = window.getComputedStyle(m);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return;
+        const rect = m.getBoundingClientRect();
+        if (rect.width > 0 && (rect.right > vw + 2 || rect.left < -2)) {
+          overflowModals.push({ id: m.id || '', left: Math.round(rect.left), right: Math.round(rect.right), vw });
+        }
+      });
+      document.querySelectorAll('button, h1, h2, h3, label').forEach((el) => {
+        if (!el || el.offsetParent === null) return;
+        const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!txt) return;
+        if (lowContrastItems.length < 15) {
+          const cs = window.getComputedStyle(el);
+          const fg = parseRgb(cs.color);
+          const bg = getEffectiveBg(el);
+          if (fg && bg) {
+            const l1 = relLum(fg), l2 = relLum(bg);
+            const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+            if (ratio < 4.5 && !String(cs.backgroundImage || '').includes('gradient')) {
+              lowContrastItems.push({ tag: el.tagName.toLowerCase(), id: el.id || '', text: txt.slice(0, 32), ratio: Number(ratio.toFixed(2)) });
+            }
+          }
+        }
+        if ((activeLang === 'en' || activeLang === 'zh') && untranslatedThaiNodes.length < 15 && !el.closest('tbody td') && /[\u0E00-\u0E7F]/.test(txt)) {
+          untranslatedThaiNodes.push({ tag: el.tagName.toLowerCase(), id: el.id || '', text: txt.slice(0, 40) });
+        }
+      });
       const overflowPx = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      return { ok: duplicateIcons.length === 0 && duplicateActionBars.length === 0 && overflowPx === 0, duplicateIcons, duplicateActionBars, overflowPx };
+      const ok = duplicateIcons.length === 0 && duplicateActionBars.length === 0 && overflowPx === 0 && overflowModals.length === 0 && lowContrastItems.length === 0 && untranslatedThaiNodes.length === 0;
+      return { ok, viewportTier, overflowPx, duplicateIcons, duplicateActionBars, overflowModals, lowContrastItems, untranslatedThaiNodes };
     };
     global.ocaRenumberVisibleSidebarSubmenus = ocaRenumberVisibleSidebarSubmenus;
     if (typeof global.navigateToReportSubTab === 'function' && !global.navigateToReportSubTab.__ocaV791NumSyncWrapped) {
