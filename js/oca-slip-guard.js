@@ -445,9 +445,10 @@
       : null;
     const applyCentralFallback = (cfg) => {
       if (!chBank) return cfg;
-      if (chBank.bankName) cfg.bankName = String(chBank.bankName).trim();
-      if (chBank.accountHolder) cfg.bankAccountName = String(chBank.accountHolder).trim();
-      if (chBank.accountNo) cfg.bankAccountNo = String(chBank.accountNo).trim();
+      if ((chBank.hasDbBankName || !cfg.bankName) && chBank.bankName) cfg.bankName = String(chBank.bankName).trim();
+      const chHolder = chBank.accountName || chBank.accountHolder || '';
+      if ((chBank.hasDbAccountName || !cfg.bankAccountName) && chHolder) cfg.bankAccountName = String(chHolder).trim();
+      if ((chBank.hasDbAccountNo || !cfg.bankAccountNo) && chBank.accountNo) cfg.bankAccountNo = String(chBank.accountNo).trim();
       return cfg;
     };
     if (!force && global._ocaSlipGuardConfigLoaded) {
