@@ -3516,7 +3516,14 @@ const OCA_INNER_CONTENT_I18N = {
     "รายงานสถิติการลางาน": "员工请假统计",
     "รายงานนักศึกษาใหม่": "新生统计报表",
     "รายงานแจ้งห้องสอบ HSK / YCT": "HSK / YCT 考场安排报表",
-    "สรุปการจำแนกนักศึกษาตามรายวิชา": "各课招生统计"
+    "สรุปการจำแนกนักศึกษาตามรายวิชา": "各课招生统计",
+    "ใบแจ้งห้องเรียน": "教室通知单",
+    "เช็คเวลางานครู": "教师工时考勤",
+    "ตรวจสอบห้องเรียน": "教室分配查询",
+    "ติดตามเช็คชื่อ": "学员考勤跟踪",
+    "ติดตามงานครู": "教学教务跟踪",
+    "ตารางอาจารย์": "学期总课程表",
+    "ตั้งค่าระบบ (Settings)": "系统设置"
   },
   en: {
     "(ควบคุมรวมศูนย์ที่เมนู กำหนดเทอมการศึกษา)": "(Centrally managed in Term Settings)",
@@ -7108,7 +7115,14 @@ const OCA_INNER_CONTENT_I18N = {
     "รายงานสถิติการลางาน": "Staff Leave Statistics",
     "รายงานนักศึกษาใหม่": "New Students Report",
     "รายงานแจ้งห้องสอบ HSK / YCT": "HSK / YCT Exam Rooms Report",
-    "สรุปการจำแนกนักศึกษาตามรายวิชา": "Course Breakdown"
+    "สรุปการจำแนกนักศึกษาตามรายวิชา": "Course Breakdown",
+    "ใบแจ้งห้องเรียน": "Classroom Notice",
+    "เช็คเวลางานครู": "Teacher Timesheet",
+    "ตรวจสอบห้องเรียน": "Classroom Checker",
+    "ติดตามเช็คชื่อ": "Attendance Tracker",
+    "ติดตามงานครู": "Teacher Tracker",
+    "ตารางอาจารย์": "Master Timetable",
+    "ตั้งค่าระบบ (Settings)": "System Settings"
   }
 };
 window.OCA_INNER_CONTENT_I18N = OCA_INNER_CONTENT_I18N;
