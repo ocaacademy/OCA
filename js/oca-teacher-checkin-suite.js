@@ -184,20 +184,24 @@
     if (typeof _supabase === 'undefined' || !_supabase) return;
     _globalCfg = { ..._globalCfg, ...next };
     const nameStr = `${_globalCfg.stdIn}|${_globalCfg.stdOut}|${_globalCfg.graceMin}|${_globalCfg.enforceMode}|${_globalCfg.pushTeacher ? '1' : '0'}`.slice(0, 90);
-    const { error } = await _supabase.from('fee_settings').upsert([{
-      key: GLOBAL_CFG_KEY,
-      name: nameStr,
-      amount: 1,
-      mode: _globalCfg.enforceMode,
-      updated_at: new Date().toISOString()
-    }], { onConflict: 'key' });
-    if (error) {
-      showRightToast('บันทึกไม่สำเร็จ', error.message, 'error');
-      return;
+    try {
+      const { error } = await _supabase.from('fee_settings').upsert([{
+        key: GLOBAL_CFG_KEY,
+        name: nameStr,
+        amount: 1,
+        mode: _globalCfg.enforceMode,
+        updated_at: new Date().toISOString()
+      }], { onConflict: 'key' });
+      if (error) {
+        showRightToast('บันทึกไม่สำเร็จ', error.message, 'error');
+        return;
+      }
+      if (typeof global.broadcastOcaDataSync === 'function') global.broadcastOcaDataSync('fee_settings');
+      showRightToast('บันทึกอัตโนมัติแล้ว', `เวลาเริ่มต้น ${_globalCfg.stdIn}–${_globalCfg.stdOut} (ผ่อนผัน ${_globalCfg.graceMin} นาที)`, 'success');
+      renderSettingsTable();
+    } catch (ex) {
+      showRightToast('บันทึกไม่สำเร็จ', (ex && ex.message) || String(ex), 'error');
     }
-    if (typeof global.broadcastOcaDataSync === 'function') global.broadcastOcaDataSync('fee_settings');
-    showRightToast('บันทึกอัตโนมัติแล้ว', `เวลาเริ่มต้น ${_globalCfg.stdIn}–${_globalCfg.stdOut} (ผ่อนผัน ${_globalCfg.graceMin} นาที)`, 'success');
-    renderSettingsTable();
   }
 
   async function saveTeacherConfigsBatch(items) {
@@ -686,15 +690,21 @@
 
   async function resolvePhotoSignedUrl(photoPath) {
     if (!photoPath || typeof _supabase === 'undefined' || !_supabase) return '';
-    if (_lastSignedUrlCache.has(photoPath)) return _lastSignedUrlCache.get(photoPath);
+    const cached = _lastSignedUrlCache.get(photoPath);
+    if (cached && cached.url && cached.exp > Date.now()) return cached.url;
     try {
       const { data, error } = await _supabase.storage.from(PHOTO_BUCKET).createSignedUrl(photoPath, 600);
       if (!error && data && data.signedUrl) {
-        _lastSignedUrlCache.set(photoPath, data.signedUrl);
+        _lastSignedUrlCache.set(photoPath, { url: data.signedUrl, exp: Date.now() + 480000 });
         return data.signedUrl;
       }
     } catch (_) {}
     return '';
+  }
+
+  function clearCachesOnLogout() {
+    _lastSignedUrlCache.clear();
+    _teachersList = [];
   }
 
   function openPhotoLightbox(url, caption) {
@@ -887,7 +897,8 @@
         if (typeVal === 'ON_TIME' && g.inStatus !== 'ON_TIME') return false;
         if (typeVal === 'LATE' && g.inStatus !== 'LATE') return false;
         if (typeVal === 'EARLY_LEAVE' && g.outStatus !== 'EARLY_LEAVE') return false;
-        if (typeVal === 'ABSENT' || typeVal === 'LEAVE') return false;
+        if (typeVal === 'ABSENT' && g.inStatus !== 'ABSENT' && g.outStatus !== 'ABSENT') return false;
+        if (typeVal === 'LEAVE' && g.inStatus !== 'LEAVE' && g.outStatus !== 'LEAVE') return false;
         return true;
       });
 
@@ -900,6 +911,7 @@
 
       const onTimeCnt = unified.filter((g) => g.inTs && g.inStatus === 'ON_TIME').length;
       const lateCnt = unified.filter((g) => g.inStatus === 'LATE').length;
+      const absLeaveCnt = unified.filter((g) => g.inStatus === 'ABSENT' || g.inStatus === 'LEAVE' || g.outStatus === 'LEAVE').length;
       const kTot = document.getElementById('kpiReportTeacherTotal');
       const kOn = document.getElementById('kpiReportTeacherOnTime');
       const kLa = document.getElementById('kpiReportTeacherLate');
@@ -908,7 +920,7 @@
       if (kTot) kTot.textContent = String(unified.length);
       if (kOn) kOn.textContent = String(onTimeCnt);
       if (kLa) kLa.textContent = String(lateCnt);
-      if (kAb) kAb.textContent = '0';
+      if (kAb) kAb.textContent = String(absLeaveCnt);
       if (cLbl) cLbl.textContent = `แสดง ${unified.length} รายการ`;
 
       if (unified.length === 0) {
@@ -1041,6 +1053,7 @@
     renderUnifiedReport2Table,
     renderEnhancedReport2Rows: renderUnifiedReport2Table,
     exportUnifiedTimesheetCsv,
+    clearCachesOnLogout,
     installReport2Hooks
   };
 
