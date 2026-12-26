@@ -6354,9 +6354,32 @@
           dss.forEach((ds) => { if (untranslatedChartLabels.length < 15 && /[\u0E00-\u0E7F]/.test(String(ds && ds.label || ''))) untranslatedChartLabels.push({ kind: 'legend', text: String(ds.label).slice(0, 40) }); });
         });
       }
+      const untranslatedControlItems = [];
+      if (activeLang === 'en' || activeLang === 'zh') {
+        document.querySelectorAll('select').forEach((sel) => {
+          if (!sel || sel.offsetParent === null || sel.closest('[data-i18n-locked]')) return;
+          sel.querySelectorAll('optgroup[label]').forEach((og) => {
+            const lb = String(og.getAttribute('label') || '');
+            if (untranslatedControlItems.length < 15 && /[\u0E00-\u0E7F]/.test(lb)) untranslatedControlItems.push({ kind: 'optgroup', id: sel.id || '', text: lb.slice(0, 40) });
+          });
+          Array.from(sel.options || []).forEach((opt) => {
+            if (untranslatedControlItems.length >= 15) return;
+            if (sel.id === 'selModalRosterCourse' && opt.value && opt.value !== '__ALL_TERM__') return;
+            const ot = String(opt.textContent || '').trim();
+            if (/[\u0E00-\u0E7F]/.test(ot)) untranslatedControlItems.push({ kind: 'option', id: sel.id || '', text: ot.slice(0, 40) });
+          });
+        });
+        document.querySelectorAll('[placeholder], [title]').forEach((el) => {
+          if (!el || el.offsetParent === null || el.closest('[data-i18n-locked]') || untranslatedControlItems.length >= 15) return;
+          ['placeholder', 'title'].forEach((attr) => {
+            const av = el.getAttribute(attr);
+            if (av && untranslatedControlItems.length < 15 && /[\u0E00-\u0E7F]/.test(av)) untranslatedControlItems.push({ kind: attr, id: el.id || '', text: av.slice(0, 40) });
+          });
+        });
+      }
       const overflowPx = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      const ok = duplicateIcons.length === 0 && duplicateActionBars.length === 0 && overflowPx === 0 && overflowModals.length === 0 && lowContrastItems.length === 0 && untranslatedThaiNodes.length === 0 && untranslatedChartLabels.length === 0;
-      return { ok, viewportTier, overflowPx, duplicateIcons, duplicateActionBars, overflowModals, lowContrastItems, untranslatedThaiNodes, untranslatedChartLabels };
+      const ok = duplicateIcons.length === 0 && duplicateActionBars.length === 0 && overflowPx === 0 && overflowModals.length === 0 && lowContrastItems.length === 0 && untranslatedThaiNodes.length === 0 && untranslatedChartLabels.length === 0 && untranslatedControlItems.length === 0;
+      return { ok, viewportTier, overflowPx, duplicateIcons, duplicateActionBars, overflowModals, lowContrastItems, untranslatedThaiNodes, untranslatedChartLabels, untranslatedControlItems };
     };
     global.ocaSyncAllChartsLanguage = function (langOverride) {
       const l = String(langOverride || global._currentSystemLang || document.documentElement.lang || 'th').toLowerCase().slice(0, 2);
