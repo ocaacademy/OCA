@@ -207,11 +207,13 @@
         if (outTensor[i] < minV) minV = outTensor[i];
         if (outTensor[i] > maxV) maxV = outTensor[i];
       }
+      const needNorm = (maxV > 1.05 || minV < -0.05);
       const span = Math.max(1e-5, maxV - minV);
       const mCtx = mCanvas.getContext('2d');
       const mImg = mCtx.createImageData(size, size);
       for (let i = 0; i < P; i++) {
-        const a = Math.round(((outTensor[i] - minV) / span) * 255);
+        const normV = needNorm ? ((outTensor[i] - minV) / span) : outTensor[i];
+        const a = Math.round(Math.min(1, Math.max(0, normV)) * 255);
         mImg.data[i * 4] = 255;
         mImg.data[i * 4 + 1] = 255;
         mImg.data[i * 4 + 2] = 255;
