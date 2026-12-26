@@ -980,19 +980,19 @@
           if (typeof global.loadPendingSlipsQueue === 'function') global.loadPendingSlipsQueue();
           if (typeof global.renderFinancialEmbeddedSlipsQueue === 'function') global.renderFinancialEmbeddedSlipsQueue(false);
         } else if (viewKey === 'report') {
-          if (isVisible('ocaNewStudentsReportView') && global.OcaNewStudentsReport && typeof global.OcaNewStudentsReport.reload === 'function') {
-            global.OcaNewStudentsReport.reload();
-          } else if (isVisible('reportSubMinistry') && typeof global.loadMinistryReport === 'function') {
+          if (isVisible('subviewReportNewStudents') && global.OcaNewStudentsReport && typeof global.OcaNewStudentsReport.openReportSubTab === 'function') {
+            global.OcaNewStudentsReport.openReportSubTab();
+          } else if (isVisible('subviewReportMinistry') && typeof global.loadMinistryReport === 'function') {
             global.loadMinistryReport(true);
-          } else if (isVisible('reportSubCourseBreakdown') && typeof global.loadCourseBreakdownReport === 'function') {
+          } else if (isVisible('subviewReportCourseBreakdown') && typeof global.loadCourseBreakdownReport === 'function') {
             global.loadCourseBreakdownReport();
-          } else if (isVisible('reportSubDeferral') && typeof global.loadDeferralReport === 'function') {
+          } else if (isVisible('subviewReportDeferral') && typeof global.loadDeferralReport === 'function') {
             global.loadDeferralReport();
-          } else if (isVisible('reportSubTextbookSales') && typeof global.loadTextbookSalesReport === 'function') {
+          } else if (isVisible('subviewReportTextbookSales') && typeof global.loadTextbookSalesReport === 'function') {
             global.loadTextbookSalesReport(true);
-          } else if (isVisible('reportSubExamReg') && typeof global.loadExamRegReport === 'function') {
+          } else if (isVisible('subviewReportExamReg') && typeof global.loadExamRegReport === 'function') {
             global.loadExamRegReport(true);
-          } else if (isVisible('reportSubExamRooms') && typeof global.loadExamRoomsReport === 'function') {
+          } else if (isVisible('subviewReportExamRooms') && typeof global.loadExamRoomsReport === 'function') {
             global.loadExamRoomsReport(true);
           }
         } else if (viewKey === 'textbooks') {
@@ -3873,7 +3873,7 @@
     if (!r && !rc) return '';
     try {
       if (typeof ocaResolveCanonicalCourseMatch === 'function' && Array.isArray(global.cachedCoursesList)) {
-        const m = ocaResolveCanonicalCourseMatch(r, rc, global.cachedCoursesList);
+        const m = ocaResolveCanonicalCourseMatch(global.cachedCoursesList, { course: r, courseCode: rc });
         if (m && (m.code || m.id)) return String(m.code || m.id).trim().toUpperCase();
       }
     } catch (_) {}
@@ -6613,13 +6613,13 @@
         global.loadDashData();
       }
       if (typeof global.loadCoursesManager === 'function') global.loadCoursesManager(false, true);
-      if (global.OcaCentralHub && typeof global.OcaCentralHub.load === 'function') global.OcaCentralHub.load(true).catch(() => {});
+      if (global.OcaCentralHub && typeof global.OcaCentralHub.load === 'function') global.OcaCentralHub.load(null, true).catch(() => {});
       return true;
     }
     if (key.startsWith('school_profile_') || key.startsWith('bank_payment_') || key.startsWith('receipt_footer_') || key.startsWith('course_next_')) {
       if (_chRealtimeReloadTimer) clearTimeout(_chRealtimeReloadTimer);
       _chRealtimeReloadTimer = setTimeout(() => {
-        if (global.OcaCentralHub && typeof global.OcaCentralHub.load === 'function') global.OcaCentralHub.load(true).catch(() => {});
+        if (global.OcaCentralHub && typeof global.OcaCentralHub.load === 'function') global.OcaCentralHub.load(null, true).catch(() => {});
       }, 400);
       return true;
     }
@@ -6642,15 +6642,15 @@
       return true;
     }
     if (key.startsWith('student_notice:') || key.startsWith('student_notice_b:') || key.startsWith('student_notice_m:')) {
-      const nbHost = document.getElementById('ocaNoticeBoardDockedHost');
-      if (nbHost && nbHost.style.display !== 'none' && global.OcaNoticeBoard && typeof global.OcaNoticeBoard.loadNotices === 'function') {
-        global.OcaNoticeBoard.loadNotices();
+      const nbEl = document.getElementById('tabNoticeBoardPage');
+      if (nbEl && nbEl.style.display !== 'none' && global.OcaNoticeBoard && typeof global.OcaNoticeBoard.refresh === 'function') {
+        global.OcaNoticeBoard.refresh();
       }
       return true;
     }
     if (key.startsWith('staff_leave:')) {
-      const lvHost = document.getElementById('ocaStaffLeaveDockedHost');
-      if (lvHost && lvHost.style.display !== 'none' && global.OcaStaffLeave && typeof global.OcaStaffLeave.refresh === 'function') {
+      const lvEl = document.getElementById('tabStaffLeave');
+      if (lvEl && lvEl.style.display !== 'none' && global.OcaStaffLeave && typeof global.OcaStaffLeave.refresh === 'function') {
         global.OcaStaffLeave.refresh();
       }
       return true;
@@ -6667,21 +6667,21 @@
       if (typeof global.loadTeacherClassroomStudents === 'function') global.loadTeacherClassroomStudents();
       if (typeof global.loadTeacherCourseContacts === 'function') global.loadTeacherCourseContacts(true);
     }
-    if (document.getElementById('ocaNoticeBoardDockedHost')?.style.display === 'block' && global.OcaNoticeBoard?.loadNotices) {
-      global.OcaNoticeBoard.loadNotices();
+    if (document.getElementById('tabNoticeBoardPage')?.style.display === 'block' && global.OcaNoticeBoard?.refresh) {
+      global.OcaNoticeBoard.refresh();
     }
-    if (document.getElementById('ocaStaffLeaveDockedHost')?.style.display === 'block' && global.OcaStaffLeave?.refresh) {
+    if (document.getElementById('tabStaffLeave')?.style.display === 'block' && global.OcaStaffLeave?.refresh) {
       global.OcaStaffLeave.refresh();
     }
     if (document.getElementById('ocaCentralHubDockedHost')?.style.display === 'block' && global.OcaCentralHub?.load) {
-      global.OcaCentralHub.load(true).catch(() => {});
+      global.OcaCentralHub.load(null, true).catch(() => {});
     }
   }
   // [v814] Staff PWA App Badge, hashchange deep-link routing & push subscription auto re-sync
   function ocaSyncStaffAppBadge() {
     try {
       if (typeof navigator === 'undefined') return;
-      const badgeIds = ['badgeFinancialPendingCount', 'badgePendingSlipsSidebar', 'badgeFinancialEmbeddedPendingCount', 'badgeShippingPendingCount'];
+      const badgeIds = ['badgeFinancialPendingCount', 'badgeShippingPendingCount'];
       let total = 0;
       const seen = new Set();
       badgeIds.forEach((id) => {
