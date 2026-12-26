@@ -1675,7 +1675,7 @@
             <label style="display:block; font-size:11.5px; font-weight:700; margin-bottom:4px;">ค้นหาชื่อ / รหัสใบลา / หมายเหตุ</label>
             <div style="display:flex; gap:6px;">
               <input type="text" id="inpLeaveRepSearch" class="oca-input" placeholder="พิมพ์คำค้นหา..." oninput="window.OcaStaffLeave.renderReportView()" style="flex:1 1 auto; min-width:0;">
-              <button type="button" id="btnLeaveRepSearch" onclick="window.OcaStaffLeave.renderReportView()" style="height:38px; padding:0 14px; border-radius:8px; border:none; background:#0F766E; color:#ffffff; font-weight:700; font-size:13px; cursor:pointer; white-space:nowrap;"><i class="fa-solid fa-magnifying-glass"></i> ค้นหา</button>
+              <button type="button" id="btnLeaveRepSearch" class="oca-btn-primary" onclick="window.OcaStaffLeave.renderReportView()" style="height:38px; padding:0 14px; border-radius:8px; font-weight:700; font-size:13px; cursor:pointer; white-space:nowrap;"><i class="fa-solid fa-magnifying-glass"></i> ค้นหา</button>
             </div>
           </div>
           <div style="display:flex; gap:8px;">
