@@ -444,22 +444,24 @@
         hubLoadPromise
       ]);
       if (error) throw error;
-      // Central Data Hub is authoritative bank info / QR source
+      // Parse slip_guard_config FIRST so it overrides hardcoded KBANK default when bank_payment_* DB rows are unset
+      if (bankAppRes && !bankAppRes.error && bankAppRes.data && bankAppRes.data.value) {
+        try {
+          const sgCfg = typeof bankAppRes.data.value === 'string' ? JSON.parse(bankAppRes.data.value) : bankAppRes.data.value;
+          if (sgCfg && sgCfg.bankName) _bankInfo.bankName = String(sgCfg.bankName).trim();
+          if (sgCfg && sgCfg.bankAccountName) _bankInfo.accountName = String(sgCfg.bankAccountName).trim();
+          if (sgCfg && sgCfg.bankAccountNo) _bankInfo.accountNo = String(sgCfg.bankAccountNo).trim();
+        } catch (_) {}
+      }
+      // Central Data Hub overrides only fields actually persisted in DB (hasDb*) or still empty
       if (global.OcaCentralHub && typeof global.OcaCentralHub.getBankPayment === 'function') {
         const bp = global.OcaCentralHub.getBankPayment();
         if (bp) {
-          if (bp.bankName) _bankInfo.bankName = String(bp.bankName).trim();
-          if (bp.accountName) _bankInfo.accountName = String(bp.accountName).trim();
-          if (bp.accountNo) _bankInfo.accountNo = String(bp.accountNo).trim();
+          if (bp.bankName && (bp.hasDbBankName || !_bankInfo.bankName)) _bankInfo.bankName = String(bp.bankName).trim();
+          if (bp.accountName && (bp.hasDbAccountName || !_bankInfo.accountName)) _bankInfo.accountName = String(bp.accountName).trim();
+          if (bp.accountNo && (bp.hasDbAccountNo || !_bankInfo.accountNo)) _bankInfo.accountNo = String(bp.accountNo).trim();
         }
         if (typeof global.OcaCentralHub.applyLiveDomBindings === 'function') global.OcaCentralHub.applyLiveDomBindings();
-      }
-      if (!_bankInfo.accountNo && bankAppRes && !bankAppRes.error && bankAppRes.data && bankAppRes.data.value) {
-        try {
-          const sgCfg = typeof bankAppRes.data.value === 'string' ? JSON.parse(bankAppRes.data.value) : bankAppRes.data.value;
-          if (sgCfg && sgCfg.bankAccountNo) _bankInfo.accountNo = String(sgCfg.bankAccountNo).trim();
-          if (sgCfg && sgCfg.bankName && !_bankInfo.bankName) _bankInfo.bankName = String(sgCfg.bankName).trim();
-        } catch (_) {}
       }
       // P0-2 fix: callBridge returns { ok, status, data: { success, usage } }
       const seatUsageMap = (seatRes && seatRes.ok && seatRes.data && seatRes.data.success && seatRes.data.usage && typeof seatRes.data.usage === 'object') ? seatRes.data.usage : {};
