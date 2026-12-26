@@ -332,7 +332,7 @@
     const targetClient = mode === 'anon' ? _getAnonStorageClient(sb) : sb;
     const { error } = await targetClient.storage.from(BUCKET_ID_CARDS).upload(path, compressed, {
       contentType: 'image/jpeg',
-      upsert: mode !== 'anon'
+      upsert: false
     });
     if (error) throw error;
     return { path, bucket: BUCKET_ID_CARDS };
