@@ -15,13 +15,16 @@
   function formatCheckedTime(isoStr) {
     try {
       const dt = isoStr ? new Date(isoStr) : new Date();
-      return dt.toLocaleTimeString('th-TH', {
+      const lang = String(global._currentSystemLang || 'th').toLowerCase();
+      const loc = lang === 'en' ? 'en-GB' : (lang === 'zh' ? 'zh-CN' : 'th-TH');
+      const timeStr = dt.toLocaleTimeString(loc, {
         timeZone: 'Asia/Bangkok',
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
         hour12: false
-      }) + ' น.';
+      });
+      return lang === 'th' ? (timeStr + ' น.') : timeStr;
     } catch (_) {
       return '-';
     }
