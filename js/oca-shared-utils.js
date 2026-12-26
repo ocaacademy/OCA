@@ -256,6 +256,10 @@
     return false;
   }
 
+  function clearSignedSlipCache() {
+    _signedSlipCache.clear();
+  }
+
   async function resolvePrivateStorageUrl(supabaseClient, bucket, objPath, ttlSec = 3600, missingTtlMs = 15000) {
     const cleanBucket = String(bucket || '').trim();
     const cleanPath = String(objPath || '').trim().replace(/^\/+/, '');
@@ -300,7 +304,7 @@
         CONFIG.BUCKETS.PAYMENT_SLIPS,
         objPath,
         3600,
-        authReady ? 600000 : 15000
+        authReady ? 15000 : 8000
       );
       if (!signed) {
         const cacheKey = CONFIG.BUCKETS.PAYMENT_SLIPS + '/' + String(objPath).trim().replace(/^\/+/, '');
@@ -308,7 +312,7 @@
         if (cached && cached.missing) _signedSlipCache.delete(cacheKey);
         const refreshed = await _ensurePrivateStorageAuthReady(supabaseClient, true);
         if (refreshed) {
-          signed = await resolvePrivateStorageUrl(supabaseClient, CONFIG.BUCKETS.PAYMENT_SLIPS, objPath, 3600, 600000);
+          signed = await resolvePrivateStorageUrl(supabaseClient, CONFIG.BUCKETS.PAYMENT_SLIPS, objPath, 3600, 15000);
         }
       }
       if (signed) return signed;
@@ -492,9 +496,11 @@
     };
     const formatExamDateThaiBe = function (isoStr) {
       const s = String(isoStr || '').trim();
-      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
       if (!m) return s || '-';
-      return `${m[3]}/${m[2]}/${Number(m[1]) + 543}`;
+      let y = Number(m[1]);
+      if (y > 2400) y -= 543;
+      return `${m[3]}/${m[2]}/${y}`;
     };
     const getExamRegWindowStatus = function (ex, nowDate) {
       if (!ex) return { open: true, reason: 'OPEN', labelTh: 'เปิดรับสมัคร', labelEn: 'Open', labelZh: '开放报名' };
@@ -641,6 +647,7 @@
     exportHtmlTableToExcelCsv,
     fetchWithTimeout,
     resolvePrivateStorageUrl,
+    clearSignedSlipCache,
     resolvePrivateSlipUrl
   };
 });
