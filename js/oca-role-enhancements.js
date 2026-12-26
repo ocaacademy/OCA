@@ -6436,6 +6436,9 @@
       if (global.OcaFinanceReportBuilder && typeof global.OcaFinanceReportBuilder.updateDashModalityUnitNote === 'function') {
         try { global.OcaFinanceReportBuilder.updateDashModalityUnitNote(); } catch (_) {}
       }
+      if (global.OcaFinanceReportBuilder && typeof global.OcaFinanceReportBuilder.renderClassroomColumnPicker === 'function') {
+        try { global.OcaFinanceReportBuilder.renderClassroomColumnPicker(); } catch (_) {}
+      }
       setTimeout(() => { try { ocaRenumberVisibleSidebarSubmenus(); } catch (_) {} }, 150);
     };
     if (typeof global.setSystemLanguage === 'function' && !global.setSystemLanguage.__ocaChartLangWrapped) {
