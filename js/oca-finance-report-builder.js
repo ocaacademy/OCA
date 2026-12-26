@@ -1328,7 +1328,7 @@
         modeCard.parentNode.appendChild(noteEl);
       }
       if (noteEl) {
-        noteEl.textContent = totalSeats > 0 ? `รวม ${totalSeats.toLocaleString()} ที่นั่ง (จาก ${totalStudents.toLocaleString()} คน)` : '';
+        noteEl.textContent = totalSeats > 0 ? _finChartT(`รวม ${totalSeats.toLocaleString()} ที่นั่ง (จาก ${totalStudents.toLocaleString()} คน)`, `Total ${totalSeats.toLocaleString()} seats (from ${totalStudents.toLocaleString()} students)`, `共 ${totalSeats.toLocaleString()} 席位（来自 ${totalStudents.toLocaleString()} 人）`) : '';
       }
     } catch (_) {}
   }
@@ -1356,7 +1356,7 @@
     const ChartLib = global.Chart;
     if (!ChartLib || !canvas || !hasData) return;
     if (_dashHskChartMode === 'monthly') {
-      const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      const MONTHS = _finChartT(['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'], ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']);
       const groups = [
         { key: 'HSK1', label: 'HSK1', color: '#0EA5E9', match: (lv) => /^[HI]1$/.test(lv) },
         { key: 'HSK2', label: 'HSK2', color: '#0284C7', match: (lv) => /^[HI]2$/.test(lv) },
@@ -2863,6 +2863,7 @@
     filterTransferSchedulesAndGroups,
     filterRosterSchedulesForCourse,
     loadDashboardHskChart,
+    updateDashModalityUnitNote,
     setDashHskMode,
     toggleLegacyFinanceStats,
     filterErroneousFutureYearsFromTermTable,
