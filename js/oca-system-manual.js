@@ -181,7 +181,7 @@
           where: 'Menu: Reports & System Settings | Academic, Admin',
           desc: 'View term-isolated reports, attendance tracking (multi-course safe), staff leave approvals, and RBAC permissions.',
           steps: [
-            'Select the desired year/term in Report Center (all reports are scoped cleanly to the selected term; year-specific Ministry Reports include only enrolled/receipted students matching the Dashboard).',
+            'Select the desired year/term in Report Center (all reports are scoped cleanly to the selected term; year-specific Ministry Reports include only enrolled/receipted students matching the Dashboard and export cleanly as a single PIN-protected CSV file).',
             'Use Report 4 (Attendance Tracking) to monitor every paid course per student (supports multiple courses per student).',
             'Use Report 10 (New Students Report) to view first-time students in the current active academic year automatically (by term 1–5, course, Online/Counter channel, and payment status), with A4 print, Refresh, and CSV export.',
             'Same-price course transfers never issue a duplicate receipt; the existing active tuition receipt and group student counts update immediately. Teacher lists sort alphabetically (A–Z) and Teacher Portal is now a top-level main menu. Approving any pending slip (course, HSK, or combined) automatically opens the Dot-Matrix receipt viewer, and background auto-sync replaces manual refresh buttons.',
@@ -329,7 +329,7 @@
           where: '菜单：统计报表与系统设置',
           desc: '报表按所选学期严格隔离；点名报表支持同一学生多课程完整显示。',
           steps: [
-            '在报表中心选择学年与学期，查看 7 类专项报表（按学年生成的教育部报表仅统计已缴费或已排课学员，与仪表盘人数一致）。',
+            '在报表中心选择学年与学期，查看专项报表（按学年生成的教育部报表仅统计已缴费或已排课学员，与仪表盘人数一致，并提供单一受 PIN 保护的 CSV 导出按钮）。',
             '报表 4（点名追踪）已支持显示同一学生报读的全部已缴费课程。',
             '报表 14（新生统计报表）默认自动打开当前学年，查看新生总人数、第 1 至 5 学期分布、课程汇总、报名渠道（线上与现场）及缴费状态，支持打印与导出表格。',
             '同价转课不重复开具新收据，系统会直接更新原学费收据并立即刷新班组人数；教师名单按字母顺序排列，教师端已提升为主导航一级菜单。确认任何付款凭证（课程、HSK 或合并订单）后都会自动打开针式收据打印窗口，后台自动同步取代手动刷新按钮。',
@@ -479,7 +479,7 @@
         where: 'เมนู: ศูนย์รายงานสถิติ และ ตั้งค่าระบบ | ฝ่ายวิชาการ, แอดมิน',
         desc: 'รายงานทุกเมนูแยกตามปี/เทอมชัดเจน (ไม่มีข้อมูลปีเก่าปนปีใหม่) พร้อมรายงานเช็คชื่อที่รองรับ น.ศ. ลงหลายคอร์ส',
         steps: [
-          'เลือกปีการศึกษาและเทอมในศูนย์รายงานทั้ง 7 เมนูย่อยก่อนพิมพ์หรือส่งออก Excel/CSV (เอกสารกระทรวงรายปีจะนับเฉพาะนักศึกษาที่มีใบเสร็จหรือคอร์สเรียนแล้วให้ตรงกับยอดหน้าแดชบอร์ด)',
+          'เลือกปีการศึกษาและเทอมในศูนย์รายงานก่อนพิมพ์หรือส่งออก (เอกสารกระทรวงรายปีจะนับเฉพาะนักศึกษาที่มีใบเสร็จหรือคอร์สเรียนแล้วให้ตรงกับยอดหน้าแดชบอร์ด และส่งออกเป็นไฟล์ CSV ปุ่มเดียวที่ป้องกันด้วย PIN)',
           'รายงานที่ 4 (ติดตามเช็คชื่อ) แสดงครบทุกคอร์สที่ น.ศ. ชำระเงินแล้ว และกรอง น.ศ. ดรอป/รอตรวจสลิปออกอัตโนมัติ',
           'รายงานที่ 10 (รายงานนักศึกษาใหม่) เปิดแสดงข้อมูลปีการศึกษาปัจจุบันโดยอัตโนมัติ แยกตามเทอม 1–5 คอร์สเรียน ช่องทางสมัคร (ออนไลน์/เคาน์เตอร์) และสถานะชำระเงิน พร้อมปุ่มรีเฟรช พิมพ์ A4 และส่งออก CSV',
           'การย้ายคอร์สที่ราคาเท่าเดิมจะไม่ออกใบเสร็จใหม่ โดยระบบจะอัปเดตใบเสร็จค่าเล่าเรียนเดิมและปรับยอดจำนวนนักศึกษาในกลุ่มเดิม/กลุ่มใหม่ทันที รายชื่อครูผู้สอนเรียงตามตัวอักษร เมนูระบบสำหรับครูผู้สอนเป็นเมนูหลักระดับบนสุดแล้ว เมื่ออนุมัติสลิปทุกประเภท (คอร์สเรียน HSK หรือรวมใบเสร็จ) ระบบจะเปิดหน้าพิมพ์ใบเสร็จ Dot-Matrix ทันที และซิงค์ข้อมูลเบื้องหลังอัตโนมัติแทนปุ่มรีเฟรช',
