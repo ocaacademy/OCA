@@ -700,7 +700,7 @@
         <td style="padding:8px 10px; font-size:11.5px; color:var(--text-muted); white-space:nowrap;">${escapeAdminHtml(ts)}</td>
         <td style="padding:8px 10px; text-align:center; white-space:nowrap;">
           <button type="button" data-fe-id="${id}" onclick="handleRetryFailedEmail(this.dataset.feId)" style="background:#047857; color:#FFFFFF; border:none; border-radius:6px; padding:4px 10px; font-size:11.5px; font-weight:700; cursor:pointer; margin-right:4px;">ส่งใหม่</button>
-          <button type="button" data-fe-id="${id}" onclick="handleDeleteFailedEmail(this.dataset.feId)" style="background:#FEE2E2; color:#991B1B; border:1px solid #FCA5A5; border-radius:6px; padding:4px 8px; font-size:11.5px; font-weight:700; cursor:pointer;">ลบ</button>
+          <button type="button" class="oca-btn-std-danger" data-fe-id="${id}" onclick="handleDeleteFailedEmail(this.dataset.feId)" style="border-radius:6px; padding:4px 8px; font-size:11.5px; font-weight:700; cursor:pointer;"><i class="fa-solid fa-trash-can" style="margin-right:4px;"></i>ลบ</button>
         </td>
       </tr>`;
     }).join('');
