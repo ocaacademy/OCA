@@ -1933,8 +1933,8 @@
     }).join('');
     box.innerHTML = `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
         <div>
-          <span style="font-size:13px;font-weight:800;color:#0F172A;"><i class="fa-solid fa-table-columns" style="color:#1D4ED8;margin-right:6px;"></i>เลือกคอลัมน์รายชื่อสำหรับพิมพ์ A4 &amp; ส่งออก CSV</span>
-          <span style="font-size:11.5px;color:#475569;margin-left:8px;">(เลือกแล้ว ${selected.length}/${CLASSROOM_COLS.length} • เรียงคอลัมน์ตามลำดับที่ติ๊ก)</span>
+          <span style="font-size:13px;font-weight:800;color:#0F172A;"><i class="fa-solid fa-table-columns" style="color:#1D4ED8;margin-right:6px;"></i><span>${_finChartT('เลือกคอลัมน์รายชื่อสำหรับพิมพ์ A4 & ส่งออก CSV', 'Select Roster Columns for Print A4 & Export CSV', '选择打印与导出花名册列')}</span></span>
+          <span style="font-size:11.5px;color:#475569;margin-left:8px;">${_finChartT(`(เลือกแล้ว ${selected.length}/${CLASSROOM_COLS.length} • เรียงคอลัมน์ตามลำดับที่ติ๊ก)`, `(Selected ${selected.length}/${CLASSROOM_COLS.length} • Ordered by check sequence)`, `（已选 ${selected.length}/${CLASSROOM_COLS.length} • 按勾选顺序排列）`)}</span>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
           <button type="button" id="btnClsSelectAllCols" style="padding:4px 10px;border-radius:7px;border:1px solid #94A3B8;background:#FFFFFF;color:#0F172A;font-size:12px;font-weight:700;cursor:pointer;">เลือกทั้งหมด</button>
@@ -2852,6 +2852,7 @@
     showAutoSaveSlideToast: ocaShowAutoSaveSlideToast,
     mountDashboardHskCard,
     mountClassroomColumnPicker,
+    renderClassroomColumnPicker,
     exportClassroomRosterCsv,
     fetchAllTermClassroomGroups,
     printAllTermClassroomsNow,
