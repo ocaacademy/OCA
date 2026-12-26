@@ -397,6 +397,7 @@
 
   function show(triggerEl, html) {
     if (!triggerEl || !html) return;
+    if (window.innerWidth < 768 || (window.matchMedia && window.matchMedia('(hover: none)').matches)) return;
     if (_hideTimer) { clearTimeout(_hideTimer); _hideTimer = null; }
     const pop = getOrCreatePopover();
     pop.innerHTML = html;
