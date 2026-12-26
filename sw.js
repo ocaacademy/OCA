@@ -1,7 +1,8 @@
-const CACHE_NAME = '857';
+const CACHE_NAME = '858';
 const IMMUTABLE_MEDIA_CACHE = 'oca-static-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
+  if (s.includes('bank_payment_qr')) return false;
   if (s.includes('thai_address_compact.json')) return true;
   if (s.includes('cdn.jsdelivr.net') || s.includes('cdnjs.cloudflare.com') || s.includes('fonts.googleapis.com')) return true;
   return /\.(?:jpg|jpeg|png|webp|svg|ico)(?:\?|$)/i.test(s);
@@ -229,7 +230,7 @@ const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charse
     );
     return;
   }
-  const isStaticImg = isSameOrigin && /\.(?:jpg|jpeg|png|webp|svg|ico)$/i.test(reqPath);
+  const isStaticImg = isSameOrigin && !reqPath.includes('bank_payment_qr') && /\.(?:jpg|jpeg|png|webp|svg|ico)$/i.test(reqPath);
   if (isStaticImg) {
     event.respondWith(
       caches.match(event.request, { ignoreSearch: true }).then((cached) => {
