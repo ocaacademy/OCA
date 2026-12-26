@@ -346,15 +346,14 @@
       for (let i = 0; i < sidChunks.length; i += CONCURRENCY) {
         const batch = sidChunks.slice(i, i + CONCURRENCY);
         const batchRes = await Promise.all(batch.map((chunk) =>
-          client.from('receipts')
-            .select('receipt_no,student_id,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,grand_total,delivery_method,learning_mode,schedule,class_group,teacher_name,room,claim_status,edit_notes,created_at')
-            .in('student_id', chunk)
-            .eq('year_be', targetYear)
-            .limit(1000)
-            .then(({ data, error }) => {
-              if (error) throw error;
-              return Array.isArray(data) ? data : [];
-            })
+          fetchAllPages((from, to) =>
+            client.from('receipts')
+              .select('receipt_no,student_id,item_code,item_name,receipt_type,year_be,term,base_amount,reg_fee,grand_total,delivery_method,learning_mode,schedule,class_group,teacher_name,room,claim_status,edit_notes,created_at')
+              .in('student_id', chunk)
+              .eq('year_be', targetYear)
+              .order('receipt_no', { ascending: true })
+              .range(from, to)
+          )
         ));
         batchRes.forEach((arr) => { receipts.push(...arr); });
       }
@@ -789,7 +788,7 @@
       </tr>
     `).join('');
 
-    const html = `<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>OCA Report 14 - New Students ${yearBE}</title>
+    const html = `<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>OCA Report 10 - New Students ${yearBE}</title>
       <style>
         @page { size: A4 landscape; margin: 12mm; }
         body { font-family: 'Sarabun', sans-serif; color: #0F172A; background: #FFFFFF; font-size: 11px; margin: 0; }
@@ -830,8 +829,9 @@
     const view = ensureReportContainer();
     if (!view) return;
     view.style.display = 'block';
-    if (!state.filters.yearBE) {
-      state.filters.yearBE = await resolveActiveYearBE();
+    const actY = await resolveActiveYearBE();
+    if (!state.filters.yearBE || (global._ocaActiveAcademicTerm && Number(global._ocaActiveAcademicTerm.yearBE) === actY && state.loadedYear !== actY)) {
+      state.filters.yearBE = actY;
     }
     await loadYearData(state.filters.yearBE, false);
   }
