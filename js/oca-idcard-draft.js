@@ -2,6 +2,16 @@
 (function (global) {
   'use strict';
 
+  function _t(th, en, zh) {
+    let lang = String(global._currentSystemLang || '').toLowerCase();
+    if (!lang) {
+      try { lang = String(localStorage.getItem('oca_student_lang') || localStorage.getItem('oca_lang') || 'th').toLowerCase(); } catch (_) { lang = 'th'; }
+    }
+    if (lang === 'en') return en || th;
+    if (lang === 'zh') return zh || en || th;
+    return th;
+  }
+
   const IDB_NAME = 'oca_reg_draft_media_v1';
   const IDB_STORE = 'media_blobs';
   const BUCKET_ID_CARDS = 'student-id-cards';
@@ -223,11 +233,19 @@
       const longSide = Math.max(natW, natH);
       const shortSide = Math.min(natW, natH);
       if (shortSide < 240 || longSide < 360) {
-        throw new Error('ภาพสำเนาบัตรความละเอียดต่ำเกินไป กรุณาถ่ายภาพบัตรประชาชนหรือพาสปอร์ตให้ชัดเจน');
+        throw new Error(_t(
+          'ภาพสำเนาบัตรความละเอียดต่ำเกินไป กรุณาถ่ายภาพบัตรประชาชนหรือพาสปอร์ตให้ชัดเจน',
+          'ID copy resolution is too low. Please take a clearer photo of your ID card or passport.',
+          '证件复印件分辨率过低，请重新拍摄清晰的身份证或护照照片。'
+        ));
       }
       const aspect = shortSide > 0 ? (longSide / shortSide) : 0;
       if (aspect < 1.15 || aspect > 2.15) {
-        throw new Error('สัดส่วนภาพไม่เหมือนบัตรประชาชนหรือพาสปอร์ต (กรุณาถ่ายเฉพาะตัวบัตรแนวนอน ไม่ใช่ภาพแคปหน้าจอเต็ม)');
+        throw new Error(_t(
+          'สัดส่วนภาพไม่เหมือนบัตรประชาชนหรือพาสปอร์ต (กรุณาถ่ายเฉพาะตัวบัตรแนวนอน ไม่ใช่ภาพแคปหน้าจอเต็ม)',
+          'Image aspect ratio does not match an ID card or passport. Please crop horizontally to the card.',
+          '图片比例不符合身份证或护照标准（请横向仅拍摄证件本身，勿上传整屏截图）。'
+        ));
       }
       const maxW = 1400;
       const scale = img.width > maxW ? (maxW / img.width) : 1;
@@ -254,10 +272,14 @@
         const mean = sum / nPx;
         const std = Math.sqrt(Math.max(0, (sumSq / nPx) - mean * mean));
         if (std < 12) {
-          throw new Error('ภาพที่แนบไม่มีรายละเอียดของบัตรประชาชน (ภาพสีพื้น/มืดหรือสว่างล้วน) กรุณาถ่ายภาพบัตรจริง');
+          throw new Error(_t(
+            'ภาพที่แนบไม่มีรายละเอียดของบัตรประชาชน (ภาพสีพื้น/มืดหรือสว่างล้วน) กรุณาถ่ายภาพบัตรจริง',
+            'The attached image lacks ID card details (solid/dark/overexposed). Please photograph the actual card.',
+            '所附图片缺乏证件细节（纯色/过暗/过曝），请拍摄真实证件。'
+          ));
         }
       } catch (probeErr) {
-        if (probeErr && probeErr.message && probeErr.message.includes('ไม่มีรายละเอียดของบัตร')) throw probeErr;
+        if (probeErr && probeErr.message && /(ไม่มีรายละเอียดของบัตร|lacks ID card details|缺乏证件细节)/.test(probeErr.message)) throw probeErr;
       }
       const outBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
       return outBlob || fileOrBlob;
@@ -287,17 +309,17 @@
 
   async function uploadIdCardCopy(sb, fileOrBlob, opts) {
     if (!sb || !sb.storage) throw new Error('Supabase storage client unavailable');
-    if (!fileOrBlob) throw new Error('กรุณาแนบไฟล์สำเนาบัตรประชาชน / พาสปอร์ต');
+    if (!fileOrBlob) throw new Error(_t('กรุณาแนบไฟล์สำเนาบัตรประชาชน / พาสปอร์ต', 'Please attach an ID card or passport copy.', '请上传身份证或护照复印件。'));
     const fType = String(fileOrBlob.type || '').toLowerCase();
     if (fType && !ALLOWED_MIME.includes(fType) && fType !== 'image/jpg') {
-      throw new Error('รองรับเฉพาะไฟล์รูปภาพ JPG, PNG หรือ WEBP เท่านั้น');
+      throw new Error(_t('รองรับเฉพาะไฟล์รูปภาพ JPG, PNG หรือ WEBP เท่านั้น', 'Only JPG, PNG, or WEBP image files are supported.', '仅支持 JPG、PNG 或 WEBP 图片格式。'));
     }
     if (Number(fileOrBlob.size || 0) > MAX_BYTES) {
-      throw new Error('ไฟล์สำเนาบัตรประชาชนต้องมีขนาดไม่เกิน 5 MB');
+      throw new Error(_t('ไฟล์สำเนาบัตรประชาชนต้องมีขนาดไม่เกิน 5 MB', 'ID card copy must not exceed 5 MB.', '证件复印件文件大小不能超过 5 MB。'));
     }
     const okMagic = await validateImageMagic(fileOrBlob);
     if (!okMagic) {
-      throw new Error('ไฟล์ที่เลือกไม่ใช่รูปภาพที่ถูกต้อง');
+      throw new Error(_t('ไฟล์ที่เลือกไม่ใช่รูปภาพที่ถูกต้อง', 'Selected file is not a valid image.', '所选文件不是有效的图片。'));
     }
     const compressed = await compressIdCardImage(fileOrBlob);
     const o = opts || {};
@@ -404,25 +426,25 @@
             <img src="${esc(url)}" alt="ID Card ${esc(sid)}" style="max-width:100%;max-height:66vh;border-radius:10px;border:1.5px solid #CBD5E1;background:#F8FAFC;object-fit:contain;" />
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;">
-            <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="oca-btn-std-neutral" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-size:13px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa-solid fa-up-right-from-square"></i> เปิดแท็บใหม่</a>
-            <label for="${inpId}" class="oca-btn-std-edit" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-size:13px;font-weight:700;border-radius:8px;cursor:pointer;"><i class="fa-solid fa-upload"></i> เปลี่ยนรูปสำเนาบัตร</label>
+            <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="oca-btn-std-neutral" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-size:13px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa-solid fa-up-right-from-square"></i> ${esc(_t('เปิดแท็บใหม่', 'Open in new tab', '在新标签页打开'))}</a>
+            <label for="${inpId}" class="oca-btn-std-edit" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-size:13px;font-weight:700;border-radius:8px;cursor:pointer;"><i class="fa-solid fa-upload"></i> ${esc(_t('เปลี่ยนรูปสำเนาบัตร', 'Replace ID copy', '更换证件照'))}</label>
             <input id="${inpId}" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" />
-            <button type="button" class="oca-btn-std-neutral" style="padding:7px 14px;font-size:13px;font-weight:700;border-radius:8px;cursor:pointer;" onclick="document.getElementById('modalOcaIdCardLightbox').style.display='none'">ปิด</button>
+            <button type="button" class="oca-btn-std-neutral" style="padding:7px 14px;font-size:13px;font-weight:700;border-radius:8px;cursor:pointer;" onclick="document.getElementById('modalOcaIdCardLightbox').style.display='none'">${esc(_t('ปิด', 'Close', '关闭'))}</button>
           </div>`
         : `<div style="padding:20px;border-radius:10px;border:1.5px dashed #D97706;background:#FFFBEB;color:#78350F;text-align:center;margin-bottom:14px;">
             <div style="font-size:32px;margin-bottom:8px;"><i class="fa-regular fa-id-card"></i></div>
-            <div style="font-size:14px;font-weight:800;margin-bottom:4px;">ไม่พบสำเนาบัตรประชาชน</div>
-            <div style="font-size:12.5px;">รหัส <strong>${esc(sid)}</strong> ยังไม่ได้แนบสำเนาบัตรประชาชนในระบบ สามารถอัปโหลดได้ทันทีด้านล่าง</div>
+            <div style="font-size:14px;font-weight:800;margin-bottom:4px;">${esc(_t('ไม่พบสำเนาบัตรประชาชน', 'ID card copy not found', '未找到证件复印件'))}</div>
+            <div style="font-size:12.5px;">${esc(_t(`รหัส ${sid} ยังไม่ได้แนบสำเนาบัตรประชาชนในระบบ สามารถอัปโหลดได้ทันทีด้านล่าง`, `ID ${sid} has no ID copy uploaded yet. You can upload one below.`, `编号 ${sid} 尚未上传证件复印件，请在下方上传。`))}</div>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;">
-            <label for="${inpId}" class="oca-btn-std-add" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-size:13px;font-weight:800;border-radius:8px;cursor:pointer;"><i class="fa-solid fa-upload"></i> อัปโหลดสำเนาบัตร</label>
+            <label for="${inpId}" class="oca-btn-std-add" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-size:13px;font-weight:800;border-radius:8px;cursor:pointer;"><i class="fa-solid fa-upload"></i> ${esc(_t('อัปโหลดสำเนาบัตร', 'Upload ID copy', '上传证件照'))}</label>
             <input id="${inpId}" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" />
-            <button type="button" class="oca-btn-std-neutral" style="padding:7px 14px;font-size:13px;font-weight:700;border-radius:8px;cursor:pointer;" onclick="document.getElementById('modalOcaIdCardLightbox').style.display='none'">ปิด</button>
+            <button type="button" class="oca-btn-std-neutral" style="padding:7px 14px;font-size:13px;font-weight:700;border-radius:8px;cursor:pointer;" onclick="document.getElementById('modalOcaIdCardLightbox').style.display='none'">${esc(_t('ปิด', 'Close', '关闭'))}</button>
           </div>`;
       modal.innerHTML = `<div style="width:100%;max-width:680px;background:#FFFFFF;border-radius:14px;padding:18px;box-shadow:0 20px 45px rgba(15,23,42,0.35);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
-          <h3 style="margin:0;font-size:15px;font-weight:800;color:#0F172A;"><i class="fa-regular fa-id-card" style="color:#047857;margin-right:6px;"></i>สำเนาบัตรประชาชน • ${esc(sid)}</h3>
-          <button type="button" style="border:none;background:transparent;font-size:20px;line-height:1;color:#64748B;cursor:pointer;" onclick="document.getElementById('modalOcaIdCardLightbox').style.display='none'" aria-label="ปิด">&times;</button>
+          <h3 style="margin:0;font-size:15px;font-weight:800;color:#0F172A;"><i class="fa-regular fa-id-card" style="color:#047857;margin-right:6px;"></i>${esc(_t('สำเนาบัตรประชาชน', 'ID Card / Passport Copy', '身份证 / 护照复印件'))} • ${esc(sid)}</h3>
+          <button type="button" style="border:none;background:transparent;font-size:20px;line-height:1;color:#64748B;cursor:pointer;" onclick="document.getElementById('modalOcaIdCardLightbox').style.display='none'" aria-label="${esc(_t('ปิด', 'Close', '关闭'))}">&times;</button>
         </div>
         ${bodyHtml}
       </div>`;
@@ -433,13 +455,13 @@
           const f = inp.files && inp.files[0];
           if (!f) return;
           try {
-            if (toast) toast('กำลังอัปโหลดสำเนาบัตร...', sid, 'info');
+            if (toast) toast(_t('กำลังอัปโหลดสำเนาบัตร...', 'Uploading ID copy...', '正在上传证件复印件...'), sid, 'info');
             const res = await uploadIdCardCopy(sb, f, { studentId: sid, mode: 'auth' });
             await saveIdCardMetaKey(sb, sid, res.path);
-            if (toast) toast('บันทึกสำเนาบัตรเรียบร้อยแล้ว', sid, 'success');
+            if (toast) toast(_t('บันทึกสำเนาบัตรเรียบร้อยแล้ว', 'ID copy saved successfully', '证件复印件已保存'), sid, 'success');
             await openIdCardSignedPreview(sb, sid);
           } catch (err) {
-            if (toast) toast('อัปโหลดสำเนาบัตรไม่สำเร็จ', err && err.message ? err.message : String(err), 'error');
+            if (toast) toast(_t('อัปโหลดสำเนาบัตรไม่สำเร็จ', 'ID copy upload failed', '证件复印件上传失败'), err && err.message ? err.message : String(err), 'error');
           } finally {
             inp.value = '';
           }
@@ -447,7 +469,7 @@
       }
       return Boolean(url);
     } catch (err) {
-      if (toast) toast('เปิดสำเนาบัตรไม่สำเร็จ', err && err.message ? err.message : String(err), 'error');
+      if (toast) toast(_t('เปิดสำเนาบัตรไม่สำเร็จ', 'Failed to open ID copy', '无法打开证件复印件'), err && err.message ? err.message : String(err), 'error');
       return false;
     }
   }
@@ -470,14 +492,14 @@
       ? `<div style="display:flex; flex-direction:column; gap:6px; align-items:flex-start;">
           <img src="${esc(url)}" alt="ID Card ${esc(sid)}" data-oca-hover="idcard" data-idcard-sid="${esc(sid)}" data-idcard-url="${esc(url)}" onclick="window.OcaIdCardDraft && window.OcaIdCardDraft.openIdCardSignedPreview(window._supabase || null, '${esc(sid)}')" style="width:100%; max-width:${maxW}; aspect-ratio:1.586/1; object-fit:contain; border-radius:10px; border:1.5px solid #059669; background:#F8FAFC; cursor:zoom-in; box-shadow:0 2px 8px rgba(15,23,42,0.12);" title="ชี้เมาส์เพื่อขยาย หรือคลิกเปิดภาพเต็มจอ" />
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <span style="font-size:11px; font-weight:800; color:#166534; background:#DCFCE7; border:1px solid #86EFAC; padding:1px 7px; border-radius:999px;">✓ แนบสำเนาบัตรแล้ว</span>
-            <button type="button" onclick="window.OcaIdCardDraft && window.OcaIdCardDraft.openIdCardSignedPreview(window._supabase || null, '${esc(sid)}')" style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:6px; border:1px solid #047857; background:#047857; color:#FFFFFF; cursor:pointer;"><i class="fa-solid fa-magnifying-glass-plus"></i> ขยายเต็มจอ</button>
-            ${canUpload ? `<label for="${inpId}" style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:6px; border:1px solid #D97706; background:#FEF3C7; color:#0F172A; cursor:pointer;"><i class="fa-solid fa-upload"></i> เปลี่ยนรูป</label><input id="${inpId}" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" />` : ''}
+            <span style="font-size:11px; font-weight:800; color:#166534; background:#DCFCE7; border:1px solid #86EFAC; padding:1px 7px; border-radius:999px;">✓ ${esc(_t('แนบสำเนาบัตรแล้ว', 'ID copy attached', '已上传证件复印件'))}</span>
+            <button type="button" onclick="window.OcaIdCardDraft && window.OcaIdCardDraft.openIdCardSignedPreview(window._supabase || null, '${esc(sid)}')" style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:6px; border:1px solid #047857; background:#047857; color:#FFFFFF; cursor:pointer;"><i class="fa-solid fa-magnifying-glass-plus"></i> ${esc(_t('ขยายเต็มจอ', 'Zoom', '放大查看'))}</button>
+            ${canUpload ? `<label for="${inpId}" style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:6px; border:1px solid #D97706; background:#FEF3C7; color:#0F172A; cursor:pointer;"><i class="fa-solid fa-upload"></i> ${esc(_t('เปลี่ยนรูป', 'Replace', '更换'))}</label><input id="${inpId}" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" />` : ''}
           </div>
         </div>`
       : `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 10px; border-radius:10px; border:1.5px dashed #D97706; background:#FFFBEB; color:#78350F; font-size:11.5px; font-weight:700;">
-          <span><i class="fa-solid fa-id-card"></i> ยังไม่ได้แนบสำเนาบัตรประชาชน</span>
-          ${canUpload ? `<label for="${inpId}" style="font-size:11px; font-weight:800; padding:3px 9px; border-radius:6px; border:1px solid #D97706; background:#FBBF24; color:#0F172A; cursor:pointer;"><i class="fa-solid fa-upload"></i> แนบสำเนาบัตร</label><input id="${inpId}" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" />` : ''}
+          <span><i class="fa-solid fa-id-card"></i> ${esc(_t('ยังไม่ได้แนบสำเนาบัตรประชาชน', 'ID copy not attached yet', '尚未上传证件复印件'))}</span>
+          ${canUpload ? `<label for="${inpId}" style="font-size:11px; font-weight:800; padding:3px 9px; border-radius:6px; border:1px solid #D97706; background:#FBBF24; color:#0F172A; cursor:pointer;"><i class="fa-solid fa-upload"></i> ${esc(_t('แนบสำเนาบัตร', 'Attach ID', '上传证件'))}</label><input id="${inpId}" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" />` : ''}
         </div>`;
     containerEl.innerHTML = cardHtml;
     if (canUpload) {
