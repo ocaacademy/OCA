@@ -6224,12 +6224,19 @@
       const scope = root && root.querySelectorAll ? root : document.getElementById('oca-app-root') || document;
       const stripConflictingInline = (btn) => {
         if (!btn || !btn.style) return;
+        btn.classList.remove('oca-btn-mgmt-add');
         btn.style.removeProperty('background');
         btn.style.removeProperty('background-color');
         btn.style.removeProperty('border');
         btn.style.removeProperty('border-color');
         btn.style.removeProperty('color');
         btn.style.removeProperty('border-radius');
+        btn.querySelectorAll('span:not([class*="badge"]), i').forEach((ch) => {
+          if (!ch.style) return;
+          ch.style.removeProperty('background');
+          ch.style.removeProperty('background-color');
+          ch.style.removeProperty('color');
+        });
       };
       scope.querySelectorAll('button').forEach((btn) => {
         if (btn.dataset && btn.dataset.stdDone === '1') return;
@@ -6389,6 +6396,31 @@
         });
       }
       const untranslatedControlItems = [];
+      const buttonChildViolations = [];
+      document.querySelectorAll('button span, button i').forEach((ch) => {
+        if (!ch || ch.offsetParent === null || buttonChildViolations.length >= 20) return;
+        const pBtn = ch.closest('button');
+        if (!pBtn || pBtn.closest('.oca-sidebar') || pBtn.classList.contains('oca-menu-item-btn') || pBtn.classList.contains('oca-sub-item-btn') || pBtn.classList.contains('oca-kiosk-choice-card') || pBtn.classList.contains('oca-print-preset-card')) return;
+        if (ch.matches('[class*="badge"], .oca-nav-badge, .oca-cat-chevron, .oca-subcat-chevron')) return;
+        const chTxt = String(ch.textContent || '').trim();
+        const chCs = window.getComputedStyle(ch);
+        const childBg = parseRgb(chCs.backgroundColor);
+        const btnBg = getEffectiveBg(pBtn);
+        if (childBg && childBg.a >= 0.15 && (Math.abs(childBg.r - btnBg.r) + Math.abs(childBg.g - btnBg.g) + Math.abs(childBg.b - btnBg.b) > 18)) {
+          buttonChildViolations.push({ kind: 'stray-bg', btnId: pBtn.id || '', text: String(pBtn.textContent || '').trim().slice(0, 32), childBg: chCs.backgroundColor, btnBg: `rgb(${btnBg.r}, ${btnBg.g}, ${btnBg.b})` });
+        }
+        if (chTxt || ch.tagName === 'I') {
+          const fg = parseRgb(chCs.color);
+          const effBg = getEffectiveBg(ch);
+          if (fg && effBg && !String(chCs.backgroundImage || '').includes('gradient')) {
+            const l1 = relLum(fg), l2 = relLum(effBg);
+            const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+            if (ratio < 4.5) {
+              buttonChildViolations.push({ kind: 'low-contrast', btnId: pBtn.id || '', text: String(pBtn.textContent || '').trim().slice(0, 32), ratio: Number(ratio.toFixed(2)) });
+            }
+          }
+        }
+      });
       if (activeLang === 'en' || activeLang === 'zh') {
         document.querySelectorAll('select').forEach((sel) => {
           if (!sel || sel.offsetParent === null || sel.closest('[data-i18n-locked]')) return;
@@ -6412,8 +6444,8 @@
         });
       }
       const overflowPx = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      const ok = duplicateIcons.length === 0 && duplicateActionBars.length === 0 && overflowPx === 0 && overflowModals.length === 0 && lowContrastItems.length === 0 && untranslatedThaiNodes.length === 0 && untranslatedChartLabels.length === 0 && untranslatedControlItems.length === 0;
-      return { ok, viewportTier, overflowPx, duplicateIcons, duplicateActionBars, overflowModals, lowContrastItems, untranslatedThaiNodes, untranslatedChartLabels, untranslatedControlItems };
+      const ok = duplicateIcons.length === 0 && duplicateActionBars.length === 0 && overflowPx === 0 && overflowModals.length === 0 && lowContrastItems.length === 0 && buttonChildViolations.length === 0 && untranslatedThaiNodes.length === 0 && untranslatedChartLabels.length === 0 && untranslatedControlItems.length === 0;
+      return { ok, viewportTier, overflowPx, duplicateIcons, duplicateActionBars, overflowModals, lowContrastItems, buttonChildViolations, untranslatedThaiNodes, untranslatedChartLabels, untranslatedControlItems };
     };
     global.ocaSyncAllChartsLanguage = function (langOverride) {
       const l = String(langOverride || global._currentSystemLang || document.documentElement.lang || 'th').toLowerCase().slice(0, 2);
