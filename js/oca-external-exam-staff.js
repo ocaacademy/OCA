@@ -375,7 +375,7 @@
       '<input id="inpHskShipSearch" class="oca-input" type="text" placeholder="ค้นหาเลขใบเสร็จ / ชื่อ / รหัส..." style="flex:1; width:auto; min-width:180px;" oninput="window.OcaExternalExamStaff.renderHskResultShippingTable()" />',
       '</div>',
       '<div style="display:flex; gap:8px; flex-wrap:wrap;">',
-      '<button type="button" class="oca-btn-primary oca-btn-std-csv" style="padding:7px 14px; font-size:12.5px; background:#047857; color:#FFFFFF !important;" onclick="window.OcaExternalExamStaff.exportHskShippingCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV (Excel)</button>',
+      '<button type="button" class="oca-btn-std-csv" style="padding:7px 14px; font-size:12.5px; border-radius:8px; cursor:pointer;" onclick="window.OcaExternalExamStaff.exportHskShippingCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV (Excel)</button>',
       '<button type="button" class="oca-btn-print" style="padding:7px 12px; font-size:12.5px;" onclick="window.OcaExternalExamStaff.printHskShippingLabels()"><i class="fa-solid fa-print"></i> พิมพ์ใบปะหน้า (A4 8 ใบ/แผ่น)</button>',
       '<button type="button" class="oca-btn-primary" style="padding:7px 14px; font-size:12.5px; background:#0369A1; color:#FFFFFF !important;" onclick="window.OcaExternalExamStaff.markHskShippingDispatched()"><i class="fa-solid fa-truck-fast"></i> ยืนยันจัดส่งแล้ว</button>',
       '</div></div>',
