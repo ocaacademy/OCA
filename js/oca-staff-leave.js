@@ -533,11 +533,19 @@
           lv.attachments.forEach(att => { if (att && att.path) storagePaths.push(att.path); });
         }
       }
-      const { data: chunkRows, error: qErr } = await client
-        .from('fee_settings')
-        .select('key')
-        .like('key', `${LEAVE_DATA_PREFIX}%`);
-      if (qErr) throw qErr;
+      const chunkRows = [];
+      for (let pg = 0; pg < 20; pg++) {
+        const { data: batch, error: qErr } = await client
+          .from('fee_settings')
+          .select('key')
+          .like('key', `${LEAVE_DATA_PREFIX}%`)
+          .order('key', { ascending: true })
+          .range(pg * 1000, pg * 1000 + 999);
+        if (qErr) throw qErr;
+        if (!Array.isArray(batch) || !batch.length) break;
+        chunkRows.push(...batch);
+        if (batch.length < 1000) break;
+      }
       const expSet = new Set(expired.map(lv => String(lv.id)));
       (Array.isArray(chunkRows) ? chunkRows : []).forEach(r => {
         const rest = String(r.key || '').slice(LEAVE_DATA_PREFIX.length);
@@ -562,8 +570,23 @@
   }
 
   function resolveInitialFlow(requesterUname, cfg) {
+    const req = normU(requesterUname);
     const a1 = normU(cfg.approver1);
     const a2 = normU(cfg.approver2);
+    if (req && a1 && req === a1 && a2 && a2 !== req) {
+      return {
+        status: 'PENDING_2',
+        step1: { autoSkipped: true, reason: 'ข้ามลำดับที่ 1 อัตโนมัติ (ผู้ยื่นคือผู้อนุมัติลำดับที่ 1)' },
+        nextTarget: a2
+      };
+    }
+    if (req && a2 && req === a2 && a1 && a1 !== req) {
+      return {
+        status: 'PENDING_1',
+        step1: null,
+        nextTarget: a1
+      };
+    }
     return {
       status: 'PENDING_1',
       step1: null,
@@ -989,6 +1012,7 @@
     const a1 = normU(state.approvers.approver1);
     const a2 = normU(state.approvers.approver2);
     return state.leaves.filter(lv => {
+      if (actor && normU(lv.username) === actor) return false;
       if (lv.status === 'PENDING_1' && actor === a1) return true;
       if (lv.status === 'PENDING_2' && actor === a2) return true;
       return false;
@@ -1523,9 +1547,15 @@
           <div><strong>ลำดับ 2:</strong> ${lv.step2 ? (lv.step2.autoSkipped ? esc(lv.step2.reason) : `${esc(lv.step2.fullName)} (${fmtDateTime(lv.step2.actedAt)})`) : 'รอดำเนินการ'}</div>
         </div>
         <div><strong>เอกสารแนบ (${(lv.attachments || []).length}):</strong> ${renderAttachmentChips(lv.attachments)}</div>
-        ${imgs.length > 0 ? `<img src="${esc(imgs[0].url)}" alt="attachment" style="max-width:100%; max-height:150px; object-fit:contain; border-radius:8px; border:1px solid #e2e8f0; margin-top:4px;">` : ''}
+        ${imgs.length > 0 ? `<img id="imgLeavePopoverAtt" src="${esc(imgs[0].url)}" alt="attachment" style="max-width:100%; max-height:150px; object-fit:contain; border-radius:8px; border:1px solid #e2e8f0; margin-top:4px;">` : ''}
       </div>
     `;
+    if (imgs.length > 0 && imgs[0].bucket && imgs[0].path && sb()?.storage) {
+      sb().storage.from(imgs[0].bucket).createSignedUrl(imgs[0].path, 600).then(({ data }) => {
+        const imgEl = document.getElementById('imgLeavePopoverAtt');
+        if (imgEl && data && data.signedUrl) imgEl.src = data.signedUrl;
+      }).catch(() => {});
+    }
     const rect = triggerEl.getBoundingClientRect();
     const top = Math.min(window.innerHeight - 360, Math.max(12, rect.bottom + 6));
     const left = Math.min(window.innerWidth - 360, Math.max(12, rect.left));
@@ -1721,7 +1751,7 @@
             </thead>
             <tbody>
               ${byPerson.size === 0
-                ? `<tr><td colspan="10" style="text-align:center; padding:18px; color:var(--text-muted);">ไม่พบข้อมูลการลาในช่วงเวลาที่เลือก</td></tr>`
+                ? `<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">ไม่พบข้อมูลการลาในช่วงเวลาที่เลือก</td></tr>`
                 : Array.from(byPerson.values()).map(p => `
                   <tr style="border-bottom:1px solid var(--border-soft,#e2e8f0);">
                     <td style="padding:8px 10px; font-weight:700; font-size:12.5px;">${esc(p.fullName)}</td>
@@ -2114,6 +2144,7 @@
     exportReportCsv,
     printReportA4,
     onUserLoggedIn,
+    refresh: () => fetchAllLeaveRows().then(() => { updatePendingBadge(); if (document.getElementById('tabStaffLeave')?.style.display !== 'none') renderModalBody(); }),
     resetOnLogout,
     isPersistentMobileSessionOptedIn,
     isPersistentMobileSessionActive,
