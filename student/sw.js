@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oca-student-830';
+const CACHE_NAME = 'oca-student-831';
 const IMMUTABLE_MEDIA_CACHE = 'oca-student-media-v1';
 function isImmutableMediaUrl(url) {
   const s = String(url || '').toLowerCase();
@@ -30,6 +30,7 @@ const ASSETS_TO_CACHE = [
   '../assets/images/oca_student_card_front.jpg',
   '../assets/images/oca_student_card_back.jpg',
   '../assets/images/oca_bank_payment_qr.png',
+  '../oca_bank_payment_qr.png',
   '../assets/images/oca_modal_fuyou.jpg'
 ];
 
@@ -119,7 +120,7 @@ self.addEventListener('fetch', (event) => {
         }
         const netRes = await netPromise;
         if (netRes && netRes.status < 500) return netRes;
-const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OCA Student Offline</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#022C22;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:24px;text-align:center}.card{max-width:380px;background:#064E3B;border:1.5px solid #D4AF37;border-radius:18px;padding:28px 22px;box-shadow:0 20px 50px rgba(0,0,0,.45)}h1{margin:0 0 10px;font-size:20px;color:#FDE68A}p{margin:0 0 20px;font-size:14px;line-height:1.6;color:#E2E8F0}button{background:linear-gradient(135deg,#FDE68A,#F59E0B);color:#0F172A;border:none;border-radius:10px;padding:11px 22px;font-size:14px;font-weight:700;cursor:pointer}</style></head><body><div class="card"><h1>東方文化書院 · OCA Student</h1><p>ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาตรวจสอบสัญญาณแล้วลองใหม่อีกครั้ง<br>You are offline. Please check your connection.</p><button type="button" onclick="location.reload()">ลองเชื่อมต่อใหม่ / Retry</button></div></body></html>';
+const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OCA Student Offline</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#022C22;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:24px;text-align:center}.card{max-width:380px;background:#064E3B;border:1.5px solid #D4AF37;border-radius:18px;padding:28px 22px;box-shadow:0 20px 50px rgba(0,0,0,.45)}h1{margin:0 0 10px;font-size:20px;color:#FDE68A}p{margin:0 0 20px;font-size:14px;line-height:1.6;color:#E2E8F0}button{background:linear-gradient(135deg,#FDE68A,#F59E0B);color:#0F172A;border:none;border-radius:10px;padding:11px 22px;font-size:14px;font-weight:700;cursor:pointer}</style></head><body><div class="card"><h1>東方文化書院 · OCA Student</h1><p>ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาตรวจสอบสัญญาณแล้วลองใหม่อีกครั้ง<br>You are offline. Please check your connection.<br>当前离线，请检查网络连接后重试。</p><button type="button" onclick="location.reload()">ลองเชื่อมต่อใหม่ / Retry / 重试</button></div></body></html>';
         return new Response(OFFLINE_FALLBACK_HTML, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
       })()
     );
@@ -145,7 +146,8 @@ const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charse
     );
     return;
   }
-  const isVersionedAsset = /[?&]v=[^&]+/.test(url) && (reqPath.endsWith('.js') || reqPath.endsWith('.css'));
+  const isPinnedLegacyScript = /\/js\/oca-(?:notice-board|slip-guard|email-admin)\.js$/i.test(reqPath);
+  const isVersionedAsset = !isPinnedLegacyScript && /[?&]v=[^&]+/.test(url) && (reqPath.endsWith('.js') || reqPath.endsWith('.css'));
   if (isVersionedAsset) {
     event.respondWith(
       caches.match(event.request).then((cached) => {
@@ -156,7 +158,10 @@ const OFFLINE_FALLBACK_HTML = '<!DOCTYPE html><html lang="th"><head><meta charse
             caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
           }
           return res;
-        }).catch(() => new Response('Offline', { status: 503, statusText: 'Offline' }));
+        }).catch(async () => {
+          const fallback = await caches.match(event.request, { ignoreSearch: true });
+          return fallback || new Response('Offline', { status: 503, statusText: 'Offline' });
+        });
       })
     );
     return;
@@ -221,9 +226,26 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  try {
+    if (self.navigator && typeof self.navigator.clearAppBadge === 'function') {
+      self.navigator.clearAppBadge().catch(() => {});
+    }
+  } catch (_) {}
   let rawUrl = String((event.notification.data && event.notification.data.url) || './?tab=finance').trim();
-  rawUrl = rawUrl.replace(/^(?:\.\/|\/)?(?:OCA\/)?student\/?/i, './');
-  const targetUrl = rawUrl.startsWith('./') ? rawUrl : './?tab=finance';
+  let targetUrl = './?tab=finance';
+  try {
+    const parsed = new URL(rawUrl, self.location.href);
+    if (parsed.origin === self.location.origin && parsed.pathname.includes('/student')) {
+      targetUrl = '.' + parsed.pathname.replace(/^.*?\/student/, '') + parsed.search + parsed.hash;
+      if (!targetUrl.startsWith('./')) targetUrl = './' + targetUrl.replace(/^\.+/, '');
+    } else {
+      rawUrl = rawUrl.replace(/^(?:\.\/|\/)?(?:OCA\/)?student\/?/i, './');
+      if (rawUrl.startsWith('./')) targetUrl = rawUrl;
+    }
+  } catch (_) {
+    rawUrl = rawUrl.replace(/^(?:\.\/|\/)?(?:OCA\/)?student\/?/i, './');
+    if (rawUrl.startsWith('./')) targetUrl = rawUrl;
+  }
   event.waitUntil(
     self.clients.matchAll({ includeUncontrolled: true }).then((clientsList) => {
       for (const client of clientsList) {
