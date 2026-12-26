@@ -597,9 +597,17 @@
       document.documentElement.classList.remove('oca-boot-auth', 'oca-boot-register', 'oca-boot-app');
     }
     ['viewStudentWelcome', 'viewStudentAuth', 'viewStudentRegister', 'viewStudentApp'].forEach((id) => {
-      document.getElementById(id)?.classList.add('st-hidden');
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.add('st-hidden');
+        el.style.display = 'none';
+      }
     });
-    document.getElementById('viewExternalHsk')?.classList.remove('st-hidden');
+    const extEl = document.getElementById('viewExternalHsk');
+    if (extEl) {
+      extEl.classList.remove('st-hidden');
+      extEl.style.display = 'block';
+    }
     try { global.scrollTo({ top: 0, behavior: 'instant' }); } catch (_) { global.scrollTo(0, 0); }
     switchExtTab('register');
     await loadPublicExams();
@@ -664,9 +672,16 @@
     if (document.documentElement) {
       document.documentElement.classList.add('oca-view-switched');
     }
-    document.getElementById('viewExternalHsk')?.classList.add('st-hidden');
+    const extEl = document.getElementById('viewExternalHsk');
+    if (extEl) {
+      extEl.classList.add('st-hidden');
+      extEl.style.display = 'none';
+    }
     const authView = document.getElementById('viewStudentAuth');
-    if (authView) authView.classList.remove('st-hidden');
+    if (authView) {
+      authView.classList.remove('st-hidden');
+      authView.style.display = '';
+    }
     try { global.scrollTo({ top: 0, behavior: 'instant' }); } catch (_) { global.scrollTo(0, 0); }
   }
 
