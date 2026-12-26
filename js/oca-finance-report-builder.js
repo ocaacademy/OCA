@@ -640,7 +640,7 @@
     try {
       const all = [];
       const pageSize = 1000;
-      for (let page = 0; page < 5; page += 1) {
+      for (let page = 0; page < 50; page += 1) {
         const from = page * pageSize;
         const to = from + pageSize - 1;
         const { data, error } = await _supabase
@@ -1444,7 +1444,7 @@
       const yy = yStr.slice(-2);
       const nextYy = String(Number(yy) + 1).padStart(2, '0');
       const rcRowsAll = [];
-      for (let pg = 0; pg < 5; pg++) {
+      for (let pg = 0; pg < 50; pg++) {
         const { data: chunk, error: cErr } = await _supabase.from('receipts').select('receipt_no, student_id, item_code, item_name, claim_status, grand_total, edit_notes, created_at').gte('receipt_no', yy + '00000').lt('receipt_no', nextYy + '00000').in('receipt_type', ['exam', 'hsk', 'yct']).order('receipt_no', { ascending: true }).range(pg * 1000, pg * 1000 + 999);
         if (cErr) { console.warn('[loadDashboardHskChart] rc err:', cErr.message); break; }
         if (!Array.isArray(chunk) || !chunk.length) break;
@@ -1452,7 +1452,7 @@
         if (chunk.length < 1000) break;
       }
       const extRowsAll = [];
-      for (let pg = 0; pg < 5; pg++) {
+      for (let pg = 0; pg < 50; pg++) {
         const { data: chunk, error: eErr } = await _supabase.from('hsk_external_registrations').select('ref_code, receipt_no, status, total_amount, exam_reg_codes, exam_items, year_be, exam_month, created_at').eq('year_be', Number(yStr)).order('ref_code', { ascending: true }).range(pg * 1000, pg * 1000 + 999);
         if (eErr) { console.warn('[loadDashboardHskChart] ext err:', eErr.message); break; }
         if (!Array.isArray(chunk) || !chunk.length) break;
