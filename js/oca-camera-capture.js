@@ -201,12 +201,20 @@
     }
     ctx.drawImage(vid, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     ctx.restore();
-    const rawSnapUri = canvas.toDataURL('image/jpeg', 0.88);
-    if (typeof applyPhotoBackgroundMaroonForEnroll === 'function') {
-      applyPhotoBackgroundMaroonForEnroll(rawSnapUri);
-    } else {
-      _set('photoDataUri', rawSnapUri);
-      applyCapturedPhoto(_get('photoDataUri'));
+    try {
+      const rawSnapUri = canvas.toDataURL('image/jpeg', 0.88);
+      if (typeof applyPhotoBackgroundMaroonForEnroll === 'function') {
+        const res = applyPhotoBackgroundMaroonForEnroll(rawSnapUri);
+        if (res && typeof res.finally === 'function') {
+          res.finally(() => { if (overlay) overlay.style.display = 'none'; });
+          return;
+        }
+      } else {
+        _set('photoDataUri', rawSnapUri);
+        applyCapturedPhoto(_get('photoDataUri'));
+      }
+    } finally {
+      if (overlay) overlay.style.display = 'none';
     }
   }
   function applyCapturedPhoto(dataUri, msg = 'บันทึกภาพถ่ายนักศึกษาเรียบร้อย') {
@@ -300,6 +308,7 @@
       } else {
         applyCapturedPhoto(dataUri, file.name);
       }
+      if (inputEl) inputEl.value = '';
       };
       img.src = e.target.result;
     };
