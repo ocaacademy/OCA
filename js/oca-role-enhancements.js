@@ -2229,7 +2229,7 @@
         <input type="text" id="inpPendingCardSearch" class="oca-input" style="height:34px; font-size:12px; width:200px;" placeholder="กรองรหัส / ชื่อ / คอร์ส..." oninput="if(typeof window.ocaRenderPendingCardQueue==='function')window.ocaRenderPendingCardQueue();">
         <button type="button" class="oca-btn-secondary" style="height:34px; padding:0 11px; font-size:12px;" onclick="if(typeof window.ocaSelectBatchPendingCards==='function')window.ocaSelectBatchPendingCards(${OCA_CARD_BATCH_MAX});"><i class="fa-solid fa-check-double"></i> เลือก ${OCA_CARD_BATCH_MAX} คนแรก (มีรูป)</button>
         <button type="button" class="oca-btn-cancel-custom" style="height:34px; padding:0 11px; font-size:12px;" onclick="if(typeof window.ocaClearBatchPendingCards==='function')window.ocaClearBatchPendingCards();">ล้างที่เลือก</button>
-        <button type="button" id="btnOpenBatchCardPrint" onclick="if(typeof window.ocaOpenBatchCardPrintPreview==='function')window.ocaOpenBatchCardPrintPreview();" style="height:34px; padding:0 14px; font-size:12px; font-weight:800; border-radius:8px; border:none; background:#047857; color:#FFFFFF; cursor:pointer; margin-left:auto; white-space:nowrap;"><i class="fa-solid fa-print" style="margin-right:5px;"></i>ตรวจสอบและพิมพ์บัตรแบบชุด (0 ใบ)</button>
+        <button type="button" id="btnOpenBatchCardPrint" class="oca-btn-print" onclick="if(typeof window.ocaOpenBatchCardPrintPreview==='function')window.ocaOpenBatchCardPrintPreview();" style="height:34px; padding:0 14px; font-size:12px; font-weight:800; border-radius:8px; cursor:pointer; margin-left:auto; white-space:nowrap;"><i class="fa-solid fa-print" style="margin-right:5px;"></i>ตรวจสอบและพิมพ์บัตรแบบชุด (0 ใบ)</button>
       </div>
       <div class="oca-table-scroll-container oca-custom-scrollbar" style="max-height:280px; overflow-y:auto !important; overflow-x:auto !important; border:1px solid rgba(148,163,184,0.28); border-radius:8px;">
         <table id="tablePendingCardQueue" class="oca-table" style="width:100%; border-collapse:collapse; font-size:12.5px;">
@@ -6211,7 +6211,7 @@
         const ensureHeaderIcon = (cls, iconCls) => {
           stripConflictingInline(btn);
           btn.classList.add(cls);
-          if (!btn.querySelector('i')) {
+          if (!btn.querySelector('i, svg')) {
             const ic = document.createElement('i');
             ic.className = iconCls;
             ic.style.marginRight = '6px';
@@ -6263,6 +6263,34 @@
       });
     }
     global.ocaStandardizeActionButtons = ocaStandardizeActionButtons;
+    global.ocaRunUiConsistencyAudit = function () {
+      const duplicateIcons = [];
+      const duplicateActionBars = [];
+      const seenBars = new Set();
+      document.querySelectorAll('button').forEach((btn) => {
+        if (!btn || btn.offsetParent === null) return;
+        const isNavOrDrop = btn.closest('.oca-sidebar') || btn.classList.contains('oca-sidebar-cat-btn') || btn.classList.contains('oca-has-subcat') || btn.classList.contains('oca-menu-item-btn');
+        if (!isNavOrDrop) {
+          const icons = Array.from(btn.querySelectorAll('i[class*="fa-"], svg')).filter((el) => {
+            const c = String(el.className || '');
+            return !c.includes('fa-chevron-') && !c.includes('fa-caret-') && !c.includes('fa-angle-');
+          });
+          if (icons.length > 1) {
+            duplicateIcons.push({ id: btn.id || '', text: String(btn.textContent || '').trim().slice(0, 40), iconCount: icons.length });
+          }
+        }
+        const parent = btn.parentElement;
+        if (parent && !seenBars.has(parent)) {
+          seenBars.add(parent);
+          const visCsv = Array.from(parent.querySelectorAll(':scope > button.oca-btn-std-csv')).filter((b) => b.offsetParent !== null);
+          const visPrint = Array.from(parent.querySelectorAll(':scope > button.oca-btn-print')).filter((b) => b.offsetParent !== null);
+          if (visCsv.length > 1) duplicateActionBars.push({ type: 'csv', count: visCsv.length, parentId: parent.id || parent.className || '' });
+          if (visPrint.length > 1) duplicateActionBars.push({ type: 'print', count: visPrint.length, parentId: parent.id || parent.className || '' });
+        }
+      });
+      const overflowPx = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      return { ok: duplicateIcons.length === 0 && duplicateActionBars.length === 0 && overflowPx === 0, duplicateIcons, duplicateActionBars, overflowPx };
+    };
     global.ocaRenumberVisibleSidebarSubmenus = ocaRenumberVisibleSidebarSubmenus;
     if (typeof global.navigateToReportSubTab === 'function' && !global.navigateToReportSubTab.__ocaV791NumSyncWrapped) {
       const _origNavRep = global.navigateToReportSubTab;
