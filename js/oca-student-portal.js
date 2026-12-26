@@ -2788,18 +2788,26 @@
     if (m0 === 'FORCE_CLOSED') {
       return `ขณะนี้ปิดรับสมัคร${label}ชั่วคราว${termTag} กรุณาติดต่อสำนักงานสถาบัน`;
     }
-    const fmtTh = (isoRaw) => {
+    const fmtDate = (isoRaw) => {
       const s = String(isoRaw || '').trim().split(/[T ]/)[0];
       const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
       if (!m) return '';
-      const months = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-      return `${Number(m[3])} ${months[Number(m[2])] || m[2]} ${Number(m[1]) + 543}`;
+      const thMonths = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      const enMonths = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const mo = Number(m[2]);
+      if (_currentLang === 'en') return `${Number(m[3])} ${enMonths[mo] || m[2]} ${m[1]}`;
+      if (_currentLang === 'zh') return `${Number(m[1])}年${mo}月${Number(m[3])}日`;
+      return `${Number(m[3])} ${thMonths[mo] || m[2]} ${Number(m[1]) + 543}`;
     };
-    const sTh = winObj && winObj.start_date ? fmtTh(winObj.start_date) : '';
-    const eTh = winObj && winObj.end_date ? fmtTh(winObj.end_date) : '';
+    const sTh = winObj && winObj.start_date ? fmtDate(winObj.start_date) : '';
+    const eTh = winObj && winObj.end_date ? fmtDate(winObj.end_date) : '';
     if (sTh || eTh) {
+      if (_currentLang === 'en') return `Enrollment window is currently closed (${sTh || '...'} – ${eTh || '...'})`;
+      if (_currentLang === 'zh') return `当前不在报名开放时间内（${sTh || '...'} – ${eTh || '...'}）`;
       return `ขณะนี้อยู่นอกช่วงเวลารับสมัคร${label}${termTag} (${sTh || '...'} – ${eTh || '...'})`;
     }
+    if (_currentLang === 'en') return 'Enrollment is currently closed. Please contact the academy office.';
+    if (_currentLang === 'zh') return '当前尚未开放报名，请联系书院教务处。';
     return `ขณะนี้ยังไม่เปิดรับสมัคร${label}${termTag} กรุณาติดต่อสำนักงานสถาบัน`;
   }
   function openRegisterView() {
@@ -5408,7 +5416,15 @@
       if (c._isExamItem && c._examMeta) {
         const em = c._examMeta;
         const thMonths = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-        const fmtThD = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${Number(m[3])} ${thMonths[Number(m[2]) - 1] || ''} ${Number(m[1]) + 543}` : ''; };
+        const enMonths = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const fmtThD = (iso) => {
+          const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+          if (!m) return '';
+          const mo = Number(m[2]);
+          if (_currentLang === 'en') return `${Number(m[3])} ${enMonths[mo - 1] || m[2]} ${m[1]}`;
+          if (_currentLang === 'zh') return `${Number(m[1])}年${mo}月${Number(m[3])}日`;
+          return `${Number(m[3])} ${thMonths[mo - 1] || ''} ${Number(m[1]) + 543}`;
+        };
         const todayBkkExam = getBangkokTodayIso();
         const isUpcomingWin = Boolean(em.regOpenDate && todayBkkExam < em.regOpenDate);
         const isClosedWin = Boolean(em.regCloseDate && todayBkkExam > em.regCloseDate);
