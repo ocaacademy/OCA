@@ -4444,26 +4444,30 @@
       const mins = Math.min(240, Math.max(5, idleVal));
       _idleTimeoutMs = mins * 60 * 1000;
     }
+    const slipGuardVal = appCfgMap.slip_guard_config;
+    let resolvedBankName = '';
+    let resolvedBankHolder = '';
+    let resolvedBankNo = '';
+    if (slipGuardVal && typeof slipGuardVal === 'object') {
+      resolvedBankName = String(slipGuardVal.bankName || '').trim();
+      resolvedBankHolder = String(slipGuardVal.bankAccountName || '').trim();
+      resolvedBankNo = String(slipGuardVal.bankAccountNo || '').trim();
+    }
     const chBank = (global.OcaCentralHub && typeof global.OcaCentralHub.getBankPayment === 'function')
       ? global.OcaCentralHub.getBankPayment()
       : null;
-    if (chBank && (chBank.bankName || chBank.accountHolder || chBank.accountNo)) {
+    if (chBank) {
       const cbName = String(chBank.bankName || '').trim();
-      const cbHolder = String(chBank.accountHolder || '').trim();
-      if (cbName || cbHolder) _bankAccountInfo = [cbName, cbHolder].filter(Boolean).join(' • ');
-      if (chBank.accountNo) _bankAccountNo = String(chBank.accountNo).trim();
-    } else {
-      const slipGuardVal = appCfgMap.slip_guard_config;
-      if (slipGuardVal && typeof slipGuardVal === 'object') {
-        const bName = String(slipGuardVal.bankName || '').trim();
-        const bAcc = String(slipGuardVal.bankAccountName || '').trim();
-        const bNo = String(slipGuardVal.bankAccountNo || '').trim();
-        if (bName || bAcc) {
-          _bankAccountInfo = [bName, bAcc].filter(Boolean).join(' • ');
-        }
-        _bankAccountNo = bNo;
-      }
+      const cbHolder = String(chBank.accountName || chBank.accountHolder || '').trim();
+      const cbNo = String(chBank.accountNo || '').trim();
+      if (cbName && (chBank.hasDbBankName || !resolvedBankName)) resolvedBankName = cbName;
+      if (cbHolder && (chBank.hasDbAccountName || !resolvedBankHolder)) resolvedBankHolder = cbHolder;
+      if (cbNo && (chBank.hasDbAccountNo || !resolvedBankNo)) resolvedBankNo = cbNo;
     }
+    if (resolvedBankName || resolvedBankHolder) {
+      _bankAccountInfo = [resolvedBankName, resolvedBankHolder].filter(Boolean).join(' • ');
+    }
+    _bankAccountNo = resolvedBankNo;
     if (appCfgMap.pwa_force_reload_ts !== undefined) {
       handlePwaForceReloadTs(appCfgMap.pwa_force_reload_ts);
     }
