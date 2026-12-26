@@ -11,7 +11,10 @@
   'use strict';
 
   function _t(th, en, zh) {
-    const lang = String(global._currentSystemLang || 'th').toLowerCase();
+    let lang = String(global._currentSystemLang || '').toLowerCase();
+    if (!lang) {
+      try { lang = String(localStorage.getItem('oca_student_lang') || localStorage.getItem('oca_lang') || 'th').toLowerCase(); } catch (_) { lang = 'th'; }
+    }
     if (lang === 'en') return en || th;
     if (lang === 'zh') return zh || en || th;
     return th;
@@ -437,14 +440,24 @@
   }
 
   async function loadSlipGuardConfig(force = false, sbOverride = null) {
+    const chBank = (global.OcaCentralHub && typeof global.OcaCentralHub.getBankPayment === 'function')
+      ? global.OcaCentralHub.getBankPayment()
+      : null;
+    const applyCentralFallback = (cfg) => {
+      if (!chBank) return cfg;
+      if (chBank.bankName) cfg.bankName = String(chBank.bankName).trim();
+      if (chBank.accountHolder) cfg.bankAccountName = String(chBank.accountHolder).trim();
+      if (chBank.accountNo) cfg.bankAccountNo = String(chBank.accountNo).trim();
+      return cfg;
+    };
     if (!force && global._ocaSlipGuardConfigLoaded) {
-      return { ..._cachedSlipGuardConfig };
+      return applyCentralFallback({ ..._cachedSlipGuardConfig });
     }
     try {
       if (global.OcaAppConfig && typeof global.OcaAppConfig.get === 'function') {
         const stored = await global.OcaAppConfig.get('slip_guard_config', null, force);
         if (stored && typeof stored === 'object') {
-          _cachedSlipGuardConfig = { ...DEFAULT_SLIP_GUARD_CONFIG, ...stored };
+          _cachedSlipGuardConfig = applyCentralFallback({ ...DEFAULT_SLIP_GUARD_CONFIG, ...stored });
           global._ocaSlipGuardConfigLoaded = true;
           return { ..._cachedSlipGuardConfig };
         }
@@ -455,7 +468,7 @@
         if (!err && row && row.value !== undefined && row.value !== null) {
           const parsed = (typeof row.value === 'string') ? JSON.parse(row.value) : row.value;
           if (parsed && typeof parsed === 'object') {
-            _cachedSlipGuardConfig = { ...DEFAULT_SLIP_GUARD_CONFIG, ...parsed };
+            _cachedSlipGuardConfig = applyCentralFallback({ ...DEFAULT_SLIP_GUARD_CONFIG, ...parsed });
             global._ocaSlipGuardConfigLoaded = true;
             return { ..._cachedSlipGuardConfig };
           }
@@ -464,7 +477,7 @@
     } catch (err) {
       console.warn('[OcaSlipGuard.loadSlipGuardConfig] Warning:', err);
     }
-    return { ..._cachedSlipGuardConfig };
+    return applyCentralFallback({ ..._cachedSlipGuardConfig });
   }
 
   async function saveSlipGuardConfig(partialCfg) {
@@ -681,6 +694,15 @@
         .delete()
         .in('name', [('LOCKED:' + sid).slice(0, 90), ('PENDING:' + sid).slice(0, 90)]);
       if (unlockErr) console.warn('[OcaSlipGuard.deletePendingSlipWithPin] unlock warning:', unlockErr);
+      try {
+        if (/^HSKEXT-/i.test(sid)) {
+          const { error: exRstErr } = await sb.from('hsk_external_registrations').update({ status: 'REJECTED', reject_reason: 'ลบสลิปโดยเจ้าหน้าที่' }).eq('ref_code', sid).eq('status', 'PENDING');
+          if (exRstErr) console.warn('[OcaSlipGuard.deletePendingSlipWithPin] ext reset warn:', exRstErr.message);
+        } else {
+          const { error: stRstErr } = await sb.from('students').update({ status: 'ACTIVE' }).eq('student_id', sid).eq('status', 'PENDING_PAYMENT_VERIFICATION');
+          if (stRstErr) console.warn('[OcaSlipGuard.deletePendingSlipWithPin] student reset warn:', stRstErr.message);
+        }
+      } catch (_) {}
 
       try {
         const actor = typeof global.getAuditActor === 'function'
@@ -883,7 +905,7 @@
   }
 
   async function verifySlipBeforeUpload(file, sb, opts = {}) {
-    if (!file || !(file instanceof Blob)) return { blocked: true, code: 'NO_FILE', reason: 'กรุณาเลือกไฟล์ภาพสลิปโอนเงิน' };
+    if (!file || !(file instanceof Blob)) return { blocked: true, code: 'NO_FILE', reason: _t('กรุณาเลือกไฟล์ภาพสลิปโอนเงิน', 'Please select a payment slip image.', '请选择转账凭证图片。') };
     const cfg = await loadSlipGuardConfig(false, sb).catch(() => ({ ...DEFAULT_SLIP_GUARD_CONFIG }));
     const requireBankQr = opts.requireBankQr !== false;
     const checkAge = opts.checkAge !== false;
@@ -923,7 +945,7 @@
       }
     } catch (_) {
       if (requireBankQr) {
-        return { ...result, blocked: true, code: 'IMAGE_DECODE_FAILED', reason: 'ไม่สามารถอ่านภาพสลิปได้ กรุณาใช้ไฟล์ภาพต้นฉบับ (JPG/PNG/WEBP) จากแอปธนาคาร' };
+        return { ...result, blocked: true, code: 'IMAGE_DECODE_FAILED', reason: _t('ไม่สามารถอ่านภาพสลิปได้ กรุณาใช้ไฟล์ภาพต้นฉบับ (JPG/PNG/WEBP) จากแอปธนาคาร', 'Could not read slip image. Please upload an original JPG/PNG/WEBP image from your banking app.', '无法读取凭证图片，请上传银行应用生成的原始 JPG/PNG/WEBP 图片。') };
       }
     }
 
@@ -958,7 +980,7 @@
         ...result,
         blocked: true,
         code: 'INVALID_QR_CRC',
-        reason: parsed.reason || 'QR Code บนสลิปไม่ถูกต้อง (CRC-16 ไม่ผ่าน กรุณาตรวจสอบสลิปจริง)'
+        reason: parsed.reason || _t('QR Code บนสลิปไม่ถูกต้อง (CRC-16 ไม่ผ่าน กรุณาตรวจสอบสลิปจริง)', 'Invalid QR code on slip (CRC-16 failed). Please verify the genuine slip.', '凭证二维码无效（CRC-16 校验未通过），请核实真实凭证。')
       };
     }
 
