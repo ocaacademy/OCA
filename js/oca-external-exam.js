@@ -373,13 +373,13 @@
         const blocked = !ex.winOpen || ex.locked;
         const checkedAttr = !blocked && prevChecked.has(ex.key) ? 'checked' : '';
         const statusPill = ex.winStatus === 'upcoming'
-          ? `<span style="display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800; background:#FEF3C7; color:#92400E; border:1px solid #F59E0B;">${esc(tr('openOn'))} ${esc(fmtExamDateCe(ex.regOpenDate))}</span>`
+          ? `<span style="display:inline-block; white-space:nowrap; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800; background:#FEF3C7; color:#92400E; border:1px solid #F59E0B;">${esc(tr('openOn'))} ${esc(fmtExamDateCe(ex.regOpenDate))}</span>`
           : (ex.winStatus === 'closed'
-            ? `<span style="display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800; background:#E2E8F0; color:#475569; border:1px solid #CBD5E1;">${esc(tr('closed'))}</span>`
+            ? `<span style="display:inline-block; white-space:nowrap; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800; background:#E2E8F0; color:#475569; border:1px solid #CBD5E1;">${esc(tr('closed'))}</span>`
             : (ex.winStatus === 'full'
-              ? `<span style="display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800; background:#FEE2E2; color:#991B1B; border:1px solid #FCA5A5;">${esc(tr('full'))}</span>`
+              ? `<span style="display:inline-block; white-space:nowrap; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800; background:#FEE2E2; color:#991B1B; border:1px solid #FCA5A5;">${esc(tr('full'))}</span>`
               : (ex.winStatus === 'locked'
-                ? `<span style="display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800; background:#E2E8F0; color:#475569; border:1px solid #CBD5E1;">${esc(tr('tempClosed'))}</span>`
+                ? `<span style="display:inline-block; white-space:nowrap; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800; background:#E2E8F0; color:#475569; border:1px solid #CBD5E1;">${esc(tr('tempClosed'))}</span>`
                 : '')));
         return `<label for="chkExtExam_${i}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border:1.5px solid ${blocked ? '#E2E8F0' : '#CBD5E1'}; border-radius:10px; cursor:${blocked ? 'not-allowed' : 'pointer'}; background:${blocked ? '#F8FAFC' : '#FFFFFF'}; opacity:${blocked ? '0.78' : '1'};">
           <span style="display:flex; align-items:center; gap:9px; min-width:0;">
@@ -703,10 +703,54 @@
     try { global.scrollTo({ top: 0, behavior: 'instant' }); } catch (_) { global.scrollTo(0, 0); }
   }
 
+  async function validateImageMagicBytes(file) {
+    try {
+      if (!file || typeof file.slice !== 'function') return false;
+      const buf = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+      if (buf.length < 4) return false;
+      if (buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) return true; // JPEG
+      if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) return true; // PNG
+      if (buf.length >= 12 && buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
+          buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50) return true; // WEBP
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function reencodePhotoStripExif(file) {
+    const imgUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = reject;
+        im.src = imgUrl;
+      });
+      const maxDim = 1200;
+      const w0 = img.naturalWidth || img.width || 600;
+      const h0 = img.naturalHeight || img.height || 800;
+      const scale = Math.min(1, maxDim / Math.max(w0, h0));
+      const w = Math.max(1, Math.round(w0 * scale));
+      const h = Math.max(1, Math.round(h0 * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.90));
+      return blob || file;
+    } finally {
+      URL.revokeObjectURL(imgUrl);
+    }
+  }
+
   async function onIdCardSelected(inp) {
     const f = inp && inp.files && inp.files[0];
     if (!f) return;
-    if (!isValidImageFile(f)) { showErr(tr('badImg')); inp.value = ''; return; }
+    if (!isValidImageFile(f) || !(await validateImageMagicBytes(f))) { showErr(tr('badImg')); inp.value = ''; return; }
     _idCardFile = f;
     const prev = document.getElementById('imgExtIdCardPreview');
     if (prev) { prev.src = setObjUrl('idcard', f); prev.classList.remove('st-hidden'); }
@@ -718,7 +762,7 @@
   async function onPhotoSelected(inp) {
     const f = inp && inp.files && inp.files[0];
     if (!f) return;
-    if (!isValidImageFile(f)) { showErr(tr('badImg')); inp.value = ''; return; }
+    if (!isValidImageFile(f) || !(await validateImageMagicBytes(f))) { showErr(tr('badImg')); inp.value = ''; return; }
     _photoFile = f;
     const prev = document.getElementById('imgExtPhotoPreview');
     if (prev) { prev.src = setObjUrl('photo', f); prev.classList.remove('st-hidden'); }
@@ -730,7 +774,7 @@
   async function onSlipSelected(inp) {
     const f = inp && inp.files && inp.files[0];
     if (!f) return;
-    if (!isValidImageFile(f)) { showErr(tr('badImg')); inp.value = ''; return; }
+    if (!isValidImageFile(f) || !(await validateImageMagicBytes(f))) { showErr(tr('badImg')); inp.value = ''; return; }
     _slipFile = f;
     const st = document.getElementById('lblExtSlipStatus');
     if (st) { st.textContent = tr('attachedSlip') + (f.name || 'slip.jpg'); st.style.color = '#15803D'; }
@@ -832,25 +876,21 @@
     try {
       let slipRef = '';
       let slipSha256 = '';
+      let slipDhash = '';
       if (global.OcaSlipGuard && typeof global.OcaSlipGuard.verifySlipBeforeUpload === 'function') {
         const vr = await global.OcaSlipGuard.verifySlipBeforeUpload(_slipFile, client, { requireBankQr: true, checkAge: true, reserve: false, amount: recalcTotal() });
-        const qrSoftCodes = new Set(['NO_QR_FOUND', 'IMAGE_DECODE_FAILED', 'INVALID_QR_CRC', 'INVALID_SLIP_QR']);
         if (vr && vr.blocked) {
-          if (vr.code && qrSoftCodes.has(String(vr.code).toUpperCase()) && String(_slipFile.type || 'image/').startsWith('image/')) {
-            slipRef = 'MANUAL_QR_REVIEW_' + Date.now();
-            slipSha256 = (vr && vr.sha256) ? vr.sha256 : '';
-          } else {
-            throw new Error(vr.reason || tr('errSlipFail'));
-          }
-        } else {
-          slipRef = vr && vr.transRef ? vr.transRef : '';
-          slipSha256 = vr && vr.sha256 ? vr.sha256 : '';
+          throw new Error(vr.reason || tr('errSlipFail'));
         }
+        slipRef = vr && vr.transRef ? vr.transRef : '';
+        slipSha256 = vr && vr.sha256 ? vr.sha256 : '';
+        slipDhash = vr && vr.dhash ? vr.dhash : '';
       }
       const upClient = anonStorageClient();
       const idRes = await global.OcaIdCardDraft.uploadIdCardCopy(upClient, _idCardFile, { mode: 'anon' });
+      const cleanPhotoBlob = await reencodePhotoStripExif(_photoFile);
       const photoPath = `online_ext_hsk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
-      const { error: pUpErr } = await upClient.storage.from('student-photos').upload(photoPath, _photoFile, { contentType: _photoFile.type || 'image/jpeg', upsert: false });
+      const { error: pUpErr } = await upClient.storage.from('student-photos').upload(photoPath, cleanPhotoBlob, { contentType: 'image/jpeg', upsert: false });
       if (pUpErr) throw pUpErr;
       const slipPath = `slips/slip_ext_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
       const { error: sUpErr } = await upClient.storage.from('payment-slips').upload(slipPath, _slipFile, { contentType: _slipFile.type || 'image/jpeg', upsert: false });
@@ -877,7 +917,8 @@
           shipping_address: resultDelivery === 'จัดส่งผลสอบ' ? shipAddr : '',
           slip_url: slipPath,
           slip_ref: slipRef,
-          slip_sha256: slipSha256
+          slip_sha256: slipSha256,
+          slip_dhash: slipDhash
         }
       });
       if (!resp.ok || !resp.data || !resp.data.success) {
@@ -914,9 +955,9 @@
     renderStatusResult(_lastStatusData);
   }
 
-  function onResubSlipSelected(inp) {
+  async function onResubSlipSelected(inp) {
     const f = inp && inp.files && inp.files[0] ? inp.files[0] : null;
-    if (f && !isValidImageFile(f)) { toast(tr('badImg')); inp.value = ''; _resubSlipFile = null; return; }
+    if (f && (!isValidImageFile(f) || !(await validateImageMagicBytes(f)))) { toast(tr('badImg')); inp.value = ''; _resubSlipFile = null; return; }
     _resubSlipFile = f;
   }
 
@@ -931,27 +972,22 @@
     try {
       let slipRef = '';
       let slipSha256 = '';
+      let slipDhash = '';
       const expectedAmt = _lastStatusData ? Number(_lastStatusData.total_amount || 0) : 0;
       if (global.OcaSlipGuard && typeof global.OcaSlipGuard.verifySlipBeforeUpload === 'function') {
         const vr = await global.OcaSlipGuard.verifySlipBeforeUpload(_resubSlipFile, client, { requireBankQr: true, checkAge: true, reserve: false, amount: expectedAmt || undefined });
-        const qrSoftCodes = new Set(['NO_QR_FOUND', 'IMAGE_DECODE_FAILED', 'INVALID_QR_CRC', 'INVALID_SLIP_QR']);
         if (vr && vr.blocked) {
-          if (vr.code && qrSoftCodes.has(String(vr.code).toUpperCase()) && String(_resubSlipFile.type || 'image/').startsWith('image/')) {
-            slipRef = 'MANUAL_QR_REVIEW_' + Date.now();
-            slipSha256 = (vr && vr.sha256) ? vr.sha256 : '';
-          } else {
-            throw new Error(vr.reason || tr('errSlipFail'));
-          }
-        } else {
-          slipRef = vr && vr.transRef ? vr.transRef : '';
-          slipSha256 = vr && vr.sha256 ? vr.sha256 : '';
+          throw new Error(vr.reason || tr('errSlipFail'));
         }
+        slipRef = vr && vr.transRef ? vr.transRef : '';
+        slipSha256 = vr && vr.sha256 ? vr.sha256 : '';
+        slipDhash = vr && vr.dhash ? vr.dhash : '';
       }
       const upClient = anonStorageClient();
       const slipPath = `slips/slip_ext_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
       const { error: upErr } = await upClient.storage.from('payment-slips').upload(slipPath, _resubSlipFile, { contentType: _resubSlipFile.type || 'image/jpeg', upsert: false });
       if (upErr) throw upErr;
-      const resp = await callBridge({ action: 'hsk_ext_resubmit', ref_code: refCode, verify, slip_url: slipPath, slip_ref: slipRef, slip_sha256: slipSha256 });
+      const resp = await callBridge({ action: 'hsk_ext_resubmit', ref_code: refCode, verify, slip_url: slipPath, slip_ref: slipRef, slip_sha256: slipSha256, slip_dhash: slipDhash });
       if (!resp.ok || !resp.data || !resp.data.success) throw new Error((resp.data && resp.data.message) || tr('resubFail'));
       _resubSlipFile = null;
       toast(tr('resubOk'));
