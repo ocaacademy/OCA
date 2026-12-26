@@ -173,11 +173,13 @@
     try {
       const { error } = await sb.from('fee_settings').upsert(rows, { onConflict: 'key' });
       if (error) {
-        global.showToast?.('บันทึกข้อมูลไม่สำเร็จ', error.message || '', 'error');
+        if (typeof global.ocaShowAutoSaveSlideToast === 'function') global.ocaShowAutoSaveSlideToast('error', `บันทึกไม่สำเร็จ: ${error.message || ''}`);
+        else global.showToast?.('บันทึกข้อมูลไม่สำเร็จ', error.message || '', 'error');
         return false;
       }
     } catch (ex) {
-      global.showToast?.('บันทึกข้อมูลไม่สำเร็จ', (ex && ex.message) || String(ex), 'error');
+      if (typeof global.ocaShowAutoSaveSlideToast === 'function') global.ocaShowAutoSaveSlideToast('error', `บันทึกไม่สำเร็จ: ${(ex && ex.message) || String(ex)}`);
+      else global.showToast?.('บันทึกข้อมูลไม่สำเร็จ', (ex && ex.message) || String(ex), 'error');
       return false;
     }
     if (typeof global.ocaInvalidateFeeSettingsCache === 'function') {
@@ -187,28 +189,22 @@
     if (typeof global.broadcastOcaDataSync === 'function') {
       global.broadcastOcaDataSync('fee_settings', 'UPDATE', { key: 'oca_central_hub' });
     }
-    global.showToast?.(okMsg || 'บันทึกข้อมูลศูนย์กลางเรียบร้อยแล้ว', 'ซิงก์เข้าทั้ง 2 ระบบอัตโนมัติ', 'success');
+    if (typeof global.ocaShowAutoSaveSlideToast === 'function') {
+      global.ocaShowAutoSaveSlideToast('saved', okMsg || 'บันทึกข้อมูลศูนย์กลางเรียบร้อยแล้ว');
+    } else {
+      global.showToast?.(okMsg || 'บันทึกข้อมูลศูนย์กลางเรียบร้อยแล้ว', 'ซิงก์เข้าทั้ง 2 ระบบอัตโนมัติ', 'success');
+    }
     return true;
   }
 
   function setHubSavedBadge(badgeId, stateMode, customText) {
     const el = document.getElementById(badgeId);
-    if (!el) return;
-    if (stateMode === 'saving') {
-      el.textContent = customText || 'กำลังบันทึก...';
-      el.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;';
-    } else if (stateMode === 'saved') {
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, '0');
-      const mm = String(now.getMinutes()).padStart(2, '0');
-      el.textContent = customText || `✓ บันทึกอัตโนมัติแล้ว ${hh}:${mm}`;
-      el.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#DCFCE7;color:#065F46;border:1px solid #6EE7B7;';
-    } else if (stateMode === 'error') {
-      el.textContent = customText || 'บันทึกไม่สำเร็จ';
-      el.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;';
-    } else {
+    if (el) {
       el.textContent = '';
-      el.style.cssText = 'display:none;';
+      el.style.display = 'none';
+    }
+    if (stateMode === 'saving' && typeof global.ocaShowAutoSaveSlideToast === 'function') {
+      global.ocaShowAutoSaveSlideToast('saving', customText || 'กำลังบันทึกอัตโนมัติ...');
     }
   }
 
