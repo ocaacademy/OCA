@@ -4,6 +4,8 @@
 
   const DRAFT_KEY = 'oca_ext_hsk_draft_v1';
   let _exams = [];
+  let _examCatLocked = false;
+  let _examCatLockReason = '';
   let _hskResultShipFee = 0;
   let _hskResultShipEnabled = false;
   let _bankInfo = { bankName: 'ธนาคารกสิกรไทย (KBANK)', accountName: 'โรงเรียนวิทยสถานแห่งวัฒนธรรมตะวันออก (OCA)', accountNo: '' };
@@ -32,6 +34,7 @@
       openOn: 'เปิดรับสมัคร',
       closed: 'ปิดรับสมัครแล้ว',
       tempClosed: 'ปิดรับสมัครชั่วคราว',
+      catLockedBanner: 'ระบบปิดรับสมัครสอบ HSK / YCT ชั่วคราว',
       full: 'ที่นั่งเต็มแล้ว',
       delivTitle: 'วิธีรับผลสอบ HSK / YCT *',
       delivPickup: 'รับผลสอบด้วยตนเองที่สถาบัน (ฟรี ฿0)',
@@ -97,6 +100,7 @@
       openOn: 'Opens',
       closed: 'Registration Closed',
       tempClosed: 'Temporarily Closed',
+      catLockedBanner: 'HSK / YCT registration is temporarily closed',
       full: 'Full',
       delivTitle: 'HSK / YCT Result Delivery Method *',
       delivPickup: 'Pick up at OCA Institute (Free ฿0)',
@@ -162,6 +166,7 @@
       openOn: '开放报名',
       closed: '报名已截止',
       tempClosed: '暂未开放',
+      catLockedBanner: 'HSK / YCT 考试报名暂时关闭',
       full: '名额已满',
       delivTitle: 'HSK / YCT 成绩单领取方式 *',
       delivPickup: '到校自取（免费 ฿0）',
@@ -351,8 +356,13 @@
       { key: 'HSK_COM', title: tr('secCom'), color: '#6D28D9', bg: '#EDE9FE' },
       { key: 'YCT_PAPER', title: tr('secYct'), color: '#047857', bg: '#DCFCE7' }
     ];
+    const submitBtn = document.getElementById('btnExtHskSubmit');
+    if (submitBtn && !_isSubmitting) submitBtn.disabled = Boolean(_examCatLocked);
+    const lockBannerHtml = _examCatLocked
+      ? `<div id="boxExtHskCatLockedBanner" style="margin-bottom:10px; padding:12px 14px; border-radius:10px; background:#FEF2F2; border:1.5px solid #DC2626; color:#991B1B; font-size:13px; font-weight:800; display:flex; align-items:center; gap:8px;"><i class="fa-solid fa-lock"></i><span>${esc(tr('catLockedBanner'))}${(_examCatLockReason && curLang() === 'th') ? ' (' + esc(_examCatLockReason) + ')' : ''}</span></div>`
+      : '';
     let idx = 0;
-    box.innerHTML = sections.map((sec) => {
+    box.innerHTML = lockBannerHtml + sections.map((sec) => {
       const items = _exams.filter((x) => x.groupKey === sec.key).sort((a, b) => a.level - b.level);
       if (!items.length) return '';
       const rowsHtml = items.map((ex) => {
@@ -428,7 +438,7 @@
         ? global.OcaCentralHub.load(client, false).catch(() => null)
         : Promise.resolve(null);
       const [{ data, error }, bankAppRes, seatRes] = await Promise.all([
-        client.from('fee_settings').select('key, name, amount, mode, start_date, end_date').or('key.like.exam_cfg:%,key.like.exam_window:%,key.like.exam_seat:%,key.eq.bank_account_info,key.eq.hsk_result_shipping_fee').order('key', { ascending: true }),
+        client.from('fee_settings').select('key, name, amount, mode, start_date, end_date').or('key.like.exam_cfg:%,key.like.exam_window:%,key.like.exam_seat:%,key.eq.bank_account_info,key.eq.hsk_result_shipping_fee,key.eq.kiosk_cat_lock:exam').order('key', { ascending: true }),
         client.from('app_settings').select('value').eq('key', 'slip_guard_config').maybeSingle(),
         callBridge({ action: 'exam_seat_usage' }).catch(() => null),
         hubLoadPromise
@@ -454,6 +464,8 @@
       // P0-2 fix: callBridge returns { ok, status, data: { success, usage } }
       const seatUsageMap = (seatRes && seatRes.ok && seatRes.data && seatRes.data.success && seatRes.data.usage && typeof seatRes.data.usage === 'object') ? seatRes.data.usage : {};
       _exams = [];
+      _examCatLocked = false;
+      _examCatLockReason = '';
       _hskResultShipFee = 0;
       _hskResultShipEnabled = false;
       const winMap = new Map();
@@ -461,7 +473,11 @@
       const seatLockSet = new Set();
       (data || []).forEach((r) => {
         const k = String(r.key || '');
-        if (k.startsWith('exam_window:')) {
+        if (k === 'kiosk_cat_lock:exam') {
+          const modeLow = String(r.mode || '').toLowerCase();
+          _examCatLocked = modeLow === 'locked' || modeLow === 'closed' || modeLow === 'disabled';
+          _examCatLockReason = String(r.name || '').trim();
+        } else if (k.startsWith('exam_window:')) {
           winMap.set(k.replace(/^exam_window:/, ''), { start: String(r.start_date || ''), end: String(r.end_date || '') });
         } else if (k.startsWith('exam_seat:')) {
           const suf = k.replace(/^exam_seat:/, '').trim();
@@ -486,11 +502,11 @@
           const sc = seatCfgMap.get(suffix) || { maxS: 0, mode: '' };
           const usedS = Math.max(0, Number(seatUsageMap[suffix.toLowerCase()] || 0));
           const isFull = sc.maxS > 0 && usedS >= sc.maxS;
-          const isLocked = sc.mode === 'locked' || seatLockSet.has(suffix.toLowerCase()) || isFull;
+          const isLocked = _examCatLocked || sc.mode === 'locked' || seatLockSet.has(suffix.toLowerCase()) || isFull;
           const isUpcoming = Boolean(win.start && todayIso < win.start);
           const isClosed = Boolean(win.end && todayIso > win.end);
-          const winOpen = !isUpcoming && !isClosed && !isLocked;
-          const winStatus = isFull ? 'full' : (sc.mode === 'locked' ? 'locked' : (isUpcoming ? 'upcoming' : (isClosed ? 'closed' : 'open')));
+          const winOpen = !_examCatLocked && !isUpcoming && !isClosed && !isLocked;
+          const winStatus = _examCatLocked ? 'locked' : (isFull ? 'full' : (sc.mode === 'locked' ? 'locked' : (isUpcoming ? 'upcoming' : (isClosed ? 'closed' : 'open'))));
           const spec = getExamCodePrefix(r.name || suffix);
           _exams.push({
             key: String(r.key),
@@ -776,6 +792,7 @@
   async function submitExternalExam(ev) {
     if (ev) ev.preventDefault();
     if (_isSubmitting) return;
+    if (_examCatLocked) { showErr(tr('catLockedBanner') + ((_examCatLockReason && curLang() === 'th') ? ' (' + _examCatLockReason + ')' : '')); return; }
     showErr('');
     const client = sb();
     if (!client) return;
