@@ -523,7 +523,7 @@
           </table>
         </div>
         <div style="margin-top:12px;display:flex;justify-content:flex-end;">
-          <button type="button" id="btnSaveSeatCaps" style="background:#047857;color:#FFFFFF;border:none;border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer;">บันทึก Seat Cap ทั้งหมด</button>
+          <button type="button" id="btnSaveSeatCaps" class="oca-btn-std-save" style="border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer;"><i class="fa-solid fa-floppy-disk" style="margin-right:6px;"></i>บันทึก Seat Cap ทั้งหมด</button>
         </div>
       `;
       const saveBtn = document.getElementById('btnSaveSeatCaps');
@@ -1825,7 +1825,7 @@
           <td style="padding:10px 16px; text-align:center;">
             <div style="display:flex; justify-content:center; gap:6px;">
               <button type="button" aria-label="แก้ไขห้องเรียน" class="oca-btn-action" style="padding:4px 8px; font-size:11px; color:#0284C7; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.3); border-radius:6px; cursor:pointer;" data-room-no="${safeRoomNo}" onclick="openClassroomModal(this.dataset.roomNo)" title="แก้ไขห้องเรียน"><i class="fa-solid fa-pen-to-square"></i></button>
-              <button type="button" aria-label="ลบห้องเรียน" class="oca-btn-action" style="padding:4px 8px; font-size:11px; color:#DC2626; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); border-radius:6px; cursor:pointer;" data-room-no="${safeRoomNo}" onclick="deleteClassroomItem(this.dataset.roomNo)" title="ลบห้องเรียน"><i class="fa-solid fa-trash"></i></button>
+              <button type="button" aria-label="ลบห้องเรียน" class="oca-btn-action" style="padding:4px 8px; font-size:11px; color:#DC2626; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); border-radius:6px; cursor:pointer;" data-room-no="${safeRoomNo}" onclick="deleteClassroomItem(this.dataset.roomNo)" title="ลบห้องเรียน"><i class="fa-solid fa-trash-can"></i></button>
             </div>
           </td>
         </tr>`;
@@ -4268,7 +4268,7 @@
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px;">
         <button type="button" class="oca-btn-secondary" style="padding:8px 14px; font-size:12.5px;" onclick="document.getElementById('modalOcaAttachExtraSlip').style.display='none'">ยกเลิก</button>
-        <button type="button" id="btnOcaSubmitExtraSlip" style="padding:8px 16px; font-size:12.5px; font-weight:800; border:none; border-radius:8px; background:#047857; color:#FFFFFF; cursor:pointer;" onclick="window.ocaSubmitAttachExtraSlip()">
+        <button type="button" id="btnOcaSubmitExtraSlip" class="oca-btn-std-save" style="padding:8px 16px; font-size:12.5px; font-weight:800; border-radius:8px; cursor:pointer;" onclick="window.ocaSubmitAttachExtraSlip()">
           <i class="fa-solid fa-floppy-disk" style="margin-right:4px;"></i>บันทึกรูปสลิปเพิ่ม
         </button>
       </div>
