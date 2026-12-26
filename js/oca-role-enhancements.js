@@ -5308,7 +5308,7 @@
     const y = document.getElementById('selReportDeferralYear')?.value || 'ALL';
     const t = document.getElementById('selReportDeferralTerm')?.value || 'ALL';
     const header = ['ลำดับ', 'รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'คอร์สเรียน', 'ปี/เทอม', 'สถานะ / หมายเหตุ'];
-    const csvEsc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csvEsc = (v) => { const s = String(v ?? ''); const safe = /^[=+\-@\t\r]/.test(s) ? "'" + s : s; return `"${safe.replace(/"/g, '""')}"`; };
     const csv = '\uFEFF' + [header.map(csvEsc).join(','), ...rows.map(r => r.map(csvEsc).join(','))].join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
