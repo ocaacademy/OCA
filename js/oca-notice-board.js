@@ -344,6 +344,7 @@
         });
       }
     }
+    const tgtRows = [];
     const targetSids = parseTargetSids(payload?.target_sids || '');
     if (targetSids.length > 0) {
       const joinedTgts = targetSids.join(',');
@@ -351,7 +352,7 @@
         throw new Error('จำนวนรหัสนักศึกษาเป้าหมายเกินขีดจำกัด (สูงสุด ~250 รหัสต่อประกาศ)');
       }
       for (let i = 0, tIdx = 0; i < joinedTgts.length && tIdx < 24; i += CHUNK_LEN, tIdx++) {
-        rows.push({
+        tgtRows.push({
           key: `${NOTICE_META_PREFIX}${id}:tgt:${String(tIdx).padStart(2, '0')}`,
           name: joinedTgts.slice(i, i + CHUNK_LEN),
           amount: tIdx,
@@ -361,12 +362,15 @@
           updated_at: nowIso
         });
       }
+      // R1: Write target restrictions FIRST so DB RLS never exposes header/body before targets exist
+      const { error: tgtErr } = await sb.from('fee_settings').upsert(tgtRows, { onConflict: 'key' });
+      if (tgtErr) throw tgtErr;
     }
 
     const { error: upErr } = await sb.from('fee_settings').upsert(rows, { onConflict: 'key' });
     if (upErr) throw upErr;
 
-    const keepKeys = new Set(rows.map(r => r.key));
+    const keepKeys = new Set([...rows, ...tgtRows].map(r => r.key));
     const { data: oldB, error: qBErr } = await sb.from('fee_settings').select('key').like('key', NOTICE_BODY_PREFIX + id + ':%');
     if (!qBErr && Array.isArray(oldB)) {
       const staleB = oldB.map(r => r.key).filter(k => !keepKeys.has(k));
