@@ -56,6 +56,8 @@
     receipt_footer_policy_note: 'policyNote'
   };
 
+  const _dbLoadedKeys = new Set();
+
   const state = {
     school: Object.assign({}, DEFAULTS.school),
     bank: Object.assign({}, DEFAULTS.bank),
@@ -78,10 +80,13 @@
       const k = String(r.key).trim();
       const val = String(r.name == null ? '' : r.name).trim();
       if (Object.prototype.hasOwnProperty.call(SCHOOL_KEY_MAP, k)) {
+        if (val) _dbLoadedKeys.add(k);
         state.school[SCHOOL_KEY_MAP[k]] = val || DEFAULTS.school[SCHOOL_KEY_MAP[k]] || '';
       } else if (Object.prototype.hasOwnProperty.call(BANK_KEY_MAP, k)) {
+        if (val) _dbLoadedKeys.add(k); else _dbLoadedKeys.delete(k);
         state.bank[BANK_KEY_MAP[k]] = val;
       } else if (Object.prototype.hasOwnProperty.call(FOOTER_KEY_MAP, k)) {
+        if (val) _dbLoadedKeys.add(k);
         state.receiptFooter[FOOTER_KEY_MAP[k]] = val;
       } else if (k.startsWith('course_next_')) {
         const code = k.slice('course_next_'.length).trim().toUpperCase();
@@ -139,7 +144,12 @@
   }
 
   function getBankPayment() {
-    return Object.assign({}, state.bank);
+    return Object.assign({}, state.bank, {
+      hasDbBankName: _dbLoadedKeys.has('bank_payment_bank_name'),
+      hasDbAccountNo: _dbLoadedKeys.has('bank_payment_account_no'),
+      hasDbAccountName: _dbLoadedKeys.has('bank_payment_account_name'),
+      hasDbQrUrl: _dbLoadedKeys.has('bank_payment_qr_url')
+    });
   }
 
   function getReceiptFooter() {
