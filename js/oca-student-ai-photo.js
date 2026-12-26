@@ -698,7 +698,17 @@
       } catch (_) {
         engine = 'modnet';
         notify(_t('กำลังสลับใช้ AI สำรอง (MODNet)...', 'Switching to fallback AI (MODNet)...', '正在切换备用 AI (MODNet)...'));
-        maskCanvas = await runModnetMatte(aiInputCanvas);
+        try {
+          maskCanvas = await runModnetMatte(aiInputCanvas);
+        } catch (_modErr) {
+          // Graceful low-RAM fallback: clean 3:4 center-cropped JPEG (EXIF stripped)
+          engine = 'crop_fallback';
+          notify(_t('อุปกรณ์หน่วยความจำจำกัด — ใช้รูปถ่ายครอปมาตรฐาน 3:4 ชั่วคราว', 'Low device memory — using clean 3:4 cropped portrait', '设备内存有限 — 已使用标准 3:4 裁剪照片'));
+          const fallbackUrl = srcCanvas.toDataURL('image/jpeg', 0.90);
+          const fallbackBlob = await new Promise((resolve) => srcCanvas.toBlob(resolve, 'image/jpeg', 0.90));
+          if (!fallbackBlob) throw new Error(_t('สร้างไฟล์รูปภาพไม่สำเร็จ', 'Failed to export processed image', '生成处理后图片失败'));
+          return { dataUrl: fallbackUrl, blob: fallbackBlob, engine };
+        }
       } finally {
         if (rmbgTimer) clearTimeout(rmbgTimer);
       }
