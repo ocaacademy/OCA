@@ -613,7 +613,7 @@
       device_id: actor.deviceId,
       device_info: actor.deviceInfo,
       ip_address: (typeof global.getOcaClientPublicIp === 'function' ? global.getOcaClientPublicIp() : '') || null,
-      details: `สำรองข้อมูลครบ 8 ตาราง (${totalRows} รายการ): ` + FULL_BACKUP_TABLES.map(t => `${t}=${counts[t]}`).join(', '),
+      details: `สำรองข้อมูลครบ 7 ตาราง (${totalRows} รายการ): ` + FULL_BACKUP_TABLES.map(t => `${t}=${counts[t]}`).join(', '),
       records: totalRows,
       status: 'SUCCESS'
     }]);
@@ -726,7 +726,7 @@
           badgeRemind.style.display = daysAgo >= 7 ? 'inline-flex' : 'none';
         }
       } else {
-        if (lblBackup) lblBackup.textContent = 'ยังไม่มีประวัติการสำรองข้อมูลครบ 8 ตาราง';
+        if (lblBackup) lblBackup.textContent = 'ยังไม่มีประวัติการสำรองข้อมูลครบ 7 ตาราง';
         if (badgeRemind) badgeRemind.style.display = 'inline-flex';
       }
     } catch (_) {}
@@ -890,6 +890,10 @@
   };
 
   global.handleSendTestEmailFromSettings = async function () {
+    if (!_isOcaAdminAllowed()) {
+      if (typeof global.showToast === 'function') global.showToast('ไม่มีสิทธิ์ดำเนินการ', 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น', 'error');
+      return;
+    }
     const inp = document.getElementById('inpSettingsTestEmailTo');
     const btn = document.getElementById('btnSettingsSendTestEmail');
     const target = inp ? inp.value.trim() : '';
