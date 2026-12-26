@@ -445,6 +445,24 @@
     }
   }
 
+  async function validateLeaveFileMagicBytes(file, ext) {
+    try {
+      if (!file || typeof file.slice !== 'function') return false;
+      const buf = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+      if (ext === 'pdf') {
+        return buf.length >= 5 && buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46 && buf[4] === 0x2D; // %PDF-
+      }
+      if (buf.length < 4) return false;
+      if (buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) return true; // JPEG
+      if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) return true; // PNG
+      if (buf.length >= 12 && buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
+          buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50) return true; // WEBP
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   async function uploadLeaveAttachment(leaveId, file) {
     if (!file) return null;
     const client = sb();
@@ -455,6 +473,10 @@
     const ext = String(file.name || '').split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '');
     if (!['jpg', 'jpeg', 'png', 'webp', 'pdf'].includes(ext)) {
       throw new Error('รองรับเฉพาะไฟล์รูปภาพ (JPG, PNG, WEBP) หรือ PDF เท่านั้น');
+    }
+    const okMagic = await validateLeaveFileMagicBytes(file, ext);
+    if (!okMagic) {
+      throw new Error('เนื้อหาไฟล์ไม่ตรงกับนามสกุลที่ระบุ (รองรับเฉพาะรูปภาพ JPG/PNG/WEBP หรือไฟล์ PDF จริง)');
     }
     const safeName = String(file.name || ('doc.' + ext)).replace(/[^a-zA-Z0-9._-]/g, '_').replace(/\.{2,}/g, '.').slice(-40);
     const upPath = `staff-leave/${leaveId}/${Date.now()}_${safeName}`;
@@ -653,6 +675,17 @@
       try { localStorage.setItem('oca_leave_last_contact_' + normU(u.username), contact); } catch (_) {}
       if (!startDate || !endDate || endDate < startDate) {
         toast('วันที่ไม่ถูกต้อง', 'วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มลา', 'warning');
+        return;
+      }
+      await fetchAllLeaveRows();
+      const myOverlap = (Array.isArray(state.leaves) ? state.leaves : []).find((lv) => {
+        if (!lv || normU(lv.username) !== normU(u.username)) return false;
+        const st = String(lv.status || '').toUpperCase();
+        if (st.includes('REJECT') || st.includes('CANCEL')) return false;
+        return startDate <= String(lv.endDate || lv.startDate || '') && endDate >= String(lv.startDate || '');
+      });
+      if (myOverlap) {
+        toast(_lt('วันที่ลาซ้อนทับกัน', 'Overlapping Leave Dates', '请假日期重叠'), _lt(`พบใบลาเดิม (${myOverlap.id}) ในช่วง ${myOverlap.startDate} – ${myOverlap.endDate} อยู่แล้ว`, `An active leave (${myOverlap.id}) already overlaps ${myOverlap.startDate} – ${myOverlap.endDate}.`, `已存在重叠请假单 (${myOverlap.id})：${myOverlap.startDate} – ${myOverlap.endDate}`), 'warning');
         return;
       }
       const leaveId = 'LV' + Date.now() + Math.random().toString(36).slice(2, 5).toUpperCase();
