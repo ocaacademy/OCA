@@ -959,7 +959,7 @@
       '<label style="font-size:12px; font-weight:700; color:#334155;">ถึงวันที่ <input type="date" id="inpFin16EndDate" class="oca-input" value="' + today + '" style="height:34px; margin-left:4px;" /></label>',
       '<select id="selFin16PayMethod" class="oca-input" style="height:34px; width:auto; min-width:165px; max-width:210px; font-weight:700;" onchange="window.OcaFinanceReportBuilder.recomputeAndRender()"><option value="ALL">ทุกประเภทการจ่ายเงิน</option><option value="โอน">โอนเงิน</option><option value="บัตร">บัตรเครดิต</option></select>',
       '<input type="text" id="inpFin16Search" class="oca-input" placeholder="ค้นหาเลขใบเสร็จ / รหัส น.ศ. / HSK / คอร์ส..." style="height:34px; flex:1; min-width:190px;" oninput="window.OcaFinanceReportBuilder.recomputeAndRender()" />',
-      '<button type="button" id="btnFin16Load" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px; background:#0369A1;" onclick="window.OcaFinanceReportBuilder.loadData()"><i class="fa-solid fa-magnifying-glass"></i> โหลดข้อมูล</button>',
+      '<button type="button" id="btnFin16Load" class="oca-btn-primary" style="height:34px; padding:0 14px; font-size:12.5px;" onclick="window.OcaFinanceReportBuilder.loadData()"><i class="fa-solid fa-magnifying-glass"></i> โหลดข้อมูล</button>',
       '<div style="width:100%; display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding-top:4px;">',
       '<span style="font-size:11.5px; font-weight:700; color:#475569;">ช่วงเวลาด่วน:</span>',
       '<button type="button" class="oca-btn-secondary" style="padding:3px 9px; font-size:11px;" onclick="window.OcaFinanceReportBuilder.applyDatePreset(\'today\')">วันนี้</button>',
@@ -1034,7 +1034,7 @@
         '</tbody></table>';
     };
     modal.innerHTML = `<div style="background:#FFFFFF;color:#0F172A;border-radius:14px;max-width:680px;width:100%;max-height:82vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.45);overflow:hidden;">` +
-      `<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #CBD5E1;background:#F8FAFC;"><strong style="font-size:14.5px;">${esc(title)}</strong><div style="display:flex;gap:8px;align-items:center;"><button type="button" onclick="window.OcaFinanceReportBuilder.exportChartSummaryCsv('${isHsk ? 'hsk' : 'courses'}')" style="padding:5px 10px;border-radius:7px;border:none;background:#047857;color:#FFFFFF;font-size:12px;font-weight:700;cursor:pointer;"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV</button><button type="button" onclick="document.getElementById('modalFin16ChartPopover').style.display='none'" style="background:none;border:none;font-size:18px;cursor:pointer;color:#475569;">✕</button></div></div>` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #CBD5E1;background:#F8FAFC;"><strong style="font-size:14.5px;">${esc(title)}</strong><div style="display:flex;gap:8px;align-items:center;"><button type="button" class="oca-btn-std-csv" onclick="window.OcaFinanceReportBuilder.exportChartSummaryCsv('${isHsk ? 'hsk' : 'courses'}')" style="padding:5px 10px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV</button><button type="button" onclick="document.getElementById('modalFin16ChartPopover').style.display='none'" style="background:none;border:none;font-size:18px;cursor:pointer;color:#475569;">✕</button></div></div>` +
       `<div style="padding:10px 16px;border-bottom:1px solid #E2E8F0;"><input type="text" id="inpFin16PopSearch" placeholder="${isHsk ? 'ค้นหาระดับ เช่น H1, I3, Y1...' : 'ค้นหารหัสคอร์ส เช่น C1002...'}" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #CBD5E1;border-radius:8px;font-size:13px;" /></div>` +
       `<div id="boxFin16PopBody" style="padding:10px 16px;overflow:auto;flex:1;">${renderBody('')}</div></div>`;
     modal.style.display = 'flex';
@@ -1935,7 +1935,7 @@
           <button type="button" id="btnClsSelectAllCols" style="padding:4px 10px;border-radius:7px;border:1px solid #94A3B8;background:#FFFFFF;color:#0F172A;font-size:12px;font-weight:700;cursor:pointer;">เลือกทั้งหมด</button>
           <button type="button" id="btnClsResetCols" style="padding:4px 10px;border-radius:7px;border:1px solid #94A3B8;background:#FFFFFF;color:#0F172A;font-size:12px;font-weight:700;cursor:pointer;">รีเซ็ต (รหัส+ชื่อ)</button>
           <button type="button" id="btnExportClassroomRosterCsv" class="oca-btn-std-csv" style="padding:5px 12px;border-radius:7px;border:1px solid #B45309;background:#FEF3C7;color:#78350F;font-size:12px;font-weight:800;cursor:pointer;"><i class="fa-solid fa-file-csv" style="margin-right:5px;color:#78350F;"></i>ส่งออก CSV</button>
-          <button type="button" id="btnExportAllTermClassroomsCsv" class="oca-btn-std-csv" style="padding:5px 12px;border-radius:7px;border:1px solid #B45309;background:#FEF3C7;color:#78350F;font-size:12px;font-weight:800;cursor:pointer;"><i class="fa-solid fa-file-csv" style="margin-right:5px;color:#78350F;"></i>ส่งออก CSV ทุกคอร์สในเทอมนี้</button>
+          <button type="button" id="btnExportAllTermClassroomsCsv" class="oca-btn-std-csv" style="display:none !important;"></button>
         </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:7px;">${grid}</div>`;
@@ -2011,6 +2011,7 @@
   }
 
   async function exportClassroomRosterCsv() {
+    if (document.getElementById('selModalRosterCourse')?.value === '__ALL_TERM__') return exportAllTermClassroomsCsv();
     const roster = (typeof currentRosterStudents !== 'undefined' && Array.isArray(currentRosterStudents)) ? currentRosterStudents : [];
     if (roster.length === 0) {
       if (typeof global.showToast === 'function') global.showToast('ไม่มีรายชื่อ', 'กรุณาเลือกคอร์สที่มีนักศึกษาก่อนส่งออก CSV', 'warning');
@@ -2289,7 +2290,7 @@
         btnAll.type = 'button';
         btnAll.id = 'btnPrintAllTermClassrooms';
         btnAll.className = 'oca-btn-gold-submit oca-btn-primary';
-        btnAll.style.cssText = 'padding:9px 18px;font-size:13px;background:#0F3D2E;color:#FFFFFF;border:1.5px solid #D7A600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;';
+        btnAll.style.cssText = 'display:none !important;';
         btnAll.innerHTML = '<i class="fa-solid fa-layer-group"></i> พิมพ์ทุกคอร์สในเทอมนี้ (A4)';
         btnAll.onclick = () => { printAllTermClassroomsNow(); };
         singlePrintBtn.parentNode.insertBefore(btnAll, singlePrintBtn);
