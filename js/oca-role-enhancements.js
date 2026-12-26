@@ -6179,15 +6179,33 @@
           if (targetViewId) {
             const viewEl = document.getElementById(targetViewId);
             if (viewEl) {
+              const applyHeadingNum = (el, node, leadSpace) => {
+                if (!el || !node) return;
+                const rawH = String(node.nodeValue || '').replace(/^\s*\d+\.\s*/, '').trim();
+                let hBaseTh = (el.dataset && el.dataset.ocaBaseTh) || '';
+                if (!hBaseTh) {
+                  const seed = String(node._origTh || node.nodeValue || '').replace(/^\s*\d+\.\s*/, '').trim();
+                  const resolved = (typeof global.getThaiSourceString === 'function') ? global.getThaiSourceString(seed) : seed;
+                  hBaseTh = String(resolved || seed).replace(/^\s*\d+\.\s*/, '').trim();
+                  if (/[\u0E00-\u0E7F]/.test(hBaseTh) && el.dataset) el.dataset.ocaBaseTh = hBaseTh;
+                }
+                let locHeading = (curLang !== 'th' && hBaseTh && typeof global.translateSingleString === 'function')
+                  ? global.translateSingleString(hBaseTh, curLang)
+                  : (hBaseTh || rawH);
+                locHeading = String(locHeading || rawH).replace(/^\s*\d+\.\s*/, '').trim();
+                node.nodeValue = `${leadSpace}${num}. ${locHeading}`;
+                if (hBaseTh) node._origTh = `${num}. ${hBaseTh}`;
+              };
               const heading = viewEl.querySelector('h2 > span:first-of-type, h3 > span:first-of-type, .oca-chart-header span');
-              if (heading && heading.childElementCount === 0 && /^\d+\.\s+/.test(String(heading.textContent || '').trim())) {
-                heading.textContent = `${num}. ${String(heading.textContent).trim().replace(/^\d+\.\s+/, '')}`;
+              if (heading && heading.childElementCount === 0 && heading.firstChild && heading.firstChild.nodeType === 3 && ((heading.dataset && heading.dataset.ocaBaseTh) || /^\d+\.\s+/.test(String(heading.textContent || '').trim()))) {
+                applyHeadingNum(heading, heading.firstChild, '');
               } else {
                 const directH = viewEl.querySelector('h2, h3');
                 if (directH) {
                   for (const node of Array.from(directH.childNodes)) {
-                    if (node.nodeType === 3 && /^\s*\d+\.\s+/.test(node.nodeValue || '')) {
-                      node.nodeValue = String(node.nodeValue).replace(/^\s*\d+\.\s+/, ` ${num}. `);
+                    if (node.nodeType === 3 && ((directH.dataset && directH.dataset.ocaBaseTh && node.nodeValue && node.nodeValue.trim()) || /^\s*\d+\.\s+/.test(node.nodeValue || ''))) {
+                      const lead = (node.previousSibling && node.previousSibling.nodeType === 1) ? ' ' : '';
+                      applyHeadingNum(directH, node, lead);
                       break;
                     }
                   }
