@@ -191,11 +191,37 @@
     return true;
   }
 
+  function setHubSavedBadge(badgeId, stateMode, customText) {
+    const el = document.getElementById(badgeId);
+    if (!el) return;
+    if (stateMode === 'saving') {
+      el.textContent = customText || 'กำลังบันทึก...';
+      el.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;';
+    } else if (stateMode === 'saved') {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      el.textContent = customText || `✓ บันทึกอัตโนมัติแล้ว ${hh}:${mm}`;
+      el.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#DCFCE7;color:#065F46;border:1px solid #6EE7B7;';
+    } else if (stateMode === 'error') {
+      el.textContent = customText || 'บันทึกไม่สำเร็จ';
+      el.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;';
+    } else {
+      el.textContent = '';
+      el.style.cssText = 'display:none;';
+    }
+  }
+
   function renderPathwayRows() {
     const tbody = document.getElementById('tbodyCentralHubPathway');
     if (!tbody) return;
+    const rawList = Array.isArray(global.cachedCoursesList) ? global.cachedCoursesList : [];
+    if (!rawList.length) {
+      tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:18px; color:var(--text-muted);"><i class="fa-solid fa-spinner fa-spin" style="margin-right:6px;"></i>กำลังโหลดรายวิชา...</td></tr>';
+      return;
+    }
     const q = String(document.getElementById('inpCentralPathwaySearch')?.value || '').trim().toLowerCase();
-    const list = (Array.isArray(global.cachedCoursesList) ? global.cachedCoursesList : [])
+    const list = rawList
       .filter((c) => c && c.is_active !== false && c.code)
       .slice()
       .sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'en', { numeric: true, sensitivity: 'base' }));
@@ -209,7 +235,6 @@
     const optsBase = list.map((c) => `<option value="${esc(String(c.code).toUpperCase())}">${esc(String(c.code).toUpperCase())} — ${esc(String(c.name || '').slice(0, 38))}</option>`).join('');
     tbody.innerHTML = filtered.map((c) => {
       const codeUp = String(c.code || '').trim().toUpperCase();
-      const curNext = state.courseNextMap[codeUp] || '';
       return `<tr data-ch-code="${esc(codeUp)}">
         <td style="font-family:monospace; font-weight:800; white-space:nowrap;">${esc(codeUp)}</td>
         <td>${esc(c.name || '-')}</td>
@@ -222,10 +247,12 @@
       sel.addEventListener('change', async () => {
         const prevVal = state.courseNextMap[codeUp] || '';
         const nextCode = String(sel.value || '').trim().toUpperCase();
+        setHubSavedBadge('badgeChPathwaySaved', 'saving');
         const ok = await saveKeyValues(
           [{ key: `course_next_${codeUp}`, value: nextCode }],
           nextCode ? `ตั้งเส้นทาง ${codeUp} → ${nextCode} แล้ว` : `รีเซ็ต ${codeUp} เป็นอัตโนมัติแล้ว`
         );
+        setHubSavedBadge('badgeChPathwaySaved', ok ? 'saved' : 'error');
         if (!ok) sel.value = prevVal;
       });
     });
@@ -259,6 +286,7 @@
             <h3 style="font-size:16px; font-weight:800; color:var(--text-main); margin:0;"><i class="fa-solid fa-building-columns" style="color:var(--color-gold); margin-right:8px;"></i>ข้อมูลกลางสถาบัน (ซิงก์ทั้ง 2 ระบบอัตโนมัติ)</h3>
             <div style="font-size:12px; color:var(--text-muted); margin-top:3px;">แก้ไขจุดเดียว ระบบบันทึกอัตโนมัติและซิงก์ตรงกันทั้งระบบเจ้าหน้าที่ ใบเสร็จ รายงาน และระบบนักศึกษา</div>
           </div>
+          <span id="badgeChSettingsSaved" style="display:none;"></span>
         </div>
         <div style="font-size:14px; font-weight:800; color:var(--text-main); margin-bottom:10px;">1. ข้อมูลสถาบัน &amp; ช่องทางติดต่อ (หัวใบเสร็จ / รายงานพิมพ์)</div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:12px;">
@@ -302,16 +330,20 @@
     let _chTimerSchool = null, _chTimerBank = null, _chTimerFooter = null;
     const saveSchoolAuto = () => {
       if (_chTimerSchool) clearTimeout(_chTimerSchool);
-      _chTimerSchool = setTimeout(() => saveKeyValues([
-        { key: 'school_profile_name_zh', value: document.getElementById('inpChSchoolZh')?.value || '' },
-        { key: 'school_profile_name_th', value: document.getElementById('inpChSchoolTh')?.value || '' },
-        { key: 'school_profile_name_en', value: document.getElementById('inpChSchoolEn')?.value || '' },
-        { key: 'school_profile_address', value: document.getElementById('inpChSchoolAddr')?.value || '' },
-        { key: 'school_profile_phone', value: document.getElementById('inpChSchoolPhone')?.value || '' },
-        { key: 'school_profile_line', value: document.getElementById('inpChSchoolLine')?.value || '' },
-        { key: 'school_profile_facebook', value: document.getElementById('inpChSchoolFb')?.value || '' },
-        { key: 'school_profile_tiktok', value: document.getElementById('inpChSchoolTiktok')?.value || '' }
-      ], 'บันทึกข้อมูลสถาบันเรียบร้อย'), 450);
+      setHubSavedBadge('badgeChSettingsSaved', 'saving');
+      _chTimerSchool = setTimeout(async () => {
+        const ok = await saveKeyValues([
+          { key: 'school_profile_name_zh', value: document.getElementById('inpChSchoolZh')?.value || '' },
+          { key: 'school_profile_name_th', value: document.getElementById('inpChSchoolTh')?.value || '' },
+          { key: 'school_profile_name_en', value: document.getElementById('inpChSchoolEn')?.value || '' },
+          { key: 'school_profile_address', value: document.getElementById('inpChSchoolAddr')?.value || '' },
+          { key: 'school_profile_phone', value: document.getElementById('inpChSchoolPhone')?.value || '' },
+          { key: 'school_profile_line', value: document.getElementById('inpChSchoolLine')?.value || '' },
+          { key: 'school_profile_facebook', value: document.getElementById('inpChSchoolFb')?.value || '' },
+          { key: 'school_profile_tiktok', value: document.getElementById('inpChSchoolTiktok')?.value || '' }
+        ], 'บันทึกข้อมูลสถาบันเรียบร้อย');
+        setHubSavedBadge('badgeChSettingsSaved', ok ? 'saved' : 'error');
+      }, 450);
     };
     ['inpChSchoolZh', 'inpChSchoolTh', 'inpChSchoolEn', 'inpChSchoolAddr', 'inpChSchoolPhone', 'inpChSchoolLine', 'inpChSchoolFb', 'inpChSchoolTiktok'].forEach((id) => {
       const el = document.getElementById(id);
@@ -323,6 +355,7 @@
 
     const saveBankAuto = () => {
       if (_chTimerBank) clearTimeout(_chTimerBank);
+      setHubSavedBadge('badgeChSettingsSaved', 'saving');
       _chTimerBank = setTimeout(async () => {
         const rawQr = String(document.getElementById('inpChBankQr')?.value || '').trim();
         const qr = rawQr ? rawQr.replace(/^https?:\/\/[^/]+\/OCA\//i, './') : DEFAULTS.bank.qrUrl;
@@ -332,6 +365,7 @@
           { key: 'bank_payment_account_name', value: document.getElementById('inpChBankHolder')?.value || '' },
           { key: 'bank_payment_qr_url', value: qr }
         ], 'บันทึกบัญชีรับโอนและ QR Code เรียบร้อย');
+        setHubSavedBadge('badgeChSettingsSaved', ok ? 'saved' : 'error');
         if (ok) {
           const prev = document.getElementById('imgChBankQrPreview');
           if (prev) prev.setAttribute('src', qr || DEFAULTS.bank.qrUrl);
@@ -348,10 +382,14 @@
 
     const saveFooterAuto = () => {
       if (_chTimerFooter) clearTimeout(_chTimerFooter);
-      _chTimerFooter = setTimeout(() => saveKeyValues([
-        { key: 'receipt_footer_room_note', value: document.getElementById('inpChFooterRoom')?.value || '' },
-        { key: 'receipt_footer_policy_note', value: document.getElementById('inpChFooterPolicy')?.value || '' }
-      ], 'บันทึกหมายเหตุมาตรฐานท้ายใบเสร็จเรียบร้อย'), 450);
+      setHubSavedBadge('badgeChSettingsSaved', 'saving');
+      _chTimerFooter = setTimeout(async () => {
+        const ok = await saveKeyValues([
+          { key: 'receipt_footer_room_note', value: document.getElementById('inpChFooterRoom')?.value || '' },
+          { key: 'receipt_footer_policy_note', value: document.getElementById('inpChFooterPolicy')?.value || '' }
+        ], 'บันทึกหมายเหตุมาตรฐานท้ายใบเสร็จเรียบร้อย');
+        setHubSavedBadge('badgeChSettingsSaved', ok ? 'saved' : 'error');
+      }, 450);
     };
     ['inpChFooterRoom', 'inpChFooterPolicy'].forEach((id) => {
       const el = document.getElementById(id);
@@ -383,16 +421,15 @@
     // Card 4: embed inside existing Courses -> All Courses (#subviewCourseCatalog)
     const courseHost = document.getElementById('subviewCourseCatalog');
     if (courseHost && !document.getElementById('ocaCentralHubPathwayCard')) {
-      const details = document.createElement('details');
-      details.id = 'ocaCentralHubPathwayCard';
-      details.className = 'oca-chart-card';
-      details.open = true;
-      details.style.cssText = 'padding:18px 22px; margin-top:18px; border:1px solid var(--border-soft);';
-      details.innerHTML = `
-        <summary style="cursor:pointer; font-size:14.5px; font-weight:800; color:var(--text-main); list-style:none; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-          <span><i class="fa-solid fa-route" style="color:var(--color-gold); margin-right:8px;"></i>เส้นทางการเรียนต่อ (Course Progression Pathway)</span>
+      const card = document.createElement('div');
+      card.id = 'ocaCentralHubPathwayCard';
+      card.className = 'oca-chart-card';
+      card.style.cssText = 'padding:18px 22px; margin-top:18px; border:1px solid var(--border-soft);';
+      card.innerHTML = `
+        <div style="font-size:14.5px; font-weight:800; color:var(--text-main); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+          <span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;"><i class="fa-solid fa-route" style="color:var(--color-gold);"></i>เส้นทางการเรียนต่อ (Course Progression Pathway) <span id="badgeChPathwaySaved" style="display:none;"></span></span>
           <span style="font-size:12px; font-weight:600; color:var(--text-muted);">จับคู่รหัสคอร์สเดิม → คอร์สถัดไป (ซิงก์ไปหน้านักศึกษาอัตโนมัติ)</span>
-        </summary>
+        </div>
         <div style="margin-top:12px;">
           <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
             <span style="font-size:12px; color:var(--text-muted);">เปลี่ยนค่าในช่องคอร์สถัดไปเพื่อบันทึกอัตโนมัติทันที</span>
@@ -402,7 +439,7 @@
             <table class="oca-fee-term-table"><thead><tr><th style="text-align:left; position:sticky; top:0; background:var(--bg-subcard);">รหัสคอร์ส</th><th style="text-align:left; position:sticky; top:0; background:var(--bg-subcard);">ชื่อรายวิชา</th><th style="text-align:left; position:sticky; top:0; background:var(--bg-subcard);">คอร์สถัดไป (Next Course)</th></tr></thead><tbody id="tbodyCentralHubPathway"></tbody></table>
           </div>
         </div>`;
-      courseHost.appendChild(details);
+      courseHost.appendChild(card);
       document.getElementById('inpCentralPathwaySearch')?.addEventListener('input', renderPathwayRows);
       renderPathwayRows();
     }
