@@ -77,12 +77,12 @@
       if (!r || !r.key) return;
       const k = String(r.key).trim();
       const val = String(r.name == null ? '' : r.name).trim();
-      if (Object.prototype.hasOwnProperty.call(SCHOOL_KEY_MAP, k) && val) {
-        state.school[SCHOOL_KEY_MAP[k]] = val;
+      if (Object.prototype.hasOwnProperty.call(SCHOOL_KEY_MAP, k)) {
+        state.school[SCHOOL_KEY_MAP[k]] = val || DEFAULTS.school[SCHOOL_KEY_MAP[k]] || '';
       } else if (Object.prototype.hasOwnProperty.call(BANK_KEY_MAP, k)) {
-        if (val || BANK_KEY_MAP[k] === 'accountNo') state.bank[BANK_KEY_MAP[k]] = val;
+        state.bank[BANK_KEY_MAP[k]] = val;
       } else if (Object.prototype.hasOwnProperty.call(FOOTER_KEY_MAP, k)) {
-        if (val || FOOTER_KEY_MAP[k] === 'policyNote') state.receiptFooter[FOOTER_KEY_MAP[k]] = val;
+        state.receiptFooter[FOOTER_KEY_MAP[k]] = val;
       } else if (k.startsWith('course_next_')) {
         const code = k.slice('course_next_'.length).trim().toUpperCase();
         if (code) {
@@ -170,9 +170,14 @@
       mode: 'CENTRAL_HUB',
       updated_at: nowIso
     }));
-    const { error } = await sb.from('fee_settings').upsert(rows, { onConflict: 'key' });
-    if (error) {
-      global.showToast?.('บันทึกข้อมูลไม่สำเร็จ', error.message || '', 'error');
+    try {
+      const { error } = await sb.from('fee_settings').upsert(rows, { onConflict: 'key' });
+      if (error) {
+        global.showToast?.('บันทึกข้อมูลไม่สำเร็จ', error.message || '', 'error');
+        return false;
+      }
+    } catch (ex) {
+      global.showToast?.('บันทึกข้อมูลไม่สำเร็จ', (ex && ex.message) || String(ex), 'error');
       return false;
     }
     if (typeof global.ocaInvalidateFeeSettingsCache === 'function') {
@@ -215,11 +220,13 @@
       const codeUp = sel.dataset.code || '';
       sel.value = state.courseNextMap[codeUp] || '';
       sel.addEventListener('change', async () => {
+        const prevVal = state.courseNextMap[codeUp] || '';
         const nextCode = String(sel.value || '').trim().toUpperCase();
-        await saveKeyValues(
+        const ok = await saveKeyValues(
           [{ key: `course_next_${codeUp}`, value: nextCode }],
           nextCode ? `ตั้งเส้นทาง ${codeUp} → ${nextCode} แล้ว` : `รีเซ็ต ${codeUp} เป็นอัตโนมัติแล้ว`
         );
+        if (!ok) sel.value = prevVal;
       });
     });
   }
@@ -317,7 +324,8 @@
     const saveBankAuto = () => {
       if (_chTimerBank) clearTimeout(_chTimerBank);
       _chTimerBank = setTimeout(async () => {
-        const qr = document.getElementById('inpChBankQr')?.value || DEFAULTS.bank.qrUrl;
+        const rawQr = String(document.getElementById('inpChBankQr')?.value || '').trim();
+        const qr = rawQr ? rawQr.replace(/^https?:\/\/[^/]+\/OCA\//i, './') : DEFAULTS.bank.qrUrl;
         const ok = await saveKeyValues([
           { key: 'bank_payment_bank_name', value: document.getElementById('inpChBankName')?.value || '' },
           { key: 'bank_payment_account_no', value: document.getElementById('inpChBankAcct')?.value || '' },
