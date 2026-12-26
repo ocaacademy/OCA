@@ -205,6 +205,7 @@
   }
 
   const _signedSlipCache = new Map();
+  const _signedSlipInflight = new Map();
   let _slipJwtRefreshInflight = null;
 
   async function _ensurePrivateStorageAuthReady(supabaseClient, forceRefresh = false) {
@@ -258,6 +259,20 @@
 
   function clearSignedSlipCache() {
     _signedSlipCache.clear();
+    _signedSlipInflight.clear();
+  }
+
+  function _extractPrivateSlipPath(relPathOrUrl) {
+    if (!relPathOrUrl) return '';
+    const s = String(relPathOrUrl).trim();
+    if (!s || s.startsWith('data:')) return '';
+    if (/^https?:\/\/[^/]+\/storage\/v1\/object\/sign\//i.test(s)) return '';
+    const clean = s.replace(/^\/+/, '');
+    if (/^payment-slips\//i.test(clean)) return clean.replace(/^payment-slips\//i, '').split('?')[0];
+    if (/^slips\//i.test(clean)) return clean.split('?')[0];
+    if (/^student_slip_/i.test(clean)) return clean.split('?')[0];
+    const m = s.match(/\/(?:payment-slips|student-photos)\/((?:slips\/|student_slip_)[^?#]+)/i);
+    return m ? m[1] : '';
   }
 
   async function resolvePrivateStorageUrl(supabaseClient, bucket, objPath, ttlSec = 3600, missingTtlMs = 15000) {
@@ -269,34 +284,94 @@
     if (cached && cached.exp > Date.now()) {
       return cached.missing ? '' : (cached.url || '');
     }
-    try {
-      const { data, error } = await supabaseClient.storage.from(cleanBucket).createSignedUrl(cleanPath, Number(ttlSec) || 3600);
-      if (!error && data && data.signedUrl) {
-        _signedSlipCache.set(cacheKey, { url: data.signedUrl, exp: Date.now() + 1800000 });
-        return data.signedUrl;
+    const inflight = _signedSlipInflight.get(cacheKey);
+    if (inflight) return await inflight;
+    const p = (async () => {
+      try {
+        const { data, error } = await supabaseClient.storage.from(cleanBucket).createSignedUrl(cleanPath, Number(ttlSec) || 3600);
+        if (!error && data && data.signedUrl) {
+          _signedSlipCache.set(cacheKey, { url: data.signedUrl, exp: Date.now() + 1800000 });
+          return data.signedUrl;
+        }
+        _signedSlipCache.set(cacheKey, { url: '', missing: true, exp: Date.now() + (Number(missingTtlMs) || 15000) });
+      } catch (_) {
+        _signedSlipCache.set(cacheKey, { url: '', missing: true, exp: Date.now() + (Number(missingTtlMs) || 15000) });
+      } finally {
+        _signedSlipInflight.delete(cacheKey);
       }
-      _signedSlipCache.set(cacheKey, { url: '', missing: true, exp: Date.now() + (Number(missingTtlMs) || 15000) });
-    } catch (_) {
-      _signedSlipCache.set(cacheKey, { url: '', missing: true, exp: Date.now() + (Number(missingTtlMs) || 15000) });
+      return '';
+    })();
+    _signedSlipInflight.set(cacheKey, p);
+    return await p;
+  }
+
+  async function resolvePrivateSlipUrlsBatch(supabaseClient, relPathsOrUrls, ttlSec = 3600) {
+    const out = new Map();
+    const list = Array.isArray(relPathsOrUrls) ? relPathsOrUrls : [];
+    if (!list.length || !supabaseClient || !supabaseClient.storage) return out;
+    const bucket = CONFIG.BUCKETS.PAYMENT_SLIPS;
+    const toSign = new Map(); // cleanPath -> [rawInputs]
+    for (const raw of list) {
+      if (!raw) continue;
+      const s = String(raw).trim();
+      if (!s) continue;
+      if (s.startsWith('data:') || /^https?:\/\/[^/]+\/storage\/v1\/object\/sign\//i.test(s)) {
+        out.set(raw, s);
+        continue;
+      }
+      const objPath = _extractPrivateSlipPath(s);
+      if (!objPath) continue;
+      const cacheKey = bucket + '/' + objPath;
+      const cached = _signedSlipCache.get(cacheKey);
+      if (cached && cached.exp > Date.now()) {
+        out.set(raw, cached.missing ? '' : (cached.url || ''));
+        out.set(objPath, cached.missing ? '' : (cached.url || ''));
+        continue;
+      }
+      if (!toSign.has(objPath)) toSign.set(objPath, []);
+      toSign.get(objPath).push(raw);
     }
-    return '';
+    const paths = Array.from(toSign.keys());
+    if (!paths.length) return out;
+    const authReady = await _ensurePrivateStorageAuthReady(supabaseClient, false);
+    const missingTtl = authReady ? 15000 : 8000;
+    const storageBucket = supabaseClient.storage.from(bucket);
+    for (let i = 0; i < paths.length; i += 50) {
+      const chunk = paths.slice(i, i + 50);
+      try {
+        if (typeof storageBucket.createSignedUrls === 'function') {
+          const { data, error } = await storageBucket.createSignedUrls(chunk, Number(ttlSec) || 3600);
+          if (!error && Array.isArray(data)) {
+            data.forEach((row, idx) => {
+              const p = (row && row.path) ? String(row.path) : chunk[idx];
+              const signed = (row && !row.error && row.signedUrl) ? row.signedUrl : '';
+              const cacheKey = bucket + '/' + p;
+              _signedSlipCache.set(cacheKey, signed
+                ? { url: signed, exp: Date.now() + 1800000 }
+                : { url: '', missing: true, exp: Date.now() + missingTtl });
+              out.set(p, signed);
+              (toSign.get(p) || []).forEach((r) => out.set(r, signed));
+            });
+            continue;
+          }
+        }
+      } catch (batchErr) {
+        console.warn('[resolvePrivateSlipUrlsBatch] batch sign fallback:', batchErr && batchErr.message ? batchErr.message : batchErr);
+      }
+      await Promise.all(chunk.map(async (p) => {
+        const signed = await resolvePrivateStorageUrl(supabaseClient, bucket, p, ttlSec, missingTtl);
+        out.set(p, signed);
+        (toSign.get(p) || []).forEach((r) => out.set(r, signed));
+      }));
+    }
+    return out;
   }
 
   async function resolvePrivateSlipUrl(supabaseClient, relPathOrUrl, publicFallbackFn) {
     if (!relPathOrUrl) return '';
     const s = String(relPathOrUrl).trim();
-    if (s.startsWith('data:')) return s;
-    const clean = s.replace(/^\/+/, '');
-    let objPath = '';
-    if (/^payment-slips\//i.test(clean)) {
-      objPath = clean.replace(/^payment-slips\//i, '').split('?')[0];
-    } else if (/^slips\//i.test(clean)) {
-      objPath = clean.split('?')[0];
-    } else if (/^student_slip_/i.test(clean)) {
-      objPath = clean.split('?')[0];
-    } else if (/\/(?:payment-slips|student-photos)\/((?:slips\/|student_slip_)[^?#]+)/i.test(s)) {
-      objPath = s.match(/\/(?:payment-slips|student-photos)\/((?:slips\/|student_slip_)[^?#]+)/i)[1];
-    }
+    if (s.startsWith('data:') || /^https?:\/\/[^/]+\/storage\/v1\/object\/sign\//i.test(s)) return s;
+    const objPath = _extractPrivateSlipPath(s);
     if (objPath && supabaseClient && supabaseClient.storage) {
       const authReady = await _ensurePrivateStorageAuthReady(supabaseClient, false);
       let signed = await resolvePrivateStorageUrl(
@@ -648,6 +723,7 @@
     fetchWithTimeout,
     resolvePrivateStorageUrl,
     clearSignedSlipCache,
+    resolvePrivateSlipUrlsBatch,
     resolvePrivateSlipUrl
   };
 });
