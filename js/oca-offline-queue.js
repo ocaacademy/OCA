@@ -115,7 +115,8 @@
   }
 
   function getPendingCount() {
-    return readQueue().length;
+    const curOwner = _curStaffUser();
+    return readQueue().filter((it) => !it || !it.owner || !curOwner || String(it.owner).toLowerCase() === curOwner).length;
   }
 
   function clearAll() {
@@ -280,6 +281,7 @@
 
   function clearQueueOnLogout() {
     writeQueue([]);
+    try { localStorage.removeItem(DEAD_LETTER_KEY); } catch (_) {}
     renderBadge();
   }
 
