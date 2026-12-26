@@ -846,8 +846,8 @@
       const csvBtn = document.createElement('button');
       csvBtn.type = 'button';
       csvBtn.id = cfg.btnId;
-      csvBtn.className = 'oca-btn-primary';
-      csvBtn.style.cssText = 'padding:7px 14px; font-size:12.5px; background:#047857; color:#FFFFFF; border:none; border-radius:8px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap;';
+      csvBtn.className = 'oca-btn-std-csv';
+      csvBtn.style.cssText = 'padding:7px 14px; font-size:12.5px; border-radius:8px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap;';
       csvBtn.innerHTML = '<i class="fa-solid fa-file-csv"></i> ส่งออก CSV (Excel)';
       csvBtn.addEventListener('click', () => {
         const tbl = container.querySelector('table');
@@ -951,8 +951,8 @@
       '<div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">',
       '<div><div style="font-size:15px; font-weight:800; color:var(--text-main,#0F172A);"><i class="fa-solid fa-table-columns" style="color:#0369A1; margin-right:6px;"></i>ตัวสร้างรายงานสรุปรายรับแบบกำหนดเอง (16 หัวข้อ • SUM &amp; กราฟ)</div><div style="font-size:12px; color:var(--text-muted,#64748B);">เน้นส่งออก CSV (Excel) พร้อมแถว SUM ท้ายไฟล์ — พิมพ์ A4 เป็นปุ่มรอง</div></div>',
       '<div style="display:flex; gap:8px; flex-wrap:wrap;">',
-      '<button type="button" id="btnFin16Csv" class="oca-btn-primary" style="padding:8px 14px; font-size:12.5px; background:#047857;" onclick="window.OcaFinanceReportBuilder.exportCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV (Excel • รวม SUM)</button>',
-      '<button type="button" id="btnFin16Print" class="oca-btn-secondary" style="padding:8px 12px; font-size:12px;" onclick="window.OcaFinanceReportBuilder.printA4()"><i class="fa-solid fa-print"></i> พิมพ์ A4 (ปุ่มรอง)</button>',
+      '<button type="button" id="btnFin16Csv" class="oca-btn-std-csv" style="padding:8px 14px; font-size:12.5px;" onclick="window.OcaFinanceReportBuilder.exportCsv()"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV (Excel • รวม SUM)</button>',
+      '<button type="button" id="btnFin16Print" class="oca-btn-print" style="padding:8px 12px; font-size:12px;" onclick="window.OcaFinanceReportBuilder.printA4()"><i class="fa-solid fa-print"></i> พิมพ์ A4 (ปุ่มรอง)</button>',
       '</div></div>',
       '<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; padding:10px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px;">',
       '<label style="font-size:12px; font-weight:700; color:#334155;">ตั้งแต่วันที่ <input type="date" id="inpFin16StartDate" class="oca-input" value="' + firstOfMonth + '" style="height:34px; margin-left:4px;" /></label>',
