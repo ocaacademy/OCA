@@ -3511,7 +3511,12 @@ const OCA_INNER_CONTENT_I18N = {
     "ปลายทางใหม่:": "新目标班级：",
     "ห้อง:": "教室：",
     "| ห้อง:": "| 教室：",
-    "ครู:": "教师："
+    "ครู:": "教师：",
+    "เอกสารกระทรวง": "教育部名册",
+    "รายงานสถิติการลางาน": "员工请假统计",
+    "รายงานนักศึกษาใหม่": "新生统计报表",
+    "รายงานแจ้งห้องสอบ HSK / YCT": "HSK / YCT 考场安排报表",
+    "สรุปการจำแนกนักศึกษาตามรายวิชา": "各课招生统计"
   },
   en: {
     "(ควบคุมรวมศูนย์ที่เมนู กำหนดเทอมการศึกษา)": "(Centrally managed in Term Settings)",
@@ -7098,7 +7103,12 @@ const OCA_INNER_CONTENT_I18N = {
     "ปลายทางใหม่:": "New Target:",
     "ห้อง:": "Room:",
     "| ห้อง:": "| Room:",
-    "ครู:": "Teacher:"
+    "ครู:": "Teacher:",
+    "เอกสารกระทรวง": "Ministry Report",
+    "รายงานสถิติการลางาน": "Staff Leave Statistics",
+    "รายงานนักศึกษาใหม่": "New Students Report",
+    "รายงานแจ้งห้องสอบ HSK / YCT": "HSK / YCT Exam Rooms Report",
+    "สรุปการจำแนกนักศึกษาตามรายวิชา": "Course Breakdown"
   }
 };
 window.OCA_INNER_CONTENT_I18N = OCA_INNER_CONTENT_I18N;
