@@ -3523,7 +3523,18 @@ const OCA_INNER_CONTENT_I18N = {
     "ติดตามเช็คชื่อ": "学员考勤跟踪",
     "ติดตามงานครู": "教学教务跟踪",
     "ตารางอาจารย์": "学期总课程表",
-    "ตั้งค่าระบบ (Settings)": "系统设置"
+    "ตั้งค่าระบบ (Settings)": "系统设置",
+    "รายงานทะเบียนนักศึกษาเสนอหน่วยงานกระทรวงศึกษาธิการ": "呈报教育部学员学籍名册报告",
+    "ตารางอาจารย์ประจำเทอม": "学期教师授课日程表",
+    "สรุปการจำแนกนักศึกษาตามรายวิชาประจำปีการศึกษา": "各学年分科目学员统计汇总",
+    "รายงานการซื้อตำราเรียน (รายวัน / รายเทอม / รายปี)": "教材购买统计报表（每日 / 每学期 / 每年）",
+    "รายงานการสมัครสอบ HSK / YCT (รายวัน / รายเทอม / รายปี)": "HSK / YCT 考试报名统计报表（每日 / 每学期 / 每年）",
+    "รายงานแจ้งห้องสอบ HSK / YCT (พิมพ์ติดหน้าห้องสอบ)": "HSK / YCT 考场座位通知报表（考场张贴版）",
+    "ติดตามการเช็คชื่อนักเรียนแต่ละคอร์ส (Course Student Attendance Tracking)": "各课程学员考勤跟踪",
+    "กำลังเชื่อมต่อและนับจำนวนนักศึกษา...": "正在连接并统计学员人数...",
+    "กำลังดึงข้อมูลทะเบียนนักศึกษาปัจจุบัน...": "正在拉取当前学员学籍数据...",
+    "กำลังดึงข้อมูลทะเบียนนักศึกษา...": "正在拉取学员学籍数据...",
+    "รวมนักศึกษาทั้งหมดตามตัวกรอง:": "按筛选条件统计学员总数:"
   },
   en: {
     "(ควบคุมรวมศูนย์ที่เมนู กำหนดเทอมการศึกษา)": "(Centrally managed in Term Settings)",
@@ -7122,7 +7133,18 @@ const OCA_INNER_CONTENT_I18N = {
     "ติดตามเช็คชื่อ": "Attendance Tracker",
     "ติดตามงานครู": "Teacher Tracker",
     "ตารางอาจารย์": "Master Timetable",
-    "ตั้งค่าระบบ (Settings)": "System Settings"
+    "ตั้งค่าระบบ (Settings)": "System Settings",
+    "รายงานทะเบียนนักศึกษาเสนอหน่วยงานกระทรวงศึกษาธิการ": "Ministry of Education Student Registry Report",
+    "ตารางอาจารย์ประจำเทอม": "Term Teacher Timetable",
+    "สรุปการจำแนกนักศึกษาตามรายวิชาประจำปีการศึกษา": "Annual Student Breakdown by Course",
+    "รายงานการซื้อตำราเรียน (รายวัน / รายเทอม / รายปี)": "Textbook Sales Report (Daily / Term / Year)",
+    "รายงานการสมัครสอบ HSK / YCT (รายวัน / รายเทอม / รายปี)": "HSK / YCT Exam Registration Report (Daily / Term / Year)",
+    "รายงานแจ้งห้องสอบ HSK / YCT (พิมพ์ติดหน้าห้องสอบ)": "HSK / YCT Exam Room Assignment Report",
+    "ติดตามการเช็คชื่อนักเรียนแต่ละคอร์ส (Course Student Attendance Tracking)": "Course Student Attendance Tracking",
+    "กำลังเชื่อมต่อและนับจำนวนนักศึกษา...": "Connecting and counting students...",
+    "กำลังดึงข้อมูลทะเบียนนักศึกษาปัจจุบัน...": "Loading active student registry...",
+    "กำลังดึงข้อมูลทะเบียนนักศึกษา...": "Loading student registry...",
+    "รวมนักศึกษาทั้งหมดตามตัวกรอง:": "Total Filtered Students:"
   }
 };
 window.OCA_INNER_CONTENT_I18N = OCA_INNER_CONTENT_I18N;
@@ -7190,6 +7212,9 @@ window.ocaTranslateDynamicPattern = function ocaTranslateDynamicPattern(str, tar
   res = res.replace(/^ตรวจสอบและพิมพ์บัตรแบบชุด\s*\(([0-9,]+)\s*ใบ\)$/, (m, n) => lang === 'zh' ? `检查并批量打印制卡 (${n} 张)` : `Review & Batch Print (${n} cards)`);
   res = res.replace(/^เลือก\s*([0-9,]+)\s*คนแรก\s*\(มีรูป\)$/, (m, n) => lang === 'zh' ? `全选前 ${n} 人 (有照片)` : `Select First ${n} (with photo)`);
   res = res.replace(/^เลือก\s*([0-9,]+)\s*คนแรก$/, (m, n) => lang === 'zh' ? `全选前 ${n} 人` : `Select First ${n}`);
+  res = res.replace(/^ดึงข้อมูลแล้ว\s+([0-9,]+)\s*\/\s*([0-9,]+)\s*คน\s*\((\d+)%\)$/, (m, a, b, p) => lang === 'zh' ? `已加载 ${a} / ${b} 人 (${p}%)` : `Loaded ${a} / ${b} students (${p}%)`);
+  res = res.replace(/^แสดงเพิ่มอีก\s+([0-9,]+)\s+รายชื่อ\s*\(แสดงแล้ว\s+([0-9,]+)\s*\/\s*([0-9,]+)\s*คน\)$/, (m, n, a, b) => lang === 'zh' ? `再显示 ${n} 条（已显示 ${a} / ${b} 人）` : `Show ${n} more (showing ${a} / ${b} students)`);
+  res = res.replace(/^แสดงทั้งหมด\s*\(([0-9,]+)\s*คน\)$/, (m, n) => lang === 'zh' ? `显示全部（${n} 人）` : `Show All (${n} students)`);
   res = res.replace(/^เทอม\s*([1-5])\s*\(ปัจจุบัน\)$/, (m, t) => lang === 'zh' ? `第 ${t} 学期（当前）` : `Term ${t} (Current)`);
   res = res.replace(/^\(เทอมปัจจุบัน\s*(25\d{2}\/[1-5])\)$/, (m, yt) => lang === 'zh' ? `（当前学期 ${yt}）` : `(Current Term ${yt})`);
   res = res.replace(/^วันเปิดเรียน\s*\(เทอม\s*([1-5])\)$/, (m, t) => lang === 'zh' ? `开学日期（第 ${t} 学期）` : `Term ${t} Start Date`);
