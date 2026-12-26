@@ -144,9 +144,9 @@
             'Select student, receipt type (tuition/book/exam), course, schedule, and group (defaults to group A if omitted).',
             'Verify fees, discounts, and payment method; click Save to issue the receipt.',
             'Print using Dot-Matrix (5.5"x8") or click Print A5 (available on both issue banner and receipt history viewer).',
-            'In Financial Hub (Pending Slips), slips render in a responsive card grid (3 per row on wide desktop, 2 on medium, 1 on mobile) with large top slip previews, click-to-zoom, status/slip-count badges, course code/mode/group pills, full-width Approve button, "+ Attach Extra Slip", Reject, Delete (Zero-PIN confirmation popup), Phone, and LINE shortcuts.',
+            'In Financial Hub (Pending Slips), slips render in a responsive card grid (3 per row on wide desktop, 2 on medium, 1 on mobile) with large top slip previews, click-to-zoom, status/slip-count badges, course code/mode/group pills, automatic database price comparison warning banner (alerting whenever submitted totals differ from live course/fee settings), full-width Approve button, "+ Attach Extra Slip", Reject, Delete (Zero-PIN confirmation popup), Phone, and LINE shortcuts.',
           ],
-          tip: 'Rejecting a slip sends an instant banner/bell alert to the Student Portal and allows resubmission.',
+          tip: 'Rejecting a slip sends an instant banner/bell alert to the Student Portal and allows resubmission. Uploaded slips are write-once immutable evidence, both Student Portal and External HSK/YCT require strict original bank QR slips, and daily shift closings are locked after saving (Admin-only edit).',
           kw: 'receipt cashier dot-matrix a5 slip hover popover reject financial'
         },
         {
@@ -293,9 +293,9 @@
           steps: [
             '选择学员、费用类型、课程、时段与班组（未填班组默认归入 A 组）。',
             '保存后可选择“针式打印 5.5"x8"”或“A5 打印”（开票提示栏与历史弹窗均有按钮）。',
-            '在财务中心“待审水单”采用响应式卡片网格（宽屏每行 3 张、中屏 2 张、手机 1 张）：上方大图预览点击放大，展示状态与水单张数、课程代码/授课模式/班组标签、全宽审核通过按钮及补充水单、驳回、删除（无 PIN 确认弹窗）、电话与 LINE 快捷按钮。'
+            '在财务中心“待审水单”采用响应式卡片网格（宽屏每行 3 张、中屏 2 张、手机 1 张）：上方大图预览点击放大，展示状态与水单张数、课程代码/授课模式/班组标签、自动数据库价格核对提醒横幅（当提交金额与实时课程/费用配置不一致时发出红色警告）、全宽审核通过按钮及补充水单、驳回、删除（无 PIN 确认弹窗）、电话与 LINE 快捷按钮。'
           ],
-          tip: '驳回水单会实时通知学生端并允许重新提交。',
+          tip: '驳回水单会实时通知学生端并允许重新提交。已上传凭证采用只写不可篡改保护，学员端与校外 HSK/YCT 均强制校验真实银行转账二维码，每日交班结账保存后锁定（仅限管理员修改）。',
           kw: '收据 a5 针式 水单 财务'
         },
         {
@@ -442,9 +442,9 @@
           'เลือกนักศึกษา ประเภทรายการ (ค่าเล่าเรียน/ตำรา/สอบ) คอร์ส รอบเวลา และกลุ่มเรียน (ถ้าว่างระบบใส่กลุ่ม A ให้อัตโนมัติ)',
           'ตรวจยอดค่าเล่าเรียน ค่าธรรมเนียมอื่นๆ ส่วนลด และวิธีชำระเงิน แล้วกดบันทึกออกใบเสร็จ',
           'เลือกกด "พิมพ์ใบเสร็จ (หัวเข็ม 5.5"×8")" หรือ "พิมพ์ขนาด A5" ได้ทั้งแถบหลังบันทึกและหน้าต่างประวัติใบเสร็จ',
-          'ใน Financial Hub เมนูรอตรวจสลิป แสดงแบบการ์ดกริด (3 การ์ด/แถวบนจอกว้าง, 2 บนจอกลาง, 1 บนมือถือ) รูปสลิปใหญ่ด้านบนคลิกขยายได้ พร้อมป้ายสถานะ/จำนวนสลิป รหัสคอร์ส/รูปแบบเรียน/กลุ่ม ปุ่มอนุมัติเต็มความกว้าง "+ แนบสลิปเพิ่ม" ปฏิเสธ ลบ (ยืนยันรายละเอียดโดยไม่ต้องใช้ PIN) โทร และ LINE ครบในการ์ดเดียว'
+          'ใน Financial Hub เมนูรอตรวจสลิป แสดงแบบการ์ดกริด (3 การ์ด/แถวบนจอกว้าง, 2 บนจอกลาง, 1 บนมือถือ) รูปสลิปใหญ่ด้านบนคลิกขยายได้ พร้อมป้ายสถานะ/จำนวนสลิป รหัสคอร์ส/รูปแบบเรียน/กลุ่ม แบนเนอร์เทียบราคาฐานข้อมูลอัตโนมัติ (เตือนสีแดงทันทีเมื่อยอดที่ส่งมาไม่ตรงราคาจริงในระบบ) ปุ่มอนุมัติเต็มความกว้าง "+ แนบสลิปเพิ่ม" ปฏิเสธ ลบ (ยืนยันรายละเอียดโดยไม่ต้องใช้ PIN) โทร และ LINE ครบในการ์ดเดียว'
         ],
-        tip: 'เมื่อปฏิเสธสลิป ระบบจะส่งแจ้งเตือนไปยังหน้าแรกและกระดิ่งของนักศึกษาให้ส่งสลิปใหม่ได้ทันที (ค่าจัดส่งตำราคิดตามจำนวนเล่มหรืออัตราเหมาตามที่ตั้งค่าไว้)',
+        tip: 'เมื่อปฏิเสธสลิป ระบบจะส่งแจ้งเตือนไปยังหน้าแรกและกระดิ่งของนักศึกษาให้ส่งสลิปใหม่ได้ทันที ไฟล์สลิปที่อัปโหลดแล้วถูกล็อกไม่ให้เขียนทับย้อนหลัง ทั้งระบบนักศึกษาและสมัครสอบ HSK/YCT บุคคลภายนอกบังคับใช้สลิปโอนเงินต้นฉบับที่มี QR ธนาคารจริง และการปิดกะรายวันจะล็อกทันทีหลังบันทึก (แก้ไขได้เฉพาะ Admin เท่านั้น; ค่าจัดส่งตำราคิดตามจำนวนเล่มหรืออัตราเหมาตามที่ตั้งค่าไว้)',
         kw: 'receipt ใบเสร็จ หัวเข็ม a5 ตรวจสลิป ปฏิเสธสลิป hover popover financial'
       },
       {
