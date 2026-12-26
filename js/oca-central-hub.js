@@ -107,10 +107,14 @@
       if (img && img.getAttribute('src') !== qrSrc) img.setAttribute('src', qrSrc);
     });
     document.querySelectorAll('[data-central-bank-name]').forEach((el) => {
-      el.textContent = bank.bankName || '';
+      if (bank.hasDbBankName || !String(el.textContent || '').trim()) {
+        el.textContent = bank.bankName || '';
+      }
     });
     document.querySelectorAll('[data-central-bank-acct]').forEach((el) => {
-      el.textContent = bank.accountNo || '';
+      if (bank.hasDbAccountNo || !String(el.textContent || '').trim()) {
+        el.textContent = bank.accountNo || '';
+      }
     });
   }
 
