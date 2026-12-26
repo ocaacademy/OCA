@@ -1083,6 +1083,151 @@
     return qrBadge + ' ' + dupBadge;
   }
 
+  function computeDbAuthoritativeSlipPrice(info, ctx) {
+    const it = info || {};
+    const c = ctx || {};
+    const submitted = Math.max(0, Number(c.submittedExpectedFee != null ? c.submittedExpectedFee : (it.expectedFee || 0)) || 0);
+    const feePresets = c.feePresets || {};
+    const feeItems = (feePresets && feePresets.items) || {};
+    const courses = Array.isArray(c.courses) ? c.courses : [];
+    const examCfgMap = c.examCfgMap || {};
+    const resultShipFee = Math.max(0, Number(c.hskResultShipFee || 0));
+    const cardCfgFee = Math.max(0, Number(c.cardReplaceFee || 0));
+    const breakdown = [];
+    const isShipFn = typeof c.isShippingDeliveryMethod === 'function'
+      ? c.isShippingDeliveryMethod
+      : (m) => /ส่ง|พัสดุ|ship|parcel|mail/i.test(String(m || ''));
+    const isShipping = isShipFn(it.deliveryMethod || '');
+
+    // 1. Card replacement slip
+    if (it.cardFee !== undefined || /ทำบัตร|card\s*replace/i.test(String(it.course || ''))) {
+      if (cardCfgFee > 0) {
+        breakdown.push(`ค่าทำบัตรตามฐานข้อมูล ฿${cardCfgFee.toLocaleString('th-TH', { minimumFractionDigits: 2 })}`);
+        const diff = Math.round((submitted - cardCfgFee) * 100) / 100;
+        return { comparable: true, dbTotal: cardCfgFee, submitted, diff, mismatch: Math.abs(diff) >= 1, source: 'card_replace_fee', breakdown };
+      }
+      return { comparable: false, dbTotal: submitted, submitted, diff: 0, mismatch: false, source: 'card_replace_fee_missing', breakdown: [] };
+    }
+
+    // 2. Exam-only slip (incl. External HSK/YCT)
+    const examItems = Array.isArray(it.examItems) ? it.examItems : [];
+    if ((it.extHsk || it.eo) && examItems.length > 0 && Object.keys(examCfgMap).length > 0) {
+      let exSum = 0;
+      let allMatched = true;
+      examItems.forEach((ex) => {
+        const key = String((ex && (ex.code || ex.key)) || '').trim();
+        if (key && Object.prototype.hasOwnProperty.call(examCfgMap, key)) {
+          const p = Math.max(0, Number(examCfgMap[key] || 0));
+          exSum += p;
+          breakdown.push(`${String(ex.name || key).split('|').pop().trim().slice(0, 32)} ฿${p.toLocaleString('th-TH')}`);
+        } else {
+          allMatched = false;
+        }
+      });
+      if (allMatched && examItems.length > 0) {
+        if (isShipping && resultShipFee > 0) {
+          exSum += resultShipFee;
+          breakdown.push(`จัดส่งผลสอบ ฿${resultShipFee.toLocaleString('th-TH')}`);
+        }
+        const diff = Math.round((submitted - exSum) * 100) / 100;
+        return { comparable: true, dbTotal: exSum, submitted, diff, mismatch: Math.abs(diff) >= 1, source: 'exam_cfg', breakdown };
+      }
+    }
+
+    // 3. Tuition / Book course slip
+    const courseTarget = String(it.courseCode || it.course || '').trim();
+    const findCourse = (codeOrName) => {
+      const q = String(codeOrName || '').trim().toLowerCase();
+      if (!q || q === '-' || q === 'รอเลือกคอร์ส') return null;
+      return courses.find((cr) =>
+        String(cr.code || '').trim().toLowerCase() === q ||
+        String(cr.name || '').trim().toLowerCase() === q ||
+        String(cr.id || '').trim().toLowerCase() === q
+      ) || null;
+    };
+    const multiCourses = Array.isArray(it.extraCourses) && it.extraCourses.length > 0
+      ? it.extraCourses
+      : (courseTarget ? [{ c: it.courseCode || '', n: it.course || '' }] : []);
+    if (courses.length === 0 || multiCourses.length === 0) {
+      return { comparable: false, dbTotal: submitted, submitted, diff: 0, mismatch: false, source: 'no_course_match', breakdown: [] };
+    }
+    let dbBase = 0;
+    let dbDisc = 0;
+    let dbPenalty = 0;
+    let matchedCount = 0;
+    const isRet = Boolean(c.isReturning);
+    multiCourses.forEach((mc) => {
+      const cm = findCourse((mc && (mc.c || mc.code)) || '') || findCourse((mc && (mc.n || mc.name || mc.i)) || '');
+      if (!cm) return;
+      matchedCount++;
+      const cp = Math.max(0, Number(cm.price || 0));
+      dbBase += cp;
+      breakdown.push(`${cm.code || cm.name} ฿${cp.toLocaleString('th-TH')}`);
+      if (typeof c.resolveCourseDiscount === 'function') {
+        const dObj = c.resolveCourseDiscount(cm, it.schedule || '');
+        if (dObj && dObj.active && Number(dObj.amount || 0) > 0) {
+          dbDisc += Number(dObj.amount || 0);
+        }
+      }
+      if (!isRet && typeof c.resolveLateRegPenalty === 'function' && !/ดนตรี|music/i.test(String(cm.name || ''))) {
+        const pObj = c.resolveLateRegPenalty(cm);
+        if (pObj && pObj.active && Number(pObj.amount || 0) > 0) {
+          dbPenalty += Number(pObj.amount || 0);
+        }
+      }
+    });
+    if (matchedCount === 0 || matchedCount < multiCourses.length) {
+      return { comparable: false, dbTotal: submitted, submitted, diff: 0, mismatch: false, source: 'partial_course_match', breakdown };
+    }
+    const regFeeCfg = feeItems.regFee || {};
+    const regActive = typeof c.getFeeItemStatus === 'function' ? c.getFeeItemStatus(regFeeCfg).active : Boolean(regFeeCfg.enabled !== false);
+    const dbReg = (!isRet && !it.bo && !it.bookOnly && !it.eo && regActive) ? Math.max(0, Number(regFeeCfg.amount != null ? regFeeCfg.amount : (feePresets.regFee || 0))) : 0;
+    const shipCfg = feeItems.shippingFee || {};
+    const shipActive = typeof c.getFeeItemStatus === 'function' ? c.getFeeItemStatus(shipCfg).active : Boolean(shipCfg.enabled !== false);
+    const dbShip = (isShipping && shipActive) ? Math.max(0, Number(it.shippingFee || shipCfg.amount || feePresets.shippingFee || 0)) : 0;
+    let dbExtraBooks = 0;
+    if (Array.isArray(it.books) && it.books.length > 0) {
+      it.books.forEach((bk) => {
+        const bm = findCourse((bk && (bk.code || bk.name)) || '');
+        if (bm) dbExtraBooks += Math.max(0, Number(bm.price || 0)) * Math.max(1, Number(bk.qty || 1));
+      });
+    }
+    if (dbReg > 0) breakdown.push(`ค่าแรกเข้า ฿${dbReg.toLocaleString('th-TH')}`);
+    if (dbDisc > 0) breakdown.push(`ส่วนลด -฿${dbDisc.toLocaleString('th-TH')}`);
+    if (dbPenalty > 0) breakdown.push(`ค่าปรับล่าช้า +฿${dbPenalty.toLocaleString('th-TH')}`);
+    if (dbShip > 0) breakdown.push(`ค่าจัดส่ง +฿${dbShip.toLocaleString('th-TH')}`);
+    if (dbExtraBooks > 0) breakdown.push(`ตำราเสริม +฿${dbExtraBooks.toLocaleString('th-TH')}`);
+    const dbTotal = Math.max(0, Math.round((dbBase - dbDisc + dbReg + dbPenalty + dbShip + dbExtraBooks) * 100) / 100);
+    const diff = Math.round((submitted - dbTotal) * 100) / 100;
+    return { comparable: true, dbTotal, submitted, diff, mismatch: Math.abs(diff) >= 1, source: 'courses_and_fee_settings', breakdown };
+  }
+
+  function buildDbPriceComparisonBannerHtml(info, submittedExpectedFee, dbPriceCheck) {
+    const chk = dbPriceCheck || {};
+    if (!chk.comparable) {
+      return `<div id="boxVerifyDbPriceInfoBanner" style="padding:8px 11px;border-radius:10px;background:#F1F5F9;border:1px solid #94A3B8;color:#334155;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:7px;"><i class="fa-solid fa-circle-info"></i><span>${escapeGuardHtml(_t('ไม่สามารถคำนวณเทียบราคาฐานข้อมูลอัตโนมัติได้ครบทุกรายการ — กรุณาตรวจราคาจริงและยอดเงินเข้าบัญชีด้วยตนเองก่อนอนุมัติ', 'Unable to auto-calculate every database price item — please manually verify the actual price and bank credit before approving.', '无法自动核对全部数据库价格 — 请在批准前人工核对实际金额及银行到账情况'))}</span></div>`;
+    }
+    const subFmt = Number(submittedExpectedFee || chk.submitted || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+    const dbFmt = Number(chk.dbTotal || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+    const diffAbsFmt = Math.abs(Number(chk.diff || 0)).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+    const bdHtml = Array.isArray(chk.breakdown) && chk.breakdown.length > 0
+      ? `<div style="margin-top:4px;font-size:11px;font-weight:600;opacity:0.9;">รายละเอียด DB: ${escapeGuardHtml(chk.breakdown.join(' • '))}</div>`
+      : '';
+    if (chk.mismatch) {
+      const sign = Number(chk.diff || 0) < 0 ? 'ต่ำกว่า DB' : 'สูงกว่า DB';
+      return `<div id="boxVerifyDbPriceMismatchBanner" style="padding:10px 12px;border-radius:10px;background:#FEE2E2;border:2px solid #B91C1C;color:#7F1D1D;font-size:12.5px;font-weight:800;line-height:1.45;">
+        <div style="display:flex;align-items:center;gap:7px;font-size:13px;"><i class="fa-solid fa-shield-halved"></i><span>คำเตือน: ยอดที่ส่งมาไม่ตรงราคาฐานข้อมูล (${sign} ฿${diffAbsFmt})</span></div>
+        <div style="margin-top:4px;font-family:monospace;font-size:12px;">ยอดจากคำขอ: ฿${subFmt} &nbsp;|&nbsp; ราคา DB ปัจจุบัน: ฿${dbFmt}</div>
+        ${bdHtml}
+        <div style="margin-top:4px;font-size:11px;">${escapeGuardHtml(_t('กรุณาตรวจสอบยอดเงินเข้าบัญชีธนาคารจริงก่อนกดอนุมัติ (อาจมีการแก้ข้อมูลฝั่งผู้ใช้ หรือมีส่วนลด/ค่าปรับเปลี่ยนหลังวันส่งสลิป)', 'Please verify the actual bank transfer received before approving (client data may have been modified or discounts/penalties changed after submission).', '请核实银行实际到账金额后再批准（可能存在客户端篡改或提交后折扣/滞纳金变更）'))}</div>
+      </div>`;
+    }
+    return `<div id="boxVerifyDbPriceVerifiedBanner" style="padding:8px 11px;border-radius:10px;background:#ECFDF5;border:1.5px solid #10B981;color:#065F46;font-size:12px;font-weight:800;">
+      <div style="display:flex;align-items:center;gap:7px;"><i class="fa-solid fa-circle-check"></i><span>ยอดตรงราคาฐานข้อมูลปัจจุบัน (฿${dbFmt})</span></div>
+      ${bdHtml}
+    </div>`;
+  }
+
   global.OcaSlipGuard = {
     DEFAULT_CONFIG: DEFAULT_SLIP_GUARD_CONFIG,
     getConfigSync: () => ({ ..._cachedSlipGuardConfig }),
@@ -1094,6 +1239,8 @@
     assertStaffApproveSlipAllowed,
     buildStaffDuplicateAlertHtml,
     buildPendingSlipQueueBadgesHtml,
+    computeDbAuthoritativeSlipPrice,
+    buildDbPriceComparisonBannerHtml,
     isValidThaiBankSlipRef,
     scanSlipQrMultiPass,
     computeEmvCoCrc16,
