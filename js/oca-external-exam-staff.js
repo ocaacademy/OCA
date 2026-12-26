@@ -383,6 +383,7 @@
       '</div>'
     ].join('');
     parent.appendChild(sec);
+    if (typeof window.ocaStandardizeActionButtons === 'function') window.ocaStandardizeActionButtons(sec);
     return sec;
   }
 
@@ -754,7 +755,7 @@
     </div>
     <div style="margin-top:8px;display:flex;gap:6px;justify-content:flex-end;">
       ${it.studentId ? `<button type="button" onclick="window.ocaViewStudentIdCard && window.ocaViewStudentIdCard('${esc(it.studentId)}')" style="padding:4px 9px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid #0284C7;background:#E0F2FE;color:#0369A1;cursor:pointer;">ดูสำเนาบัตร</button>` : ''}
-      <button type="button" onclick="window.OcaExternalExamStaff.openEditHskApplicantModal(${idx})" style="padding:4px 9px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid #D97706;background:#FEF3C7;color:#92400E;cursor:pointer;"><i class="fa-solid fa-pen"></i> แก้ไข</button>
+      <button type="button" class="oca-btn-std-edit" onclick="window.OcaExternalExamStaff.openEditHskApplicantModal(${idx})" style="padding:4px 9px;font-size:11px;font-weight:700;border-radius:6px;cursor:pointer;"><i class="fa-solid fa-pen-to-square"></i> แก้ไข</button>
     </div>`;
     pop.style.display = 'block';
     const rect = anchorEl.getBoundingClientRect();
@@ -785,7 +786,7 @@
         <div id="boxEditHskFields" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;"></div>
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
           <button type="button" onclick="document.getElementById('modalEditHskApplicant').style.display='none'" style="padding:8px 16px;border-radius:8px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-weight:700;cursor:pointer;">ยกเลิก</button>
-          <button type="button" id="btnSaveEditHskApplicant" onclick="window.OcaExternalExamStaff.saveEditHskApplicant()" style="padding:8px 18px;border-radius:8px;border:none;background:#047857;color:#FFFFFF;font-weight:800;cursor:pointer;"><i class="fa-solid fa-floppy-disk"></i> บันทึกการแก้ไข</button>
+          <button type="button" id="btnSaveEditHskApplicant" class="oca-btn-std-save" onclick="window.OcaExternalExamStaff.saveEditHskApplicant()" style="padding:8px 18px;border-radius:8px;font-weight:800;cursor:pointer;"><i class="fa-solid fa-floppy-disk"></i> บันทึกการแก้ไข</button>
         </div>
       </div>`;
       document.body.appendChild(modal);
@@ -910,7 +911,7 @@
         <div id="boxDeleteHskSummary" style="font-size:13px;color:#334155;line-height:1.55;background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:12px;margin-bottom:14px;"></div>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
           <button type="button" onclick="document.getElementById('modalConfirmDeleteHskApplicant').style.display='none'" style="padding:8px 16px;border-radius:8px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-weight:700;cursor:pointer;">ยกเลิก</button>
-          <button type="button" id="btnConfirmDeleteHskExec" onclick="window.OcaExternalExamStaff.executeDeleteHskApplicant()" style="padding:8px 18px;border-radius:8px;border:none;background:#DC2626;color:#FFFFFF;font-weight:800;cursor:pointer;"><i class="fa-solid fa-trash-can"></i> ยืนยันลบข้อมูล HSK ทั้งหมด</button>
+          <button type="button" id="btnConfirmDeleteHskExec" class="oca-btn-std-danger" onclick="window.OcaExternalExamStaff.executeDeleteHskApplicant()" style="padding:8px 18px;border-radius:8px;font-weight:800;cursor:pointer;"><i class="fa-solid fa-trash-can"></i> ยืนยันลบข้อมูล HSK ทั้งหมด</button>
         </div>
       </div>`;
       document.body.appendChild(modal);
