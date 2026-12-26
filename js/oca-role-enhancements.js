@@ -6382,13 +6382,18 @@
         ['报名人数', 'Applicants', '报名人数（人）', 'ผู้สมัคร (คน)']
       ];
       if (!global.Chart || !global.Chart.instances) return;
+      const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      const EN_M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const ZH_M = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
       const instList = Array.isArray(global.Chart.instances) ? global.Chart.instances : Object.values(global.Chart.instances);
       instList.forEach((ch) => {
         if (!ch || !ch.data) return;
         let changed = false;
         if (Array.isArray(ch.data.labels)) {
           ch.data.labels = ch.data.labels.map((lb) => {
-            const s = String(lb || '');
+            const s = String(lb || '').trim();
+            const mIdx = TH_M.indexOf(s) >= 0 ? TH_M.indexOf(s) : (EN_M.indexOf(s) >= 0 ? EN_M.indexOf(s) : ZH_M.indexOf(s));
+            if (mIdx >= 0) { const nextM = tr(TH_M[mIdx], EN_M[mIdx], ZH_M[mIdx]); if (nextM !== lb) changed = true; return nextM; }
             const m = s.match(/(?:เทอม|Term|第)\s*(\d+)\s*(?:学期)?\s*[（(]\s*(?:เทียบ|vs|对比)\s*([^)）]+)[)）]/i);
             if (m) { changed = true; return tr(`เทอม ${m[1]} (เทียบ ${m[2].trim()})`, `Term ${m[1]} (vs ${m[2].trim()})`, `第${m[1]}学期（对比 ${m[2].trim()}）`); }
             return lb;
@@ -6405,6 +6410,10 @@
         }
         if (changed && typeof ch.update === 'function') { try { ch.update('none'); } catch (_) {} }
       });
+      if (global.OcaFinanceReportBuilder && typeof global.OcaFinanceReportBuilder.updateDashModalityUnitNote === 'function') {
+        try { global.OcaFinanceReportBuilder.updateDashModalityUnitNote(); } catch (_) {}
+      }
+      setTimeout(() => { try { ocaRenumberVisibleSidebarSubmenus(); } catch (_) {} }, 150);
     };
     if (typeof global.setSystemLanguage === 'function' && !global.setSystemLanguage.__ocaChartLangWrapped) {
       const _origSetLang = global.setSystemLanguage;
