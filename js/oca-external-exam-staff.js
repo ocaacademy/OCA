@@ -4,6 +4,16 @@
 
   let _extRowsCache = [];
   let _stMetaCache = new Map();
+  const _busyRefCodes = new Set();
+  function _getDefaultActiveYear() {
+    const y = Number((global._ocaActiveAcademicTerm && global._ocaActiveAcademicTerm.yearBE) || 0);
+    return y >= 2560 ? y : (new Date().getFullYear() + 543);
+  }
+  function _buildDynamicYearOptionsHtml() {
+    const ay = _getDefaultActiveYear();
+    const ys = [ay + 1, ay, ay - 1, ay - 2];
+    return '<option value="ALL">ทุกปีการศึกษา</option>' + ys.map((y) => `<option value="${y}">ปีการศึกษา ${y}</option>`).join('');
+  }
 
   function formatHskDobIso(raw) {
     const clean = String(raw || '').trim();
@@ -347,7 +357,7 @@
       '</div></div>',
       '<div id="hskPanelHistory" style="background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;">',
       '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">',
-      '<select id="selHskCenterYear" class="oca-input" style="width:auto; min-width:145px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">ทุกปีการศึกษา</option><option value="2570">ปีการศึกษา 2570</option><option value="2571">ปีการศึกษา 2571</option><option value="2569">ปีการศึกษา 2569</option></select>',
+      '<select id="selHskCenterYear" class="oca-input" style="width:auto; min-width:145px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()">' + _buildDynamicYearOptionsHtml() + '</select>',
       '<select id="selHskCenterMonth" class="oca-input" style="width:auto; min-width:130px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">ทุกเดือน</option></select>',
       '<select id="selHskCenterAudience" class="oca-input" style="width:auto; min-width:210px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskCenterHistory()"><option value="ALL">รวมทั้งหมด (น.ศ. OCA + บุคคลภายนอก)</option><option value="OCA">เฉพาะนักศึกษาสถาบัน OCA</option><option value="EXT">เฉพาะบุคคลภายนอก</option></select>',
       '<input id="inpHskCenterSearch" class="oca-input" type="text" placeholder="ค้นหาชื่อ / รหัส / เลขบัตร / เบอร์โทร..." style="flex:1; width:auto; min-width:200px;" oninput="window.OcaExternalExamStaff.renderHskCenterHistory()" />',
@@ -359,7 +369,7 @@
       '<div id="hskPanelShipping" style="display:none; background:var(--bg-card,#fff); border:1px solid #CBD5E1; border-radius:14px; padding:14px;">',
       '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-bottom:12px;">',
       '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">',
-      '<select id="selHskShipYear" class="oca-input" style="width:auto; min-width:135px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()"><option value="ALL">ทุกปีการศึกษา</option><option value="2570">ปีการศึกษา 2570</option><option value="2571">ปีการศึกษา 2571</option><option value="2569">ปีการศึกษา 2569</option></select>',
+      '<select id="selHskShipYear" class="oca-input" style="width:auto; min-width:135px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()">' + _buildDynamicYearOptionsHtml() + '</select>',
       '<select id="selHskShipMonth" class="oca-input" style="width:auto; min-width:125px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()"><option value="ALL">ทุกเดือน</option></select>',
       '<select id="selHskShipStatus" class="oca-input" style="width:auto; min-width:160px; font-weight:700;" onchange="window.OcaExternalExamStaff.renderHskResultShippingTable()"><option value="PENDING_PRINT">รอพิมพ์ใบปะหน้า</option><option value="PRINTED">พิมพ์ใบปะหน้าแล้ว</option><option value="SHIPPED">จัดส่งแล้ว</option><option value="ALL">แสดงทั้งหมด</option></select>',
       '<input id="inpHskShipSearch" class="oca-input" type="text" placeholder="ค้นหาเลขใบเสร็จ / ชื่อ / รหัส..." style="flex:1; width:auto; min-width:180px;" oninput="window.OcaExternalExamStaff.renderHskResultShippingTable()" />',
@@ -543,13 +553,27 @@
   async function decideExternalHskSlip(refCode, decision, rejectReason) {
     if (typeof _supabase === 'undefined' || !_supabase || !refCode) return;
     const cleanRef = String(refCode).trim().toUpperCase();
+    if (_busyRefCodes.has(cleanRef)) return;
+    if (decision === 'APPROVE' && typeof global.assertStaffApproveSlipAllowed === 'function' && !global.assertStaffApproveSlipAllowed()) return;
     const isApprove = decision === 'APPROVE';
     const nextStatus = isApprove ? 'APPROVED' : 'REJECTED';
+    let lockedToApproving = false;
+    _busyRefCodes.add(cleanRef);
     try {
       let issuedReceiptNo = null;
       let assignedCodes = [];
       let assignedMonth = '';
       if (isApprove) {
+        const { data: lockRow, error: lockErr } = await _supabase
+          .from('hsk_external_registrations')
+          .update({ status: 'APPROVING', updated_at: new Date().toISOString() })
+          .eq('ref_code', cleanRef)
+          .eq('status', 'PENDING')
+          .select('ref_code')
+          .maybeSingle();
+        if (lockErr) throw lockErr;
+        if (!lockRow) throw new Error('รายการนี้กำลังดำเนินการหรืออนุมัติไปแล้วโดยเจ้าหน้าที่ท่านอื่น');
+        lockedToApproving = true;
         let row = _extRowsCache.find((r) => String(r && r.ref_code || '').trim().toUpperCase() === cleanRef) || null;
         if (!row) {
           const { data: fetched, error: fErr } = await _supabase.from('hsk_external_registrations').select('*').eq('ref_code', cleanRef).maybeSingle();
@@ -588,7 +612,7 @@
             phone: row.phone_number || '',
             email: row.email || '',
             address: row.shipping_address || '',
-            yearBE: Number(row.year_be) || 2570,
+            yearBE: Number(row.year_be) || _getDefaultActiveYear(),
             term: Number(row.term) || 1,
             itemCode: 'EXAM-HSK',
             itemName: examLabel.slice(0, 180),
@@ -610,6 +634,9 @@
         if (issuedReceiptNo && typeof global.ocaTransferPendingSlipsToReceipt === 'function') {
           await global.ocaTransferPendingSlipsToReceipt(cleanRef, issuedReceiptNo, row.slip_url || '', Number(row.total_amount || 0), 'HSK_EXT_VERIFIED');
         }
+        if (issuedReceiptNo && typeof global.ocaLockApprovedSlipGuard === 'function') {
+          await global.ocaLockApprovedSlipGuard({ studentId: cleanRef, receiptNo: issuedReceiptNo, transRef: row.slip_ref || '' });
+        }
       }
       const updPayload = { status: nextStatus, updated_at: new Date().toISOString() };
       if (issuedReceiptNo) updPayload.receipt_no = issuedReceiptNo;
@@ -621,6 +648,7 @@
         .update(updPayload)
         .eq('ref_code', cleanRef);
       if (error) throw error;
+      lockedToApproving = false;
       const { error: cleanPendErr } = await _supabase.from('fee_settings').delete().like('key', 'pending_slip%:' + cleanRef);
       if (cleanPendErr) console.warn('[decideExternalHskSlip] cleanup pending_slip warn:', cleanPendErr.message);
       global.broadcastOcaDataSync?.('fee_settings', 'UPDATE', { key: 'exam_hsk_slip:' + cleanRef });
@@ -636,7 +664,15 @@
         global.openReceiptDetailViewer(issuedReceiptNo, 'receipt');
       }
     } catch (err) {
+      if (lockedToApproving) {
+        try {
+          const { error: rbErr } = await _supabase.from('hsk_external_registrations').update({ status: 'PENDING', updated_at: new Date().toISOString() }).eq('ref_code', cleanRef).eq('status', 'APPROVING');
+          if (rbErr) console.warn('[decideExternalHskSlip] rollback warn:', rbErr.message);
+        } catch (_) {}
+      }
       if (typeof global.showToast === 'function') global.showToast('ดำเนินการไม่สำเร็จ', (err && err.message) || String(err), 'error');
+    } finally {
+      _busyRefCodes.delete(cleanRef);
     }
   }
 
@@ -808,7 +844,10 @@
         };
         if (it.idType === 'passport') upd.passport_no = idNo.toUpperCase();
         else upd.citizen_id = idNo.replace(/\D/g, '');
-        if (regCode) upd.exam_reg_codes = [regCode];
+        if (regCode) {
+          const parsedCodes = regCode.split(/[\s,;]+/).map((s) => s.trim().toUpperCase()).filter(Boolean);
+          if (parsedCodes.length > 0) upd.exam_reg_codes = parsedCodes;
+        }
         const { data: extUpdRows, error } = await _supabase.from('hsk_external_registrations').update(upd).eq('ref_code', it.refCode).select('ref_code');
         if (error) throw error;
         if (!extUpdRows || !extUpdRows.length) throw new Error('ไม่สามารถบันทึกผู้สมัครภายนอกได้ (สิทธิ์หมดอายุหรือไม่พบรายการ)');
@@ -958,10 +997,11 @@
     const rows = getHskCenterFilteredRows();
     _hskFilteredCache = rows;
     const kpiBox = document.getElementById('boxHskCenterKpis');
-    const totalAmt = rows.reduce((s, r) => s + Number(r.price || 0), 0);
-    const uniqueCnt = countUniqueExamApplicants(rows);
-    const ocaCnt = countUniqueExamApplicants(rows.filter((r) => !r.isExternal));
-    const extCnt = countUniqueExamApplicants(rows.filter((r) => r.isExternal));
+    const paidRows = rows.filter((r) => !r.isExternal || r.status === 'APPROVED' || Boolean(r.receiptNo));
+    const totalAmt = paidRows.reduce((s, r) => s + Number(r.price || 0), 0);
+    const uniqueCnt = countUniqueExamApplicants(paidRows);
+    const ocaCnt = countUniqueExamApplicants(paidRows.filter((r) => !r.isExternal));
+    const extCnt = countUniqueExamApplicants(paidRows.filter((r) => r.isExternal));
     if (kpiBox) {
       kpiBox.innerHTML = [
         `<span style="padding:6px 12px; border-radius:10px; background:#EFF6FF; color:#1E3A8A; font-weight:800; font-size:12.5px;">ผู้สมัครรวม: ${uniqueCnt} คน</span>`,
@@ -1092,7 +1132,7 @@
         pendingExt.forEach((r, idx) => {
           const refKey = String(r.ref_code || '').trim().toUpperCase();
           const slipCnt = (r.slip_url ? 1 : 0) + (extraSlipCountMap.get(refKey) || 0);
-          const extPhotoUrl = resolvePublicPhotoUrl(r.photo_url || '');
+          const extPhotoUrl = resolvePublicPhotoUrl(r.photo_url || r.photo_path || '');
           const extPhotoBtn = extPhotoUrl ? `<a href="${esc(extPhotoUrl)}" target="_blank" rel="noopener noreferrer" title="ดูรูปถ่ายหน้าตรง" style="flex-shrink:0;"><img src="${esc(extPhotoUrl)}" alt="Photo" style="width:42px;height:54px;object-fit:cover;border-radius:6px;border:1px solid #CBD5E1;background:#fff;display:block;" /></a>` : '';
           cards.push(`<div class="oca-hsk-slip-card" style="display:flex;flex-direction:column;border:1.5px solid #F59E0B;border-radius:14px;background:#FFFFFF;box-shadow:0 4px 12px rgba(15,23,42,0.06);overflow:visible;">
             ${buildTopSlipBox(extSignedList[idx], 'บุคคลภายนอก', '#FEF3C7', '#92400E', slipCnt, r.ref_code, r.ref_code, `${r.ref_code} • ${r.full_name_th || ''}`)}
@@ -1215,7 +1255,8 @@
             studentName: `${row.full_name_th}${row.full_name_en ? ' (' + row.full_name_en + ')' : ''}`,
             fullNameTh: row.full_name_th || '', fullNameEn: row.full_name_en || '',
             idType: row.id_type || 'citizen', resultDelivery: row.result_delivery_method || 'รับเอง', shippingAddress: row.shipping_address || '',
-            photoPath: row.photo_path || '', idCardPath: row.id_card_path || '', slipPath: row.slip_url || '',
+            photoPath: row.photo_url || row.photo_path || '', idCardPath: row.id_card_path || '', slipPath: row.slip_url || '',
+            status: String(row.status || '').toUpperCase(),
             idNo: row.passport_no || row.citizen_id || '-',
             dobIso: formatHskDobIso(row.birth_date || ''), nationality: row.nationality || '-',
             email: row.email || '-', lineId: row.line_id || '-', phone: row.phone_number || '-',
@@ -1670,6 +1711,14 @@
       ]);
       const statusMap = new Map((stRows || []).map((r) => [String(r.key || '').replace(/^hsk_ship_status:/, ''), { mode: String(r.mode || 'PENDING_PRINT'), note: String(r.name || ''), updatedAt: r.updated_at || '' }]));
       const extByRc = new Map((extRows || []).filter((e) => e.receipt_no).map((e) => [String(e.receipt_no), e]));
+      const ocaShipSids = Array.from(new Set((rcRows || []).filter((r) => r && r.student_id && !/^EX/i.test(String(r.student_id))).map((r) => String(r.student_id).trim())));
+      const stPhoneMap = new Map();
+      if (ocaShipSids.length > 0) {
+        for (let i = 0; i < ocaShipSids.length; i += 200) {
+          const { data: pRows } = await _supabase.from('students').select('student_id, phone_number').in('student_id', ocaShipSids.slice(i, i + 200));
+          (pRows || []).forEach((s) => { if (s && s.student_id && s.phone_number) stPhoneMap.set(String(s.student_id).trim(), String(s.phone_number).trim()); });
+        }
+      }
       const items = [];
       const seen = new Set();
       (rcRows || []).forEach((r) => {
@@ -1684,7 +1733,7 @@
           idCode: ext ? String(ext.ref_code) : String(r.student_id || '-'),
           isExt: Boolean(ext || !r.student_id || /^EX/i.test(String(r.student_id || ''))),
           name: ext ? String(ext.full_name_th || r.buyer_name || '-') : String(r.buyer_name || '-'),
-          phone: ext ? String(ext.phone_number || '-') : '-',
+          phone: ext ? String(ext.phone_number || '-') : (stPhoneMap.get(String(r.student_id || '').trim()) || '-'),
           examLabel: String(r.item_name || 'HSK/YCT'),
           examRegCode: (ext && Array.isArray(ext.exam_reg_codes) && ext.exam_reg_codes.length) ? ext.exam_reg_codes.join(', ') : extractHskCodesFromNotes(notes).join(', '),
           examMonth: (ext && ext.exam_month) || deriveExamMonthKey(r.created_at || ''),
@@ -2308,7 +2357,8 @@
     saveExamSeatSetting,
     renderHskSeatQuotaPanels,
     openHskLevelLocksModal,
-    printAllMonthExamRoomsNow
+    printAllMonthExamRoomsNow,
+    refresh: loadHskCenterData
   };
 
   if (typeof document !== 'undefined') {
