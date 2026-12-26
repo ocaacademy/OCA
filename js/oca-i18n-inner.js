@@ -3502,7 +3502,11 @@ const OCA_INNER_CONTENT_I18N = {
     "รวมผู้สอบ HSK / YCT": "HSK/YCT 考生合计",
     "รวมจำนวนคอร์ส": "课程总数",
     "รวมใบเสร็จทั้งหมด": "收据总数",
-    "แจ้งเตือนการส่งออก CSV: เลือกครบทั้ง 3 รายการ (ค่าส่งผลสอบ + ค่าส่งตำรา + ค่าทำบัตร) — ระบบจะรวมยอดเป็น 1 คอลัมน์เดียวชื่อ \"ค่าอื่นๆ\" ในไฟล์ CSV อัตโนมัติ": "CSV 导出提示：已同时勾选全部 3 项（成绩邮寄费 + 教材邮寄费 + 制卡费）— 系统将在 CSV 文件中自动合并为“其他费用”一列"
+    "แจ้งเตือนการส่งออก CSV: เลือกครบทั้ง 3 รายการ (ค่าส่งผลสอบ + ค่าส่งตำรา + ค่าทำบัตร) — ระบบจะรวมยอดเป็น 1 คอลัมน์เดียวชื่อ \"ค่าอื่นๆ\" ในไฟล์ CSV อัตโนมัติ": "CSV 导出提示：已同时勾选全部 3 项（成绩邮寄费 + 教材邮寄费 + 制卡费）— 系统将在 CSV 文件中自动合并为“其他费用”一列",
+    "ค้นหาชื่อหรือรหัสนักศึกษาเพื่อพิมพ์บัตร...": "搜索姓名或学号以打印学生证...",
+    "เลือก N คนแรก": "选择前 N 人",
+    "แบ่งครึ่ง (50%)": "对半选择 (50%)",
+    "สรุปภาพรวมก่อนยืนยันการโอนย้ายกลุ่มเรียน:": "确认调班前汇总信息："
   },
   en: {
     "(ควบคุมรวมศูนย์ที่เมนู กำหนดเทอมการศึกษา)": "(Centrally managed in Term Settings)",
@@ -7080,7 +7084,11 @@ const OCA_INNER_CONTENT_I18N = {
     "รวมผู้สอบ HSK / YCT": "Total HSK/YCT",
     "รวมจำนวนคอร์ส": "Total Courses",
     "รวมใบเสร็จทั้งหมด": "Total Receipts",
-    "แจ้งเตือนการส่งออก CSV: เลือกครบทั้ง 3 รายการ (ค่าส่งผลสอบ + ค่าส่งตำรา + ค่าทำบัตร) — ระบบจะรวมยอดเป็น 1 คอลัมน์เดียวชื่อ \"ค่าอื่นๆ\" ในไฟล์ CSV อัตโนมัติ": "CSV Export Notice: All 3 items selected (Result Shipping + Textbook Shipping + Card Fee) — automatically merged into a single \"Other Fees\" column in CSV"
+    "แจ้งเตือนการส่งออก CSV: เลือกครบทั้ง 3 รายการ (ค่าส่งผลสอบ + ค่าส่งตำรา + ค่าทำบัตร) — ระบบจะรวมยอดเป็น 1 คอลัมน์เดียวชื่อ \"ค่าอื่นๆ\" ในไฟล์ CSV อัตโนมัติ": "CSV Export Notice: All 3 items selected (Result Shipping + Textbook Shipping + Card Fee) — automatically merged into a single \"Other Fees\" column in CSV",
+    "ค้นหาชื่อหรือรหัสนักศึกษาเพื่อพิมพ์บัตร...": "Search student name or ID to print card...",
+    "เลือก N คนแรก": "Select First N",
+    "แบ่งครึ่ง (50%)": "Split Half (50%)",
+    "สรุปภาพรวมก่อนยืนยันการโอนย้ายกลุ่มเรียน:": "Summary before confirming batch group transfer:"
   }
 };
 window.OCA_INNER_CONTENT_I18N = OCA_INNER_CONTENT_I18N;
@@ -7176,13 +7184,43 @@ window.ocaTranslateDynamicPattern = function ocaTranslateDynamicPattern(str, tar
   res = res.replace(/^ช่องใหญ่\s*\(฿([0-9,\.]+)\)$/, (m, n) => lang === 'zh' ? `大栏（${n} 泰铢）` : `Large Box (฿${n})`);
   res = res.replace(/^ช่องเล็ก\s*\(฿([0-9,\.]+)\)$/, (m, n) => lang === 'zh' ? `小栏（${n} 泰铢）` : `Small Box (฿${n})`);
   res = res.replace(/^กำลังดูกลุ่ม:\s*(.+)$/, (m, g) => lang === 'zh' ? `当前查看班级：${g}` : `Viewing Group: ${g}`);
-  res = res.replace(/^ปลายทาง:\s*(.+)$/, (m, g) => lang === 'zh' ? `目标班级：${g}` : `Target: ${g}`);
-  res = res.replace(/^กลุ่ม\s*([A-Za-z0-9ก-ฮ\-]+)\s*-\s*ห้อง\s*([A-Za-z0-9.\-\/]+)\s*\(อ\.([^)]+)\)$/, (m, g, r, t) => lang === 'zh' ? `${g}班 - 教室 ${r}（${t}老师）` : `Group ${g} - Room ${r} (T.${t})`);
+  res = res.replace(/^ปลายทาง:\s*(.+)$/, (m, g) => {
+    let out = g;
+    out = out.replace(/ห้อง:\s*/g, lang === 'zh' ? '教室：' : 'Room: ');
+    out = out.replace(/ครู:\s*/g, lang === 'zh' ? '教师：' : 'Teacher: ');
+    out = out.replace(/กลุ่ม\s*([A-Za-z0-9ก-ฮ\-]+)/g, (_, grp) => lang === 'zh' ? `${grp}班` : `Group ${grp}`);
+    out = out.replace(/อื่นๆ/g, lang === 'zh' ? '其他' : 'Other');
+    return lang === 'zh' ? `目标班级：${out}` : `Target: ${out}`;
+  });
+  res = res.replace(/^(25\d{2})\s*\(ปัจจุบัน\)$/, (m, y) => lang === 'zh' ? `${y}（当前）` : `${y} (Current)`);
+  res = res.replace(/^กลุ่ม\s*([A-Za-z0-9ก-ฮ\-]+)\s*\(ยังไม่กำหนดห้อง\/ครู\)$/, (m, g) => lang === 'zh' ? `${g}班（未分配教室/教师）` : `Group ${g} (Unassigned room/teacher)`);
+  res = res.replace(/^กลุ่ม\s*([A-Za-z0-9ก-ฮ\-]+)\s*-\s*ห้อง\s*([A-Za-z0-9.\-\/]+)\s*\(อ\.([^)]+)\)$/, (m, g, r, t) => {
+    const _tClean = t.trim() === 'อื่นๆ' ? (lang === 'zh' ? '其他' : 'Other') : t;
+    return lang === 'zh' ? `${g}班 - 教室 ${r}（${_tClean}老师）` : `Group ${g} - Room ${r} (T.${_tClean})`;
+  });
   res = res.replace(/^รหัสสอบ:\s*รอออกรหัส\s*([A-Za-z0-9\-]+)$/, (m, code) => lang === 'zh' ? `考号：待生成 ${code} 编号` : `Exam Code: Pending ${code}`);
   res = res.replace(/^ตารางเวลาของคุณ:\s*([0-9:]+)\s*[–\-]\s*([0-9:]+)\s*\(ผ่อนผัน\s*(\d+)\s*นาที\)$/, (m, a, b, g) => lang === 'zh' ? `您的排班时段：${a} – ${b}（宽限 ${g} 分钟）` : `Your Schedule: ${a} – ${b} (${g} min grace)`);
   res = res.replace(/^โหมด:\s*(.+)$/, (m, mode) => lang === 'zh' ? `模式：${mode}` : `Mode: ${mode}`);
   res = res.replace(/^พิมพ์ชุดละไม่เกิน\s*(\d+)\s*ใบ\s*•\s*1\s*ใบ\s*=\s*1\s*หน้า\s*CR-80\s*\(85\.6mm\s*x\s*54mm\)\s*•\s*Preload\s*รูปครบก่อนพิมพ์$/, (m, n) => lang === 'zh' ? `每批最多打印 ${n} 张 • 1 张 = 1 面 CR-80 (85.6mm x 54mm) • 打印前预加载全部照片` : `Max ${n} cards per batch • 1 card = 1 CR-80 side (85.6mm x 54mm) • Preload photos before printing`);
-  res = res.replace(/^ห้อง\s*([A-Za-z0-9.\-\/]+)\s*•\s*(.+)$/, (m, r, rest) => lang === 'zh' ? `教室 ${r} • ${rest}` : `Room ${r} • ${rest}`);
+  res = res.replace(/^ห้อง\s*([A-Za-z0-9.\-\/]+)\s*([·•])\s*(.+)$/, (m, r, sep, rest) => {
+    const _rClean = rest.replace(/อื่นๆ/g, lang === 'zh' ? '其他' : 'Other');
+    return lang === 'zh' ? `教室 ${r} ${sep} ${_rClean}` : `Room ${r} ${sep} ${_rClean}`;
+  });
+  // v848: Batch Transfer confirmation modal summary lines
+  if (res.includes('สรุปภาพรวมก่อนยืนยันการโอนย้ายกลุ่มเรียน:') || res.includes('ปี/เทอม:') || res.includes('จำนวนที่ย้าย:') || res.includes('ต้นทาง:')) {
+    res = res.replace(/สรุปภาพรวมก่อนยืนยันการโอนย้ายกลุ่มเรียน:/g, lang === 'zh' ? '确认调班前汇总信息：' : 'Summary before confirming batch group transfer:');
+    res = res.replace(/ปี\/เทอม:/g, lang === 'zh' ? '学年/学期：' : 'Year/Term:');
+    res = res.replace(/\|\s*คอร์ส:/g, lang === 'zh' ? '| 课程：' : '| Course:');
+    res = res.replace(/จำนวนที่ย้าย:\s*([0-9,]+)\s*คน\s*\(รหัส\s*([^)]+)\)/g, (_, n, rng) => lang === 'zh' ? `调班人数：${n} 人（学号 ${rng}）` : `Transfer count: ${n} students (ID ${rng})`);
+    res = res.replace(/ต้นทาง:/g, lang === 'zh' ? '原班级：' : 'From:');
+    res = res.replace(/ปลายทาง:/g, lang === 'zh' ? '目标班级：' : 'To:');
+    res = res.replace(/กลุ่มอื่นๆ/g, lang === 'zh' ? '其他班' : 'Other Group');
+    res = res.replace(/กลุ่ม\s*([A-Za-z0-9ก-ฮ\-]+)/g, (_, grp) => lang === 'zh' ? `${grp}班` : `Group ${grp}`);
+    res = res.replace(/\|\s*ห้อง\s*/g, lang === 'zh' ? '| 教室 ' : '| Room ');
+    res = res.replace(/\|\s*อ\./g, lang === 'zh' ? '| 教师：' : '| T.');
+    res = res.replace(/([0-9,]+)\s*คน/g, (_, n) => lang === 'zh' ? `${n} 人` : `${n} students`);
+    res = res.replace(/อื่นๆ/g, lang === 'zh' ? '其他' : 'Other');
+  }
   const mMap = { 'ม.ค.': ['1', 'Jan'], 'ก.พ.': ['2', 'Feb'], 'มี.ค.': ['3', 'Mar'], 'เม.ย.': ['4', 'Apr'], 'พ.ค.': ['5', 'May'], 'มิ.ย.': ['6', 'Jun'], 'ก.ค.': ['7', 'Jul'], 'ส.ค.': ['8', 'Aug'], 'ก.ย.': ['9', 'Sep'], 'ต.ค.': ['10', 'Oct'], 'พ.ย.': ['11', 'Nov'], 'ธ.ค.': ['12', 'Dec'] };
   res = res.replace(/(\d{1,2})\s*(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(25\d{2})/g, (m, d, mon, y) => {
     const info = mMap[mon];
