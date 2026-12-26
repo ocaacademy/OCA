@@ -2686,7 +2686,7 @@
     if (previewHost && global.OcaIdCardDraft && typeof global.OcaIdCardDraft.renderInlineIdCardPreview === 'function') {
       global.OcaIdCardDraft.renderInlineIdCardPreview(previewHost, _sb, sid, { canUpload: false, compact: false }).catch(() => {});
     }
-    if (typeof renderHeaderAndProfile === 'function') renderHeaderAndProfile();
+    if (typeof renderHeaderAndProfile === 'function') renderHeaderAndProfile({ preserveProfileForm: true });
     if (typeof updateStudentNavBadges === 'function') updateStudentNavBadges();
   }
   async function onProfIdCardSelected(inp) {
@@ -2701,6 +2701,7 @@
       await global.OcaIdCardDraft.saveIdCardMetaKey(_sb, sid, res.path);
       _hasIdCardCopy = true;
       await refreshIdCardCopyStatus();
+      if (typeof renderHeaderAndProfile === 'function') renderHeaderAndProfile({ preserveProfileForm: true });
       updateStudentNavBadges();
       broadcastToStaffSync('fee_settings', 'UPSERT', { key: 'student_idcard:' + sid, student_id: sid });
       showToast(_currentLang === 'en' ? 'ID card copy saved.' : (_currentLang === 'zh' ? '身份证复印件已保存' : 'บันทึกสำเนาบัตรประชาชนเรียบร้อยแล้ว'));
@@ -3291,17 +3292,17 @@
           } else {
             const pubUrl = _sb.storage.from('student-photos').getPublicUrl(pPath)?.data?.publicUrl;
             if (pubUrl) {
-              const { data: phRows, error: phErr } = await _sb.from('students').update({ photo_url: pubUrl }).eq('student_id', newSid).select('student_id');
-              if (phErr || !phRows || !phRows.length) {
-                const { data: rpcPhData, error: rpcPhErr } = await _sb.rpc('student_portal_update_profile', { p_student_id: newSid, p_photo_url: pubUrl });
-                if (!rpcPhErr && (!rpcPhData || rpcPhData.success !== false)) {
+              const { data: rpcPhData, error: rpcPhErr } = await _sb.rpc('student_portal_update_profile', { p_student_id: newSid, p_photo_url: pubUrl });
+              if (!rpcPhErr && (!rpcPhData || rpcPhData.success !== false)) {
+                _student.photo_url = pubUrl;
+              } else {
+                const { data: phRows, error: phErr } = await _sb.from('students').update({ photo_url: pubUrl }).eq('student_id', newSid).select('student_id');
+                if (!phErr && Array.isArray(phRows) && phRows.length) {
                   _student.photo_url = pubUrl;
                 } else {
-                  console.warn('[reg photo db]', (rpcPhErr && rpcPhErr.message) || (rpcPhData && rpcPhData.message) || '0 rows updated');
+                  console.warn('[reg photo db]', (rpcPhErr && rpcPhErr.message) || (rpcPhData && rpcPhData.message) || (phErr && phErr.message) || '0 rows updated');
                   regUploadWarnings.push('รูปถ่ายโปรไฟล์');
                 }
-              } else {
-                _student.photo_url = pubUrl;
               }
             }
           }
@@ -3387,8 +3388,9 @@
     }
   }
 
-  function renderHeaderAndProfile() {
+  function renderHeaderAndProfile(opts = {}) {
     if (!_student) return;
+    const preserveProfileForm = Boolean(opts && opts.preserveProfileForm);
     const fullName = formatStudentDisplayName(_student);
     const sid = String(_student.student_id || '').trim();
     const photo = resolveStudentPhotoUrl(_student.photo_url);
@@ -3400,6 +3402,14 @@
       if (foundUrl && _student && String(_student.student_id || '').trim() === sid) {
         _student.photo_url = foundUrl;
         try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: _needsDobSetup })); } catch (_) {}
+        try {
+          const { data: healData, error: healErr } = await _sb.rpc('student_portal_update_profile', { p_student_id: sid, p_photo_url: foundUrl });
+          if (healErr || (healData && healData.success === false)) {
+            console.warn('[photo self-heal]', (healErr && healErr.message) || (healData && healData.message) || 'failed');
+          }
+        } catch (healEx) {
+          console.warn('[photo self-heal] ex:', (healEx && healEx.message) || healEx);
+        }
         ['imgAppAvatar', 'imgAppAvatarMob', 'imgCardPhoto', 'imgProfileAiPreview'].forEach((id) => {
           const im = document.getElementById(id);
           if (im) {
@@ -3518,43 +3528,45 @@
       }
     }
 
-    initThaiAddressDropdowns('prof');
-    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
-    const spProf = splitStudentPrefixAndName(_student.prefix, _student.full_name);
-    const profPrefixEl = document.getElementById('profPrefix');
-    if (profPrefixEl && spProf.prefix && !Array.from(profPrefixEl.options).some(o => o.value === spProf.prefix)) {
-      const optP = document.createElement('option');
-      optP.value = spProf.prefix;
-      optP.textContent = spProf.prefix;
-      profPrefixEl.appendChild(optP);
+    if (!preserveProfileForm) {
+      initThaiAddressDropdowns('prof');
+      const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+      const spProf = splitStudentPrefixAndName(_student.prefix, _student.full_name);
+      const profPrefixEl = document.getElementById('profPrefix');
+      if (profPrefixEl && spProf.prefix && !Array.from(profPrefixEl.options).some(o => o.value === spProf.prefix)) {
+        const optP = document.createElement('option');
+        optP.value = spProf.prefix;
+        optP.textContent = spProf.prefix;
+        profPrefixEl.appendChild(optP);
+      }
+      setVal('profPrefix', spProf.prefix || '');
+      setVal('profFullName', spProf.fullName || '');
+      setVal('profFullNameEn', ext.full_name_en || '');
+      setVal('profGender', ext.gender || '');
+      const resolvedIdType = ext.id_type || ((_student.passport_no && !_student.citizen_id) ? 'passport' : 'citizen');
+      setVal('profIdType', resolvedIdType);
+      setVal('profCitizenId', resolvedIdType === 'passport' ? (_student.passport_no || _student.citizen_id || '') : (_student.citizen_id || ''));
+      setVal('profPassportNo', _student.passport_no || '');
+      setVal('profEthnicity', _student.ethnicity || '');
+      setVal('profNationality', _student.nationality || '');
+      setVal('profDob', formatIsoToThaiDob(_student.birth_date || ''));
+      setVal('profAge', calcAgeFromDobInput(_student.birth_date || ''));
+      const spPhoneProf = splitDualPhoneNumbers(_student.phone_number, _student.emergency_phone);
+      setVal('profPhone', spPhoneProf.primary || '');
+      setVal('profLine', _student.line_id || '');
+      setVal('profCompanyName', ext.company_name || '');
+      setVal('profCompanyBranch', ext.company_branch || '');
+      setVal('profCompanyTaxId', ext.company_tax_id || '');
+      setVal('profCompanyAddress', ext.company_address || '');
+      setVal('profEmail', _student.email || '');
+      setVal('profLanguageLevel', _student.language_level || '');
+      setVal('profAddress', _student.address || '');
+      setVal('profEmergName', _student.emergency_name || '');
+      setVal('profEmergRelation', _student.emergency_relation || '');
+      setVal('profEmergPhone', spPhoneProf.emergency || '');
+      setVal('profNotes', decodeStudentExtNotes(_student.notes || '').cleanText);
+      setVal('profChineseDuration', (decodeStudentExtNotes(_student.notes || '').ext || {}).chinese_study_duration || '');
     }
-    setVal('profPrefix', spProf.prefix || '');
-    setVal('profFullName', spProf.fullName || '');
-    setVal('profFullNameEn', ext.full_name_en || '');
-    setVal('profGender', ext.gender || '');
-    const resolvedIdType = ext.id_type || ((_student.passport_no && !_student.citizen_id) ? 'passport' : 'citizen');
-    setVal('profIdType', resolvedIdType);
-    setVal('profCitizenId', resolvedIdType === 'passport' ? (_student.passport_no || _student.citizen_id || '') : (_student.citizen_id || ''));
-    setVal('profPassportNo', _student.passport_no || '');
-    setVal('profEthnicity', _student.ethnicity || '');
-    setVal('profNationality', _student.nationality || '');
-    setVal('profDob', formatIsoToThaiDob(_student.birth_date || ''));
-    setVal('profAge', calcAgeFromDobInput(_student.birth_date || ''));
-    const spPhoneProf = splitDualPhoneNumbers(_student.phone_number, _student.emergency_phone);
-    setVal('profPhone', spPhoneProf.primary || '');
-    setVal('profLine', _student.line_id || '');
-    setVal('profCompanyName', ext.company_name || '');
-    setVal('profCompanyBranch', ext.company_branch || '');
-    setVal('profCompanyTaxId', ext.company_tax_id || '');
-    setVal('profCompanyAddress', ext.company_address || '');
-    setVal('profEmail', _student.email || '');
-    setVal('profLanguageLevel', _student.language_level || '');
-    setVal('profAddress', _student.address || '');
-    setVal('profEmergName', _student.emergency_name || '');
-    setVal('profEmergRelation', _student.emergency_relation || '');
-    setVal('profEmergPhone', spPhoneProf.emergency || '');
-    setVal('profNotes', decodeStudentExtNotes(_student.notes || '').cleanText);
-    setVal('profChineseDuration', (decodeStudentExtNotes(_student.notes || '').ext || {}).chinese_study_duration || '');
     applyProfileFieldLocks(ext);
 
     const sumBox = document.getElementById('boxProfileDbSummary');
@@ -6873,7 +6885,7 @@
       if (!_student || String(_student.student_id || '').trim() !== sid) return;
       _student.photo_url = pubUrl;
       sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: _needsDobSetup }));
-      renderHeaderAndProfile();
+      renderHeaderAndProfile({ preserveProfileForm: true });
       updateStudentNavBadges();
       if (btn) btn.classList.add('st-hidden');
       logStudentAudit('STUDENT_PHOTO_UPDATE', `Student ${sid} updated profile portrait`, 'SUCCESS');
