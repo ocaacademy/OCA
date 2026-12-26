@@ -6397,7 +6397,7 @@
         ? `${paidFmt ? `已转账 ฿${paidFmt} • ` : ''}还需补足差额 ฿${sfFmt}，补齐后将立即开具收据。`
         : `${paidFmt ? `โอนแล้ว ฿${paidFmt} • ` : ''}ค้างโอนเพิ่มอีก ฿${sfFmt} (ใบเสร็จจะออกเมื่อชำระส่วนต่างครบแล้ว)`);
     const btnHtml = _pendingTopupSlip
-      ? `<span style="background:#DCFCE7;color:#14532D;border:1px solid #16A34A;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;white-space:nowrap;"><i class="fa-solid fa-check-circle"></i> ${_currentLang === 'en' ? 'Top-up Slip Sent' : (_currentLang === 'zh' ? '已提交补款水单' : 'ส่งสลิปโอนเพิ่มแล้ว (รอตรวจ)')}</span>`
+      ? `<span style="background:#DCFCE7;color:#14532D;border:1px solid #16A34A;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;white-space:nowrap;"><i class="fa-solid fa-circle-check"></i> ${_currentLang === 'en' ? 'Top-up Slip Sent' : (_currentLang === 'zh' ? '已提交补款水单' : 'ส่งสลิปโอนเพิ่มแล้ว (รอตรวจ)')}</span>`
       : `<button type="button" onclick="OcaStudentPortal.openTopupSlipModal()" style="background:#B45309;color:#FFFFFF;border:none;border-radius:8px;padding:8px 14px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;"><i class="fa-solid fa-qrcode"></i> ${_currentLang === 'en' ? `Pay Shortfall ฿${sfFmt}` : (_currentLang === 'zh' ? `补缴差额 ฿${sfFmt}` : `โอนส่วนต่าง ฿${sfFmt} & แนบสลิป`)}</button>`;
     return `
       <div class="st-card st-warn-card" style="padding:14px 16px;border:1.5px solid #F59E0B;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
