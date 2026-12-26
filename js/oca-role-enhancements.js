@@ -649,12 +649,15 @@
     }
     if (!sb) return;
     try {
+      const _rLang = String(global._currentSystemLang || document.documentElement.lang || 'th').toLowerCase().slice(0, 2);
+      const _retChartT = (th, en, zh) => (_rLang === 'zh' ? zh : (_rLang === 'en' ? en : th));
+      const _retLbl = (n, prev) => _retChartT(`เทอม ${n} (เทียบ ${prev})`, `Term ${n} (vs ${prev})`, `第${n}学期（对比 ${prev}）`);
       const pairs = [
-        { p: `${prevYy}5`, c: `${yy}1`, lbl: `เทอม 1 (เทียบ 5/${prevYy})` },
-        { p: `${yy}1`, c: `${yy}2`, lbl: `เทอม 2 (เทียบ 1/${yy})` },
-        { p: `${yy}2`, c: `${yy}3`, lbl: `เทอม 3 (เทียบ 2/${yy})` },
-        { p: `${yy}3`, c: `${yy}4`, lbl: `เทอม 4 (เทียบ 3/${yy})` },
-        { p: `${yy}4`, c: `${yy}5`, lbl: `เทอม 5 (เทียบ 4/${yy})` }
+        { p: `${prevYy}5`, c: `${yy}1`, termNo: 1, prevTerm: `5/${prevYy}`, lbl: _retLbl(1, `5/${prevYy}`) },
+        { p: `${yy}1`, c: `${yy}2`, termNo: 2, prevTerm: `1/${yy}`, lbl: _retLbl(2, `1/${yy}`) },
+        { p: `${yy}2`, c: `${yy}3`, termNo: 3, prevTerm: `2/${yy}`, lbl: _retLbl(3, `2/${yy}`) },
+        { p: `${yy}3`, c: `${yy}4`, termNo: 4, prevTerm: `3/${yy}`, lbl: _retLbl(4, `3/${yy}`) },
+        { p: `${yy}4`, c: `${yy}5`, termNo: 5, prevTerm: `4/${yy}`, lbl: _retLbl(5, `4/${yy}`) }
       ];
       const retArr = [], waitArr = [], pctArr = [];
       let totalRet = 0, pctSum = 0, pctCnt = 0, latestWait = 0;
@@ -785,9 +788,9 @@
           data: {
             labels: pairs.map((x) => x.lbl),
             datasets: [
-              { type: 'bar', label: 'กลับมาเรียนต่อ (คน)', data: retArr, backgroundColor: '#047857', borderRadius: 6, maxBarThickness: 44, stack: 'ret', yAxisID: 'y' },
-              { type: 'bar', label: 'ยังไม่ลงเทอมถัดไป (คน)', data: waitArr, backgroundColor: '#F59E0B', borderRadius: 6, maxBarThickness: 44, stack: 'ret', yAxisID: 'y' },
-              { type: 'line', label: 'อัตราเรียนต่อ (%)', data: pctArr, borderColor: _cp.yRightColor, backgroundColor: _cp.yRightColor, borderWidth: 2.5, pointRadius: 5, tension: 0.3, yAxisID: 'yPct' }
+              { type: 'bar', label: _retChartT('กลับมาเรียนต่อ (คน)', 'Returning (students)', '续报人数（人）'), data: retArr, backgroundColor: '#047857', borderRadius: 6, maxBarThickness: 44, stack: 'ret', yAxisID: 'y' },
+              { type: 'bar', label: _retChartT('ยังไม่ลงเทอมถัดไป (คน)', 'Not Enrolled (students)', '未续报人数（人）'), data: waitArr, backgroundColor: '#F59E0B', borderRadius: 6, maxBarThickness: 44, stack: 'ret', yAxisID: 'y' },
+              { type: 'line', label: _retChartT('อัตราเรียนต่อ (%)', 'Retention Rate (%)', '续报率（%）'), data: pctArr, borderColor: _cp.yRightColor, backgroundColor: _cp.yRightColor, borderWidth: 2.5, pointRadius: 5, tension: 0.3, yAxisID: 'yPct' }
             ]
           },
           options: {
@@ -6340,10 +6343,83 @@
           untranslatedThaiNodes.push({ tag: el.tagName.toLowerCase(), id: el.id || '', text: txt.slice(0, 40) });
         }
       });
+      const untranslatedChartLabels = [];
+      if ((activeLang === 'en' || activeLang === 'zh') && global.Chart && global.Chart.instances) {
+        const instList = Array.isArray(global.Chart.instances) ? global.Chart.instances : Object.values(global.Chart.instances);
+        instList.forEach((ch) => {
+          if (!ch || !ch.data) return;
+          const lbls = Array.isArray(ch.data.labels) ? ch.data.labels : [];
+          lbls.forEach((lb) => { if (untranslatedChartLabels.length < 15 && /[\u0E00-\u0E7F]/.test(String(lb || ''))) untranslatedChartLabels.push({ kind: 'axis', text: String(lb).slice(0, 40) }); });
+          const dss = Array.isArray(ch.data.datasets) ? ch.data.datasets : [];
+          dss.forEach((ds) => { if (untranslatedChartLabels.length < 15 && /[\u0E00-\u0E7F]/.test(String(ds && ds.label || ''))) untranslatedChartLabels.push({ kind: 'legend', text: String(ds.label).slice(0, 40) }); });
+        });
+      }
       const overflowPx = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      const ok = duplicateIcons.length === 0 && duplicateActionBars.length === 0 && overflowPx === 0 && overflowModals.length === 0 && lowContrastItems.length === 0 && untranslatedThaiNodes.length === 0;
-      return { ok, viewportTier, overflowPx, duplicateIcons, duplicateActionBars, overflowModals, lowContrastItems, untranslatedThaiNodes };
+      const ok = duplicateIcons.length === 0 && duplicateActionBars.length === 0 && overflowPx === 0 && overflowModals.length === 0 && lowContrastItems.length === 0 && untranslatedThaiNodes.length === 0 && untranslatedChartLabels.length === 0;
+      return { ok, viewportTier, overflowPx, duplicateIcons, duplicateActionBars, overflowModals, lowContrastItems, untranslatedThaiNodes, untranslatedChartLabels };
     };
+    global.ocaSyncAllChartsLanguage = function (langOverride) {
+      const l = String(langOverride || global._currentSystemLang || document.documentElement.lang || 'th').toLowerCase().slice(0, 2);
+      const tr = (th, en, zh) => (l === 'zh' ? zh : (l === 'en' ? en : th));
+      const dsMap = [
+        ['กลับมาเรียนต่อ', 'Returning (students)', '续报人数（人）', 'กลับมาเรียนต่อ (คน)'],
+        ['ยังไม่ลงเทอมถัดไป', 'Not Enrolled (students)', '未续报人数（人）', 'ยังไม่ลงเทอมถัดไป (คน)'],
+        ['อัตราเรียนต่อ', 'Retention Rate (%)', '续报率（%）', 'อัตราเรียนต่อ (%)'],
+        ['Returning (students)', 'Returning (students)', '续报人数（人）', 'กลับมาเรียนต่อ (คน)'],
+        ['Not Enrolled (students)', 'Not Enrolled (students)', '未续报人数（人）', 'ยังไม่ลงเทอมถัดไป (คน)'],
+        ['Retention Rate (%)', 'Retention Rate (%)', '续报率（%）', 'อัตราเรียนต่อ (%)'],
+        ['续报人数', 'Returning (students)', '续报人数（人）', 'กลับมาเรียนต่อ (คน)'],
+        ['未续报人数', 'Not Enrolled (students)', '未续报人数（人）', 'ยังไม่ลงเทอมถัดไป (คน)'],
+        ['续报率', 'Retention Rate (%)', '续报率（%）', 'อัตราเรียนต่อ (%)'],
+        ['น.ศ. OCA', 'OCA Students', '本校学员', 'น.ศ. OCA'],
+        ['OCA Students', 'OCA Students', '本校学员', 'น.ศ. OCA'],
+        ['本校学员', 'OCA Students', '本校学员', 'น.ศ. OCA'],
+        ['บุคคลภายนอก', 'External', '校外考生', 'บุคคลภายนอก'],
+        ['External', 'External', '校外考生', 'บุคคลภายนอก'],
+        ['校外考生', 'External', '校外考生', 'บุคคลภายนอก'],
+        ['ผู้สมัคร (คน)', 'Applicants', '报名人数（人）', 'ผู้สมัคร (คน)'],
+        ['Applicants', 'Applicants', '报名人数（人）', 'ผู้สมัคร (คน)'],
+        ['报名人数', 'Applicants', '报名人数（人）', 'ผู้สมัคร (คน)']
+      ];
+      if (!global.Chart || !global.Chart.instances) return;
+      const instList = Array.isArray(global.Chart.instances) ? global.Chart.instances : Object.values(global.Chart.instances);
+      instList.forEach((ch) => {
+        if (!ch || !ch.data) return;
+        let changed = false;
+        if (Array.isArray(ch.data.labels)) {
+          ch.data.labels = ch.data.labels.map((lb) => {
+            const s = String(lb || '');
+            const m = s.match(/(?:เทอม|Term|第)\s*(\d+)\s*(?:学期)?\s*[（(]\s*(?:เทียบ|vs|对比)\s*([^)）]+)[)）]/i);
+            if (m) { changed = true; return tr(`เทอม ${m[1]} (เทียบ ${m[2].trim()})`, `Term ${m[1]} (vs ${m[2].trim()})`, `第${m[1]}学期（对比 ${m[2].trim()}）`); }
+            return lb;
+          });
+        }
+        if (Array.isArray(ch.data.datasets)) {
+          ch.data.datasets.forEach((ds) => {
+            if (!ds || !ds.label) return;
+            const s = String(ds.label);
+            for (const row of dsMap) {
+              if (s.includes(row[0])) { const next = tr(row[3], row[1], row[2]); if (next !== ds.label) { ds.label = next; changed = true; } break; }
+            }
+          });
+        }
+        if (changed && typeof ch.update === 'function') { try { ch.update('none'); } catch (_) {} }
+      });
+    };
+    if (typeof global.setSystemLanguage === 'function' && !global.setSystemLanguage.__ocaChartLangWrapped) {
+      const _origSetLang = global.setSystemLanguage;
+      const _wrapSetLang = function (lang) {
+        const res = _origSetLang.apply(this, arguments);
+        setTimeout(() => { try { global.ocaSyncAllChartsLanguage(lang); } catch (_) {} }, 120);
+        return res;
+      };
+      _wrapSetLang.__ocaChartLangWrapped = true;
+      global.setSystemLanguage = _wrapSetLang;
+    }
+    if (typeof MutationObserver === 'function' && !document.documentElement.__ocaChartLangObs) {
+      document.documentElement.__ocaChartLangObs = true;
+      new MutationObserver(() => { try { global.ocaSyncAllChartsLanguage(); } catch (_) {} }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    }
     global.ocaRenumberVisibleSidebarSubmenus = ocaRenumberVisibleSidebarSubmenus;
     if (typeof global.navigateToReportSubTab === 'function' && !global.navigateToReportSubTab.__ocaV791NumSyncWrapped) {
       const _origNavRep = global.navigateToReportSubTab;
