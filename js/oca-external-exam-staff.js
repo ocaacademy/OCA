@@ -121,8 +121,8 @@
         p_month_key: monthKey
       });
       if (error) {
-        console.warn('[assignHskExamRegCodes] rpc error:', error.message);
-        continue;
+        console.error('[assignHskExamRegCodes] rpc error:', error.message);
+        throw new Error('ไม่สามารถออกรหัสผู้สมัครสอบ HSK/YCT ได้: ' + (error.message || 'RPC error'));
       }
       if (data) assigned.push(String(data).trim().toUpperCase());
     }
@@ -555,7 +555,6 @@
     if (typeof _supabase === 'undefined' || !_supabase || !refCode) return;
     const cleanRef = String(refCode).trim().toUpperCase();
     if (_busyRefCodes.has(cleanRef)) return;
-    if (decision === 'APPROVE' && typeof global.assertStaffApproveSlipAllowed === 'function' && !global.assertStaffApproveSlipAllowed()) return;
     const isApprove = decision === 'APPROVE';
     const nextStatus = isApprove ? 'APPROVED' : 'REJECTED';
     let lockedToApproving = false;
@@ -565,6 +564,23 @@
       let assignedCodes = [];
       let assignedMonth = '';
       if (isApprove) {
+        let preRow = _extRowsCache.find((r) => String(r && r.ref_code || '').trim().toUpperCase() === cleanRef) || null;
+        if (!preRow) {
+          const { data: preFetched, error: preErr } = await _supabase.from('hsk_external_registrations').select('*').eq('ref_code', cleanRef).maybeSingle();
+          if (preErr) throw preErr;
+          preRow = preFetched || null;
+        }
+        if (!preRow) throw new Error('ไม่พบข้อมูลใบสมัครสอบภายนอก ' + cleanRef);
+        const preGuardInfo = {
+          studentId: cleanRef,
+          slipRef: preRow.slip_ref || '',
+          slipSha256: preRow.slip_sha256 || '',
+          slipDhash: '',
+          course: 'HSK'
+        };
+        if (global.OcaSlipGuard && typeof global.OcaSlipGuard.assertStaffApproveSlipAllowed === 'function') {
+          await global.OcaSlipGuard.assertStaffApproveSlipAllowed(_supabase, preGuardInfo, cleanRef);
+        }
         const { data: lockRow, error: lockErr } = await _supabase
           .from('hsk_external_registrations')
           .update({ status: 'APPROVING', updated_at: new Date().toISOString() })
@@ -575,15 +591,19 @@
         if (lockErr) throw lockErr;
         if (!lockRow) throw new Error('รายการนี้กำลังดำเนินการหรืออนุมัติไปแล้วโดยเจ้าหน้าที่ท่านอื่น');
         lockedToApproving = true;
-        let row = _extRowsCache.find((r) => String(r && r.ref_code || '').trim().toUpperCase() === cleanRef) || null;
-        if (!row) {
-          const { data: fetched, error: fErr } = await _supabase.from('hsk_external_registrations').select('*').eq('ref_code', cleanRef).maybeSingle();
-          if (fErr) throw fErr;
-          row = fetched || null;
-        }
-        if (!row) throw new Error('ไม่พบข้อมูลใบสมัครสอบภายนอก ' + cleanRef);
+        const row = preRow;
+        const slipGuardInfo = preGuardInfo;
         const eList = Array.isArray(row.exam_items) ? row.exam_items : [];
-        assignedMonth = row.exam_month || deriveExamMonthKey(row.created_at || '');
+        assignedMonth = row.exam_month || '';
+        if (!assignedMonth && eList.length > 0) {
+          const exKey = String((eList[0] && (eList[0].key || eList[0].code)) || '').replace(/^exam_cfg:/, '');
+          if (exKey) {
+            const { data: emRow } = await _supabase.from('fee_settings').select('name, start_date, end_date').eq('key', 'exam_meta:' + exKey).maybeSingle();
+            const dMatch = String((emRow && (emRow.name || emRow.start_date)) || '').match(/(\d{4}-\d{2})/);
+            if (dMatch) assignedMonth = dMatch[1];
+          }
+        }
+        if (!assignedMonth) assignedMonth = deriveExamMonthKey(row.created_at || '');
         assignedCodes = Array.isArray(row.exam_reg_codes) && row.exam_reg_codes.length > 0
           ? row.exam_reg_codes.map((c) => String(c || '').trim().toUpperCase()).filter(Boolean)
           : await assignHskExamRegCodes(eList.length ? eList : 'HSK 1', assignedMonth);
@@ -636,7 +656,26 @@
           await global.ocaTransferPendingSlipsToReceipt(cleanRef, issuedReceiptNo, row.slip_url || '', Number(row.total_amount || 0), 'HSK_EXT_VERIFIED');
         }
         if (issuedReceiptNo && typeof global.ocaLockApprovedSlipGuard === 'function') {
-          await global.ocaLockApprovedSlipGuard({ studentId: cleanRef, receiptNo: issuedReceiptNo, transRef: row.slip_ref || '' });
+          await global.ocaLockApprovedSlipGuard(slipGuardInfo, cleanRef, issuedReceiptNo, Number(row.total_amount || 0));
+        }
+      } else {
+        let rejRow = _extRowsCache.find((r) => String(r && r.ref_code || '').trim().toUpperCase() === cleanRef) || null;
+        if (!rejRow) {
+          const { data: rFetched, error: rfErr } = await _supabase.from('hsk_external_registrations').select('ref_code, slip_ref, slip_sha256, total_amount').eq('ref_code', cleanRef).maybeSingle();
+          if (rfErr) console.warn('[decideExternalHskSlip] reject row fetch warn:', rfErr.message);
+          rejRow = rFetched || null;
+        }
+        if (global.OcaSlipGuard && typeof global.OcaSlipGuard.releasePendingSlipReservation === 'function') {
+          await global.OcaSlipGuard.releasePendingSlipReservation(_supabase, cleanRef);
+        }
+        const isFraudReject = /ซ้ำ|ปลอม|duplicate|fake/i.test(String(rejectReason || ''));
+        if (isFraudReject && rejRow && (rejRow.slip_ref || rejRow.slip_sha256) && global.OcaSlipGuard && typeof global.OcaSlipGuard.blacklistRejectedSlip === 'function') {
+          await global.OcaSlipGuard.blacklistRejectedSlip(_supabase, {
+            studentId: cleanRef,
+            slipRef: rejRow.slip_ref || '',
+            slipSha256: rejRow.slip_sha256 || '',
+            course: 'HSK'
+          }, cleanRef, rejectReason);
         }
       }
       const updPayload = { status: nextStatus, updated_at: new Date().toISOString() };
@@ -1034,7 +1073,7 @@
       global.OcaSharedUtils.downloadExcelCsv(fname, header, dataRows, { textColumns: [6, 9, 10, 14] });
       return;
     }
-    const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const csvEsc = (v) => { const s = String(v == null ? '' : v); const safe = /^[=+\-@\t\r]/.test(s) ? "'" + s : s; return `"${safe.replace(/"/g, '""')}"`; };
     const lines = [header.join(','), ...dataRows.map((r) => r.map(csvEsc).join(','))];
     const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -1581,7 +1620,7 @@
           global.OcaSharedUtils.downloadExcelCsv(fname, header, dataRows, { textColumns: [4, 7, 8, 12] });
           return;
         }
-        const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+        const csvEsc = (v) => { const s = String(v == null ? '' : v); const safe = /^[=+\-@\t\r]/.test(s) ? "'" + s : s; return `"${safe.replace(/"/g, '""')}"`; };
         const lines = [header.join(','), ...dataRows.map((r) => r.map(csvEsc).join(','))];
         const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -2359,6 +2398,7 @@
     renderHskSeatQuotaPanels,
     openHskLevelLocksModal,
     printAllMonthExamRoomsNow,
+    clearCachesOnLogout: () => { _extRowsCache = []; _hskCenterAllItems = []; _busyRefCodes.clear(); },
     refresh: loadHskCenterData
   };
 
