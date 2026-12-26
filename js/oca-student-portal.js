@@ -101,9 +101,12 @@
   }
 
   let _studentJwtHydrateInflight = null;
-  async function hydrateStudentJwtSession() {
+  async function hydrateStudentJwtSession(force = false) {
     if (!_sb || !_sb.auth || typeof _sb.auth.setSession !== 'function') return false;
-    if (_studentJwtHydrateInflight) return await _studentJwtHydrateInflight;
+    if (_studentJwtHydrateInflight && !force) return await _studentJwtHydrateInflight;
+    if (force && _studentJwtHydrateInflight) {
+      try { await _studentJwtHydrateInflight; } catch (_) {}
+    }
     _studentJwtHydrateInflight = (async () => {
       try {
         const initialSid = String((_student && _student.student_id) || '').trim();
@@ -418,6 +421,32 @@
       btnDownloadCard: 'บันทึกรูปบัตร (PNG)',
       btnDownloadReceipt: 'บันทึกรูปใบเสร็จ (PNG)',
       btnPrintReceiptA5: 'พิมพ์ใบเสร็จ (A5)',
+      errSaveFailed: 'ไม่สามารถบันทึกข้อมูลได้ กรุณาลองใหม่อีกครั้ง',
+      profDupId: 'เลขบัตรประชาชนหรือพาสปอร์ตนี้มีอยู่ในระบบแล้ว',
+      extTabRegister: 'สมัครสอบใหม่',
+      extTabStatus: 'ตรวจสอบสถานะ / ส่งสลิปใหม่',
+      extStatusRefLbl: 'เลขอ้างอิงใบสมัคร (เช่น HSKEXT-700001)',
+      extStatusVerifyLbl: 'เบอร์โทรศัพท์ หรือ เลขบัตร/พาสปอร์ตที่สมัคร',
+      extStatusCheckBtn: 'ตรวจสอบสถานะ',
+      regIdCardHint: 'กรุณาแนบภาพสำเนาบัตรประชาชนเพื่อยืนยันตัวตนก่อนกดยืนยันการสมัคร',
+      btnCardReplace: 'ขอทำบัตรใหม่ (ชำรุด / สูญหาย)',
+      profIdCardTitle: 'สำเนาบัตรประชาชน / พาสปอร์ต',
+      profIdCardMissing: 'ยังไม่ได้แนบ',
+      btnViewIdCard: 'ดูสำเนาบัตร',
+      profIdCardHint: 'รองรับ JPG/PNG/WEBP ไม่เกิน 5 MB (เก็บในพื้นที่ส่วนตัวปลอดภัยตามมาตรฐาน PDPA)',
+      extHskDuration: 'ระยะเวลาที่เรียนภาษาจีน *',
+      extHskDurPlaceholder: '-- เลือกระยะเวลาที่เรียน --',
+      extHskDurLt6m: 'น้อยกว่า 6 เดือน',
+      extHskDur6m1y: '6 เดือน - 1 ปี',
+      extHskDur12y: '1 - 2 ปี',
+      extHskDur23y: '2 - 3 ปี',
+      extHskDurGt3y: 'มากกว่า 3 ปี',
+      extHskDurSelf: 'ศึกษาด้วยตนเอง',
+      rcPayeeLbl: 'ผู้รับเงิน:',
+      rcFinanceDept: 'ฝ่ายการเงิน OCA',
+      rcPayeeSign: '(ลงชื่อเจ้าหน้าที่ฝ่ายการเงิน)',
+      rcManagerLbl: 'ผู้จัดการ / Manager: ....................................',
+      rcManagerSign: '(ลายมือชื่อผู้มีอำนาจ)',
       btnStudentManual: 'คู่มือการใช้งาน',
       btnGuestEnablePush: 'เปิดรับข่าวประชาสัมพันธ์บนเครื่องนี้',
       manualModalTitle: 'คู่มือการใช้งานระบบนักศึกษา OCA',
@@ -838,6 +867,32 @@
       btnDownloadCard: 'Save Card (PNG)',
       btnDownloadReceipt: 'Save Receipt (PNG)',
       btnPrintReceiptA5: 'Print Receipt (A5)',
+      errSaveFailed: 'Could not save changes. Please try again.',
+      profDupId: 'This Citizen ID / Passport number already exists in the system.',
+      extTabRegister: 'New Registration',
+      extTabStatus: 'Check Status / Resubmit Slip',
+      extStatusRefLbl: 'Application Reference (e.g. HSKEXT-700001)',
+      extStatusVerifyLbl: 'Registered Phone or ID / Passport No.',
+      extStatusCheckBtn: 'Check Status',
+      regIdCardHint: 'Please attach a copy of your ID card or passport to verify identity before submitting.',
+      btnCardReplace: 'Replace Card (Damaged / Lost)',
+      profIdCardTitle: 'ID Card / Passport Copy',
+      profIdCardMissing: 'Not attached',
+      btnViewIdCard: 'View ID Copy',
+      profIdCardHint: 'Supports JPG/PNG/WEBP up to 5 MB (stored privately under PDPA security).',
+      extHskDuration: 'Chinese Study Duration *',
+      extHskDurPlaceholder: '-- Select duration --',
+      extHskDurLt6m: 'Less than 6 months',
+      extHskDur6m1y: '6 months - 1 year',
+      extHskDur12y: '1 - 2 years',
+      extHskDur23y: '2 - 3 years',
+      extHskDurGt3y: 'More than 3 years',
+      extHskDurSelf: 'Self-study',
+      rcPayeeLbl: 'Received by:',
+      rcFinanceDept: 'OCA Finance Dept.',
+      rcPayeeSign: '(Finance Officer Signature)',
+      rcManagerLbl: 'Manager: ....................................',
+      rcManagerSign: '(Authorized Signature)',
       btnStudentManual: 'User Guide',
       btnGuestEnablePush: 'Enable Notice Alerts on This Device',
       manualModalTitle: 'OCA Student Portal Guide',
@@ -1258,6 +1313,32 @@
       btnDownloadCard: '保存学生证 (PNG)',
       btnDownloadReceipt: '保存收据 (PNG)',
       btnPrintReceiptA5: '打印收据 (A5)',
+      errSaveFailed: '保存失败，请稍后重试。',
+      profDupId: '该身份证号或护照号已存在于系统中。',
+      extTabRegister: '新报名',
+      extTabStatus: '查询状态 / 重传凭证',
+      extStatusRefLbl: '报名参考号（如 HSKEXT-700001）',
+      extStatusVerifyLbl: '报名手机号或身份证/护照号',
+      extStatusCheckBtn: '查询状态',
+      regIdCardHint: '提交报名之前请先上传身份证或护照复印件以核实身份。',
+      btnCardReplace: '补办学生证（损坏 / 遗失）',
+      profIdCardTitle: '身份证 / 护照复印件',
+      profIdCardMissing: '尚未上传',
+      btnViewIdCard: '查看证件照',
+      profIdCardHint: '支持 JPG/PNG/WEBP，不超过 5 MB（按 PDPA 标准加密私密存储）。',
+      extHskDuration: '学习中文时长 *',
+      extHskDurPlaceholder: '-- 请选择学习时长 --',
+      extHskDurLt6m: '少于 6 个月',
+      extHskDur6m1y: '6 个月 - 1 年',
+      extHskDur12y: '1 - 2 年',
+      extHskDur23y: '2 - 3 年',
+      extHskDurGt3y: '3 年以上',
+      extHskDurSelf: '自学',
+      rcPayeeLbl: '收款人：',
+      rcFinanceDept: 'OCA 财务部',
+      rcPayeeSign: '（财务人员签字）',
+      rcManagerLbl: '主管 / Manager：....................................',
+      rcManagerSign: '（授权签字）',
       btnStudentManual: '使用指南',
       btnGuestEnablePush: '在此设备上开启公告通知',
       manualModalTitle: 'OCA 学生端使用指南',
@@ -1989,6 +2070,7 @@
 
   function setLang(lang) {
     _currentLang = I18N[lang] ? lang : 'th';
+    global._currentSystemLang = _currentLang;
     localStorage.setItem(LANG_KEY, _currentLang);
     document.documentElement.lang = _currentLang;
     document.querySelectorAll('.st-lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === _currentLang));
@@ -1997,6 +2079,17 @@
     const flipLbl = document.getElementById('lblFlipCardBtn');
     if (flipLbl) flipLbl.textContent = t(_isCardFlipped ? 'flipCardFront' : 'flipCardBack');
     renderNoticeCards();
+    if (global.OcaExternalExam && typeof global.OcaExternalExam.onLangChange === 'function') {
+      try { global.OcaExternalExam.onLangChange(_currentLang); } catch (_) {}
+    }
+    const cardRepModal = document.getElementById('modalStudentCardReplace');
+    if (cardRepModal && cardRepModal.style.display === 'flex' && global.OcaStudentPortal && typeof global.OcaStudentPortal.openCardReplaceModal === 'function') {
+      try { global.OcaStudentPortal.openCardReplaceModal(); } catch (_) {}
+    }
+    const manualModal = document.getElementById('modalStudentManual');
+    if (manualModal && !manualModal.classList.contains('st-hidden') && typeof renderStudentManualContent === 'function') {
+      renderStudentManualContent(_currentLang);
+    }
     if (_student) {
       renderHeaderAndProfile();
       renderStudentCoursePathway();
@@ -2143,7 +2236,7 @@
   function formatDeliveryMethodLabel(raw) {
     const s = String(raw || '').trim();
     if (!s || s === 'รับเอง') return t('delivPickupShort');
-    if (/จัดส่ง|ship|parcel|ems|flash|kerry/i.test(s)) return t('delivShip');
+    if (isStudentShippingDelivery(s)) return t('delivShip');
     return s;
   }
 
@@ -2499,7 +2592,7 @@
       document.documentElement.classList.remove('oca-boot-auth', 'oca-boot-register', 'oca-boot-app');
       document.documentElement.classList.add('oca-view-switched');
     }
-    ['viewStudentWelcome', 'viewStudentAuth', 'viewStudentRegister', 'viewStudentApp'].forEach(id => {
+    ['viewStudentWelcome', 'viewStudentAuth', 'viewStudentRegister', 'viewStudentApp', 'viewExternalHsk'].forEach(id => {
       const el = document.getElementById(id);
       if (el) {
         el.classList.toggle('st-hidden', id !== viewId);
@@ -3046,9 +3139,18 @@
       return;
     }
     const regPhoneRaw = (document.getElementById('regPhone')?.value || '').trim();
-    if (regPhoneRaw && global.OcaSharedUtils && typeof global.OcaSharedUtils.validatePhone === 'function' && !global.OcaSharedUtils.validatePhone(regPhoneRaw)) {
+    const regEmergPhoneRaw = (document.getElementById('regEmergPhone')?.value || '').trim();
+    const _valPhoneFn = (global.OcaSharedUtils && typeof global.OcaSharedUtils.validatePhone === 'function') ? global.OcaSharedUtils.validatePhone : null;
+    if (regPhoneRaw && _valPhoneFn && !_valPhoneFn(regPhoneRaw)) {
       if (errEl) {
         errEl.textContent = _currentLang === 'en' ? 'Phone number must be 8–15 digits.' : (_currentLang === 'zh' ? '电话号码需为 8–15 位数字。' : 'กรุณากรอกเบอร์โทรศัพท์ 8–15 หลัก');
+        errEl.classList.remove('st-hidden');
+      }
+      return;
+    }
+    if (regEmergPhoneRaw && _valPhoneFn && !_valPhoneFn(regEmergPhoneRaw)) {
+      if (errEl) {
+        errEl.textContent = _currentLang === 'en' ? 'Emergency phone number must be 8–15 digits.' : (_currentLang === 'zh' ? '紧急联系电话需为 8–15 位数字。' : 'กรุณากรอกเบอร์โทรฉุกเฉิน 8–15 หลัก');
         errEl.classList.remove('st-hidden');
       }
       return;
@@ -3340,18 +3442,20 @@
       const dropLbl = t('statusDroppedBadge');
       const s1 = document.getElementById('lblAppStatus');
       if (s1) { s1.textContent = dropLbl; s1.style.color = '#FCA5A5'; }
-      if (mobStatus) { mobStatus.textContent = dropLbl; mobStatus.style.color = '#FCA5A5'; }
+      if (mobStatus) { mobStatus.textContent = dropLbl; mobStatus.classList.add('is-dropped'); }
     } else {
       const s1 = document.getElementById('lblAppStatus');
       if (s1) s1.style.color = '#6EE7B7';
-      if (mobStatus) mobStatus.style.color = '#6EE7B7';
+      if (mobStatus) { mobStatus.classList.remove('is-dropped'); }
     }
     document.getElementById('bannerLegacyDob')?.classList.toggle('st-hidden', !_needsDobSetup);
 
     const _validTuitionAll = _receipts.filter(r => {
       if (!r) return false;
       const rt = String(r.receipt_type || 'tuition').trim().toLowerCase();
-      if (rt === 'book' || rt === 'textbook' || rt === 'exam' || rt === 'hsk' || rt === 'yct') return false;
+      if (['book', 'textbook', 'exam', 'hsk', 'yct', 'card', 'other', 'fee', 'transfer'].includes(rt)) return false;
+      const nm = String(r.item_name || '');
+      if (/ค่าทำบัตร|บัตรนักศึกษา|ค่าธรรมเนียมย้ายคอร์ส|CARD/i.test(nm)) return false;
       const st = String(r.status || '').toUpperCase();
       const cs = String(r.claim_status || '').toUpperCase();
       if (cs === 'VOIDED' || st === 'VOIDED' || st === 'CANCELLED' || st === 'SLIP_REJECTED' || st === 'PENDING_PAYMENT_VERIFICATION') return false;
@@ -3390,13 +3494,16 @@
       const isPrinted = Boolean(mPrint || String(_student.notes || '').includes('[CARD_PRINTED'));
       const langC = String(_currentLang || 'th').toLowerCase();
       if (hasUid) {
+        physCardEl.setAttribute('data-card-state', 'linked');
         physCardEl.style.cssText = 'width:100%; max-width:460px; text-align:center; padding:10px 14px; border-radius:12px; font-size:12.5px; font-weight:700; display:block; background:#D1FAE5; color:#065F46; border:1.5px solid #10B981;';
         physCardEl.innerHTML = `<i class="fa-solid fa-circle-check" style="margin-right:6px;"></i>` + (langC === 'en' ? 'Physical card issued & MIFARE linked' : (langC === 'zh' ? '实体学生证已发放并绑定芯片' : 'รับบัตรแข็งและผูกบัตร MIFARE เรียบร้อยแล้ว'));
       } else if (isPrinted) {
+        physCardEl.setAttribute('data-card-state', 'printed');
         const dtTxt = mPrint ? ` (${esc(mPrint[1])})` : '';
         physCardEl.style.cssText = 'width:100%; max-width:460px; text-align:center; padding:10px 14px; border-radius:12px; font-size:12.5px; font-weight:700; display:block; background:#E0F2FE; color:#0369A1; border:1.5px solid #38BDF8;';
         physCardEl.innerHTML = `<i class="fa-solid fa-id-card" style="margin-right:6px;"></i>` + (langC === 'en' ? `Physical card printed${dtTxt} — ready for pickup at academy` : (langC === 'zh' ? `实体学生证已打印${dtTxt}，请至学院领取` : `พิมพ์บัตรแข็งแล้ว${dtTxt} — สามารถติดต่อรับบัตรได้ที่สถาบัน`));
       } else {
+        physCardEl.setAttribute('data-card-state', 'pending');
         physCardEl.style.cssText = 'width:100%; max-width:460px; text-align:center; padding:10px 14px; border-radius:12px; font-size:12.5px; font-weight:700; display:block; background:#FEF3C7; color:#92400E; border:1.5px solid #F59E0B;';
         physCardEl.innerHTML = `<i class="fa-solid fa-clock" style="margin-right:6px;"></i>` + (langC === 'en' ? 'Physical card: pending issuance (digital card can be used)' : (langC === 'zh' ? '实体学生证：等待发卡（可先使用电子学生证）' : 'สถานะบัตรแข็ง: รอเจ้าหน้าที่ออกบัตร (สามารถใช้บัตรดิจิทัลนี้แทนได้)'));
       }
@@ -3689,7 +3796,8 @@
         editNotes.includes('[ยกเลิกใบเสร็จ')
       ) return false;
       const rType = String(r.receipt_type || 'tuition').toLowerCase().trim();
-      if (rType === 'book' || rType === 'textbook' || rType === 'exam' || rType === 'hsk' || rType === 'yct') return false;
+      if (['book', 'textbook', 'exam', 'hsk', 'yct', 'card', 'other', 'fee', 'transfer'].includes(rType)) return false;
+      if (/ค่าทำบัตร|บัตรนักศึกษา|ค่าธรรมเนียมย้ายคอร์ส|CARD/i.test(String(r.item_name || ''))) return false;
       return rType === 'tuition' || Boolean(r.course_name || r.item_name);
     });
   }
@@ -4315,15 +4423,25 @@
       const mins = Math.min(240, Math.max(5, idleVal));
       _idleTimeoutMs = mins * 60 * 1000;
     }
-    const slipGuardVal = appCfgMap.slip_guard_config;
-    if (slipGuardVal && typeof slipGuardVal === 'object') {
-      const bName = String(slipGuardVal.bankName || '').trim();
-      const bAcc = String(slipGuardVal.bankAccountName || '').trim();
-      const bNo = String(slipGuardVal.bankAccountNo || '').trim();
-      if (bName || bAcc) {
-        _bankAccountInfo = [bName, bAcc].filter(Boolean).join(' • ');
+    const chBank = (global.OcaCentralHub && typeof global.OcaCentralHub.getBankPayment === 'function')
+      ? global.OcaCentralHub.getBankPayment()
+      : null;
+    if (chBank && (chBank.bankName || chBank.accountHolder || chBank.accountNo)) {
+      const cbName = String(chBank.bankName || '').trim();
+      const cbHolder = String(chBank.accountHolder || '').trim();
+      if (cbName || cbHolder) _bankAccountInfo = [cbName, cbHolder].filter(Boolean).join(' • ');
+      if (chBank.accountNo) _bankAccountNo = String(chBank.accountNo).trim();
+    } else {
+      const slipGuardVal = appCfgMap.slip_guard_config;
+      if (slipGuardVal && typeof slipGuardVal === 'object') {
+        const bName = String(slipGuardVal.bankName || '').trim();
+        const bAcc = String(slipGuardVal.bankAccountName || '').trim();
+        const bNo = String(slipGuardVal.bankAccountNo || '').trim();
+        if (bName || bAcc) {
+          _bankAccountInfo = [bName, bAcc].filter(Boolean).join(' • ');
+        }
+        _bankAccountNo = bNo;
       }
-      _bankAccountNo = bNo;
     }
     if (appCfgMap.pwa_force_reload_ts !== undefined) {
       handlePwaForceReloadTs(appCfgMap.pwa_force_reload_ts);
@@ -4337,6 +4455,13 @@
     }
     const bankEl = document.getElementById('lblCheckoutBankAccount');
     if (bankEl) bankEl.textContent = _bankAccountInfo;
+    const topupBankEl = document.getElementById('lblTopupBankInfo');
+    if (topupBankEl) topupBankEl.textContent = _bankAccountInfo;
+    const topupNoEl = document.getElementById('lblTopupBankNo');
+    if (topupNoEl && _bankAccountNo) { topupNoEl.textContent = _bankAccountNo; topupNoEl.classList.remove('st-hidden'); }
+    if (global.OcaCentralHub && typeof global.OcaCentralHub.applyLiveDomBindings === 'function') {
+      try { global.OcaCentralHub.applyLiveDomBindings(); } catch (_) {}
+    }
     syncBankAccountNoDisplays();
     const shipRow = _feeRules.shippingFee || _feeRules.shipping_fee || _feeRules.textbook_shipping;
     _shippingFee = (shipRow && isFeeRuleActive(shipRow)) ? Number(shipRow.amount) : 0;
@@ -5306,8 +5431,19 @@
             : (isClosedWin
               ? (_currentLang === 'en' ? 'Closed' : (_currentLang === 'zh' ? '已截止' : 'ปิดรับสมัครแล้ว'))
               : (_currentLang === 'en' ? 'Full' : (_currentLang === 'zh' ? '已满' : 'ที่นั่งเต็มแล้ว'))));
-        const dLine = fmtThD(em.examDate);
-        const aLine = fmtThD(em.admitCardDate);
+        const fmtExamCe = (raw) => {
+          const s = String(raw || '').trim();
+          const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+          if (!m) return s;
+          let y = Number(m[1]);
+          if (y > 2400) y -= 543;
+          return `${m[3]}/${m[2]}/${y}`;
+        };
+        const dLine = fmtExamCe(em.examDate);
+        const aLine = fmtExamCe(em.admitCardDate);
+        const lblExamDt = _currentLang === 'en' ? 'Exam Date' : (_currentLang === 'zh' ? '考试日期' : 'วันสอบ');
+        const lblExamTm = _currentLang === 'en' ? 'Time' : (_currentLang === 'zh' ? '时间' : 'เวลา');
+        const lblAdmitDt = _currentLang === 'en' ? 'Admit Card' : (_currentLang === 'zh' ? '准考证领取' : 'รับบัตรประจำตัวสอบ');
         return `
         <div class="oca-course-card oca-cat-theme-EXAM" style="${isClosed ? 'opacity:0.72;' : ''}">
           <div class="oca-course-hero">
@@ -5320,9 +5456,14 @@
             </div>
           </div>
           <div style="padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;flex:1;">
-            <div style="font-size:12px;color:var(--text-muted);line-height:1.5;">
-              ${dLine ? `<div>วันสอบ: <strong style="color:var(--text-main);">${esc(dLine)}</strong>${em.time ? ` • เวลา: <strong style="color:var(--text-main);">${esc(em.time)}</strong>` : ''}</div>` : (em.time ? `<div>เวลาสอบ: <strong style="color:var(--text-main);">${esc(em.time)}</strong></div>` : '')}
-              ${aLine ? `<div>รับบัตรประจำตัวสอบ: <strong style="color:var(--text-main);">${esc(aLine)}</strong></div>` : ''}
+            <div class="oca-course-mob-meta" style="font-size:11px;font-weight:700;gap:4px;flex-wrap:wrap;align-items:center;">
+              <span>${esc(em.group || 'HSK')} • ${esc(em.format || 'Paper')}</span>
+              ${seatPill}
+            </div>
+            <div class="oca-course-title" style="font-size:13px;font-weight:800;">${esc(em.level || c.code)}</div>
+            <div style="font-size:12px;line-height:1.5;opacity:0.9;">
+              ${dLine ? `<div>${esc(lblExamDt)}: <strong>${esc(dLine)}</strong>${em.time ? ` • ${esc(lblExamTm)}: <strong>${esc(em.time)}</strong>` : ''}</div>` : (em.time ? `<div>${esc(lblExamTm)}: <strong>${esc(em.time)}</strong></div>` : '')}
+              ${aLine ? `<div>${esc(lblAdmitDt)}: <strong>${esc(aLine)}</strong></div>` : ''}
             </div>
             <div class="oca-course-foot" style="gap:6px;flex-wrap:wrap;">
               ${isClosed
@@ -5470,6 +5611,8 @@
       showToast(`${t('errAlreadyEnrolledTerm')} (${dupCourse.code})`);
       return;
     }
+    const exSelReset = document.getElementById('selCheckoutExamDelivery');
+    if (exSelReset) exSelReset.value = 'รับเอง';
     pushStudentHistoryGuard('modal:checkout');
     _checkoutItems = items;
     _checkoutCourse = items[0];
@@ -5707,11 +5850,13 @@
       return;
     }
     if (String(parsed.section).toUpperCase() === 'WAIT_ASSIGN') {
-      hint.style.background = '#F0FDF4'; hint.style.borderColor = '#86EFAC'; hint.style.color = '#166534';
+      hint.setAttribute('data-state', 'warn');
+      hint.style.background = '#FEF3C7'; hint.style.borderColor = '#F59E0B'; hint.style.color = '#92400E';
       hint.innerHTML = `<i class="fa-solid fa-hourglass-half"></i> <span>${esc(t('chkGroupNoMapHint'))}</span>`;
       hint.classList.remove('st-hidden');
       return;
     }
+    hint.removeAttribute('data-state');
     const items = _checkoutItems.length ? _checkoutItems : (_checkoutCourse ? [_checkoutCourse] : []);
     const primaryTuition = items.find((c) => { const cat = detectCategory(c); return cat !== 'BOOKS' && cat !== 'EXAM'; });
     const schedVal = (document.getElementById('selCheckoutSched')?.value || '').trim();
@@ -5809,6 +5954,13 @@
       populateCheckoutGroupOptions(false);
     }
     const b = computeCheckoutBreakdown(items, deliv, schedVal);
+    const selDelivEl = document.getElementById('selCheckoutDelivery');
+    if (selDelivEl && selDelivEl.options && selDelivEl.options[1]) {
+      const sFeeNum = Math.max(0, Number(_shippingFee || 0));
+      selDelivEl.options[1].textContent = sFeeNum > 0
+        ? `${t('delivShip').replace(/\s*\(\+฿[\d,.]+\)/, '')} (+฿${sFeeNum.toLocaleString('en-US')})`
+        : t('delivShip').replace(/\s*\(\+฿[\d,.]+\)/, '');
+    }
     const hasExamInCart = items.some((c) => detectCategory(c) === 'EXAM');
     const examDelivAnchor = document.getElementById('selCheckoutDelivery')?.parentElement;
     let examDelivWrap = document.getElementById('boxCheckoutExamResultDelivery');
@@ -5822,9 +5974,18 @@
       const exRule = _feeRules.hsk_result_shipping_fee || null;
       const exShipOn = Boolean(exRule && String(exRule.mode || 'always').toLowerCase() !== 'disabled');
       const exShipFee = exShipOn ? Math.max(0, Number(exRule.amount || 0)) : 0;
-      if (!document.getElementById('selCheckoutExamDelivery')) {
-        examDelivWrap.innerHTML = `<label for="selCheckoutExamDelivery" style="display:block;font-size:12px;font-weight:800;color:#0369A1;margin-bottom:4px;"><i class="fa-solid fa-envelope-open-text"></i> วิธีรับผลสอบ HSK / YCT</label><select id="selCheckoutExamDelivery" class="st-input" onchange="OcaStudentPortal.recalcCheckout()"><option value="รับเอง">รับผลสอบด้วยตนเองที่สถาบัน (ฟรี ฿0)</option>${exShipOn ? `<option value="จัดส่งผลสอบ">จัดส่งผลสอบทางไปรษณีย์ (+฿${exShipFee.toLocaleString('th-TH')} เหมาจ่ายต่อใบเสร็จ)</option>` : ''}</select>`;
-      }
+      const exPrevSel = document.getElementById('selCheckoutExamDelivery');
+      const exPrevVal = exPrevSel ? exPrevSel.value : 'รับเอง';
+      const exLbl = _currentLang === 'en' ? 'HSK / YCT Result Delivery' : (_currentLang === 'zh' ? 'HSK / YCT 成绩单领取方式' : 'วิธีรับผลสอบ HSK / YCT');
+      const exPickLbl = _currentLang === 'en' ? 'Pick up in person at academy (Free ฿0)' : (_currentLang === 'zh' ? '到校自取成绩单（免费 ฿0）' : 'รับผลสอบด้วยตนเองที่สถาบัน (ฟรี ฿0)');
+      const exShipLbl = _currentLang === 'en'
+        ? `Postal delivery (+฿${exShipFee.toLocaleString('en-US')} per receipt)`
+        : (_currentLang === 'zh'
+          ? `邮寄成绩单（+฿${exShipFee.toLocaleString('en-US')} / 每张收据）`
+          : `จัดส่งผลสอบทางไปรษณีย์ (+฿${exShipFee.toLocaleString('en-US')} เหมาจ่ายต่อใบเสร็จ)`);
+      examDelivWrap.innerHTML = `<label for="selCheckoutExamDelivery" style="display:block;font-size:12px;font-weight:800;color:#0369A1;margin-bottom:4px;"><i class="fa-solid fa-envelope-open-text"></i> ${esc(exLbl)}</label><select id="selCheckoutExamDelivery" class="st-input" onchange="OcaStudentPortal.recalcCheckout()"><option value="รับเอง">${esc(exPickLbl)}</option>${exShipOn ? `<option value="จัดส่งผลสอบ">${esc(exShipLbl)}</option>` : ''}</select>`;
+      const exNewSel = document.getElementById('selCheckoutExamDelivery');
+      if (exNewSel) exNewSel.value = (exShipOn && exPrevVal === 'จัดส่งผลสอบ') ? 'จัดส่งผลสอบ' : 'รับเอง';
       examDelivWrap.classList.remove('st-hidden');
     } else if (examDelivWrap) {
       examDelivWrap.classList.add('st-hidden');
@@ -5920,8 +6081,10 @@
     }
     const isExamOnlyPre = items.every((c) => detectCategory(c) === 'EXAM');
     const delivPre = document.getElementById('selCheckoutDelivery')?.value || 'รับเอง';
+    const examResDelivPre = (items.some((c) => detectCategory(c) === 'EXAM') && document.getElementById('selCheckoutExamDelivery')?.value === 'จัดส่งผลสอบ') ? 'จัดส่งผลสอบ' : '';
+    const needsShippingAddress = (!isExamOnlyPre && isStudentShippingDelivery(delivPre)) || examResDelivPre === 'จัดส่งผลสอบ';
     let finalShipAddr = String((_student && _student.address) || '').trim();
-    if (!isExamOnlyPre && isStudentShippingDelivery(delivPre)) {
+    if (needsShippingAddress) {
       const shipInp = document.getElementById('inpCheckoutShippingAddr');
       if (shipInp && !shipInp.classList.contains('st-hidden') && shipInp.value.trim()) {
         finalShipAddr = shipInp.value.trim();
@@ -6078,7 +6241,7 @@
         if (selectedCheckoutGroup.lecturerName) extraMeta.ir = String(selectedCheckoutGroup.lecturerName).trim().slice(0, 60);
         if (selectedCheckoutGroup.room) extraMeta.rm = String(selectedCheckoutGroup.room).trim().slice(0, 30);
       }
-      if (!isExamOnlyPre && isStudentShippingDelivery(deliv) && finalShipAddr) {
+      if (needsShippingAddress && finalShipAddr) {
         extraMeta.ad = finalShipAddr.slice(0, 200);
       }
       if (slipGuardMeta) {
@@ -6407,7 +6570,8 @@
       const claimSt = String(r.claim_status || '').toUpperCase();
       if (claimSt === 'VOIDED' || st === 'VOIDED' || st === 'CANCELLED' || st === 'SLIP_REJECTED' || st === 'PENDING_PAYMENT_VERIFICATION') return false;
       const rType = String(r.receipt_type || 'tuition').toLowerCase().trim();
-      return rType !== 'book' && rType !== 'textbook' && rType !== 'exam' && rType !== 'hsk' && rType !== 'yct';
+      if (['book', 'textbook', 'exam', 'hsk', 'yct', 'card', 'other', 'fee', 'transfer'].includes(rType)) return false;
+      return !/ค่าทำบัตร|บัตรนักศึกษา|ค่าธรรมเนียมย้ายคอร์ส|CARD/i.test(String(r.item_name || ''));
     });
     const _nonTransferTuition = _allValidTuition.filter((r) => !String(r.item_name || '').includes('ค่าธรรมเนียมย้ายคอร์ส'));
     const validTuition = _nonTransferTuition.length > 0 ? _nonTransferTuition : _allValidTuition;
@@ -6716,8 +6880,18 @@
     const dobIso = normalizeDobIso(document.getElementById('profDob')?.value || '');
     if (!dobIso) { showToast(t('errBadDob')); return; }
     const rawPhoneInp = (document.getElementById('profPhone')?.value || '').trim();
+    const rawEmergPhoneInp = (document.getElementById('profEmergPhone')?.value || '').trim();
     const phoneMatches = (rawPhoneInp.match(/\+?\d[\d\-]{6,14}/g) || []).filter(m => m.replace(/\D/g, '').length >= 8);
     if (phoneMatches.length >= 2) { showToast(t('errSinglePhoneOnly')); return; }
+    const _valProfPhone = (global.OcaSharedUtils && typeof global.OcaSharedUtils.validatePhone === 'function') ? global.OcaSharedUtils.validatePhone : null;
+    if (rawPhoneInp && _valProfPhone && !_valProfPhone(rawPhoneInp)) {
+      showToast(_currentLang === 'en' ? 'Phone number must be 8–15 digits.' : (_currentLang === 'zh' ? '电话号码需为 8–15 位数字。' : 'กรุณากรอกเบอร์โทรศัพท์ 8–15 หลัก'));
+      return;
+    }
+    if (rawEmergPhoneInp && _valProfPhone && !_valProfPhone(rawEmergPhoneInp)) {
+      showToast(_currentLang === 'en' ? 'Emergency phone number must be 8–15 digits.' : (_currentLang === 'zh' ? '紧急联系电话需为 8–15 位数字。' : 'กรุณากรอกเบอร์โทรฉุกเฉิน 8–15 หลัก'));
+      return;
+    }
     const companyTaxIdInp = (document.getElementById('profCompanyTaxId')?.value || '').trim().replace(/\D/g, '');
     if (companyTaxIdInp && companyTaxIdInp.length !== 13) { showToast(t('errBadTaxId')); return; }
 
@@ -6873,13 +7047,20 @@
         if (!updErr && Array.isArray(updRows) && updRows.length > 0) {
           _student = updRows[0];
         } else {
-          const { error: rpcErr } = await _sb.rpc('student_portal_update_profile', {
+          const { data: rpcRes, error: rpcErr } = await _sb.rpc('student_portal_update_profile', {
             p_student_id: sid, p_birth_date: dobIso, p_phone: phone, p_line_id: lineId, p_email: email, p_address: address,
-            p_emergency_name: emergName, p_emergency_phone: emergPhone, p_emergency_relation: emergRel
+            p_emergency_name: emergName, p_emergency_phone: emergPhone, p_emergency_relation: emergRel,
+            p_prefix: prefix, p_full_name: fullName, p_citizen_id: (!hadId && citizenId ? citizenId : null),
+            p_passport_no: (passportNo && passportNo !== _student.passport_no ? passportNo : null),
+            p_ethnicity: ethnicity, p_nationality: nationality, p_language_level: languageLevel, p_notes: notes
           });
           if (!_student || String(_student.student_id || '').trim() !== sid) return;
-          if (rpcErr) throw (updErr || rpcErr);
-          Object.assign(_student, { prefix, birth_date: dobIso, phone_number: phone, line_id: lineId, email, address, emergency_name: emergName, emergency_phone: emergPhone, emergency_relation: emergRel, notes });
+          if (rpcErr || (rpcRes && rpcRes.success === false)) {
+            throw (rpcErr || new Error((rpcRes && rpcRes.message) || (updErr && updErr.message) || t('errSaveFailed')));
+          }
+          const { data: refRow } = await _sb.from('students').select('*').eq('student_id', sid).maybeSingle();
+          if (refRow) _student = refRow;
+          else Object.assign(_student, { prefix, full_name: fullName, ethnicity, nationality, language_level: languageLevel, birth_date: dobIso, phone_number: phone, line_id: lineId, email, address, emergency_name: emergName, emergency_phone: emergPhone, emergency_relation: emergRel, notes });
         }
         _needsDobSetup = false;
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({ student: _student, needsDobSetup: false }));
@@ -6943,6 +7124,7 @@
       await loadStudentAppData(true);
       if (!_student || String(_student.student_id || '').trim() !== scheduledSid) return;
       if (!document.getElementById('modalStudentCheckout')?.classList.contains('st-hidden')) {
+        populateCheckoutGroupOptions(true);
         recalcCheckout();
       }
       if (refreshOpenRc) {
@@ -7208,6 +7390,7 @@
             k === ('pending_slip:' + sid) ||
             k === ('pending_slip_var:' + sid) ||
             k === ('pending_slip_topup:' + sid) ||
+            k === ('student_id_card:' + sid) ||
             (k.startsWith('pending_slip_c') && k.includes(':' + sid))
           );
           if (exactSyncKeys.has(k) || syncPrefixes.some(p => k.startsWith(p)) || isOwnPendingKey) {
@@ -7854,7 +8037,12 @@
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:11.5px;margin:7px 0;color:#334155;">
-        <div>ชำระโดย: <strong class="oca-dm-blue">[${isCredit ? '&nbsp;' : '<i class="fa-solid fa-check"></i>'}] โอนเงิน</strong> &nbsp; <strong class="${isCredit ? 'oca-dm-blue' : ''}">[${isCredit ? '<i class="fa-solid fa-check"></i>' : '&nbsp;'}] เครดิต</strong></div>
+        ${(() => {
+          const pmRaw = String(r.payment_method || '');
+          const isCash = /เงินสด|cash/i.test(pmRaw);
+          const isTrf = !isCredit && !isCash;
+          return `<div>ชำระโดย: <strong class="${isCash ? 'oca-dm-blue' : ''}">[${isCash ? '<i class="fa-solid fa-check"></i>' : '&nbsp;'}] เงินสด</strong> &nbsp; <strong class="${isTrf ? 'oca-dm-blue' : ''}">[${isTrf ? '<i class="fa-solid fa-check"></i>' : '&nbsp;'}] โอนเงิน</strong> &nbsp; <strong class="${isCredit ? 'oca-dm-blue' : ''}">[${isCredit ? '<i class="fa-solid fa-check"></i>' : '&nbsp;'}] เครดิต</strong></div>`;
+        })()}
         <div>รูปแบบ: <strong class="oca-dm-blue">${esc(r.learning_mode || 'Onsite')}</strong></div>
       </div>
 
@@ -7864,8 +8052,12 @@
           let exArr = [];
           if (m) { try { exArr = JSON.parse(m[1]); } catch (_) {} }
           const exRm = (exArr.length > 0 && typeof global.formatExamReceiptRemarks === 'function') ? global.formatExamReceiptRemarks(exArr) : '';
-          if (String(r.receipt_type || '').toLowerCase() === 'exam' && exRm) {
+          const rcTypeLow = String(r.receipt_type || '').toLowerCase();
+          if (rcTypeLow === 'exam' && exRm) {
             return `<div><strong>หมายเหตุสอบ:</strong> <strong class="oca-dm-blue">${esc(exRm)}</strong></div>`;
+          }
+          if (['book', 'textbook', 'card', 'other', 'fee', 'transfer'].includes(rcTypeLow) || /ค่าทำบัตร|บัตรนักศึกษา|ค่าธรรมเนียมย้ายคอร์ส/i.test(String(r.item_name || ''))) {
+            return `<div><strong>หมายเหตุ:</strong> ${esc(rcTypeLow === 'book' || rcTypeLow === 'textbook' ? 'รายการจำหน่ายตำราเรียน (แสดง QR เพื่อรับตำราที่สถาบัน)' : 'รายการชำระค่าธรรมเนียม / บริการอื่นๆ')}</div>`;
           }
           const _rf = (global.OcaCentralHub && typeof global.OcaCentralHub.getReceiptFooter === 'function') ? global.OcaCentralHub.getReceiptFooter() : { roomNote: '(ห้องเรียนสามารถมาดูได้ในวันเปิดเรียน)', policyNote: '' };
           return `<div><strong>หมายเหตุ:</strong> กำหนดวันเปิดเรียน วันที่ <strong class="oca-dm-blue">${esc(termDateText)}</strong> <span style="color:#0369A1;">${esc(_rf.roomNote)}</span></div>${_rf.policyNote ? `<div style="font-size:10.5px;margin-top:2px;color:#475569;">${esc(_rf.policyNote)}</div>` : ''}${exRm ? `<div style="font-size:11px;margin-top:2px;color:#0369A1;"><strong>ข้อมูลสอบ:</strong> ${esc(exRm)}</div>` : ''}`;
@@ -8406,6 +8598,32 @@
     if (rejBanner) { rejBanner.innerHTML = ''; rejBanner.classList.add('st-hidden'); }
     _cart = []; _checkoutItems = []; _checkoutCourse = null; _feeRules = {};
     _courseDiscounts = {}; _courseLatePenalties = {}; _customLatePenaltyRules = [];
+    _pendingRegIdCard = null;
+    _hasIdCardCopy = false;
+    _activeCat = 'ALL';
+    const cSearchEl = document.getElementById('inpCourseSearch');
+    if (cSearchEl) cSearchEl.value = '';
+    const cardInnerEl = document.getElementById('ocaStudentCardInner');
+    if (cardInnerEl) cardInnerEl.classList.remove('flipped');
+    ['modalStudentCheckout', 'modalStudentTopupSlip', 'modalStudentReceiptDetail', 'modalStudentNotif', 'modalStudentCartDrawer', 'modalHskProfileGuard', 'modalStudentManual', 'modalFamilySwitcher', 'modalStudentNoticeDetail'].forEach((mid) => {
+      document.getElementById(mid)?.classList.add('st-hidden');
+    });
+    const crModal = document.getElementById('modalStudentCardReplace');
+    if (crModal) crModal.style.display = 'none';
+    ['boxProfIdCardInlinePreview', 'boxStudentReceiptsList', 'boxStudentPendingSlipsList', 'boxStudentScheduleList', 'boxStudentNotifList', 'boxRcDetailBody', 'lblRcQrStatusMsg', 'boxCheckoutExamResultDelivery'].forEach((cid) => {
+      const el = document.getElementById(cid);
+      if (el) el.innerHTML = '';
+    });
+    try {
+      if (logoutSid) {
+        sessionStorage.removeItem('oca_st_push_synced_' + logoutSid);
+        sessionStorage.removeItem('oca_st_ack_reject_' + logoutSid);
+      }
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const sk = sessionStorage.key(i) || '';
+        if (sk.startsWith('oca_st_push_synced_') || sk.startsWith('oca_st_ack_reject_')) sessionStorage.removeItem(sk);
+      }
+    } catch (_) {}
     _isSubmittingTopup = false; _pendingShortfall = null; _pendingTopupSlip = null; _pendingSlipMeta = null; _receiptsTotalCount = 0; _isCardFlipped = false;
     _customFees = [];
     if (global._activeOcaNoticeChannel) { try { if (_sb && typeof _sb.removeChannel === 'function') _sb.removeChannel(global._activeOcaNoticeChannel); } catch (_) {} global._activeOcaNoticeChannel = null; }
@@ -8758,6 +8976,8 @@
   }
 
   global.addEventListener('popstate', () => {
+    const crEl = document.getElementById('modalStudentCardReplace');
+    if (crEl && crEl.style.display === 'flex') { crEl.style.display = 'none'; return; }
     const modalClosers = [
       ['modalStudentPwaGuide', closePwaGuide],
       ['modalStudentManual', closeStudentManual],
@@ -8766,6 +8986,8 @@
       ['modalStudentIdLookup', closeSidLookupModal],
       ['modalStudentNotif', closeNotifModal],
       ['modalStudentCartDrawer', closeCartDrawer],
+      ['modalStudentTopupSlip', closeTopupSlipModal],
+      ['modalHskProfileGuard', () => document.getElementById('modalHskProfileGuard')?.classList.add('st-hidden')],
       ['modalStudentCheckout', closeCheckout]
     ];
     for (const [id, fn] of modalClosers) {
@@ -8778,6 +9000,11 @@
     const sbEl = document.getElementById('stAppSidebar');
     if (sbEl && sbEl.classList.contains('open')) {
       toggleSidebar(false);
+      return;
+    }
+    const extView = document.getElementById('viewExternalHsk');
+    if (extView && !extView.classList.contains('st-hidden') && global.OcaExternalExam && typeof global.OcaExternalExam.closeExternalHskView === 'function') {
+      global.OcaExternalExam.closeExternalHskView();
       return;
     }
     const regView = document.getElementById('viewStudentRegister');
@@ -8797,13 +9024,17 @@
 
   global.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    const crEl = document.getElementById('modalStudentCardReplace');
+    if (crEl && crEl.style.display === 'flex') { crEl.style.display = 'none'; return; }
     const modalClosers = [
       ['modalStudentPwaGuide', closePwaGuide],
       ['modalStudentManual', closeStudentManual],
       ['modalStudentNoticeDetail', closeNoticeDetail],
       ['modalStudentReceiptDetail', closeReceiptDetail],
       ['modalStudentNotif', closeNotifModal],
-      ['modalStudentCartDrawer', closeCartDrawer]
+      ['modalStudentCartDrawer', closeCartDrawer],
+      ['modalStudentTopupSlip', closeTopupSlipModal],
+      ['modalHskProfileGuard', () => document.getElementById('modalHskProfileGuard')?.classList.add('st-hidden')]
     ];
     for (const [id, fn] of modalClosers) {
       const el = document.getElementById(id);
@@ -8830,7 +9061,9 @@
     if (regView && !regView.classList.contains('st-hidden')) return true;
     const extView = document.getElementById('viewExternalHsk');
     if (extView && !extView.classList.contains('st-hidden')) return true;
-    const busyModals = ['modalStudentCheckout', 'modalStudentIdLookup', 'modalRegSuccessSid'];
+    const crOpen = document.getElementById('modalStudentCardReplace');
+    if (crOpen && crOpen.style.display === 'flex') return true;
+    const busyModals = ['modalStudentCheckout', 'modalStudentIdLookup', 'modalRegSuccessSid', 'modalStudentTopupSlip', 'modalHskProfileGuard', 'modalStudentReceiptDetail'];
     return busyModals.some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('st-hidden');
@@ -8860,6 +9093,7 @@
           const lastTs = Number(sessionStorage.getItem('oca_student_sw_last_reload_ts') || 0);
           if (!global._ocaStudentSwReloaded && (Date.now() - lastTs) >= 300000) {
             global._ocaStudentSwReloaded = true;
+            saveStudentUpdateHandoff();
             sessionStorage.setItem('oca_student_sw_last_reload_ts', String(Date.now()));
             sessionStorage.setItem('oca_student_just_updated', '1');
             global.location.reload();
@@ -8884,10 +9118,12 @@
       document.body.appendChild(bar);
       setTimeout(() => { if (bar && bar.parentNode) bar.remove(); }, 3000);
     }
-    const deferTimer = setInterval(() => {
-      if (!global._ocaStudentDeferredAutoReload) { clearInterval(deferTimer); return; }
+    if (global._ocaStudentPwaDeferTimer) clearInterval(global._ocaStudentPwaDeferTimer);
+    global._ocaStudentPwaDeferTimer = setInterval(() => {
+      if (!global._ocaStudentDeferredAutoReload) { clearInterval(global._ocaStudentPwaDeferTimer); global._ocaStudentPwaDeferTimer = null; return; }
       if (!isStudentBusyInForm()) {
-        clearInterval(deferTimer);
+        clearInterval(global._ocaStudentPwaDeferTimer);
+        global._ocaStudentPwaDeferTimer = null;
         activateNow();
       }
     }, 3000);
@@ -8983,6 +9219,7 @@
           if (_studentSwRefreshing) return;
           _studentSwRefreshing = true;
           try {
+            saveStudentUpdateHandoff();
             sessionStorage.setItem('oca_student_sw_last_reload_ts', String(Date.now()));
             sessionStorage.setItem('oca_student_just_updated', '1');
           } catch (_) {}
@@ -9060,6 +9297,18 @@
   function downloadCardPng() {
     const face = document.querySelector(_isCardFlipped ? '.oca-id-face-back' : '.oca-id-face-front');
     const sid = (_student && _student.student_id) ? _student.student_id : 'student';
+    if (!face) return;
+    if (_isCardFlipped) {
+      const prevT = face.style.transform;
+      const prevBf = face.style.backfaceVisibility;
+      face.style.transform = 'none';
+      face.style.backfaceVisibility = 'visible';
+      Promise.resolve(downloadElAsPng(face, `oca-student-card-${sid}-back.png`)).finally(() => {
+        face.style.transform = prevT;
+        face.style.backfaceVisibility = prevBf;
+      });
+      return;
+    }
     downloadElAsPng(face, `oca-student-card-${sid}.png`);
   }
 
@@ -9092,7 +9341,7 @@
 
   const STUDENT_MANUAL_STEPS = {
     th: [
-      { n: 1, title: 'เข้าสู่ระบบครั้งแรก / ลืมรหัส น.ศ. / นักศึกษาใหม่', items: ['นักศึกษาเก่ากรอกรหัสนักศึกษา 7 หลัก และวันเดือนปีเกิด 8 หลัก (เช่น 15052540)', 'นักศึกษาเก่าที่ยังไม่มีวันเกิดในระบบ ให้กรอก 123456 เพื่อเข้าแล้วไปตั้งวันเกิดจริงในหน้าประวัติส่วนตัว', 'นักศึกษาใหม่กดปุ่ม "ลงทะเบียนใหม่ (นักศึกษาใหม่)" หน้าเข้าสู่ระบบ (เปิด-ปิดแยกตามช่วงเวลา 5 เทอม ตัดรอบเที่ยงคืน 00:00 น.)', 'ผู้สมัครสอบ HSK/YCT บุคคลภายนอกเลือกเปลี่ยนภาษา 3 ภาษา (ไทย / จีน / อังกฤษ) จากปุ่มรูปธงชาติบนหน้าฟอร์มได้ทันที', 'หากจำรหัสนักศึกษาไม่ได้ ให้กดปุ่ม "ตรวจสอบรหัสนักศึกษา" บนหน้าเข้าสู่ระบบ'], tip: 'เพื่อความปลอดภัย ระบบจะออกจากระบบอัตโนมัติเมื่อไม่ได้ใช้งาน สามารถสลับโหมดสว่าง/โหมดมืด และติดตั้งเป็นแอปบนหน้าจอโฮม (PWA) ได้ทันที' },
+      { n: 1, title: 'เข้าสู่ระบบครั้งแรก / ลืมรหัส น.ศ. / นักศึกษาใหม่', items: ['นักศึกษาเก่ากรอกรหัสนักศึกษา 7 หลัก และวันเดือนปีเกิด 8 หลัก (เช่น 15052540)', 'นักศึกษาเก่าที่ยังไม่มีวันเกิดในระบบ ให้กรอก 123456 เพื่อเข้าแล้วไปตั้งวันเกิดจริงในหน้าประวัติส่วนตัว', 'นักศึกษาใหม่กดปุ่ม "ลงทะเบียนใหม่ (นักศึกษาใหม่)" หน้าเข้าสู่ระบบ (เปิด-ปิดแยกตามช่วงเวลา 5 เทอม ตัดรอบเที่ยงคืน 00:00 น.)', 'ผู้สมัครสอบ HSK/YCT บุคคลภายนอกเลือกเปลี่ยนภาษา 3 ภาษา (ไทย / จีน / อังกฤษ) จากปุ่มรูปธงชาติบนหน้าฟอร์ม สลับไปแท็บ "ตรวจสอบสถานะ / ส่งสลิปใหม่" เพื่อติดตามผลหรือแนบสลิปใหม่ได้ตลอดเวลา และวันที่สอบแสดงเป็นปี ค.ศ.', 'หากจำรหัสนักศึกษาไม่ได้ ให้กดปุ่ม "ตรวจสอบรหัสนักศึกษา" บนหน้าเข้าสู่ระบบ'], tip: 'เพื่อความปลอดภัย ระบบจะออกจากระบบอัตโนมัติเมื่อไม่ได้ใช้งาน สามารถสลับโหมดสว่าง/โหมดมืด และติดตั้งเป็นแอปบนหน้าจอโฮม (PWA) ได้ทันที' },
       { n: 2, title: 'กรอกประวัติส่วนตัว & อัปโหลดสำเนาบัตรและรูปโปรไฟล์', items: ['ไปที่เมนู "ประวัติส่วนตัว & รูปโปรไฟล์"', 'ตรวจสอบชื่อ-สกุล (ภาษาอังกฤษแปลงเป็นตัวพิมพ์ใหญ่อัตโนมัติ) เลขบัตรประชาชน 13 หลักจริง (รองรับเลขไทยและบัตรขึ้นต้น 0) หรือพาสปอร์ต วันเกิด สัญชาติ อีเมล LINE ID เบอร์โทรศัพท์ ระยะเวลาที่เรียนภาษาจีน ที่อยู่จัดส่ง และข้อมูลติดต่อฉุกเฉินให้ครบทั้ง 11 รายการก่อนสมัครสอบ HSK/YCT', 'แนบสำเนาบัตรประชาชน / พาสปอร์ต (มีระบบตรวจสอบความคมชัดและสัดส่วนภาพเพื่อป้องกันรูปไม่ถูกต้อง; บันทึกแล้วดูภาพตัวอย่างขยายได้ตลอด) และอัปโหลดรูปหน้าตรงพื้นหลังเรียบ / สีขาว / สีฟ้า เพื่อออกบัตรแข็ง CR-80 และบัตรเข้าห้องสอบ'], tip: 'ระบบบันทึกแบบร่างในเครื่องให้อัตโนมัติเมื่อสลับแอปไปถ่ายรูปหรือสแกนโอนเงิน และจะล้างออกทันทีหลังยืนยันสมัครสำเร็จ' },
       { n: 3, title: 'ลงทะเบียนและแนบสลิป ต่อคอร์ส & ซื้อตำราเรียน', items: ['ไปที่เมนู "ลงทะเบียนและแนบสลิป" หรือกดการ์ด "ก้าวถัดไปแนะนำ" บนหน้าหลัก (ทั้ง 2 จุดแสดงป้ายเทอมล่าสุดของคอร์สเดิม; รอบสอบ HSK/YCT อยู่ใต้หมวด "สอบวัดความรู้ภาษาจีน"; หากเป็นหมวดตำรา ปุ่มจะแสดงว่า "ซื้อตำราเรียน"; ระบบเปิด-ปิดรับสมัครแยกนักศึกษาเก่าและนักศึกษาใหม่ครบ 5 เทอม ตัดรอบเที่ยงคืน 00:00 น.)', 'เลือกรอบเวลาเรียนและกลุ่มเรียน (หากคอร์สมีมากกว่า 1 กลุ่มจะมีตัวเลือก "กลุ่มอื่นๆ" ให้เลือก และจะยังไม่แสดงเลขห้องเรียนตอนสมัครจนกว่าเจ้าหน้าที่จะจัดห้องหลังปิดรับสมัคร)', 'หากเลือกจัดส่งพัสดุ สามารถแก้ไขและกดปุ่ม "บันทึกที่อยู่นี้" ได้ทันทีในหน้าชำระเงินก่อนส่งสลิป', 'สแกน QR ชำระเงินหรือคัดลอกเลขบัญชีตามยอดสุทธิ (นักศึกษาใหม่มีค่าแรกเข้าและยกเว้นค่าปรับล่าช้า ส่วนคอร์สดนตรีจีนยกเว้นค่าปรับล่าช้า) แนบภาพสลิปโอนเงินต้นฉบับที่มี QR Code ชัดเจนแล้วกดยืนยันส่งใบสมัคร'], tip: 'ระบบปฏิเสธอัตโนมัติหากใช้รูปอื่นที่ไม่มี QR สลิปธนาคาร, ใช้รูป QR จ่ายเงินแทนสลิป, สลิปหมดอายุ หรือใช้สลิปซ้ำกับผู้อื่น' },
       { n: 4, title: 'กรณีสลิปถูกปฏิเสธหรือโอนขาด', items: ['สังเกตแถบแจ้งเตือนสีแดงบนหน้าหลักหรือกระดิ่งแจ้งเตือน อ่านเหตุผลจากเจ้าหน้าที่', 'กดปุ่มส่งสลิปใหม่ แนบสลิปที่ถูกต้องแล้วยืนยันส่งอีกครั้ง (กรณีโอนขาด สามารถส่งสลิปโอนเพิ่มได้)', 'สถานะจะเปลี่ยนกลับเป็น "รอตรวจสลิป" เพื่อรอเจ้าหน้าที่อนุมัติ'], tip: 'หากพบปัญหาการโอนเงิน ติดต่อ LINE @ocaacademy หรือโทร 02-216-2826' },
@@ -9101,7 +9350,7 @@
       { n: 7, title: 'ความหมายป้ายแจ้งเตือนบนเมนูซ้าย & การแจ้งเตือนมือถือ', items: ['การเงิน & พัสดุ: ป้ายแดง (!) หมายถึงสลิปถูกปฏิเสธหรือยอดไม่ครบต้องส่งใหม่; ป้ายสีส้มแสดงจำนวนรายการรอตรวจหรือรอรับตำรา', 'ประวัติส่วนตัว & รูปโปรไฟล์: ป้ายสีส้มแสดงจำนวนข้อมูลสำคัญที่ยังกรอกไม่ครบ (หายอัตโนมัติเมื่อบันทึกครบ)', 'บัตรนักศึกษา: ป้ายสีเขียว (OK) หมายถึงบัตรแข็งพิมพ์เสร็จพร้อมรับที่สถาบัน; ป้ายสีส้ม (!) หมายถึงยังไม่ได้อัปโหลดรูปถ่ายทำบัตร', 'แจ้งเตือนมือถือ (Push): รองรับเปิดรับแจ้งเตือนพร้อมกันได้สูงสุด 3 อุปกรณ์ต่อบัญชี (มือถือ/แท็บเล็ต/คอมพิวเตอร์) ตัดการเชื่อมต่ออัตโนมัติเฉพาะเครื่องเมื่อออกจากระบบ (iPhone/iPad ต้องเพิ่มแอปลงหน้าจอโฮมก่อน)'], tip: 'ป้ายจะอัปเดตอัตโนมัติและล้างค่าทันทีเมื่อออกจากระบบ' }
     ],
     en: [
-      { n: 1, title: 'First Login, New Student Registration & ID Lookup', items: ['Returning students enter their 7-digit Student ID and 8-digit B.E. birth date (e.g. 15052540).', 'Legacy students without a birth date may enter 123456 once, then set their real birth date in Profile.', 'New students click "New Registration" on the login screen (controlled separately across 5 terms with 00:00 midnight cutoffs).', 'External HSK/YCT applicants can switch languages (Thai / Chinese / English) directly using the 3 flag buttons on the registration form.', 'Use "Check Student ID" on the login screen if you forgot your ID.'], tip: 'For security, the portal signs out automatically after inactivity. You can toggle Light/Dark mode and install the portal as a Home Screen app (PWA).' },
+      { n: 1, title: 'First Login, New Student Registration & ID Lookup', items: ['Returning students enter their 7-digit Student ID and 8-digit B.E. birth date (e.g. 15052540).', 'Legacy students without a birth date may enter 123456 once, then set their real birth date in Profile.', 'New students click "New Registration" on the login screen (controlled separately across 5 terms with 00:00 midnight cutoffs).', 'External HSK/YCT applicants can switch languages (Thai / Chinese / English) using the 3 flag buttons, switch to the "Check Status / Resubmit Slip" tab anytime to track approval or re-upload a rejected slip, and view all exam dates in C.E.', 'Use "Check Student ID" on the login screen if you forgot your ID.'], tip: 'For security, the portal signs out automatically after inactivity. You can toggle Light/Dark mode and install the portal as a Home Screen app (PWA).' },
       { n: 2, title: 'Complete 11-Field Profile, ID Copy & Photo', items: ['Open "Profile & Photo" in the menu.', 'Verify your name (English converts to UPPERCASE automatically), real 13-digit Thai Citizen ID (Thai digits & 0-prefix IDs supported) or Passport No., birth date, nationality, email, LINE ID, phone, Chinese study duration, shipping address, and emergency contact (all 11 items are required before HSK/YCT exam registration).', 'Attach your National ID / Passport copy (verified for resolution, aspect ratio, and image quality; saved previews support hover/click zoom) and a clear portrait photo for your physical CR-80 ID card and exam ticket.'], tip: 'Drafts and attached photos stay saved locally when switching apps and clear automatically after submission.' },
       { n: 3, title: 'Register & Slip, Pathway Renewal & Buy Textbooks', items: ['Go to "Register & Slip" or tap your recommended pathway card on Home (both display the latest term badge of your previous course; HSK/YCT exam rounds are under "Proficiency Exam"; textbook buttons read "Buy Textbook"; returning and new student windows follow 5-term schedules with 00:00 midnight cutoffs).', 'Choose your schedule and class group ("Other Group" appears only when a course has more than 1 group; classroom numbers stay hidden until staff assigns rooms after registration closes).', 'When selecting parcel delivery, edit and click "Save Address" directly on the checkout screen before uploading your slip.', 'Scan the QR code or copy the bank account number (new students pay the registration fee with no late penalty; Chinese Music courses are exempt from late penalties) and upload a clear original bank transfer slip.'], tip: 'Non-slip photos, PromptPay receive QRs, expired slips, and duplicate slips are automatically blocked.' },
       { n: 4, title: 'Resubmitting a Rejected or Shortfall Slip', items: ['Read the rejection notice banner on Home or in the notification bell.', 'Re-upload a valid slip (or top-up slip if underpaid) and submit again.', 'Your status automatically returns to "Pending Verification" for staff review.'], tip: 'For payment assistance, contact LINE @ocaacademy or call 02-216-2826.' },
@@ -9110,7 +9359,7 @@
       { n: 7, title: 'Sidebar Action Badges & Mobile Push Alerts', items: ['Finance & Shipping: Red ! means a slip was rejected or shortfall needs top-up; Amber number counts pending slips or unclaimed textbooks.', 'Profile & Photo: Amber number shows how many required fields are still missing (disappears once saved).', 'Student ID Card: Green OK means your physical card is ready for pickup; Amber ! means your portrait photo is still missing.', 'Mobile Push Alerts: Up to 3 devices per account stay connected simultaneously (phone, tablet, computer), auto-unlinking only the current device on logout (on iPhone/iPad, add the app to Home Screen first).'], tip: 'All badges update automatically and clear on sign-out.' }
     ],
     zh: [
-      { n: 1, title: '首次登录、新生注册与查询学号', items: ['老生输入 7 位学号及 8 位佛历出生日期（如 15052540）。', '尚未登记生日的老学员可先输入 123456 登录，随后在个人资料中补全真实生日。', '新生点击登录页“新生注册”按钮（按 5 学期独立开放，统一于 00:00 零点截止）。', '校外 HSK/YCT 报考者可直接在报名页点击三面国旗按钮切换泰语 / 中文 / 英语。', '忘记学号时，请点击登录页的“查询学号”按钮。'], tip: '为保障账号安全，长时间未操作将自动退出登录。支持随时切换浅色/深色模式，并可添加到手机主屏幕作为 PWA 应用使用。' },
+      { n: 1, title: '首次登录、新生注册与查询学号', items: ['老生输入 7 位学号及 8 位佛历出生日期（如 15052540）。', '尚未登记生日的老学员可先输入 123456 登录，随后在个人资料中补全真实生日。', '新生点击登录页“新生注册”按钮（按 5 学期独立开放，统一于 00:00 零点截止）。', '校外 HSK/YCT 报考者可点击三面国旗切换泰语 / 中文 / 英语，随时切至“查询状态 / 重传凭证”标签页查看进度或重传凭证，所有考试日期统一以公历显示。', '忘记学号时，请点击登录页的“查询学号”按钮。'], tip: '为保障账号安全，长时间未操作将自动退出登录。支持随时切换浅色/深色模式，并可添加到手机主屏幕作为 PWA 应用使用。' },
       { n: 2, title: '完善 11 项个人资料、身份证复印件与证件照', items: ['进入“个人资料与头像”菜单。', '核对姓名（英文自动转大写）、真实13位身份证号（支持泰文数字与0开头证件）或护照号、出生日期、国籍、邮箱、LINE ID、电话、中文学习时长、收件地址及紧急联系人（报考 HSK/YCT 前须补齐全部 11 项）。', '上传身份证或护照复印件（自动校验分辨率、比例与清晰度，保存后支持悬停或点击放大预览）以及清晰的正面证件照用于制作实体学生证及准考证。'], tip: '切换应用扫码支付或拍照时，本机自动保存填写草稿与已选图片，确认提交后自动清除。' },
       { n: 3, title: '选课报名与上传凭证、续报路径与购买教材', items: ['进入“选课报名与上传凭证”或点击首页“推荐下一步课程”卡片（两处均显示上一课程最近学期标签；考试场次归类在“汉语水平测试”下；教材分类按钮显示“购买教材”；新老生窗口按 5 学期独立管理并统一于 00:00 零点截止）。', '选择上课时间与班组（仅当课程超过 1 个班组时才显示“其他班组”；报名阶段不显示教室号，待截止后由教务统一分配显示）。', '选择邮寄教材时，可在结算页面直接修改并点击“保存地址”。', '扫码转账或复制收款账号（新生收取入学费并免除逾期滞纳金；中国乐器课程免除滞纳金），上传清晰的银行转账水单原图提交审核。'], tip: '系统自动拦截非水单图片、收款二维码、过期水单以及已被他人使用的重复水单。' },
       { n: 4, title: '凭证被退回或少转补款', items: ['查看首页红色提示横幅或通知铃铛中的退回原因。', '重新上传正确的转账凭证（如少转可补传水单）并再次提交。', '状态会自动恢复为“等待审核”，由财务人员重新核验。'], tip: '如有疑问请联系 LINE @ocaacademy 或致电 02-216-2826。' },
@@ -9146,6 +9395,7 @@
     const isRedirectingHtml = /^https?:$/i.test(global.location.protocol) && /\/student\.html$/i.test(global.location.pathname || '');
     if (isRedirectingHtml) {
       global.__ocaStudentBooted = true;
+      try { global.location.replace('./student/' + (global.location.search || '') + (global.location.hash || '')); } catch (_) {}
       return;
     }
     try {
@@ -9404,36 +9654,62 @@
         modal.addEventListener('click', (ev) => { if (ev.target === modal) modal.style.display = 'none'; });
         document.body.appendChild(modal);
       }
+      const crLang = String(_currentLang || 'th').toLowerCase();
+      const crTitle = crLang === 'en' ? 'Request Replacement Card (Damaged / Lost)' : (crLang === 'zh' ? '申请补办学生证（损坏 / 遗失）' : 'ขอทำบัตรนักศึกษาใหม่ (ชำรุด / สูญหาย)');
+      const crFeeLbl = crLang === 'en' ? 'Replacement Fee:' : (crLang === 'zh' ? '补办工本费：' : 'ค่าธรรมเนียมทำบัตรใหม่:');
+      const crReasonLbl = crLang === 'en' ? 'Reason' : (crLang === 'zh' ? '补办原因' : 'เหตุผลในการขอทำบัตรใหม่');
+      const crDamaged = crLang === 'en' ? 'Card Damaged' : (crLang === 'zh' ? '学生证损坏' : 'บัตรชำรุด');
+      const crLost = crLang === 'en' ? 'Card Lost' : (crLang === 'zh' ? '学生证遗失' : 'บัตรสูญหาย');
+      const crSlipLbl = crLang === 'en' ? `Attach Transfer Slip (฿${feeAmt.toLocaleString('en-US')}) *` : (crLang === 'zh' ? `上传转账水单（฿${feeAmt.toLocaleString('en-US')}）*` : `แนบสลิปโอนเงิน (฿${feeAmt.toLocaleString('en-US')}) *`);
+      const crSubmitLbl = crLang === 'en' ? 'Submit Card Replacement Request' : (crLang === 'zh' ? '提交补办申请' : 'ส่งคำขอทำบัตรใหม่');
       modal.innerHTML = `<div style="background:#FFFFFF;color:#0F172A;border-radius:14px;max-width:440px;width:100%;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.45);">` +
-        `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><strong style="font-size:15px;"><i class="fa-solid fa-id-card" style="color:#D97706;margin-right:6px;"></i>ขอทำบัตรนักศึกษาใหม่ (ชำรุด / สูญหาย)</strong><button type="button" onclick="document.getElementById('modalStudentCardReplace').style.display='none'" style="background:none;border:none;font-size:18px;cursor:pointer;color:#475569;" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>` +
-        `<div style="font-size:12.5px;color:#475569;margin-bottom:10px;">ค่าธรรมเนียมทำบัตรใหม่: <strong style="color:#047857;font-size:16px;">฿${feeAmt.toLocaleString()}</strong></div>` +
-        `<label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">เหตุผลในการขอทำบัตรใหม่</label>` +
-        `<select id="selCardReplaceReason" class="st-input" style="margin-bottom:10px;"><option value="บัตรชำรุด">บัตรชำรุด</option><option value="บัตรสูญหาย">บัตรสูญหาย</option></select>` +
-        `<div style="text-align:center;padding:10px;border:1px solid #CBD5E1;border-radius:10px;background:#F8FAFC;margin-bottom:10px;"><img src="./oca_bank_payment_qr.png" alt="Bank QR" style="width:130px;height:130px;object-fit:contain;margin:0 auto 6px;display:block;border-radius:6px;" /><div style="font-size:11.5px;font-weight:700;color:#0F172A;">${esc(_bankAccountInfo || 'ธนาคารกรุงไทย')}</div></div>` +
-        `<label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">แนบสลิปโอนเงิน (฿${feeAmt.toLocaleString()}) *</label>` +
+        `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><strong style="font-size:15px;"><i class="fa-solid fa-id-card" style="color:#D97706;margin-right:6px;"></i>${esc(crTitle)}</strong><button type="button" onclick="document.getElementById('modalStudentCardReplace').style.display='none'" style="background:none;border:none;font-size:18px;cursor:pointer;color:#475569;" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>` +
+        `<div style="font-size:12.5px;color:#475569;margin-bottom:10px;">${esc(crFeeLbl)} <strong style="color:#047857;font-size:16px;">฿${feeAmt.toLocaleString('en-US')}</strong></div>` +
+        `<label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">${esc(crReasonLbl)}</label>` +
+        `<select id="selCardReplaceReason" class="st-input" style="margin-bottom:10px;"><option value="บัตรชำรุด">${esc(crDamaged)}</option><option value="บัตรสูญหาย">${esc(crLost)}</option></select>` +
+        `<div style="text-align:center;padding:10px;border:1px solid #CBD5E1;border-radius:10px;background:#F8FAFC;margin-bottom:10px;"><img data-central-qr-img="1" src="./oca_bank_payment_qr.png" alt="Bank QR" style="width:130px;height:130px;object-fit:contain;margin:0 auto 6px;display:block;border-radius:6px;" /><div style="font-size:11.5px;font-weight:700;color:#0F172A;">${esc(_bankAccountInfo || 'ธนาคารกรุงไทย')}</div></div>` +
+        `<label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">${esc(crSlipLbl)}</label>` +
         `<input type="file" id="inpCardReplaceSlip" accept="image/jpeg,image/png,image/webp" class="st-input" style="margin-bottom:12px;" />` +
-        `<button type="button" id="btnSubmitCardReplace" class="st-btn-primary" style="width:100%;" onclick="OcaStudentPortal.submitCardReplaceSlip()"><i class="fa-solid fa-paper-plane"></i> ส่งคำขอทำบัตรใหม่</button>` +
+        `<button type="button" id="btnSubmitCardReplace" class="st-btn-primary" style="width:100%;" onclick="OcaStudentPortal.submitCardReplaceSlip()"><i class="fa-solid fa-paper-plane"></i> ${esc(crSubmitLbl)}</button>` +
         `</div>`;
+      if (global.OcaCentralHub && typeof global.OcaCentralHub.applyLiveDomBindings === 'function') {
+        try { global.OcaCentralHub.applyLiveDomBindings(); } catch (_) {}
+      }
       modal.style.display = 'flex';
     },
     submitCardReplaceSlip: async function () {
+      if (!ensureOnlineOrToast()) return;
+      if (global._isSubmittingCardReplace) return;
       const btn = document.getElementById('btnSubmitCardReplace');
       const fileInp = document.getElementById('inpCardReplaceSlip');
       const f = fileInp && fileInp.files && fileInp.files[0];
       if (!f) { showToast(t('toastAttachCardSlip')); return; }
+      const fileErr = validateImageFile(f);
+      if (fileErr) { showToast(fileErr); return; }
       if (!_student || !_student.student_id || !_sb) { showToast(t('toastLoginBeforeReq')); return; }
+      if (_pendingSlips.length > 0) { showToast(t('errPendingSlipExists')); return; }
       const feeRule = _feeRules && _feeRules.cardFee;
       const feeAmt = feeRule && Number(feeRule.amount) > 0 ? Number(feeRule.amount) : 100;
       const reason = String(document.getElementById('selCardReplaceReason')?.value || 'บัตรชำรุด');
+      const sid = String(_student.student_id).trim();
+      global._isSubmittingCardReplace = true;
+      let slipReserved = false;
       if (btn) btn.disabled = true;
       try {
+        if (!(await verifyImageMagicBytes(f))) { showToast(t('errMagicBytes')); return; }
+        const { data: liveP, error: livePErr } = await _sb.from('fee_settings').select('key, mode').eq('key', `pending_slip:${sid}`).maybeSingle();
+        if (livePErr) throw livePErr;
+        if (liveP && /PENDING|APPROVING|CARD_REPLACE/i.test(String(liveP.mode || ''))) {
+          showToast(t('errPendingSlipExists'));
+          return;
+        }
         let slipRef = '';
         if (global.OcaSlipGuard && typeof global.OcaSlipGuard.verifySlipBeforeUpload === 'function') {
-          const vr = await global.OcaSlipGuard.verifySlipBeforeUpload(f, _sb, { requireBankQr: true, checkAge: true, reserve: true, studentId: String(_student.student_id).trim(), amount: feeAmt });
+          const vr = await global.OcaSlipGuard.verifySlipBeforeUpload(f, _sb, { requireBankQr: true, checkAge: true, reserve: true, studentId: sid, amount: feeAmt });
           if (vr && vr.blocked) throw new Error(vr.reason || 'สลิปไม่ผ่านการตรวจสอบ');
           slipRef = vr && vr.transRef ? vr.transRef : '';
+          slipReserved = Boolean(vr && vr.reserved);
         }
-        const sid = String(_student.student_id).trim();
         const path = `student_slip_${sid}_card_${Date.now()}.jpg`;
         const { error: upErr } = await _sb.storage.from('payment-slips').upload(path, f, { contentType: f.type || 'image/jpeg', upsert: true });
         if (upErr) throw upErr;
@@ -9452,11 +9728,22 @@
         }
         const { error: insErr } = await _sb.from('fee_settings').upsert(rows, { onConflict: 'key' });
         if (insErr) throw insErr;
+        slipReserved = false;
         document.getElementById('modalStudentCardReplace').style.display = 'none';
+        if (fileInp) fileInp.value = '';
+        await loadStudentAppData(true);
+        subscribeStudentNotifications(true);
+        notifyStaffBackgroundPush(`ขอทำบัตรใหม่: ${sid}`, `${_student.full_name || sid} (${reason}) • ฿${feeAmt}`);
+        broadcastToStaffSync('fee_settings', 'UPSERT', { key: `pending_slip:${sid}`, student_id: sid });
+        logStudentAudit('CARD_REPLACE_SLIP_SUBMIT', `Student ${sid} submitted replacement card slip (${reason})`, 'SUCCESS');
         showToast(t('toastCardReqSent'));
       } catch (err) {
+        if (slipReserved && global.OcaSlipGuard && typeof global.OcaSlipGuard.releasePendingSlipReservation === 'function') {
+          try { await global.OcaSlipGuard.releasePendingSlipReservation(_sb, sid); } catch (_) {}
+        }
         showToast((err && err.message) || String(err));
       } finally {
+        global._isSubmittingCardReplace = false;
         if (btn) btn.disabled = false;
       }
     }
@@ -9468,13 +9755,13 @@
   function standardizeStudentActionButtons() {
     document.querySelectorAll('button').forEach((btn) => {
       if (btn.dataset && btn.dataset.stdDone === '1') return;
-      if (btn.hasAttribute('data-std-skip') || btn.getAttribute('role') === 'tab') return;
+      if (btn.hasAttribute('data-std-skip') || btn.getAttribute('role') === 'tab' || btn.classList.contains('oca-ext-tab-btn')) return;
       const txt = String(btn.textContent || '').replace(/\s+/g, ' ').trim();
       if (!txt || txt.length > 28) return;
       if (/^(พิมพ์|Print|打印)/i.test(txt)) btn.classList.add('oca-btn-std-print');
-      else if (/^(บันทึก|ยืนยัน|ส่งคำขอ|Save|Confirm)/i.test(txt)) btn.classList.add('oca-btn-std-save');
-      else if (/^(ลบ|ปฏิเสธ|ยกเลิกคำขอ|Delete|Reject)/i.test(txt)) btn.classList.add('oca-btn-std-danger');
-      else if (/^(ปิด|ยกเลิก|Close|Cancel)/i.test(txt)) btn.classList.add('oca-btn-std-neutral');
+      else if (/^(บันทึก|ยืนยัน|ส่งคำขอ|Save|Confirm|保存|确认|提交)/i.test(txt)) btn.classList.add('oca-btn-std-save');
+      else if (/^(ลบ|ปฏิเสธ|ยกเลิกคำขอ|Delete|Reject|删除|驳回|拒绝)/i.test(txt)) btn.classList.add('oca-btn-std-danger');
+      else if (/^(ปิด|ยกเลิก|Close|Cancel|关闭|取消)/i.test(txt)) btn.classList.add('oca-btn-std-neutral');
       else return;
       if (btn.dataset) btn.dataset.stdDone = '1';
     });
