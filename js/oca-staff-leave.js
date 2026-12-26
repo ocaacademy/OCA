@@ -1247,7 +1247,7 @@
                       <i class="fa-solid fa-paperclip"></i> แนบเอกสารเพิ่มทีหลัง
                       <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none;" onchange="if(this.files&&this.files[0])window.OcaStaffLeave.appendAttachmentToLeave('${esc(lv.id)}', this.files[0])">
                     </label>` : ''}
-                    ${canDeleteOwn ? `<button type="button" class="oca-btn-leave-self-del" onclick="window.OcaStaffLeave.deleteOwnPendingLeave('${esc(lv.id)}', this)" style="display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:8px; background:#FEE2E2; color:#991B1B; border:1px solid #FCA5A5; font-size:12px; font-weight:700; cursor:pointer;"><i class="fa-solid fa-trash-can"></i> ลบใบลา</button>` : ''}
+                    ${canDeleteOwn ? `<button type="button" class="oca-btn-leave-self-del oca-btn-std-danger" onclick="window.OcaStaffLeave.deleteOwnPendingLeave('${esc(lv.id)}', this)" style="display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;"><i class="fa-solid fa-trash-can"></i> ลบใบลา</button>` : ''}
                   </div>
                 </div>
               </div>
@@ -1308,7 +1308,7 @@
       renderModalBody();
     } catch (err) {
       console.error('[openPageView]', err);
-      if (bodyEl) bodyEl.innerHTML = `<div style="text-align:center; padding:28px; color:#DC2626;">โหลดข้อมูลไม่สำเร็จ <button type="button" onclick="window.OcaStaffLeave.openPageView()" style="margin-left:8px; padding:6px 14px; border-radius:999px; border:none; background:#047857; color:#ffffff; cursor:pointer;">ลองโหลดใหม่</button></div>`;
+      if (bodyEl) bodyEl.innerHTML = `<div style="text-align:center; padding:28px; color:#DC2626;">โหลดข้อมูลไม่สำเร็จ <button type="button" class="oca-btn-std-neutral" onclick="window.OcaStaffLeave.openPageView()" style="margin-left:8px; padding:6px 14px; border-radius:999px; cursor:pointer;"><i class="fa-solid fa-rotate" style="margin-right:4px;"></i>ลองโหลดใหม่</button></div>`;
     }
   }
 
@@ -1427,7 +1427,7 @@
           <select id="selLeaveApprover2" class="oca-input" style="width:100%;">${optsHtml(state.approvers.approver2)}</select>
         </div>
         <div>
-          <button type="button" id="btnSaveLeaveApprovers" onclick="window.OcaStaffLeave.saveApproversFromUi()" style="height:38px; width:100%; padding:0 16px; border-radius:8px; background:#047857; color:#ffffff; border:none; font-size:13px; font-weight:700; cursor:pointer;">
+          <button type="button" id="btnSaveLeaveApprovers" class="oca-btn-std-save" onclick="window.OcaStaffLeave.saveApproversFromUi()" style="height:38px; width:100%; padding:0 16px; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer;">
             <i class="fa-solid fa-floppy-disk"></i> บันทึกสายอนุมัติ
           </button>
         </div>
@@ -1808,7 +1808,7 @@
                           ${canAttachRep ? `<label style="display:inline-flex; align-items:center; gap:4px; padding:2px 9px; border-radius:999px; background:#ECFDF5; color:#047857; border:1px solid #A7F3D0; font-size:11px; font-weight:800; cursor:pointer;"><i class="fa-solid fa-plus"></i> แนบเอกสาร<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none;" onchange="if(this.files&&this.files[0])window.OcaStaffLeave.appendAttachmentToLeave('${esc(lv.id)}', this.files[0])"></label>` : ''}
                         </div>
                       </td>
-                      ${isAdm ? `<td style="padding:8px; text-align:center;" onclick="event.stopPropagation()"><button type="button" class="oca-btn-leave-del" onclick="window.OcaStaffLeave.deleteLeaveWithPin('${esc(lv.id)}', this)" style="display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:8px; background:#FEF2F2; color:#B91C1C; border:1px solid #FECACA; font-size:11.5px; font-weight:700; cursor:pointer;"><i class="fa-solid fa-trash-can"></i> ลบ</button></td>` : ''}
+                      ${isAdm ? `<td style="padding:8px; text-align:center;" onclick="event.stopPropagation()"><button type="button" class="oca-btn-leave-del oca-btn-std-danger" onclick="window.OcaStaffLeave.deleteLeaveWithPin('${esc(lv.id)}', this)" style="display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:8px; font-size:11.5px; font-weight:700; cursor:pointer;"><i class="fa-solid fa-trash-can"></i> ลบ</button></td>` : ''}
                     </tr>
                   `;
                 }).join('')}
