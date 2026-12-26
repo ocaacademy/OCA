@@ -679,13 +679,26 @@
       }
       mountAndRenderRetentionChartCards._jwtRetried = false;
 
-      // Fast path: 60s in-memory cache + in-flight request deduplication (prevents boot stampede timeouts!)
+      // Fast path: 5m in-memory + sessionStorage cache + in-flight dedup (prevents boot stampede timeouts!)
       let usedFastRpc = false;
       try {
-        const cachedEntry = _cacheMap.get(yearBE);
+        const retSsKey = `oca_ret5_cache_v1_${yearBE}`;
+        let cachedEntry = _cacheMap.get(yearBE);
+        if (!cachedEntry || (Date.now() - cachedEntry.ts) >= 300000) {
+          try {
+            const ssRaw = sessionStorage.getItem(retSsKey);
+            if (ssRaw) {
+              const ssObj = JSON.parse(ssRaw);
+              if (ssObj && ssObj.ts && Array.isArray(ssObj.data) && ssObj.data.length === 5 && (Date.now() - ssObj.ts) < 300000) {
+                cachedEntry = ssObj;
+                _cacheMap.set(yearBE, ssObj);
+              }
+            }
+          } catch (_) {}
+        }
         let rpcData = null;
         let rpcErr = null;
-        if (cachedEntry && (Date.now() - cachedEntry.ts) < 60000) {
+        if (cachedEntry && (Date.now() - cachedEntry.ts) < 300000) {
           rpcData = cachedEntry.data;
         } else {
           const _inflightMap = (mountAndRenderRetentionChartCards._inflight = mountAndRenderRetentionChartCards._inflight || new Map());
@@ -699,7 +712,9 @@
           rpcData = r && r.data;
           rpcErr = r && r.error;
           if (!rpcErr && Array.isArray(rpcData) && rpcData.length === 5) {
-            _cacheMap.set(yearBE, { ts: Date.now(), data: rpcData });
+            const entry = { ts: Date.now(), data: rpcData };
+            _cacheMap.set(yearBE, entry);
+            try { sessionStorage.setItem(retSsKey, JSON.stringify(entry)); } catch (_) {}
           }
         }
         if (_reqSeq !== mountAndRenderRetentionChartCards._seq) return;
@@ -1017,14 +1032,17 @@
 
     async function checkNow(forceTick) {
       if (_checking || document.visibilityState !== 'visible') return;
+      const _rtJoined = Boolean(global._ocaRealtimeChannel && global._ocaRealtimeChannel.state === 'joined');
+      if (!forceTick && _rtJoined && (Date.now() - Number(OcaAutoSync._lastCheckAt || 0)) < 40000) return;
       const sb = getSb();
       if (!sb) return;
       const user = typeof global.getSavedCurrentUser === 'function' ? global.getSavedCurrentUser() : null;
       if (!user) return;
       const viewKey = detectActiveViewKey();
       _tickCount = (_tickCount + 1) % 10;
-      if (!forceTick && viewKey !== 'financial' && viewKey !== 'hsk' && (_tickCount % 5 !== 0)) return;
-      if (!forceTick && (viewKey === 'financial' || viewKey === 'hsk') && (_tickCount % 2 !== 0)) return;
+      if (!forceTick && !_rtJoined && viewKey !== 'financial' && viewKey !== 'hsk' && (_tickCount % 5 !== 0)) return;
+      if (!forceTick && !_rtJoined && (viewKey === 'financial' || viewKey === 'hsk') && (_tickCount % 2 !== 0)) return;
+      OcaAutoSync._lastCheckAt = Date.now();
       _checking = true;
       try {
         if (viewKey === 'other' || viewKey === 'report' || viewKey === 'textbooks' || viewKey === 'teacher' || viewKey === 'courses') {
